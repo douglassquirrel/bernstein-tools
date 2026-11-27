@@ -9,13 +9,14 @@ import datetime
 import os
 from collections import namedtuple
 
+from bernstein import hook
 from bernstein.conduct import conf_settings
 from bernstein.globalfiles import declared
 from bernstein.render import TemplateRefused, render_half, values_for, version
 from bernstein.settings import SettingsRefused, read_settings
 
-# session: for a non-code way, the kind of session it is rendered for ("code" is a Claude Code session on the
-# Mac, and the way's name has the word mac); None for every other way.
+# session: for a non-code or feeler way, the kind of session it is rendered for ("code" is a Claude Code session
+# on the Mac, and the way's name has the word mac); None for a tools project's way.
 Way = namedtuple("Way", "name half public backlog claws lone conductor session")
 
 NAME, TOOLS, FURTHER = "example", "example-tools", ("first-tools", "second-tools")
@@ -42,8 +43,9 @@ def ways():
         for backlog in (False, True):
             for public in (False, True):
                 add(kind, "code", public, backlog, lone=lone, conductor=conductor)
-    for claws in ((), FURTHER[:1], FURTHER):
-        add("feeler", "feeler", claws=claws)
+    for session in ("cowork", "code"):
+        for claws in ((), FURTHER[:1], FURTHER):
+            add("feeler", "feeler", claws=claws, session=session)
     return found
 
 
@@ -108,7 +110,7 @@ def render(way, template, s, home, day):
              "code_dir": s["CODE_DIR"], "mail_root": s["MAIL_ROOT"], "lobster_mail": s["LOBSTER_MAIL"],
              "today": day, "home": home}
     if way.half == "feeler":
-        values = values_for(NAME, "feeler", public=False, claws=way.claws, **usual)
+        values = values_for(NAME, "feeler", public=False, claws=way.claws, session=way.session, **usual)
     elif way.lone:
         values = values_for(None, "code", public=way.public, tools=TOOLS, backlog=way.backlog, **usual)
     elif way.conductor:
@@ -148,10 +150,15 @@ def check(template, s, home, today):
         entry["faults"] += [f"{rel} is a global file and reads differently on another day: use "
                             "{{TEMPLATE_VERSION}} in it, not {{DATE}}"
                             for rel in names if rel in rendered and rendered[rel] != later[rel]]
+        feeler = way.half == "feeler"
         if way.session == "code" and conf_settings(rendered["lobster.conf"].splitlines()).get("SESSION") != "code":
-            entry["faults"].append("lobster.conf does not say SESSION=code, so new-lobster --session code cannot "
-                                   "make a project from this template: add the line SESSION={{SESSION}} to "
-                                   "common/lobster.conf")
+            entry["faults"].append(f"lobster.conf does not say SESSION=code, so new-lobster {'--feeler ' * feeler}"
+                                   f"--session code cannot make {'a feeler' if feeler else 'a project'} from this "
+                                   "template: add the line SESSION={{SESSION}} to common/lobster.conf")
+        if way.session == "code" and feeler and not hook.right(rendered.get(hook.REL, ""), s["MAIL_ROOT"]):
+            entry["faults"].append(f"it has no feeler/{hook.REL} with the lobster-mail start hook for "
+                                   f"{s['MAIL_ROOT']}, so a feeler on the Mac made from it would not read its mail "
+                                   "when its session starts: add one")
         lacking = [rel for rel in names if rel not in rendered]
         if lacking:
             entry["notes"].append("does not get " + ", ".join(lacking))

@@ -62,20 +62,17 @@ def test_a_session_that_is_neither_cowork_nor_code_is_listed(world, value):
            f"recipes-tools (code): {outer}\n  in line\n1 thing to bring into line.\n"), "")
 
 
-ONLY = "  missing: an empty SESSION in lobster.conf (it says SESSION={}; only a non-code project names its kind of session)\n"
+ONLY = ("  missing: an empty SESSION in lobster.conf (it says SESSION={}; only a non-code project or a feeler names "
+        "its kind of session)\n")
 
 
 @pytest.mark.parametrize("value", ["code", "cowork"])
-def test_a_session_named_by_a_tools_project_or_a_feeler_is_listed(world, value):
+def test_a_session_named_by_a_tools_project_is_listed(world, value):
     nc, outer, _checkout = pair_in_line(world)
     says(outer, f"SESSION={value}")
     assert world.conform("recipes", "recipes-tools") == (
         1, f"recipes (non-code): {nc}\n  in line\nrecipes-tools (code): {outer}\n" + ONLY.format(value)
            + "1 thing to bring into line.\n", "")
-    folder = feeler_in_line(world)
-    says(folder, f"SESSION={value}")
-    code, out, _err = world.conform("agents")
-    assert code == 1 and out == f"agents (feeler): {folder}\n" + ONLY.format(value) + "1 thing to bring into line.\n"
 
 
 def test_a_session_named_by_a_conductor_is_listed(world):
@@ -123,3 +120,58 @@ def test_a_ganglion_on_the_mac_is_checked_with_each_further_claw_where_it_really
                                               "`~/projects/code/kitchen/knives-code/knives`")})
     code, out, err = world.conform("recipes", "recipes-tools")
     assert (code, err) == (0, "") and out.endswith("Both halves are in line.\n")
+
+
+# --- a feeler on the Mac (Request 38, Settled 176) ---
+
+FEELER_HOOK = ('{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "\\"$HOME/l/lobster-mail\\" '
+               'start --project \\"$CLAUDE_PROJECT_DIR\\" --root ROOT"}]}]}}\n')
+F_IN_THE_MACHINE = "Feeler rules for agents; the claw (knives).\n| `~/mnt/knives` | the claw `knives`: read and run only |\n"
+F_ON_THE_MAC = ("Feeler rules for agents; the claw (knives).\n| `~/projects/code/knives` | the claw `knives`: read and "
+                "run only |\n")
+
+
+def mac_feeler(world, rules=F_ON_THE_MAC, settings="hook"):
+    """A feeler in line for the Mac but for what is changed: its folder. settings: "hook" (the lobster-mail start
+    hook for this mail root), None (no file), or the file's text."""
+    import shlex
+    folder = feeler_in_line(world, claws=("knives",))
+    world.project("knives", "code", sister="")
+    write(world.template, {"feeler/RULES.md": "Feeler rules for {{NAME}}; {{THE_CLAWS}}.\n{{CLAW_MOUNTS}}\n"})
+    says(folder, "SESSION=code")
+    write(folder, {"RULES.md": rules})
+    if settings is not None:
+        write(folder, {".claude/settings.json": FEELER_HOOK.replace("ROOT", shlex.quote(world.mail))
+                       if settings == "hook" else settings})
+    return folder
+
+
+def test_a_feeler_on_the_mac_with_its_hook_and_its_files_rendered_for_the_mac_is_in_line(world):
+    folder = mac_feeler(world)
+    assert world.conform("agents") == (0, f"agents (feeler): {folder}\n  in line\nThe feeler is in line.\n", "")
+
+
+def test_a_feeler_on_the_mac_is_checked_against_the_files_rendered_for_the_mac(world):
+    folder = mac_feeler(world, rules=F_IN_THE_MACHINE)
+    assert world.conform("agents") == (
+        1, f"agents (feeler): {folder}\n{BEHIND}1 thing to bring into line.\n", "")
+
+
+@pytest.mark.parametrize("settings, said", [
+    (None, ".claude/settings.json (the lobster-mail start hook)"),
+    ("{}\n", "the lobster-mail start hook in .claude/settings.json"),
+    (FEELER_HOOK.replace("ROOT", "/another/mail"), "--root {root} in the lobster-mail start hook in .claude/settings.json"),
+])
+def test_a_feeler_on_the_mac_is_asked_for_its_lobster_mail_start_hook(world, settings, said):
+    import shlex
+    folder = mac_feeler(world, settings=settings)
+    assert world.conform("agents") == (
+        1, (f"agents (feeler): {folder}\n  missing: {said.format(root=shlex.quote(world.mail))}\n"
+            "1 thing to bring into line.\n"), "")
+
+
+@pytest.mark.parametrize("value", ["cowork", ""])
+def test_a_feeler_in_claude_cowork_may_say_so_and_is_never_asked_for_a_hook(world, value):
+    folder = feeler_in_line(world)
+    says(folder, f"SESSION={value}")
+    assert world.conform("agents") == (0, f"agents (feeler): {folder}\n  in line\nThe feeler is in line.\n", "")

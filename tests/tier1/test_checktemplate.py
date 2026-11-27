@@ -3,7 +3,7 @@
 from bernstein import checktemplate
 
 
-def test_there_are_31_ways_each_named_by_its_kind_and_what_applies():
+def test_there_are_34_ways_each_named_by_its_kind_and_what_applies():
     assert [w.name for w in checktemplate.ways()] == [
         "non-code", "non-code,public", "non-code,tickets", "non-code,public,tickets",
         "non-code,claws", "non-code,public,claws", "non-code,tickets,claws", "non-code,public,tickets,claws",
@@ -13,7 +13,7 @@ def test_there_are_31_ways_each_named_by_its_kind_and_what_applies():
         "code", "code,public", "code,tickets", "code,public,tickets",
         "claw", "claw,public", "claw,tickets", "claw,public,tickets",
         "conductor-claw", "conductor-claw,public", "conductor-claw,tickets", "conductor-claw,public,tickets",
-        "feeler", "feeler,claw", "feeler,claws"]
+        "feeler", "feeler,claw", "feeler,claws", "feeler,mac", "feeler,mac,claw", "feeler,mac,claws"]
 
 
 def test_a_way_says_which_half_it_renders_and_with_what():
@@ -28,14 +28,16 @@ def test_a_way_says_which_half_it_renders_and_with_what():
         (), ("first-tools",), ("first-tools", "second-tools")]
 
 
-def test_a_non_code_way_is_rendered_for_a_session_in_the_virtual_machine_and_again_for_one_on_the_mac():
+def test_a_non_code_or_feeler_way_is_rendered_for_a_session_in_the_virtual_machine_and_again_for_one_on_the_mac():
     by_name = {w.name: w for w in checktemplate.ways()}
     on_the_mac = [name for name in by_name if "mac" in name.split(",")]
-    assert len(on_the_mac) == 8 and all(by_name[name].session == "code" for name in on_the_mac)
+    assert len(on_the_mac) == 11 and all(by_name[name].session == "code" for name in on_the_mac)
+    assert [name for name in on_the_mac if by_name[name].half == "feeler"] == [
+        "feeler,mac", "feeler,mac,claw", "feeler,mac,claws"]
     for name in on_the_mac:
         other = by_name[name.replace(",mac", "")]
         assert other.session == "cowork" and other._replace(name=name, session="code") == by_name[name]
-    assert {w.session for w in checktemplate.ways() if w.half != "non-code"} == {None}
+    assert {w.session for w in checktemplate.ways() if w.half == "code"} == {None}
 
 
 def test_a_to_fill_gap_is_counted_and_is_not_a_leftover():

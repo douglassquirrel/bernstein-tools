@@ -82,11 +82,12 @@ def session_of(conf):
 
 
 def session_gaps(conf, kind):
-    """What is wrong with the SESSION a lobster.conf names: only a non-code project names one, cowork or code."""
+    """What is wrong with the SESSION a lobster.conf names: only a non-code project or a feeler names one,
+    cowork or code."""
     said = session_of(conf)
-    if said and kind != "non-code":
-        return [(f"an empty SESSION in lobster.conf (it says SESSION={said}; only a non-code project names its "
-                "kind of session)")]
+    if said and kind not in ("non-code", "feeler"):
+        return [(f"an empty SESSION in lobster.conf (it says SESSION={said}; only a non-code project or a feeler "
+                "names its kind of session)")]
     if said not in ("", "cowork", "code"):
         return [f"SESSION=cowork or SESSION=code in lobster.conf, or no SESSION line (it says SESSION={said})"]
     return []
@@ -178,6 +179,21 @@ def global_gaps(rendered, folder):
     return gaps
 
 
+def hook_gaps(folder, s):
+    """What the lobster-mail start hook in a folder's .claude/settings.json lacks: asked of every half of a pair,
+    and of a feeler whose session is a Claude Code one on the Mac."""
+    settings_file = os.path.join(folder, hook.REL)
+    if not os.path.isfile(settings_file):
+        return [".claude/settings.json (the lobster-mail start hook)"]
+    with open(settings_file, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    if not hook.has_start(text):
+        return ["the lobster-mail start hook in .claude/settings.json"]
+    if not hook_has_root(text, s["MAIL_ROOT"]):
+        return [f"--root {shlex.quote(s['MAIL_ROOT'])} in the lobster-mail start hook in .claude/settings.json"]
+    return []
+
+
 def gaps_of(name, kind, sister, found, s, conductor=None):
     """What one half lacks, as lines. `conductor` is the folder of the conductor a tools half serves, if any."""
     folder, _checkout = found
@@ -189,16 +205,7 @@ def gaps_of(name, kind, sister, found, s, conductor=None):
         gaps += conf_gaps(conf, {"KIND": kind, "SELF": name, "SISTER": sister})
     if not os.path.isfile(os.path.join(folder, "START-HERE.txt")):
         gaps.append("START-HERE.txt")
-    settings_file = os.path.join(folder, hook.REL)
-    if not os.path.isfile(settings_file):
-        gaps.append(".claude/settings.json (the lobster-mail start hook)")
-    else:
-        with open(settings_file, encoding="utf-8", errors="replace") as f:
-            text = f.read()
-        if not hook.has_start(text):
-            gaps.append("the lobster-mail start hook in .claude/settings.json")
-        elif not hook_has_root(text, s["MAIL_ROOT"]):
-            gaps.append(f"--root {shlex.quote(s['MAIL_ROOT'])} in the lobster-mail start hook in .claude/settings.json")
+    gaps += hook_gaps(folder, s)
     if not os.path.isfile(os.path.join(folder, "inbox", "README.md")):
         gaps.append("inbox/README.md")
     gaps += folder_gaps(conf, kind, s["HOME"]) + session_gaps(conf, kind)
@@ -284,18 +291,24 @@ def feeler_folder(name, s):
 
 
 def feeler_gaps(name, folder, s):
-    """What a feeler lacks: far less than a pair, since it has no tools project, Backlog, inbox or hook."""
+    """What a feeler lacks: far less than a pair, since it has no tools project, Backlog or inbox, and no hook
+    unless its session is a Claude Code one on the Mac."""
     conf = os.path.join(folder, "lobster.conf")
     gaps = conf_gaps(conf, {"KIND": "feeler", "SELF": name, "SISTER": ""}, empty="a feeler has no home claw")
     for rel in ("START-HERE.txt", "CLAUDE.md"):
         if not os.path.isfile(os.path.join(folder, rel)):
             gaps.append(rel)
     gaps += folder_gaps(conf, "feeler", s["HOME"]) + session_gaps(conf, "feeler")
+    session = "code" if session_of(conf) == "code" else None
+    if session:
+        gaps += hook_gaps(folder, s)
     claws = claws_of(conf)
     for claw in claws:
         if not os.path.isdir(tools_folders(claw, s["CODE_DIR"])[1]):
             gaps.append(f"the claw {claw} in {s['CODE_DIR']} or a folder directly inside it")
-    rendered = globalfiles.renders(s, "feeler", name, "", folder, folder, None, claws, s["HOME"], datetime.date.today())
+    rendered = globalfiles.renders(s, "feeler", name, "", folder, folder, None, claws, s["HOME"], datetime.date.today(),
+                                   session=session,
+                                   claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws})
     gaps += global_gaps(rendered, folder)
     if not os.path.isdir(os.path.join(folder, ".git")):
         gaps.append(f"a git repository in {folder}")
