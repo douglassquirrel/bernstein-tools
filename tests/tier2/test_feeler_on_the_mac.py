@@ -161,3 +161,214 @@ def test_render_into_renders_a_feeler_for_the_mac_with_each_claw_where_it_is(wor
         b"Start agents.\nYour claws are on the Mac:\n"
         b"| `~/projects/code/video/video-tools-code/video-tools` | the claw `video-tools`: read and run only |\n")
     assert files["feeler/.claude/settings.json"].decode() == HOOK.replace("ROOT", "'" + world.mail + "'")
+
+
+# conduct, for a feeler on the Mac (step 2).
+
+NAME = "agents · 18 October"
+MAC = "A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.\n"
+REL = ".claude/settings.json"
+
+
+def link_in(out):
+    return next(line.strip() for line in out.splitlines() if line.strip().startswith("claude://"))
+
+
+def asked(link):
+    """(the app's path, the folders, the first line) of a link that opens a session."""
+    from urllib.parse import parse_qsl, urlsplit
+    parts = urlsplit(link)
+    pairs = parse_qsl(parts.query)
+    return (parts.netloc + parts.path, [v for k, v in pairs if k == "folder"],
+            "".join(v for k, v in pairs if k == "q"))
+
+
+def first_line(folder, name=NAME):
+    return (f"Session title: {name}. This session must work in {folder}. If your working folder is anything else, "
+            "say \"the app opened me in the wrong folder\" and stop. Otherwise read START-HERE.txt there and do what "
+            "it says, starting with its step 0 before anything else.")
+
+
+def mac_feeler(world, settings=None, line="SESSION=code"):
+    """A feeler on the Mac whose .claude/settings.json holds `settings` (None: no such file), with files of its
+    own, and a template whose feeler has the hook: (its folder, the hook as rendered for this mail root)."""
+    folder = feeler(world, line)
+    write_tree(world.template, {"feeler/" + REL: HOOK.replace("ROOT", "{{MAIL_ROOT_SHELL}}")})
+    write_tree(folder, {"CLAUDE.md": "The feeler's own.\n", "notes/keep.md": "kept é\n"})
+    if settings is not None:
+        write_tree(folder, {REL: settings})
+    return folder, HOOK.replace("ROOT", "'" + world.mail + "'")
+
+
+def test_the_dry_run_of_a_feeler_on_the_mac_shows_a_claude_code_session_and_the_hook_it_would_put(world):
+    folder, _hook = mac_feeler(world)
+    before = tree(folder)
+    code, out, err = world.conduct("start", "--dry-run", "agents")
+    assert (code, err) == (0, "")
+    link = link_in(out)
+    assert asked(link) == ("code/new", [folder], first_line(folder))
+    assert "cowork" not in link and "~/mnt" not in out and "Claude Cowork" not in out
+    assert "If you have a tool that names or renames a\nsession" in out
+    assert out.endswith(f"Would put the lobster-mail start hook in {os.path.join(folder, REL)}, which is not there.\n"
+                        f"Would open:\n  {link}\n{MAC}Would name the session: {NAME}\n"
+                        "Dry run: nothing was sent or opened.\n")
+    assert calls(world, "send") == [] and calls(world, "open") == [] and tree(folder) == before
+
+
+def test_start_puts_the_hook_in_a_feeler_on_the_mac_and_opens_a_claude_code_session_in_its_folder(world):
+    folder, hook = mac_feeler(world)
+    before = tree(folder)
+    code, out, err = world.conduct("start", "agents")
+    assert (code, err) == (0, "")
+    assert tree(folder) == dict(before, **{REL: hook.encode()})
+    assert asked(calls(world, "open")[0]["args"][0]) == ("code/new", [folder], first_line(folder))
+    message = calls(world, "send")[0]["stdin"]
+    assert "bernstein put the lobster-mail start hook in .claude/settings.json just before this session started" in message
+    assert f'This session\'s name is "{NAME}". If you have a tool that names or renames a\nsession' in message
+    assert out == (f"Put the lobster-mail start hook in {os.path.join(folder, REL)} (there was no such file).\n"
+                   "Sent the Start message to agents.\n"
+                   f"The session is to be named: {NAME}\n"
+                   "Opened a Claude Code session for agents: confirm its folder, then send its first line.\n"
+                   "Ask a bernstein session in the desktop app to set its model and effort to opus, high.\n")
+    code, out, err = world.conduct("start", "--again", "agents")             # and the next start finds it right
+    assert (code, err) == (0, "") and "hook" not in out and tree(folder) == dict(before, **{REL: hook.encode()})
+
+
+def test_a_feelers_settings_file_without_the_hook_is_replaced_whole_and_kept_as_it_was(world):
+    own = '{"env": {"HETZNER_HOST": "gpu-1"}}\n'
+    folder, hook = mac_feeler(world, own)
+    before = tree(folder)
+    kept = "_to_delete/before-hook-2026-10-18-0940/.claude/settings.json"
+    code, out, err = world.conduct("start", "--dry-run", "agents")
+    assert (code, err) == (0, "")
+    assert (f"Would replace {os.path.join(folder, REL)}, which has no lobster-mail start hook for {world.mail}, with "
+            f"the template's, keeping the file as it is in {os.path.join(folder, kept)}\n") in out
+    assert tree(folder) == before
+    code, out, err = world.conduct("start", "agents")
+    assert (code, err) == (0, "")
+    assert tree(folder) == dict(before, **{REL: hook.encode(), kept: own.encode()})
+
+
+@pytest.mark.parametrize("template_hook, why", [
+    (None, "the template has no feeler/.claude/settings.json to put in {folder}"),
+    ("{}\n", "the template's feeler/.claude/settings.json has no lobster-mail start hook for {mail}"),
+])
+def test_a_template_that_cannot_give_a_feeler_the_hook_is_exit_4_and_nothing_is_written_sent_or_opened(
+        world, template_hook, why):
+    folder, _hook = mac_feeler(world)
+    if template_hook is None:
+        os.remove(os.path.join(world.template, "feeler", REL))
+    else:
+        write_tree(world.template, {"feeler/" + REL: template_hook})
+    before = tree(folder)
+    for argv in (("start", "agents"), ("start", "--dry-run", "agents")):
+        assert world.conduct(*argv) == (
+            4, "", "conduct: " + why.format(folder=folder, mail=world.mail) + ", so a Claude Code session in "
+                   f"{folder} would not read its mail when it starts: nothing was sent or opened\n")
+    assert tree(folder) == before and calls(world, "send") == [] and calls(world, "open") == []
+
+
+@pytest.mark.parametrize("line", [None, "SESSION=", "SESSION=cowork"])
+def test_a_feeler_in_claude_cowork_starts_as_ever_and_is_never_given_the_hook(world, line):
+    folder, _hook = mac_feeler(world, line=line)
+    before = tree(folder)
+    code, out, err = world.conduct("start", "agents")
+    assert (code, err) == (0, "")
+    assert calls(world, "open")[0]["args"][0].startswith("claude://cowork/new?")
+    assert out.endswith("Opened a Claude session for agents: confirm its folders, then send its first line.\n")
+    assert "hook" not in out and tree(folder) == before
+
+
+def test_a_feeler_on_the_mac_may_name_further_folders_which_are_there_and_not_connected(world):
+    models = os.path.join(world.home, "models", "qwen")
+    again = os.path.join(world.home, "other", "qwen")                   # the same last name: no clash on the Mac
+    for path in (models, again):
+        os.makedirs(path)
+    folder, _hook = mac_feeler(world, line=f"SESSION=code\nFOLDERS=~/models/qwen:{again}")
+    code, out, err = world.conduct("start", "--dry-run", "agents")
+    assert (code, err) == (0, "")
+    assert asked(link_in(out))[1] == [folder]
+    assert (f"Named in FOLDERS in its lobster.conf, and there on the Mac with nothing to connect: {models}, {again}\n"
+            f"Would name the session: {NAME}\n") in out
+
+
+def test_the_start_after_a_switch_brings_a_feeler_the_files_for_its_new_kind_of_session(world):
+    folder, _hook = mac_feeler(world, line="CLAWS=knives")
+    world.project("knives", "code", sister="")
+    write_tree(world.template, {
+        "common/global-files": "RULES.md\n",
+        "common/sections/where-cowork.md": "Your claws are under ~/mnt:\n{{CLAW_MOUNTS}}\n",
+        "common/sections/where-code.md": "Your claws are on the Mac:\n{{CLAW_MOUNTS}}\n",
+        "feeler/RULES.md": "Rules for {{NAME}}.\n{{> sections/where-{{SESSION}}.md}}\n"})
+    write_tree(folder, {"RULES.md": "Rules for agents.\nYour claws are under ~/mnt:\n"
+                                    "| `~/mnt/knives` | the claw `knives`: read and run only |\n"})
+    code, out, err = world.conduct("start", "--dry-run", "agents")
+    assert (code, err) == (0, "") and "up to date" not in out                 # in line, for the virtual machine
+    with open(os.path.join(folder, "lobster.conf"), "a") as f:
+        f.write("SESSION=code\n")
+    code, out, err = world.conduct("start", "agents")
+    assert (code, err) == (0, "")
+    assert tree(folder)["RULES.md"] == (b"Rules for agents.\nYour claws are on the Mac:\n"
+                                        b"| `~/projects/code/knives` | the claw `knives`: read and run only |\n")
+    assert f"Brought up to date in {folder}: RULES.md (the old copies are in " in out
+
+
+@pytest.mark.parametrize("argv", [("stop", "agents"), ("stop", "--dry-run", "agents"), ("finish", "agents"),
+                                  ("finish", "--dry-run", "agents"), ("dormant", "agents"), ("wake", "agents"),
+                                  ("dream", "agents"), ("dream", "agents", "--then", "stop"), ("waiting",),
+                                  ("stop", "--all"), ("dormant", "--all")])
+def test_every_other_verb_does_for_a_feeler_on_the_mac_what_it_does_for_any_feeler_with_a_fresh_duty(world, argv):
+    folder = feeler(world)
+    world.duty({"agents": "fresh"})
+    world.repo(folder)
+
+    def run():
+        log = os.path.join(world.bin, "calls.log")
+        if os.path.exists(log):
+            os.remove(log)
+        return world.conduct(*argv), world.calls()
+
+    plain = run()
+    with open(os.path.join(folder, "lobster.conf"), "a") as f:
+        f.write("SESSION=code\n")
+    assert run() == plain
+    assert plain[0][0] == 0 and plain[0][2] == ""
+
+
+def status_row(world):
+    import json
+    code, out, err = world.conduct("status", "--json")
+    assert (code, err) == (0, "")
+    return {r["mailbox"]: r for r in json.loads(out)["mailboxes"]}["agents"]
+
+
+def test_status_runs_a_feeler_on_the_mac_in_claude_code_and_says_whether_its_session_is_alive(world):
+    from test_conduct_live import listed
+    from test_conduct_status import entry
+    folder = feeler(world)
+    world.listing([entry("agents", "fresh")])
+    plain = status_row(world)
+    assert (plain["runs_in"], plain["live_note"]) == ("cowork", None)
+    with open(os.path.join(folder, "lobster.conf"), "a") as f:
+        f.write("SESSION=code\n")
+    row = status_row(world)
+    assert row["runs_in"] == "code"
+    assert row["live_note"] == "no session alive, though its duty is fresh: a watch has outlived its session"
+    world.live([listed(folder, name=NAME)])
+    row = status_row(world)
+    assert row["live"]["name"] == NAME and row["live_note"] is None
+
+
+def test_stop_and_reset_of_a_stale_duty_say_what_is_alive_in_a_feelers_folder_on_the_mac(world):
+    from test_conduct_live import listed
+    from test_conduct_status import entry
+    folder = feeler(world, "SESSION=code")
+    world.listing([entry("agents", "stale")])
+    world.live([listed(folder, name=NAME)])
+    code, out, err = world.conduct("stop", "agents")
+    assert (code, err) == (0, "")
+    assert out == (f"agents's duty is stale (last beat 2026-10-18T09:30:00Z) and a session is alive in its folder "
+                   f"(\"{NAME}\", idle): it is not watching mail, so a Stop would wait until Squirrel next types to "
+                   "it, and none was sent. Speak to that session in the app first, then stop it.\n")
+    code, out, err = world.conduct("reset", "--dry-run", "agents")
+    assert (code, err) == (0, "") and f'A session is alive in its folder ("{NAME}", idle)' in out

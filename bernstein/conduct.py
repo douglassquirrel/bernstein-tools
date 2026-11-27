@@ -573,7 +573,9 @@ def global_files_of(project, s, home, today, only=None):
     With only, those files of its half instead (the ones the template has)."""
     if project.kind == "feeler":
         return globalfiles.renders(s, "feeler", project.name, "", project.folder, project.checkout, None,
-                                   project.claw_names, home, today.date(), only=only)
+                                   project.claw_names, home, today.date(), session=project.session,
+                                   claw_paths={name: pair[0] for name, pair in zip(project.claw_names, project.claws)},
+                                   only=only)
     if project.kind == "non-code":
         other = project.claws[0][0]
     elif project.serves_conductor:
@@ -954,8 +956,8 @@ UNSENT = "nothing was sent or opened"
 
 
 def mail_hook(project, s, env, today):
-    """What conduct start is to do about the lobster-mail start hook of a non-code project whose session is
-    a Claude Code one: (what it found, the template's file to write or None, where the file there now would
+    """What conduct start is to do about the lobster-mail start hook of a non-code project or a feeler whose
+    session is a Claude Code one: (what it found, the template's file to write or None, where the file there now would
     be kept or None). Found: "right" (left alone), "missing" (the template's is written) or "wrong" (the
     file is kept and replaced). Stops when the file is not a plain file, or the template cannot give the hook."""
     path = os.path.join(project.folder, hook.REL)
@@ -974,11 +976,11 @@ def mail_hook(project, s, env, today):
         raise Stop(3, str(why))
     except (TemplateRefused, OSError) as why:
         raise Stop(4, f"the template cannot be read: {why}")
-    lacks = None
+    lacks, half = None, project.kind      # non-code or feeler: the template's folder the hook comes from
     if text is None:
-        lacks = f"the template has no non-code/{hook.REL} to put in {project.folder}"
+        lacks = f"the template has no {half}/{hook.REL} to put in {project.folder}"
     elif not hook.right(text, s["MAIL_ROOT"]):
-        lacks = f"the template's non-code/{hook.REL} has no lobster-mail start hook for {s['MAIL_ROOT']}"
+        lacks = f"the template's {half}/{hook.REL} has no lobster-mail start hook for {s['MAIL_ROOT']}"
     if lacks:
         raise Stop(4, f"{lacks}, so a Claude Code session in {project.folder} would not read its mail when it "
                       f"starts: {UNSENT}")
@@ -1025,7 +1027,7 @@ def start(a, s, env, today, out, err, sleep):
     split = globalfiles.is_split(rendered, project.folder)
     behind = [rel for rel, how in globalfiles.state(rendered, project.folder) if how == "behind"] if split else []
     link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), name)
-    on_the_mac = project.kind == "non-code" and project.session == "code"
+    on_the_mac = project.kind in ("non-code", "feeler") and project.session == "code"
     hook_found, hook_text, hook_kept = mail_hook(project, s, env, today) if on_the_mac else ("right", None, None)
     hook_path = os.path.join(project.folder, hook.REL)
     if a.dry_run:

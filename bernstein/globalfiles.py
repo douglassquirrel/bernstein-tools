@@ -103,7 +103,7 @@ def renders(s, kind, name, sister, folder, checkout, sister_path, claws, home, t
     its own names, folders, claws and ticket prefix. `sister_path` is the other half's folder (the home claw's checkout
     for a non-code project), or None when it has none or it cannot be found. `conductor` says that a tools
     project's sister is a conductor, whose folder `sister_path` then is. `session` is the kind of session a
-    non-code project's lobster.conf names ("code": a Claude Code session on the Mac, shown each further claw
+    non-code project's or a feeler's lobster.conf names ("code": a Claude Code session on the Mac, shown each further claw
     at its checkout in `claw_paths`). Refuses a template whose global file would read differently on
     another day."""
     names = declared(s["TEMPLATE"]) if only is None else list(only)     # only: these files of the half instead
@@ -125,7 +125,7 @@ def renders(s, kind, name, sister, folder, checkout, sister_path, claws, home, t
                             non_code_path=folder if non_code else sister_path,
                             tools_path=sister_path if non_code else checkout, claws=claws,
                             backlog_prefix=prefix, backlog=keeps_tickets(folder), conductor=conductor,
-                            session=session if kind == "non-code" else None, claw_paths=claw_paths)
+                            session=session if non_code else None, claw_paths=claw_paths)
         rendered = render_half(s["TEMPLATE"], kind, values, public)
         return {rel: rendered[rel] for rel in names if rel in rendered}
 

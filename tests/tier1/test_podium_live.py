@@ -391,3 +391,14 @@ def test_an_effort_is_ranked_as_a_whole_word_so_high_in_use_is_lower_than_xhigh_
     assert ('<li class="live lower" title="lower than the project asks for (opus, xhigh)">'
             "in use: claude-opus-4-8, high (lower than asked)</li>") in html
 
+
+
+# --- a feeler on the Mac (Request 38, Settled 176): podium goes by runs_in, whatever the kind ---
+
+def test_a_feeler_that_runs_on_the_mac_is_drawn_as_a_session_on_the_mac_and_a_cowork_feeler_is_not():
+    on_the_mac = dict(a_row("stale", kind="feeler"), mailbox="agents")
+    assert facts(podium.row_html(on_the_mac, NOW, unread=True)) == ["live state not known"]
+    alive = dict(on_the_mac, live=replied(5, name="agents · 18 October"))
+    assert facts(podium.row_html(alive, NOW)) == facts(podium.row_html(a_row(live=replied(5)), NOW))
+    in_cowork = dict(on_the_mac, runs_in="cowork")
+    assert facts(podium.row_html(in_cowork, NOW, unread=True)) == []
