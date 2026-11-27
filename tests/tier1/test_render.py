@@ -311,7 +311,30 @@ def test_a_non_code_half_is_told_its_kind_of_session_and_every_other_half_is_tol
     assert values_for("recipes", "code", public=False, **COMMON)["SESSION"] == ""
     assert values_for("recipes", "code", public=False, session="code", **COMMON)["SESSION"] == ""
     assert values_for(None, "code", public=False, tools="word-tools", **COMMON)["SESSION"] == ""
-    assert values_for("agents", "feeler", public=False, **COMMON)["SESSION"] == ""
+    assert values_for("agents", "feeler", public=False, **COMMON)["SESSION"] == "cowork"
+
+
+def test_a_feeler_is_told_its_kind_of_session_too_since_it_may_run_on_the_mac():
+    assert values_for("agents", "feeler", public=False, session="cowork", **COMMON)["SESSION"] == "cowork"
+    assert values_for("agents", "feeler", public=False, session="code", **COMMON)["SESSION"] == "code"
+    with pytest.raises(ValueError):
+        values_for("agents", "feeler", public=False, session="mac", **COMMON)
+
+
+def test_a_feeler_on_the_mac_is_shown_each_claw_where_it_really_is_and_nothing_under_mnt():
+    v = values_for("agents", "feeler", model="opus", effort="high", non_code_dir="/h/projects/non-code",
+                   code_dir="/h/projects/code", mail_root="/h/projects/mail", lobster_mail="/h/l/lobster-mail",
+                   public=False, today=datetime.date(2026, 10, 18), home="/h", claws=["word-tools", "knives"],
+                   session="code", claw_paths={"word-tools": "/h/projects/code/office/word-tools-code/word-tools"})
+    assert v["CLAW_MOUNTS"] == ("| `~/projects/code/office/word-tools-code/word-tools` | the claw `word-tools`: read "
+                                "and run only |\n| `~/projects/code/knives` | the claw `knives`: read and run only |")
+    assert v["FEELER_CLAWS"] == ("It uses the claws `word-tools` and `knives`: tools projects of Squirrel's, each "
+                                 "run from its checkout on the Mac.")
+    one = values_for("agents", "feeler", public=False, claws=["knives"], session="code", **COMMON)
+    assert one["FEELER_CLAWS"].endswith("`knives`: a tools project of Squirrel's, run from its checkout on the Mac.")
+    none = values_for("agents", "feeler", public=False, session="code", **COMMON)
+    assert none["FEELER_CLAWS"] == "It uses no claw yet; when it does, `CLAWS` in `lobster.conf` names them."
+    assert none["CLAW_MOUNTS"] == ""
 
 
 def test_a_session_that_is_neither_cowork_nor_code_is_never_rendered():

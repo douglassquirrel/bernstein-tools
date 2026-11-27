@@ -100,30 +100,37 @@ def listed(names, mark=True):
     return ", ".join(shown[:-1]) + " and " + shown[-1]
 
 
-def feeler_values(name, model, effort, non_code_dir, mail_root, lobster_mail, today, home, non_code_path, claws):
-    """The placeholder values for a feeler: a one-off project with no home claw, which may use claws."""
+def feeler_values(name, model, effort, non_code_dir, mail_root, lobster_mail, today, home, non_code_path, claws,
+                  session=None, code_dir="", claw_paths=None):
+    """The placeholder values for a feeler: a one-off project with no home claw, which may use claws. On the Mac
+    (session "code") nothing is connected, and each claw is shown at its checkout, as for a ganglion there."""
     path = non_code_path or os.path.join(non_code_dir, name)
+    mac = session == "code"
+    if mac:
+        at = {c: tilde((claw_paths or {}).get(c) or os.path.join(code_dir, c), home) for c in claws}
+        how = "each run from its checkout on the Mac." if len(claws) > 1 else "run from its checkout on the Mac."
+    else:
+        at = {c: f"~/mnt/{c}" for c in claws}
+        how = "connected to its session by `conduct start`."
     if len(claws) > 1:
-        uses = (f"It uses the claws {listed(claws)}: tools projects of Squirrel's, connected to its session by "
-                "`conduct start`.")
+        uses = f"It uses the claws {listed(claws)}: tools projects of Squirrel's, {how}"
         the = f"the claws ({listed(claws, mark=False)})"
     elif claws:
-        uses = (f"It uses the claw `{claws[0]}`: a tools project of Squirrel's, connected to its session by "
-                "`conduct start`.")
+        uses = f"It uses the claw `{claws[0]}`: a tools project of Squirrel's, {how}"
         the = f"the claw ({claws[0]})"
     else:
-        uses = ("It uses no claw yet; when it does, `CLAWS` in `lobster.conf` names them and `conduct start` "
-                "connects them.")
+        uses = "It uses no claw yet; when it does, `CLAWS` in `lobster.conf` names them" + (
+            "." if mac else " and `conduct start` connects them.")
         the = "no claw yet"
     return {
-        "NAME": name, "SELF": name, "TOOLS": "", "SISTER": "", "KIND": "feeler", "SESSION": "",
+        "NAME": name, "SELF": name, "TOOLS": "", "SISTER": "", "KIND": "feeler", "SESSION": session or "cowork",
         "DATE": f"{today.day} {MONTHS[today.month - 1]} {today.year}", "YEAR": str(today.year),
         "MODEL": model[:1].upper() + model[1:], "MODEL_SETTING": model, "EFFORT": effort,
         "NONCODE_PATH": tilde(path, home), "MAIL_ROOT": tilde(mail_root, home),
         "MAIL_ROOT_SHELL": shlex.quote(mail_root), "LOBSTER_TOOLS": tilde(os.path.dirname(lobster_mail), home),
         "CLAWS": " ".join(claws), "CLAW_LIST": listed(claws), "CLAW_NAMES": listed(claws, mark=False),
         "THE_CLAWS": the, "FEELER_CLAWS": uses,
-        "CLAW_MOUNTS": "\n".join(f"| `~/mnt/{c}` | the claw `{c}`: read and run only |" for c in claws),
+        "CLAW_MOUNTS": "\n".join(f"| `{at[c]}` | the claw `{c}`: read and run only |" for c in claws),
     }
 
 
@@ -136,16 +143,16 @@ def values_for(name, half, model, effort, non_code_dir, code_dir, mail_root, lob
     `tools`. A lone claw (a tools project with no sister) has `name` None and gives `tools`. `conductor` says
     that the tools project's sister `name` is a conductor, the project whose session runs the commands, at
     `non_code_path`: the words that name the sister then name it, and SERVED is "conductor".
-    `session` is the kind of session a non-code project runs in, "cowork" (the default) or "code", a
-    Claude Code session on the Mac: SESSION says which, for a template to choose by (it is empty in every
-    other half), and with "code" the values that show a claw at ~/mnt/<name> show it where it really is,
+    `session` is the kind of session a non-code project or a feeler runs in, "cowork" (the default) or "code",
+    a Claude Code session on the Mac: SESSION says which, for a template to choose by (it is empty in a tools
+    project's half), and with "code" the values that show a claw at ~/mnt/<name> show it where it really is,
     `claw_paths` giving each further claw's checkout (else it is taken to be directly in `code_dir`).
     """
     if session not in (None, "cowork", "code"):
         raise ValueError(f"a session is cowork or code, not {session}")
     if half == "feeler":
         return feeler_values(name, model, effort, non_code_dir, mail_root, lobster_mail, today, home,
-                             non_code_path, list(claws))
+                             non_code_path, list(claws), session, code_dir, claw_paths)
     lone = name is None
     name = name or ""
     tools = tools or name + "-tools"

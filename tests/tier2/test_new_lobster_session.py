@@ -93,8 +93,6 @@ def test_a_template_whose_settings_cannot_say_code_stops_the_run_before_anything
      "--session cannot be used with --claw: a tools project always runs in Claude Code"),
     (("word-tools", "--claw", "--session", "cowork"),
      "--session cannot be used with --claw: a tools project always runs in Claude Code"),
-    (("agents", "--feeler", "--session", "code"),
-     "--session cannot be used with --feeler: a feeler runs in Claude Cowork"),
     (("recipes", "--session"), "argument --session: expected one argument"),
 ])
 def test_a_session_that_is_not_known_or_not_for_this_kind_of_project_is_exit_2_and_nothing_is_made(world, argv, said):

@@ -517,11 +517,11 @@ def checked_project(name, found, settings, code_dir, home=None):
     said = settings.get("SESSION", "")
     if said not in ("", "cowork", "code"):
         raise ProjectRefused(f"{conf} says SESSION={said}: it must be cowork or code (no SESSION line means cowork)")
-    if said and kind != "non-code":
-        raise ProjectRefused(f"{conf} says KIND={kind} and SESSION={said}: only a non-code project says which kind "
-                             "of session it runs in (a tools project and a conductor run in Claude Code, a feeler "
-                             "in Claude Cowork): take the line out")
-    session = "cowork" if kind == "feeler" or (kind == "non-code" and said != "code") else "code"
+    if said and kind not in ("non-code", "feeler"):
+        raise ProjectRefused(f"{conf} says KIND={kind} and SESSION={said}: only a non-code project or a feeler says "
+                             "which kind of session it runs in (a tools project and a conductor run in Claude "
+                             "Code): take the line out")
+    session = "cowork" if kind in ("non-code", "feeler") and said != "code" else "code"
     if kind == "conductor":         # outside the template: its folder is the whole of it, with no START-HERE.txt
         if placed != "code":
             raise ProjectRefused(f"{conf} says KIND=conductor, but {folder} is in the non-code folder: a "

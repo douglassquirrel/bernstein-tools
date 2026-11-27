@@ -8,8 +8,8 @@ import pytest
 from conftest import tree, write_tree
 from test_set_conf import DRY, KEPT, OWED, setconf
 
-ONLY = ("only a non-code project says which kind of session it runs in (a tools project and a conductor run in "
-        "Claude Code, a feeler in Claude Cowork): take the line out")
+ONLY = ("only a non-code project or a feeler says which kind of session it runs in (a tools project and a "
+        "conductor run in Claude Code): take the line out")
 
 
 HOOK = ('{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "\\"$HOME/l/lobster-mail\\" start '
@@ -55,17 +55,6 @@ def test_a_tools_project_that_names_a_session_is_refused(world, value):
     for argv in (("start", "recipes-tools"), ("start", "--dry-run", "recipes-tools")):
         assert world.conduct(*argv) == (
             3, "", f"conduct: {folder}/lobster.conf says KIND=code and SESSION={value}: {ONLY}\n")
-    assert calls(world, "send") == [] and calls(world, "open") == []
-
-
-@pytest.mark.parametrize("value", ["code", "cowork"])
-def test_a_feeler_that_names_a_session_is_refused(world, value):
-    folder = os.path.join(world.non_code, "agents")
-    write_tree(folder, {"lobster.conf": f"KIND=feeler\nSELF=agents\nSISTER=\nMODEL=opus\nEFFORT=high\nSESSION={value}\n",
-                        "START-HERE.txt": "Start agents.\n"})
-    world.duty({"agents": None})
-    assert world.conduct("start", "agents") == (
-        3, "", f"conduct: {folder}/lobster.conf says KIND=feeler and SESSION={value}: {ONLY}\n")
     assert calls(world, "send") == [] and calls(world, "open") == []
 
 
@@ -115,7 +104,7 @@ def test_set_conf_sets_the_session_and_sets_it_back_keeping_the_file_each_time(w
     ("recipes", "Code", "{conf} says SESSION=Code: it must be cowork or code (no SESSION line means cowork)"),
     ("recipes-tools", "code", "{conf} says KIND=code and SESSION=code: " + ONLY),
     ("recipes-tools", "cowork", "{conf} says KIND=code and SESSION=cowork: " + ONLY),
-    ("agents", "code", "{conf} says KIND=feeler and SESSION=code: " + ONLY),
+    ("agents", "Code", "{conf} says SESSION=Code: it must be cowork or code (no SESSION line means cowork)"),
 ])
 def test_set_conf_refuses_a_session_it_does_not_know_and_one_on_another_kind_of_project(world, project, value, why):
     ganglion(world)

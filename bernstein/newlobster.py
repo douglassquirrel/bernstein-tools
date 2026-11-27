@@ -10,7 +10,7 @@ import os
 import shlex
 import subprocess
 
-from bernstein import checktemplate, conduct
+from bernstein import checktemplate, conduct, hook
 from bernstein.globalfiles import declared
 from bernstein.render import TemplateRefused, render_half, values_for
 from bernstein.settings import (
@@ -111,12 +111,21 @@ ON_THE_MAC = "a Claude Code one on the Mac (SESSION=code in its lobster.conf)."
 
 
 def says_its_session(o, files):
-    """Stop unless the non-code half's rendered lobster.conf names the session asked for: a template that
-    does not carry the setting would make a project that opens in Claude Cowork whatever was asked."""
-    if o.session == "code" and conduct.conf_settings(files["lobster.conf"].splitlines()).get("SESSION") != "code":
-        raise Stop(4, "the template cannot be used: the lobster.conf it renders for a non-code project does not "
-                      "say SESSION=code, so a project made from it would open in Claude Cowork: add the line "
+    """Stop unless the non-code half's (or the feeler's) rendered lobster.conf names the session asked for: a
+    template that does not carry the setting would make a project that opens in Claude Cowork whatever was
+    asked. A feeler for the Mac must also be given the lobster-mail start hook, which a template's feeler/ did
+    not need before (PLAN.md, "A feeler on the Mac: SESSION=code")."""
+    if o.session != "code":
+        return
+    what, made = ("a feeler", "a feeler") if o.feeler else ("a non-code project", "a project")
+    if conduct.conf_settings(files["lobster.conf"].splitlines()).get("SESSION") != "code":
+        raise Stop(4, f"the template cannot be used: the lobster.conf it renders for {what} does not say "
+                      f"SESSION=code, so {made} made from it would open in Claude Cowork: add the line "
                       "SESSION={{SESSION}} to its common/lobster.conf; nothing was made")
+    if o.feeler and not hook.right(files.get(hook.REL, ""), o.mail_root):
+        raise Stop(4, f"the template cannot be used: it has no feeler/{hook.REL} with the lobster-mail start hook "
+                      f"for {o.mail_root}, so a feeler made from it would not read its mail when its session starts "
+                      "on the Mac: add one; nothing was made")
 
 
 def plan(o, nc, tools_outer, tools_repo):
@@ -296,11 +305,15 @@ def make_claw(o, env, today, out):
 def render_feeler(o, env, today):
     values = values_for(o.name, "feeler", model=o.model, effort=o.effort, non_code_dir=o.non_code_dir,
                         code_dir=o.code_dir, mail_root=o.mail_root, lobster_mail=o.lobster_mail, public=False,
-                        today=today, home=env["HOME"], non_code_path=o.non_code_path, claws=o.claws)
+                        today=today, home=env["HOME"], non_code_path=o.non_code_path, claws=o.claws,
+                        session=o.session,
+                        claw_paths={claw: conduct.tools_folders(claw, o.code_dir)[1] for claw in o.claws})
     try:
-        return render_half(o.template, "feeler", values, False)
+        rendered = render_half(o.template, "feeler", values, False)
     except TemplateRefused as why:
         raise Stop(4, f"the template cannot be used: {why}")
+    says_its_session(o, rendered)
+    return rendered
 
 
 def make_feeler(o, env, today, out):
@@ -318,6 +331,8 @@ def make_feeler(o, env, today, out):
     in_the_way(o, env, (folder,), (o.name,))
     if o.dry_run:
         out.write(f"Make the feeler {o.name}: {folder}\n")
+        if o.session == "code":
+            out.write(f"  Its session would be {ON_THE_MAC}\n")
         out.write(f"Then: git init -b main; lobster-mail init {o.name} in {o.mail_root}, pace relaxed; a first commit.\n")
         out.write("Dry run: nothing was made.\n")
         return
@@ -335,6 +350,8 @@ def make_feeler(o, env, today, out):
                 f"lobster-mail pace --as {o.name} relaxed", made)
     commit(folder, rendered, False, f"Start the feeler {o.name} from bernstein's lobster-project template", env, made)
     out.write(f"Made the feeler {o.name}: {folder}\n")
+    if o.session == "code":
+        out.write(f"  Its session is {ON_THE_MAC}\n")
     out.write(f"Mailbox {o.name} in {o.mail_root}, at the relaxed pace\n\n")
     out.write(f"Start it with: conduct start {o.name}\n")
     out.write("Its first session asks you what it is for.\n")
