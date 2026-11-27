@@ -212,18 +212,22 @@ code,public: cannot be rendered
 feeler: 5 files, 1 to fill; does not get inbox/README.md
 feeler,claw: 5 files, 1 to fill; does not get inbox/README.md
 feeler,claws: 5 files, 1 to fill; does not get inbox/README.md
+feeler,mac: 5 files, 1 to fill; does not get inbox/README.md
+  fault: it has no feeler/.claude/settings.json with the lobster-mail start hook for /Users/you/projects/mail, so a feeler on the Mac made from it would not read its mail when its session starts: add one
+...
 
-31 ways: 6 faults in 6 ways.
+34 ways: 9 faults in 9 ways.
 ```
 
-- **The 31 ways**, each named by its kind and then `mac`, `public`, `tickets` and `claws` where they
+- **The 34 ways**, each named by its kind and then `mac`, `public`, `tickets` and `claws` where they
   apply, joined by commas: `non-code` (the non-code half of a pair; with `public` when its tools half is
   public, `tickets`, and `claws` when it uses two further claws: 8 ways); the same eight again with
   `mac` after the kind (`non-code,mac,public`), rendered for a Claude Code session on the Mac
   (`SESSION=code`, below), so that a fault in what only such a session is told is found; `code` (the tools half of a
   pair), `claw` (a lone claw) and `conductor-claw` (a claw whose sister is a conductor), each plain,
   `public`, `tickets` and `public,tickets` (12 ways); `feeler`, `feeler,claw` and `feeler,claws` (no
-  claw, one, two). Each is rendered for the invented names `example` and `example-tools` (further claws
+  claw, one, two), and the same three again with `mac` (`feeler,mac,claw`), rendered for a feeler on the
+  Mac. Each is rendered for the invented names `example` and `example-tools` (further claws
   `first-tools` and `second-tools`) with your settings' folders, model and effort.
 - **A fault:** a way that cannot be rendered, with the file and the reason (a folder of the template
   that is not there, a missing include, an unknown placeholder, a file that is not valid JSON once
@@ -231,7 +235,9 @@ feeler,claws: 5 files, 1 to fill; does not get inbox/README.md
   gap, with the file and the line's number; a global file that reads differently forty days later (it
   uses `{{DATE}}`); a `common/global-files` that names a path outside a project; a `mac` way whose
   `lobster.conf` does not say `SESSION=code`, because `common/lobster.conf` lacks the line
-  `SESSION={{SESSION}}` (`new-lobster --session code` could not make a project from such a template).
+  `SESSION={{SESSION}}` (`new-lobster --session code` could not make a project from such a template); a
+  `feeler,mac` way with no `.claude/settings.json` holding the lobster-mail start hook for your mail root,
+  because the template has no `feeler/.claude/settings.json`.
 - **A note, not a fault:** a global file that a way does not get ("does not get inbox/README.md").
 - Each way's line gives its number of files and how many "to fill" gaps it leaves for the project's
   first session.
@@ -266,7 +272,8 @@ Dry run: nothing was made.
 - Unlike a project that runs again and again, a feeler may write scripts; each is kept in its
   `tools/`, and `conduct finish` asks what should become of them.
 - `conduct start`, `stop`, `status`, `dormant`, `wake` and `dream` treat it like any project; it
-  opens as a Claude session with its folder, the mail root, its claws and `lobster-tools`.
+  opens as a Claude session with its folder, the mail root, its claws and `lobster-tools`, unless its
+  `lobster.conf` says `SESSION=code` ("A feeler on the Mac", below).
 - `conform <feeler>` checks it alone: `lobster.conf` (KIND=feeler, an empty SISTER, MODEL, EFFORT),
   `START-HERE.txt`, `CLAUDE.md`, its claws, the template's global files, a git repository and the
   mailbox; it ends "The feeler is in line."
@@ -338,9 +345,9 @@ SESSION=code
 
 and its session is then a Claude Code one, opened in the project's own folder. `SESSION=cowork`, an empty
 `SESSION=` and no line all mean Claude Cowork, and **a project with no such line is treated exactly as
-before**. Only a non-code project may have the line: on a tools project or a conductor (always Claude
-Code) or a feeler (always Claude Cowork) it is refused, and so is any other value. What each command does
-for such a project:
+before**. Only a non-code project or a feeler (below, "A feeler on the Mac") may have the line: on a tools project
+or a conductor (always Claude Code) it is refused, and so is any other value. What each command does for
+such a project:
 
 - **`conduct start`** opens `claude://code/new` in the project's folder, with the first line, the Start
   message and the reminder of the model and effort that a tools project gets. Nothing is connected: its
@@ -395,7 +402,53 @@ differs between the two kinds of session goes in two files of `common/sections/`
 `{{VISIBILITY}}` and `{{BACKLOG}}` choose a section. With `code`, `{{CLAW_MOUNTS}}` and `{{CLAW_ROWS}}`
 name each claw's real checkout (`~/projects/code/word-tools`) where they otherwise say `~/mnt/word-tools`;
 `{{TOOLS_PATH}}`, `{{NONCODE_PATH}}`, `{{MAIL_ROOT}}` and `{{LOBSTER_TOOLS}}` are real paths in both.
-`non-code/.claude/settings.json` holds the hook. Not built: a feeler or a conductor with the setting.
+`non-code/.claude/settings.json` holds the hook. Not built: a conductor with the setting.
+
+### A feeler on the Mac
+
+A feeler whose one job needs the Mac's own shell (an SSH key, a long job, a program there) says
+`SESSION=code` in its `lobster.conf` too, and is then a Claude Code session in its own folder, as a
+ganglion on the Mac is: everything above holds for it, with `feeler/` for `non-code/`. A feeler with no
+line, `SESSION=` or `SESSION=cowork` is as before.
+
+- **`new-lobster --feeler --session code <name>`** makes one (with `--dry-run` and `--render-into` too).
+  It stops (exit 4) before making anything unless the template's feeler renders `SESSION=code` in its
+  `lobster.conf` and has a `.claude/settings.json` with the lobster-mail start hook for your mail root.
+- **`set-conf <feeler> SESSION=code`** switches an existing one (refused while a session is on duty), and
+  the next `conduct start` brings its global files for the Mac and puts the hook in place, from the
+  template's `feeler/.claude/settings.json` (exit 4 if there is none).
+- **`conduct`** (`start`, `stop`, `finish`, `dormant`, `wake`, `dream`, `reset`, `status` with whether its
+  session is alive, `waiting`) and **podium** treat it as a session on the Mac; **`conform <feeler>`**
+  checks its files against those rendered for the Mac and asks for the hook.
+
+```
+$ ./new-lobster --feeler --session code --claws knives --dry-run gpu-trial
+Make the feeler gpu-trial: /Users/sq/projects/non-code/gpu-trial
+  Its session would be a Claude Code one on the Mac (SESSION=code in its lobster.conf).
+Then: git init -b main; lobster-mail init gpu-trial in /Users/sq/projects/mail, pace relaxed; a first commit.
+Dry run: nothing was made.
+$ ./set-conf agents SESSION=code
+agents: /Users/sq/projects/non-code/agents/lobster.conf
+  was: SESSION=cowork
+  now: SESSION=code
+  the file as it was is kept in /Users/sq/projects/non-code/agents/_to_delete/before-conf-change-2026-11-27-1346/lobster.conf
+Nothing was committed and nothing was sent: agents is owed a notice by mail of this change.
+$ ./conduct start --dry-run agents
+...
+Would bring up to date in /Users/sq/projects/non-code/agents: LOBSTER-RULES.md, START-HERE.txt
+/Users/sq/projects/non-code/agents/.claude/settings.json has the lobster-mail start hook: it would be left as it is.
+Would open:
+  claude://code/new?folder=%2FUsers%2Fsq%2Fprojects%2Fnon-code%2Fagents&q=Session%20title%3A%20agents...
+A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.
+Would name the session: agents · 27 November
+Dry run: nothing was sent or opened.
+```
+
+**What the template needs for it** (as for a ganglion): `{{SESSION}}` is now `cowork` or `code` in a
+feeler too (it was empty), so a passage of `feeler/START-HERE.txt` or `feeler/LOBSTER-RULES.md` that
+differs goes in `common/sections/<name>-cowork.md` and `<name>-code.md`, included with
+`{{> sections/<name>-{{SESSION}}.md}}`; `{{CLAW_MOUNTS}}` names each claw's checkout on the Mac; and
+`feeler/.claude/settings.json` holds the hook (a Cowork feeler gets the file too, and does not use it).
 
 ## conduct: starting and stopping a project's session
 
@@ -742,7 +795,7 @@ the end of a turn when relaxed. So a Stop to a relaxed session waits until you n
   A session belongs to a project when the folder it was opened in is the project's folder (the same
   real path, so a link or a trailing slash makes no difference; a folder inside it does not count).
   Only a project whose session is a Claude Code session on the Mac is looked at: a tools project, a
-  conductor, and a non-code project with `SESSION=code`. A Claude Cowork project, a feeler, a mailbox
+  conductor, and a non-code project or a feeler with `SESSION=code`. A Claude Cowork project, a mailbox
   with no project and a project `start` would refuse get nothing, since the listing cannot see a Cowork
   session and nothing is said of what cannot be seen.
 
@@ -1502,6 +1555,17 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 27 November 2026: **a feeler may run on the Mac as a Claude Code session**: `SESSION=code` in its
+  `lobster.conf` ("A feeler on the Mac"). New: `new-lobster --feeler --session code <name>` (refused until
+  now); `set-conf <feeler> SESSION=code` and `SESSION=cowork` (refused until now); `conduct start` for such a
+  feeler opens `claude://code/new` in its folder and puts the hook from the template's
+  `feeler/.claude/settings.json` in place, exit 4 if the template has none. Changed: a new Cowork feeler's
+  `lobster.conf` says `SESSION=cowork` where it said `SESSION=` (both mean the same); the refusal of a
+  `SESSION` on a tools project or a conductor now reads "only a non-code project or a feeler says which kind
+  of session it runs in (a tools project and a conductor run in Claude Code)"; `new-lobster
+  --check-template` renders 34 ways, not 31 (`feeler,mac`, `feeler,mac,claw`, `feeler,mac,claws`), and
+  reports a fault in each of those three until the template has `feeler/.claude/settings.json`. Nothing
+  changes for a feeler with no `SESSION` line.
 - 19 November 2026, later still: **podium says what each live session is doing.** For a project on the
   Mac the line now says "working" or "idle 25 min" (marked "long idle" at or past an hour: the new setting
   `IDLE_WARN`, in minutes), "since 07:36 UTC", the session's name when it is not the one a Start gives,
