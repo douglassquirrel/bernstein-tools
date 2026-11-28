@@ -50,9 +50,10 @@ def state(folder, root):
         return "right" if right(f.read(), root) else "wrong"
 
 
-def kept_place(folder, stamp):
-    """Where a settings file that is replaced goes: a folder in the project's _to_delete/ that is not there yet."""
-    base = os.path.join(folder, "_to_delete", f"before-hook-{stamp}")
+def kept_place(folder, stamp, what="hook"):
+    """Where a settings file that is replaced goes: a folder in the project's _to_delete/ that is not there yet,
+    before-hook-<stamp> (or before-guard-<stamp>, for the script guard)."""
+    base = os.path.join(folder, "_to_delete", f"before-{what}-{stamp}")
     kept, n = base, 1
     while os.path.lexists(kept):
         n += 1

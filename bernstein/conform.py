@@ -197,7 +197,7 @@ def hook_gaps(folder, s):
 def guard_gaps(folder, template_text):
     """What the script guard in a folder's .claude/settings.json lacks, against the template's file for that half:
     nothing while the template has no guard, or the folder no settings file (hook_gaps says that). Asked of every
-    tools project and every non-code project or feeler on the Mac (PLAN.md, Settled 178)."""
+    tools project and every non-code project on the Mac, never of a feeler (PLAN.md, Settled 178, 179)."""
     path = os.path.join(folder, hook.REL)
     if template_text is None or not os.path.isfile(path):
         return []
@@ -341,10 +341,6 @@ def feeler_gaps(name, folder, s):
                                    session=session,
                                    claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws})
     gaps += global_gaps(rendered, folder)
-    if session:
-        gaps += guard_gaps(folder, globalfiles.renders(
-            s, "feeler", name, "", folder, folder, None, claws, s["HOME"], datetime.date.today(), session=session,
-            claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws}, only=[hook.REL]).get(hook.REL))
     if not os.path.isdir(os.path.join(folder, ".git")):
         gaps.append(f"a git repository in {folder}")
     if not os.path.isdir(os.path.join(s["MAIL_ROOT"], name)):

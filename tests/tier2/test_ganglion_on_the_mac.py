@@ -73,7 +73,8 @@ def test_start_opens_a_claude_code_session_for_a_ganglion_on_the_mac_and_says_wh
     assert message["args"][:6] == ["send", "--as", "bernstein", "--to", "recipes", "--subject"]
     assert f'This session\'s name is "{NAME}". If you have a tool that names or renames a\nsession' in message["stdin"]
     assert "Claude Cowork" not in message["stdin"]
-    assert out == ("Sent the Start message to recipes.\n"
+    assert out == ("The template's non-code/.claude/settings.json has no script guard: none was added.\n"  # Settled 178
+                   "Sent the Start message to recipes.\n"
                    f"The session is to be named: {NAME}\n"
                    "Opened a Claude Code session for recipes: confirm its folder, then send its first line.\n"
                    "Ask a bernstein session in the desktop app to set its model and effort to opus, high.\n")
