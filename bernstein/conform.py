@@ -194,6 +194,32 @@ def hook_gaps(folder, s):
     return []
 
 
+def guard_gaps(folder, template_text):
+    """What the script guard in a folder's .claude/settings.json lacks, against the template's file for that half:
+    nothing while the template has no guard, or the folder no settings file (hook_gaps says that). Asked of every
+    tools project and every non-code project or feeler on the Mac (PLAN.md, Settled 178)."""
+    path = os.path.join(folder, hook.REL)
+    if template_text is None or not os.path.isfile(path):
+        return []
+    try:
+        if hook.guard_of(template_text) is None:
+            return []
+    except hook.NotSettings:
+        return []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    try:
+        state = hook.guard_state(text, template_text)
+    except hook.NotSettings as why:
+        return [f"a .claude/settings.json the script guard can be put in ({why})"]
+    if state == "absent":
+        return [StartMends("the script guard (a PreToolUse hook for Bash running script-guard) in "
+                           ".claude/settings.json")]
+    if state == "older":
+        return [StartMends("the template's current script guard in .claude/settings.json")]
+    return []
+
+
 def gaps_of(name, kind, sister, found, s, conductor=None):
     """What one half lacks, as lines. `conductor` is the folder of the conductor a tools half serves, if any."""
     folder, _checkout = found
@@ -224,6 +250,11 @@ def gaps_of(name, kind, sister, found, s, conductor=None):
                                    datetime.date.today(), conductor=bool(conductor), session=session,
                                    claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws})
     gaps += global_gaps(rendered, folder)
+    if kind == "code" or session == "code":
+        gaps += guard_gaps(folder, globalfiles.renders(
+            s, kind, name, sister, folder, checkout, other, claws, s["HOME"], datetime.date.today(),
+            conductor=bool(conductor), session=session,
+            claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws}, only=[hook.REL]).get(hook.REL))
     if checkout != folder:
         beside = OUTER_FILES + OUTER_FOLDERS + tuple(r for r in rendered if not r.startswith(OUTER_FOLDERS))
         for rel in dict.fromkeys(beside):
@@ -310,6 +341,10 @@ def feeler_gaps(name, folder, s):
                                    session=session,
                                    claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws})
     gaps += global_gaps(rendered, folder)
+    if session:
+        gaps += guard_gaps(folder, globalfiles.renders(
+            s, "feeler", name, "", folder, folder, None, claws, s["HOME"], datetime.date.today(), session=session,
+            claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws}, only=[hook.REL]).get(hook.REL))
     if not os.path.isdir(os.path.join(folder, ".git")):
         gaps.append(f"a git repository in {folder}")
     if not os.path.isdir(os.path.join(s["MAIL_ROOT"], name)):
