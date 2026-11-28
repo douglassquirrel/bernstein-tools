@@ -450,6 +450,43 @@ differs goes in `common/sections/<name>-cowork.md` and `<name>-code.md`, include
 `{{> sections/<name>-{{SESSION}}.md}}`; `{{CLAW_MOUNTS}}` names each claw's checkout on the Mac; and
 `feeler/.claude/settings.json` holds the hook (a Cowork feeler gets the file too, and does not use it).
 
+## The script guard: lobster-tools' script-guard in every tools project and ganglion on the Mac
+
+lobster-tools' `script-guard` is a Claude Code `PreToolUse` hook for the `Bash` tool that refuses a loop or an
+interpreter in a ganglion and an inline program in a claw before it runs (it reads the project's `KIND` itself).
+**`conduct start` puts it in `.claude/settings.json`** of every tools project (a pair's tools half, a lone claw, a
+conductor's claw) and every non-code project with `SESSION=code`, at each start. Never a feeler (on the Mac or
+not), a Cowork ganglion or the conductor. The guard's text is the template's: the `PreToolUse` entry for `Bash`
+in that half's `.claude/settings.json` (`code/` or `non-code/`) whose command runs a `script-guard`.
+
+- **Right** (the project's file has the template's entry): left alone, nothing said.
+- **Absent:** the entry is added to `hooks.PreToolUse`, beside every other hook; **older** (an entry running
+  another `script-guard`): that entry is replaced where it was. Every other key and value is kept, but the file
+  is written back as JSON with a two-space indent, so its layout may change. The file as it was is kept whole in
+  `_to_delete/before-guard-<stamp>/.claude/settings.json`, and the Start message tells the session.
+- **No file:** the template's whole file is written. In a ganglion on the Mac whose file lacks the mail hook,
+  the template's whole file is written for the mail hook already, and brings the guard.
+- **The template has no guard:** nothing is added, and the start says "The template's code/.claude/settings.json
+  has no script guard: none was added." (`none would be added` in the dry run).
+- **Refused** (exit 3, nothing written, sent or opened): a settings file that is not valid JSON, not an object,
+  or whose hooks are not in Claude Code's form; one that is a folder, a link, or cannot be read. Exit 4 if the
+  template's file cannot be filled in, or the guard cannot be written (the file as it was is kept).
+- **`conform`** lists, for the same projects and only while the template has a guard, "the script guard (a
+  PreToolUse hook for Bash running script-guard) in .claude/settings.json" or "the template's current script
+  guard in .claude/settings.json"; a start mends either.
+
+```
+$ ./conduct start --dry-run knives
+...
+Would add the script guard to /Users/sq/projects/code/knives/.claude/settings.json, keeping the file as it is in /Users/sq/projects/code/knives/_to_delete/before-guard-2026-11-28-0908/.claude/settings.json
+Would open:
+...
+$ ./conduct start knives
+Added the script guard to /Users/sq/projects/code/knives/.claude/settings.json (the file as it was is in /Users/sq/projects/code/knives/_to_delete/before-guard-2026-11-28-0908/.claude/settings.json).
+Sent the Start message to knives.
+...
+```
+
 ## conduct: starting and stopping a project's session
 
 ```
@@ -1054,7 +1091,8 @@ claw are checked as "A conductor and its claw" above says; either of the two nam
 saying to name both. It finds each half
 where `conduct` looks (one subfolder down included), then checks: `lobster.conf` (readable, with the right KIND, SELF and SISTER and a MODEL
 and EFFORT), for a non-code project every claw in CLAWS present in the code folder, `START-HERE.txt`,
-`.claude/settings.json` with the `lobster-mail start` hook passing this mail root to `--root`,
+`.claude/settings.json` with the `lobster-mail start` hook passing this mail root to `--root` (and, for a
+tools project or a ganglion on the Mac, the template's script guard: "The script guard" below),
 `inbox/README.md`, CLAUDE.md having each section the template's CLAUDE.md for that half takes from
 `common/sections/` and each heading naming the pair, the Inbox and Mail sections in the template's
 exact wording (blank lines aside), every folder named in FOLDERS present (and none named by a tools
@@ -1555,6 +1593,15 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 28 November 2026: **`conduct start` puts lobster-tools' script guard in every tools project and every ganglion
+  on the Mac** ("The script guard"): a `PreToolUse` hook for `Bash` from the template's `.claude/settings.json`,
+  added beside every other hook, the file as it was kept in `_to_delete/before-guard-<stamp>/`. New lines in
+  `start` and its dry run: "Would add the script guard to …", "Would bring the script guard in … up to date",
+  "Would put the template's .claude/settings.json, with the script guard, in …", and, while the template has
+  none, "The template's <half>/.claude/settings.json has no script guard: none would be added." (`none was
+  added` in a real start). New refusals (exit 3): a settings file that is not one the guard can be put in, a
+  folder, a link, or unreadable. `conform` lists a missing or older guard. Never a feeler, a Cowork ganglion or
+  the conductor.
 - 27 November 2026: **a feeler may run on the Mac as a Claude Code session**: `SESSION=code` in its
   `lobster.conf` ("A feeler on the Mac"). New: `new-lobster --feeler --session code <name>` (refused until
   now); `set-conf <feeler> SESSION=code` and `SESSION=cowork` (refused until now); `conduct start` for such a
