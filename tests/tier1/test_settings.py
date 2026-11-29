@@ -25,6 +25,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "CLAUDE": "claude",
         "IDLE_WARN": "60",
         "BACKGROUND_MODE": "auto",
+        "BACKGROUND_ISOLATION": "worktree",
     }
 
 
@@ -196,3 +197,15 @@ def test_background_mode_refuses_a_mode_claude_has_not(mode):
     with pytest.raises(SettingsRefused) as refused:
         read_settings(f"BACKGROUND_MODE={mode}\n", HOME)
     assert str(refused.value) == "line 1: BACKGROUND_MODE must be one of acceptEdits, auto, manual, plan"
+
+
+def test_background_isolation_is_worktree_unless_a_line_says_none():
+    assert read_settings("", HOME)["BACKGROUND_ISOLATION"] == "worktree"
+    assert read_settings("BACKGROUND_ISOLATION=none\n", HOME)["BACKGROUND_ISOLATION"] == "none"
+
+
+@pytest.mark.parametrize("value", ["", "None", "off", "worktree none", '{"x": 1}'])
+def test_background_isolation_refuses_anything_else(value):
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(f"BACKGROUND_ISOLATION={value}\n", HOME)
+    assert str(refused.value) == "line 1: BACKGROUND_ISOLATION must be worktree or none"

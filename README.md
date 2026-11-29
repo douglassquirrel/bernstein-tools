@@ -150,6 +150,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `CLAUDE` | `claude`, as `PATH` finds it | |
 | `IDLE_WARN` | `60` (minutes; podium marks a session idle for that long or longer) | |
 | `BACKGROUND_MODE` | `auto` (`acceptEdits`, `auto`, `manual` or `plan`; the permission mode of `conduct start --background`) | `--permission-mode` |
+| `BACKGROUND_ISOLATION` | `worktree` (or `none`; whether a background session may edit its folder directly) | `--isolation` |
 
 ### The template
 
@@ -492,7 +493,7 @@ Sent the Start message to knives.
 
 ```
 conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--dry-run]
-                [--background [--permission-mode MODE]]
+                [--background [--permission-mode MODE] [--isolation HOW]]
 conduct stop    <project> | --all  [--wait SECONDS] [--no-ring] [--dry-run]
 conduct finish  <feeler>  [--dry-run]
 conduct reset   <project> [--handover FILE] [--dry-run]
@@ -779,13 +780,22 @@ order and with the same refusals (the global files, the mail hook, the script gu
   `CLAUDE`. No shell is used.
 - **The permission mode** is the setting `BACKGROUND_MODE` (`auto` unless set), or `--permission-mode MODE` for one
   start: `acceptEdits`, `auto`, `manual` or `plan`. `bypassPermissions` and `dontAsk` are refused by name.
+- **Worktree isolation.** In a git repository Claude Code refuses a background session's Edit and Write on the shared checkout
+  until it moves into a worktree. Where every commit goes straight onto `main`, that stops it working. With the setting
+  `BACKGROUND_ISOLATION=none`, or `--isolation none` for one start, that session alone is given
+  `--settings '{"worktree":{"bgIsolation":"none"}}'`: it may edit its folder directly, no settings file is written, and no
+  other session changes. The start says so. **What the guard is for:** it keeps two sessions from editing one folder at once. With it
+  off, `conduct start` still refuses a second session in a live folder, but one opened there by hand in the app is not
+  stopped, and nothing then keeps the two apart. `worktree` (the default) leaves the guard on. Tried for real on 29 November
+  2026 with Claude Code 2.1.285: refused without it and allowed with it, in the folder itself and in a checkout inside it.
 - **It refuses, before anything is sent or written:** a session alive in the folder, on duty or not; a listing of
   live sessions (`claude agents --json`) that cannot be read; a `claude` that is not signed in (`claude auth
   status`); a Claude Cowork project; a conductor, as ever. The dry run refuses the same way.
 - **What it prints:** the session's short id; whether the listing shows it alive in its folder, looked for up to
   10 seconds; its `claude.ai/code` link, looked for in `claude logs` up to 20 seconds; and the `claude logs` and
   `claude stop` lines for the id. What cannot be found is said, and is not an error.
-- **If `claude --bg` fails** after the Start message has gone, `conduct` says so and exits 6. The message waits in
+- **If `claude --bg` fails** after the Start message has gone (in a folder nobody has trusted in Claude Code, for one: "Workspace
+  not trusted"), `conduct` says so and exits 6. The message waits in
   the mailbox, and `conduct start <project> --background --again` starts the session.
 
 ```
@@ -1676,6 +1686,8 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 29 November 2026 (later): **`conduct start --background --isolation none`** and the setting `BACKGROUND_ISOLATION`
+  (`worktree` unless set, as before): the session may then edit its git checkout directly. The start says so.
 - 29 November 2026 (later): **`conduct start` refuses a live folder**: where `claude agents --json` shows a session alive in
   the project's folder, on duty or not, it is exit 3 and nothing is sent, opened or written, the dry run too, and --again does
   not pass it. A session that has handed over but is not archived counts: archive it, or stop it, first. Where the listing cannot

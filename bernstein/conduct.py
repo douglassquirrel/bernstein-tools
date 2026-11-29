@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from bernstein import background, bell, facts, globalfiles, hook, live, waiting
 from bernstein.context import context_of, reply_of
 from bernstein.render import MONTHS, TemplateRefused
-from bernstein.settings import SettingsRefused, check_mode, read_settings
+from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings
 
 PACES = ("eager", "normal", "relaxed")
 WAIT_STEP = 10
@@ -643,7 +643,7 @@ def parser():
     p = Parser(prog="conduct", description="Start a lobster project's session, or ask a running one to "
                "hand over and stop, by mail as bernstein.",
                epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--dry-run]\n"
-                      "                [--background [--permission-mode MODE]]\n"
+                      "                [--background [--permission-mode MODE] [--isolation HOW]]\n"
                       "conduct stop <project> | --all [--wait SECONDS] [--no-ring] [--dry-run]\n"
                       "conduct finish <feeler> [--dry-run]\n"
                       "conduct reset <project> [--handover FILE] [--dry-run]\n"
@@ -664,6 +664,8 @@ def parser():
                    f"{START_WAIT.seconds // 60} minutes still waits unread in the project's mailbox")
     s.add_argument("--background", action="store_true", help="start the session with claude --bg, in place of opening "
                    "it in the app, so that nobody need be at the Mac")
+    s.add_argument("--isolation", metavar="HOW", help="with --background: worktree, to leave Claude Code's guard on, or "
+                   "none, to let this one session edit its folder directly (setting BACKGROUND_ISOLATION)")
     s.add_argument("--permission-mode", metavar="MODE", help="with --background: the mode for this one start (setting "
                    "BACKGROUND_MODE)")
     s.add_argument("--dry-run", action="store_true", help="show the message and the link; send and open nothing")
@@ -1091,6 +1093,8 @@ def background_ready(project, s, env):
         raise Stop(4, f"{why}; nothing was sent or started")
 
 
+UNISOLATED = ("This background session {} its folder directly (worktree isolation off): do not open another session there "
+              "while it runs, for nothing then keeps the two from editing the same files.\n")
 NOT_STARTED = 6     # the Start message was sent, and claude --bg then failed
 NOT_RUNG = 6        # the message was sent (or could not be), and its session was not rung as it should have been
 
@@ -1148,6 +1152,13 @@ def start(a, s, env, today, out, err, sleep):
             check_mode(a.permission_mode, "--permission-mode")
         except SettingsRefused as why:
             raise Stop(2, str(why))
+    if a.isolation is not None:
+        if not a.background:
+            raise Stop(2, "--isolation is only for --background: it says nothing of a session opened in the app")
+        try:
+            check_isolation(a.isolation, "--isolation")
+        except SettingsRefused as why:
+            raise Stop(2, str(why))
     brief = None
     if a.brief is not None:
         try:
@@ -1195,7 +1206,8 @@ def start(a, s, env, today, out, err, sleep):
     if a.background:
         background_ready(project, s, env)
         mode = a.permission_mode or s["BACKGROUND_MODE"]
-        bg = background.command(s["CLAUDE"], name, project.model, project.effort, mode, code_line(project, name))
+        isolation = a.isolation or s["BACKGROUND_ISOLATION"]
+        bg = background.command(s["CLAUDE"], name, project.model, project.effort, mode, code_line(project, name), isolation)
     elif project.session == "code":
         why = folder_free(project, s, env, "opened")
         if why:
@@ -1227,6 +1239,8 @@ def start(a, s, env, today, out, err, sleep):
             out.write(f"The template's {half}/{hook.REL} has no script guard: none would be added.\n")
         if a.background:
             out.write(f"Would run, in {project.folder}:\n  {shlex.join(bg)}\n")
+            if isolation == "none":
+                out.write(UNISOLATED.format("would be able to edit"))
         else:
             out.write(f"Would open:\n  {link}\n")
         if on_the_mac and not a.background:
@@ -1301,6 +1315,8 @@ def start(a, s, env, today, out, err, sleep):
     out.write(f"The session is to be named: {name}\n")
     if a.background:
         start_in_background(project, s, env, bg, mode, out, sleep)
+        if isolation == "none":
+            out.write(UNISOLATED.format("may edit"))
     elif project.session == "cowork":
         out.write(f"Opened a Claude session for {a.project}: confirm its folders, then send its first line.\n")
     else:

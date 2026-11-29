@@ -336,3 +336,71 @@ def test_claude_giving_no_answer_says_that_a_session_may_have_started(world, mon
         "conduct: the Start message was sent to soups-tools and waits in its mailbox, but whether a session was started "
         "is not known: claude --bg gave no answer in 60 seconds\nWhat was brought up to date above stays so. Look with "
         "conduct status, and if there is none: conduct start soups-tools --background --again\n")
+
+
+# --- worktree isolation ---
+
+FREE = ["--settings", '{"worktree":{"bgIsolation":"none"}}']
+OFF = ("This background session may edit its folder directly (worktree isolation off): do not open another session there "
+       "while it runs, for nothing then keeps the two from editing the same files.\n")
+
+
+def loose(folder):
+    args = command(folder)
+    return [*args[:-1], *FREE, args[-1]]
+
+
+def test_isolation_is_left_to_claude_unless_it_is_asked_to_be_off(world):
+    folder = claw(world)
+    out = world.conduct("start", "soups-tools", "--background")[1]
+    assert started(world)[0]["args"] == command(folder) and "worktree isolation" not in out
+
+
+def test_the_flag_passes_the_one_setting_as_one_argument_and_says_so(world):
+    folder = claw(world)
+    code, out, err = world.conduct("start", "soups-tools", "--background", "--isolation", "none")
+    assert (code, err) == (0, "") and started(world)[0]["args"] == loose(folder) and OFF in out
+
+
+def test_the_setting_passes_it_too_and_the_flag_beats_the_setting(world):
+    folder = claw(world)
+    world.write_conf("BACKGROUND_ISOLATION=none\n")
+    assert OFF in world.conduct("start", "soups-tools", "--background")[1]
+    world.live([])
+    out = world.conduct("start", "soups-tools", "--background", "--isolation", "worktree", "--again")[1]
+    assert [c["args"] for c in started(world)] == [loose(folder), command(folder)] and OFF not in out
+
+
+def test_no_settings_file_of_the_project_is_written_and_none_is_read_for_it(world):
+    claw(world)
+    before = tree(world.home)
+    assert world.conduct("start", "soups-tools", "--background", "--isolation", "none")[0] == 0
+    assert tree(world.home) == before
+
+
+def test_the_dry_run_shows_the_setting_in_the_command_and_says_what_it_is(world):
+    folder = claw(world)
+    out = world.conduct("start", "soups-tools", "--background", "--isolation", "none", "--dry-run")[1]
+    assert shlex.join(["claude", *loose(folder)]) in out and OFF.replace("may edit", "would be able to edit") in out
+
+
+def test_an_isolation_that_is_neither_and_one_without_background_are_refused(world):
+    claw(world)
+    refused(world, 2, "--isolation must be worktree or none", "soups-tools", "--background", "--isolation", "off")
+    refused(world, 2, "--isolation is only for --background: it says nothing of a session opened in the app",
+            "soups-tools", "--isolation", "none")
+    assert world.calls() == []
+
+
+def test_an_isolation_setting_that_is_neither_is_refused_before_anything_is_run(world):
+    claw(world)
+    world.write_conf("BACKGROUND_ISOLATION=off\n")
+    refused(world, 2, f"{world.conf}: line 7: BACKGROUND_ISOLATION must be worktree or none", "soups-tools", "--background")
+    assert world.calls() == []
+
+
+def test_a_plain_start_is_as_it_was_whatever_the_setting_says(world):
+    claw(world)
+    world.write_conf("BACKGROUND_ISOLATION=none\n")
+    out = world.conduct("start", "soups-tools")[1]
+    assert started(world) == [] and "worktree isolation" not in out

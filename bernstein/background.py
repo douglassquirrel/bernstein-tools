@@ -35,11 +35,17 @@ STARTED = re.compile(r"^backgrounded · ([A-Za-z0-9]+)\b", re.MULTILINE)
 LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9_-]+")
 
 
-def command(claude, name, model, effort, mode, line):
+# Claude Code refuses a background session's edits to a shared git checkout until it moves into a worktree; this one
+# setting, for that session alone and written in no file, turns that guard off (tried for real, PLAN.md, Settled 184).
+NO_ISOLATION = '{"worktree":{"bgIsolation":"none"}}'
+
+
+def command(claude, name, model, effort, mode, line, isolation="worktree"):
     """`claude --bg` as a list of arguments. Each option is --key=value, so that a name beginning with a dash is
-    data; the first line is one argument of its own."""
+    data; the first line is one argument of its own, and so is the setting that turns worktree isolation off."""
+    off = ["--settings", NO_ISOLATION] if isolation == "none" else []
     return [claude, "--bg", f"--name={name}", f"--remote-control={name}", f"--model={model}", f"--effort={effort}",
-            f"--permission-mode={mode}", line]
+            f"--permission-mode={mode}", *off, line]
 
 
 def begin(argv, folder, env, run=subprocess.run, limit=START_LIMIT):

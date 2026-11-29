@@ -34,6 +34,7 @@ DEFAULTS = {
     "CLAUDE": "claude",
     "IDLE_WARN": "60",
     "BACKGROUND_MODE": "auto",
+    "BACKGROUND_ISOLATION": "worktree",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -77,6 +78,12 @@ def check_mode(mode, where):
         raise SettingsRefused(f"{where} must be one of {', '.join(MODES)}")
 
 
+def check_isolation(value, where):
+    """Whether a background session is left to Claude Code's worktree guard, or may edit its folder directly."""
+    if value not in ("worktree", "none"):
+        raise SettingsRefused(f"{where} must be worktree or none")
+
+
 def check_port(port, where, shown=False):
     """A TCP port as text: a whole number from 0 (any free port) to 65535."""
     if not re.fullmatch(r"[0-9]{1,5}", port) or int(port) > 65535:
@@ -110,6 +117,8 @@ def read_settings(text, home):
             check_port(value, f"line {number}: PODIUM_PORT")
         if key == "BACKGROUND_MODE":
             check_mode(value, f"line {number}: BACKGROUND_MODE")
+        if key == "BACKGROUND_ISOLATION":
+            check_isolation(value, f"line {number}: BACKGROUND_ISOLATION")
         if key in WHOLE:
             check_whole(value, f"line {number}: {key}", *WHOLE[key])
         found[key] = value
