@@ -64,7 +64,12 @@ git)
     if [ -n "$verb" ] && [ -f ".git/stub-$verb" ]; then /bin/cat ".git/stub-$verb"; fi
     if [ -n "$verb" ] && [ -f ".git/stub-$verb-exit" ]; then exit "$(/bin/cat ".git/stub-$verb-exit")"; fi ;;
 claude)
-    if [ "${1-}" = agents ] && [ "${2-}" = --json ]; then show live.json "[]"; fi ;;
+    if [ "${1-}" = agents ] && [ "${2-}" = --json ]; then show live.json "[]"; fi
+    if [ "${1-}" = --bg ]; then
+        if [ -f "$here/bg.txt" ]; then /bin/cat "$here/bg.txt"; fi
+        if [ -f "$here/live-after.json" ]; then /bin/cp "$here/live-after.json" "$here/live.json"; fi
+    fi
+    if [ "${1-}" = logs ] && [ -f "$here/logs.txt" ]; then /bin/cat "$here/logs.txt"; fi ;;
 python3)
     if [ "${1-}" = -m ] && [ "${2-}" = venv ]; then
         /bin/mkdir -p "$3/bin" && /bin/ln -s "$0" "$3/bin/pip"

@@ -39,3 +39,6 @@
 #CLAUDE=claude
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
+# The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or
+# plan. bypassPermissions and dontAsk are refused.
+#BACKGROUND_MODE=auto

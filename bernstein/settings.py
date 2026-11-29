@@ -12,6 +12,8 @@ class SettingsRefused(ValueError):
 
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+MODES = ("acceptEdits", "auto", "manual", "plan")     # the permission modes a background session may be started in
+NEVER_ASKING = ("bypassPermissions", "dontAsk")       # and those it never may (PLAN.md, Settled 180)
 
 DEFAULTS = {
     "TEMPLATE": "~/projects/code/bernstein-code/templates/lobster",
@@ -31,6 +33,7 @@ DEFAULTS = {
     "CONTEXT_WARN": "60",
     "CLAUDE": "claude",
     "IDLE_WARN": "60",
+    "BACKGROUND_MODE": "auto",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -65,6 +68,15 @@ def check_model(model, where):
         raise SettingsRefused(f"{where} must be one word, such as opus or sonnet")
 
 
+def check_mode(mode, where):
+    """A permission mode for a background session: never one that does not ask."""
+    if mode in NEVER_ASKING:
+        raise SettingsRefused(f"{where} must not be {mode}: it starts a session that never asks for permission; use "
+                              f"{', '.join(MODES[:-1])} or {MODES[-1]}")
+    if mode not in MODES:
+        raise SettingsRefused(f"{where} must be one of {', '.join(MODES)}")
+
+
 def check_port(port, where, shown=False):
     """A TCP port as text: a whole number from 0 (any free port) to 65535."""
     if not re.fullmatch(r"[0-9]{1,5}", port) or int(port) > 65535:
@@ -96,6 +108,8 @@ def read_settings(text, home):
             check_model(value, f"line {number}: MODEL")
         if key == "PODIUM_PORT":
             check_port(value, f"line {number}: PODIUM_PORT")
+        if key == "BACKGROUND_MODE":
+            check_mode(value, f"line {number}: BACKGROUND_MODE")
         if key in WHOLE:
             check_whole(value, f"line {number}: {key}", *WHOLE[key])
         found[key] = value

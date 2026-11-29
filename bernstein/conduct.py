@@ -2,7 +2,8 @@
 
 PLAN.md ("The start and stop tool", "As built") is the specification. Exit codes: 0 done, 2 bad
 arguments or settings, 3 no such project or mailbox (or, for start, a session already running),
-4 a program failed or the duty listing could not be read, 5 --wait ran out. `conduct waiting` is
+4 a program failed or the duty listing could not be read, 5 --wait ran out, 6 the message was sent and what
+was to follow it was not (a background session not started). `conduct waiting` is
 PLAN.md's "`conduct waiting`": it reads only, and is 0 whenever its report is made.
 """
 
@@ -17,10 +18,10 @@ import subprocess
 import urllib.parse
 from types import SimpleNamespace
 
-from bernstein import facts, globalfiles, hook, live, waiting
+from bernstein import background, facts, globalfiles, hook, live, waiting
 from bernstein.context import context_of, reply_of
 from bernstein.render import MONTHS, TemplateRefused
-from bernstein.settings import SettingsRefused, read_settings
+from bernstein.settings import SettingsRefused, check_mode, read_settings
 
 PACES = ("eager", "normal", "relaxed")
 WAIT_STEP = 10
@@ -623,10 +624,14 @@ def link_for(project, mail_root, lobster_tools, name):
              f"what it says, starting with its step 0 before anything else. If ~/mnt/{project.name} is not "
              f"there, say \"the app opened me without the {project.name} folder\" and stop.")
         return "claude://cowork/new?" + encode([("folder", f) for f in folders] + [("q", q)])
-    q = (f"Session title: {name}. This session must work in {project.folder}. If your working folder is anything else, say \"the app "
-         "opened me in the wrong folder\" and stop. Otherwise read START-HERE.txt there and do what it says, "
-         "starting with its step 0 before anything else.")
-    return "claude://code/new?" + encode([("folder", project.folder), ("q", q)])
+    return "claude://code/new?" + encode([("folder", project.folder), ("q", code_line(project, name))])
+
+
+def code_line(project, name):
+    """The first line of a Claude Code session: what the link carries, or what `claude --bg` is given."""
+    return (f"Session title: {name}. This session must work in {project.folder}. If your working folder is anything else, say "
+            "\"the app opened me in the wrong folder\" and stop. Otherwise read START-HERE.txt there and do what it says, "
+            "starting with its step 0 before anything else.")
 
 
 class Parser(argparse.ArgumentParser):
@@ -638,6 +643,7 @@ def parser():
     p = Parser(prog="conduct", description="Start a lobster project's session, or ask a running one to "
                "hand over and stop, by mail as bernstein.",
                epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--dry-run]\n"
+                      "                [--background [--permission-mode MODE]]\n"
                       "conduct stop <project> | --all [--wait SECONDS] [--dry-run]\n"
                       "conduct finish <feeler> [--dry-run]\n"
                       "conduct reset <project> [--handover FILE] [--dry-run]\n"
@@ -656,6 +662,10 @@ def parser():
                    f"of at most {NAME_LIMIT} characters (default: the project and the day)")
     s.add_argument("--again", action="store_true", help="send another Start although one sent in the last "
                    f"{START_WAIT.seconds // 60} minutes still waits unread in the project's mailbox")
+    s.add_argument("--background", action="store_true", help="start the session with claude --bg, in place of opening "
+                   "it in the app, so that nobody need be at the Mac")
+    s.add_argument("--permission-mode", metavar="MODE", help="with --background: the mode for this one start (setting "
+                   "BACKGROUND_MODE)")
     s.add_argument("--dry-run", action="store_true", help="show the message and the link; send and open nothing")
     s.add_argument("--facts-to", metavar="FILE", help="when global files are replaced: " + facts.HELP)
     t = verbs.add_parser("stop", help="ask a running session to hand over and stop")
@@ -1047,11 +1057,79 @@ def script_guard(project, s, env, today, hook_found):
                                                                       "guard")
 
 
+def background_ready(project, s, env):
+    """Stop unless a session can be started in the background in this project's folder: the listing read, nobody alive
+    there (with a duty or without), and claude signed in. It only reads."""
+    found, why = live.read(s["CLAUDE"], env)
+    if found is None:
+        raise Stop(4, f"the listing of live sessions could not be read ({why}), so whether a session is alive in its "
+                      "folder is not known: nothing was sent or started")
+    there = live.there(found, project.folder)
+    if there:
+        one = len(there) == 1
+        raise Stop(3, f"{sessions_alive(there)}: {'a second one' if one else 'another'} is never started there. Speak to "
+                      f"{'that session, or stop it' if one else 'them, or stop them'}, first; nothing was sent or started")
+    why = background.not_signed_in(s["CLAUDE"], env)
+    if why:
+        raise Stop(4, f"{why}; nothing was sent or started")
+
+
+NOT_STARTED = 6     # the Start message was sent, and claude --bg then failed
+
+
+def start_in_background(project, s, env, bg, mode, out, sleep):
+    """Start the session with `claude --bg` in its folder, once its Start message is sent, and say what can be seen of it:
+    its id, whether the listing shows it there, its link, and the two commands that go with the id."""
+    said, why, surely = background.begin(bg, project.folder, env)
+    if said is None:
+        known = "no session was started" if surely else "whether a session was started is not known"
+        first = "Put that right, then" if surely else "Look with conduct status, and if there is none"
+        raise Stop(NOT_STARTED, f"the Start message was sent to {project.name} and waits in its mailbox, but {known}: "
+                                f"{why}\nWhat was brought up to date above stays so. {first}: conduct start "
+                                f"{project.name} --background --again")
+    ident = background.started_id(said)
+    if ident is None:
+        shown = json.dumps(background.plain(said).strip()[:200], ensure_ascii=False)
+        out.write(f"Started a background session for {project.name}, but no id was in what claude printed ({shown}): "
+                  "claude agents lists it.\n")
+    else:
+        out.write(f"Started a background session for {project.name}, {ident}, in {project.folder}: {project.model} at "
+                  f"{project.effort}, permission mode {mode}.\n")
+
+    def listed():
+        return live.there(live.read(s["CLAUDE"], env)[0] or {}, project.folder)
+
+    there = background.looked_for(listed, sleep, background.LISTED_LOOKS)
+    if there:
+        out.write("The listing shows it alive in its folder ({}).\n".format("; ".join(live.shown(one) for one in there)))
+    else:
+        out.write("The listing did not show a session alive in its folder within "
+                  f"{background.WAIT * background.LISTED_LOOKS} seconds: look with conduct status.\n")
+    if ident is None:
+        return
+    link = background.looked_for(lambda: background.link(s["CLAUDE"], ident, env), sleep, background.LINK_LOOKS)
+    if link:
+        out.write(f"Open it on any device: {link}\n")
+    else:
+        out.write("Its claude.ai/code link was not in claude logs after "
+                  f"{background.WAIT * background.LINK_LOOKS} seconds: look again with the line below, or find the "
+                  "session by its name in the Claude app.\n")
+    out.write(f"To see what it shows:\n  {shlex.join([s['CLAUDE'], 'logs', ident])}\n"
+              f"To end it:\n  {shlex.join([s['CLAUDE'], 'stop', ident])}\n")
+
+
 def start(a, s, env, today, out, err, sleep):
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, facts.refusal(a.facts_to))
     if a.name is not None and name_refusal(a.name):
         raise Stop(2, f"{name_refusal(a.name)}: give --name one line of at most {NAME_LIMIT} characters")
+    if a.permission_mode is not None:
+        if not a.background:
+            raise Stop(2, "--permission-mode is only for --background: a session opened in the app has the app's mode")
+        try:
+            check_mode(a.permission_mode, "--permission-mode")
+        except SettingsRefused as why:
+            raise Stop(2, str(why))
     brief = None
     if a.brief is not None:
         try:
@@ -1076,6 +1154,9 @@ def start(a, s, env, today, out, err, sleep):
                       "so its session may be opening now: confirm its folder and send its first line. If no "
                       f"session opened, run conduct start again after {earlier + START_WAIT:%H:%M}Z, or now "
                       "with --again")
+    if a.background and project.session == "cowork":
+        raise Stop(3, f"{a.project} runs as a Claude Cowork session, which cannot be started in the background: start it "
+                      "without --background")
     name = session_name(a.project, today, a.name)
     try:
         rendered = global_files_of(project, s, env["HOME"], today)
@@ -1093,6 +1174,10 @@ def start(a, s, env, today, out, err, sleep):
     guard_found, guard_text, guard_kept = (script_guard(project, s, env, today, hook_found) if guarded
                                            else ("right", None, None))
     half = project.kind
+    if a.background:
+        background_ready(project, s, env)
+        mode = a.permission_mode or s["BACKGROUND_MODE"]
+        bg = background.command(s["CLAUDE"], name, project.model, project.effort, mode, code_line(project, name))
     if a.dry_run:
         body = start_message(brief, today, name, can_rename=project.session == "code")
         out.write(f"Would send to {a.project}, as bernstein, subject \"Start: {a.project}\":\n\n{body}\n")
@@ -1117,14 +1202,17 @@ def start(a, s, env, today, out, err, sleep):
                       "which is not there.\n")
         elif guard_found == "none":
             out.write(f"The template's {half}/{hook.REL} has no script guard: none would be added.\n")
-        out.write(f"Would open:\n  {link}\n")
-        if on_the_mac:
+        if a.background:
+            out.write(f"Would run, in {project.folder}:\n  {shlex.join(bg)}\n")
+        else:
+            out.write(f"Would open:\n  {link}\n")
+        if on_the_mac and not a.background:
             out.write("A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.\n")
         if project.folders:
             out.write(f"{THERE if on_the_mac else 'Would also connect, from FOLDERS in its lobster.conf'}: "
                       f"{', '.join(project.folders)}\n")
         out.write(f"Would name the session: {name}\n")
-        out.write("Dry run: nothing was sent or opened.\n")
+        out.write(f"Dry run: nothing was sent or {'started' if a.background else 'opened'}.\n")
         return
     updated, kept = [], None
     if behind:
@@ -1182,12 +1270,15 @@ def start(a, s, env, today, out, err, sleep):
         pace(s, env, a.project, a.pace)
     send(s, env, a.project, f"Start: {a.project}", body, err)
     out.write(f"Sent the Start message to {a.project}.\n")
-    run(["open", link], env, "open")
+    if not a.background:
+        run(["open", link], env, "open")
     if project.folders:
         out.write(f"{THERE if on_the_mac else 'Also connected, from FOLDERS in its lobster.conf'}: "
                   f"{', '.join(project.folders)}\n")
     out.write(f"The session is to be named: {name}\n")
-    if project.session == "cowork":
+    if a.background:
+        start_in_background(project, s, env, bg, mode, out, sleep)
+    elif project.session == "cowork":
         out.write(f"Opened a Claude session for {a.project}: confirm its folders, then send its first line.\n")
     else:
         out.write(f"Opened a Claude Code session for {a.project}: confirm its folder, then send its first line.\n")

@@ -14,6 +14,8 @@ and exits with the number in `.git/stub-<verb>-exit` (World.repo() writes them).
 `status` prints the text in `status.json` (default: no mailboxes); its other verbs print "conduct stub: "
 and their first two arguments, and a `--brief FILE` is read into the call's record as `brief`. The claude
 stub's `agents --json` prints the text in `live.json` (default: `[]`, no session alive; World.live() writes it).
+Its `--bg` prints `bg.txt`, if there is one, and makes `live-after.json` what `agents --json` prints from then on;
+its `logs` prints `logs.txt`.
 """
 
 import datetime

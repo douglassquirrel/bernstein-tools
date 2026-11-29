@@ -149,6 +149,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `PYTHON` | `/usr/bin/python3` | |
 | `CLAUDE` | `claude`, as `PATH` finds it | |
 | `IDLE_WARN` | `60` (minutes; podium marks a session idle for that long or longer) | |
+| `BACKGROUND_MODE` | `auto` (`acceptEdits`, `auto`, `manual` or `plan`; the permission mode of `conduct start --background`) | `--permission-mode` |
 
 ### The template
 
@@ -491,6 +492,7 @@ Sent the Start message to knives.
 
 ```
 conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--dry-run]
+                [--background [--permission-mode MODE]]
 conduct stop    <project> | --all  [--wait SECONDS] [--dry-run]
 conduct finish  <feeler>  [--dry-run]
 conduct reset   <project> [--handover FILE] [--dry-run]
@@ -546,6 +548,9 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   Code session to give itself exactly that title with the app's tool for naming a session; a Claude
   Cowork session (a non-code project or a feeler) has no such tool, so it is only told its name.
   `--dry-run` prints "Would name the session: …". podium's Start dialog has a field for the name.
+  **`--background`: with nobody at the Mac.** In place of opening the app, `start` runs `claude --bg` in the project's
+  folder, for a Claude Code project, after doing everything else a start does. See "Starting a session in the
+  background", below.
 - **`finish`** is for a feeler (below): it mails a running feeler a Finish message asking it to write up
   what it found in its CLAUDE.md, list every script in its `tools/` with a proposal for each (offer it
   to a claw by mail, on your OK, or leave it as a record), bring its state up to date, commit, hand
@@ -757,6 +762,43 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
     know. 4 if `git` or `lobster-mail` cannot be run, fails, or prints what is not expected: the message
     names the repository or the mailbox, and nothing of the report is printed.
 
+### Starting a session in the background
+
+`conduct start <project> --background` starts a Claude Code session with `claude --bg` and opens nothing on the
+Mac's screen, so it can be run when nobody is there. It does everything a plain start does first, in the same
+order and with the same refusals (the global files, the mail hook, the script guard, the pace, the Start message).
+
+- **What is run:** one command, in the project's folder: `claude --bg` with the session's name (for both `--name`
+  and `--remote-control`, so it can be opened from a phone), the model and effort in the project's `lobster.conf`,
+  the permission mode, and as its first line the same words the app's link carries. `claude` is the setting
+  `CLAUDE`. No shell is used.
+- **The permission mode** is the setting `BACKGROUND_MODE` (`auto` unless set), or `--permission-mode MODE` for one
+  start: `acceptEdits`, `auto`, `manual` or `plan`. `bypassPermissions` and `dontAsk` are refused by name.
+- **It refuses, before anything is sent or written:** a session alive in the folder, on duty or not; a listing of
+  live sessions (`claude agents --json`) that cannot be read; a `claude` that is not signed in (`claude auth
+  status`); a Claude Cowork project; a conductor, as ever. The dry run refuses the same way.
+- **What it prints:** the session's short id; whether the listing shows it alive in its folder, looked for up to
+  10 seconds; its `claude.ai/code` link, looked for in `claude logs` up to 20 seconds; and the `claude logs` and
+  `claude stop` lines for the id. What cannot be found is said, and is not an error.
+- **If `claude --bg` fails** after the Start message has gone, `conduct` says so and exits 6. The message waits in
+  the mailbox, and `conduct start <project> --background --again` starts the session.
+
+```
+$ ./conduct start soups-tools --background
+Sent the Start message to soups-tools.
+The session is to be named: soups-tools · 18 October
+Started a background session for soups-tools, 0a1b2c3d, in /Users/you/projects/code/soups-tools: opus at high, permission mode auto.
+The listing shows it alive in its folder ("soups-tools · 18 October", busy, background).
+Open it on any device: https://claude.ai/code/session_01ExampleOnly
+To see what it shows:
+  claude logs 0a1b2c3d
+To end it:
+  claude stop 0a1b2c3d
+```
+
+A background session has not the desktop app's own tools: it cannot archive itself, and the app's list does not
+show it. It ends with `claude stop`, which keeps its conversation.
+
 `start` checks the project before it sends or opens anything, and refuses (exit 3) with a message
 saying what to fix when any part a lobster project has is missing: the folder (`<CODE_DIR>/<name>`
 or `<CODE_DIR>/<name>-code` for a name ending `-tools`; for any other name, `<NON_CODE_DIR>/<name>`
@@ -783,6 +825,7 @@ the end of a turn when relaxed. So a Stop to a relaxed session waits until you n
 | 3 | No such project or mailbox, or the project lacks a part `start` needs; or, for `start`, a session is already on duty, or a Start sent in the last ten minutes still waits unread; or, for `reset`, a session is fresh on duty |
 | 4 | A program failed, or the duty listing or a list of the project's mail could not be read; for `waiting`, `git` failed in a repository too |
 | 5 | `--wait` ran out before the handover arrived |
+| 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. The message says whether a session was started, and the line to run |
 
   `session` is the project's newest session in the Claude desktop app: `{"id", "link", "app",
   "last_activity"}`, or `null` when there is none. The link opens that session in the app. `app` says
@@ -1593,6 +1636,9 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 29 November 2026: **`conduct start --background`** starts a project's session with `claude --bg` in place of
+  opening the app ("Starting a session in the background"). New: the flags `--background` and `--permission-mode`,
+  the setting `BACKGROUND_MODE` (`auto`), and exit 6 (the Start was sent, `claude --bg` failed). A plain start is as it was.
 - 28 November 2026: **`conduct start` puts lobster-tools' script guard in every tools project and every ganglion
   on the Mac** ("The script guard"): a `PreToolUse` hook for `Bash` from the template's `.claude/settings.json`,
   added beside every other hook, the file as it was kept in `_to_delete/before-guard-<stamp>/`. New lines in

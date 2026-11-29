@@ -1,0 +1,67 @@
+"""The claude commands behind conduct start --background, when they cannot be run or give no answer (PLAN.md,
+"`conduct start --background`", Settled 180). Nothing is run here: run is a stand-in."""
+
+import subprocess
+from types import SimpleNamespace
+
+import pytest
+
+from bernstein import background
+
+GONE = FileNotFoundError(2, "No such file or directory")
+LATE = subprocess.TimeoutExpired(["claude"], 20)
+
+
+def raising(why):
+    def run(argv, **how):
+        raise why
+    return run
+
+
+def answering(code=0, out="", err=""):
+    return lambda argv, **how: SimpleNamespace(returncode=code, stdout=out, stderr=err)
+
+
+@pytest.mark.parametrize("why, said", [
+    (GONE, "claude could not be run (No such file or directory)"),
+    (LATE, "claude auth status gave no answer in 20 seconds")])
+def test_a_claude_that_cannot_be_asked_whether_it_is_signed_in_is_a_reason_not_to_start(why, said):
+    assert background.not_signed_in("claude", {}, run=raising(why)) == said
+
+
+def test_what_auth_status_prints_is_never_repeated():
+    assert background.not_signed_in("claude", {}, run=answering(0, "an account's own facts")) is None
+    assert "facts" not in background.not_signed_in("claude", {}, run=answering(1, "an account's own facts", "facts"))
+
+
+def test_a_start_that_gives_no_answer_is_not_known_to_have_started_nothing():
+    assert background.begin(["claude", "--bg"], "/", {}, run=raising(LATE), limit=60) == (
+        None, "claude --bg gave no answer in 60 seconds", False)
+
+
+def test_a_claude_that_cannot_be_run_is_known_to_have_started_nothing():
+    assert background.begin(["claude", "--bg"], "/", {}, run=raising(GONE)) == (
+        None, "claude --bg could not be run (No such file or directory)", True)
+
+
+@pytest.mark.parametrize("run", [raising(GONE), raising(LATE)])
+def test_no_link_where_claude_logs_cannot_be_read(run):
+    assert background.link("claude", "0a1b2c3d", {}, run=run) is None
+
+
+@pytest.mark.parametrize("text, ident", [
+    ("backgrounded · 0a1b2c3d · a name\n", "0a1b2c3d"), ("note\nbackgrounded · ff00 · x\n", "ff00"),
+    ("", None), ("backgrounded\n", None), ("a backgrounded · 0a1b · x\n", None)])
+def test_the_id_is_read_from_the_line_claude_prints(text, ident):
+    assert background.started_id(text) == ident
+
+
+@pytest.mark.parametrize("text, link", [
+    ("https://claude.ai/code/session_01AbC-d_e?x=1", "https://claude.ai/code/session_01AbC-d_e"),
+    ("https://claude.ai/code/other", None), ("https://example.com/code/session_01", None), ("", None)])
+def test_only_a_session_s_claude_ai_link_is_taken(text, link):
+    assert background.link("claude", "0a1b2c3d", {}, run=answering(0, text)) == link
+
+
+def test_a_link_beside_a_failure_of_claude_logs_is_not_taken():
+    assert background.link("claude", "0a1b2c3d", {}, run=answering(1, "https://claude.ai/code/session_01")) is None

@@ -1,0 +1,90 @@
+"""Starting a project's session in the background, with nobody at the Mac: `claude --bg` in its folder.
+
+PLAN.md ("`conduct start --background`") is the specification; conduct's start does the rest. Every command here is
+a list of arguments, never a shell's text.
+"""
+
+import re
+import subprocess
+
+LIMIT = 20          # seconds for each of claude's own short commands
+
+
+def not_signed_in(claude, env, run=subprocess.run, limit=LIMIT):
+    """Why `claude` cannot be used to start a session, or None: what `claude auth status` says by its exit code
+    (0 when it is signed in). What it prints is not looked at: it holds the account's own facts."""
+    try:
+        done = run([claude, "auth", "status"], env=env, capture_output=True, text=True, check=False, timeout=limit,
+                   stdin=subprocess.DEVNULL)
+    except OSError as why:
+        return f"{claude} could not be run ({why.strerror})"
+    except subprocess.TimeoutExpired:
+        return f"{claude} auth status gave no answer in {limit} seconds"
+    if done.returncode != 0:
+        return (f"{claude} is not signed in ({claude} auth status, exit {done.returncode}): sign it in from Terminal "
+                f"with {claude} auth login")
+    return None
+
+
+START_LIMIT = 60    # seconds for `claude --bg`, which returns at once
+WAIT = 2            # seconds between two looks
+LISTED_LOOKS = 5    # looks at the listing, after the first, for the session that was started
+LINK_LOOKS = 10     # looks at `claude logs`, after the first, for the session's link
+CODES = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")       # a terminal's colours and the like
+STARTED = re.compile(r"^backgrounded · ([A-Za-z0-9]+)\b", re.MULTILINE)
+LINK = re.compile(r"https://claude\.ai/code/session_[A-Za-z0-9_-]+")
+
+
+def command(claude, name, model, effort, mode, line):
+    """`claude --bg` as a list of arguments. Each option is --key=value, so that a name beginning with a dash is
+    data; the first line is one argument of its own."""
+    return [claude, "--bg", f"--name={name}", f"--remote-control={name}", f"--model={model}", f"--effort={effort}",
+            f"--permission-mode={mode}", line]
+
+
+def begin(argv, folder, env, run=subprocess.run, limit=START_LIMIT):
+    """Run `claude --bg` in the project's folder: (what it printed, None, True), or (None, why not, whether it is
+    known that nothing was started)."""
+    asked = f"{argv[0]} --bg"
+    try:
+        done = run(argv, env=env, cwd=folder, capture_output=True, text=True, check=False, timeout=limit,
+                   stdin=subprocess.DEVNULL)
+    except OSError as why:
+        return None, f"{asked} could not be run ({why.strerror})", True
+    except subprocess.TimeoutExpired:
+        return None, f"{asked} gave no answer in {limit} seconds", False
+    if done.returncode != 0:
+        detail = (done.stderr or done.stdout).strip()
+        return None, f"{asked} failed (exit {done.returncode})" + (f"\n  {detail}" if detail else ""), True
+    return done.stdout, None, True
+
+
+def plain(text):
+    return CODES.sub("", text)
+
+
+def started_id(text):
+    """The short id in what `claude --bg` printed, or None."""
+    found = STARTED.search(plain(text))
+    return found.group(1) if found else None
+
+
+def link(claude, ident, env, run=subprocess.run, limit=LIMIT):
+    """The session's claude.ai/code link, from `claude logs ID`, or None when it is not there (yet)."""
+    try:
+        done = run([claude, "logs", ident], env=env, capture_output=True, text=True, check=False, timeout=limit,
+                   stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = LINK.search(plain(done.stdout)) if done.returncode == 0 else None
+    return found.group(0) if found else None
+
+
+def looked_for(look, sleep, looks):
+    """What look() finds, asked again up to `looks` times, WAIT seconds apart; None when it finds nothing."""
+    found = look()
+    while not found and looks > 0:
+        sleep(WAIT)
+        looks -= 1
+        found = look()
+    return found or None

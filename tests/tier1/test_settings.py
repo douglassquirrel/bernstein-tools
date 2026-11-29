@@ -24,6 +24,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "CONTEXT_WARN": "60",
         "CLAUDE": "claude",
         "IDLE_WARN": "60",
+        "BACKGROUND_MODE": "auto",
     }
 
 
@@ -174,3 +175,24 @@ def test_the_idle_level_is_sixty_minutes_unless_set():
     assert read_settings("", HOME)["IDLE_WARN"] == "60"
     assert read_settings("IDLE_WARN=1\nCLAUDE=x\n", HOME)["IDLE_WARN"] == "1"
     assert read_settings("IDLE_WARN='100000'\n", HOME)["IDLE_WARN"] == "100000"
+
+
+def test_background_mode_is_auto_unless_a_line_says_otherwise():
+    assert read_settings("", HOME)["BACKGROUND_MODE"] == "auto"
+    for mode in ("acceptEdits", "auto", "manual", "plan"):
+        assert read_settings(f"BACKGROUND_MODE={mode}\n", HOME)["BACKGROUND_MODE"] == mode
+
+
+@pytest.mark.parametrize("mode", ["bypassPermissions", "dontAsk"])
+def test_background_mode_refuses_by_name_a_mode_that_skips_permissions(mode):
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(f"BACKGROUND_MODE={mode}\n", HOME)
+    assert str(refused.value) == (f"line 1: BACKGROUND_MODE must not be {mode}: it starts a session that never asks "
+                                  "for permission; use acceptEdits, auto, manual or plan")
+
+
+@pytest.mark.parametrize("mode", ["", "Auto", "default", "auto manual"])
+def test_background_mode_refuses_a_mode_claude_has_not(mode):
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(f"BACKGROUND_MODE={mode}\n", HOME)
+    assert str(refused.value) == "line 1: BACKGROUND_MODE must be one of acceptEdits, auto, manual, plan"
