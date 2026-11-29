@@ -293,8 +293,8 @@ def note_of(html, verb):
     return markup.unescape(button.split('data-note="', 1)[1].split('"', 1)[0]) if "data-note" in button else None
 
 
-SECOND = ("A session is already alive in this project's folder (soups-tools · 18 October, idle): a Start would "
-          "open a second one. Speak to that session in the app, or archive it there, first.")
+SECOND = ("A session is already alive in this project's folder (soups-tools · 18 October, idle): a Start is "
+          "refused. Speak to that session in the app, or archive it there, first.")
 
 
 @pytest.mark.parametrize("state, note", [("off", "alive, not on duty"),

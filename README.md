@@ -509,7 +509,9 @@ which waits for Squirrel's OK). It reads who is on duty with `lobster-mail duty 
 --all` and, at a start, the project's unread mail with `lobster-mail check`, and writes in a project's folder only to bring the template's global files up to date
 at a start (below). Only `reset` acts in a project's mailbox as the project itself.
 
-- **`start`** refuses if a session is already on duty for the project. It also refuses while a Start
+- **`start`** refuses if a session is already on duty for the project, or if one is alive in its folder (`claude agents
+  --json`; a Claude Code session on the Mac only), since a second is never started there: exit 3. Where the listing
+  cannot be read, it says so and goes on. It also refuses while a Start
   it sent less than ten minutes ago still waits unread in the project's mailbox, since that session is
   probably still opening and a second Start would only open a second one: the message gives the time
   the first was sent and when the ten minutes end, and `--dry-run` refuses the same way. If no session
@@ -860,7 +862,7 @@ until you next talk to it.
 |---|---|
 | 0 | Sent (and, with `--wait`, handed over); or, for `stop`, `dormant`, `wake` and `dream`, nobody on duty; or, for `status` and `waiting`, shown, whatever is waiting; or, for `reset`, reset or nothing to reset |
 | 2 | Bad arguments or settings, or `--minutes` outside 5 to 240, or a brief or handover note that cannot be read |
-| 3 | No such project or mailbox, or the project lacks a part `start` needs; or, for `start`, a session is already on duty, or a Start sent in the last ten minutes still waits unread; or, for `reset`, a session is fresh on duty |
+| 3 | No such project or mailbox, or the project lacks a part `start` needs; or, for `start`, a session is already on duty or alive in its folder, or a Start sent in the last ten minutes still waits unread; or, for `reset`, a session is fresh on duty |
 | 4 | A program failed, or the duty listing or a list of the project's mail could not be read; for `waiting`, `git` failed in a repository too |
 | 5 | `--wait` ran out before the handover arrived |
 | 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. For `stop`, `dormant`, `wake` and `dream`: a session was not rung as it should have been, or whether to ring it could not be told. The message says what was sent, and what to do |
@@ -1036,7 +1038,7 @@ above), after who is on duty. podium works none of it out but the lengths of tim
   A label on a card says the same words as the badge of the line it leads to.
 - **The buttons say what the real state means for them**, on hover and in the dialog. **Start**, where a
   session is already alive in the folder and nobody is on duty: "A session is already alive in this
-  project's folder (…): a Start would open a second one. Speak to that session in the app, or archive it
+  project's folder (…): a Start is refused. Speak to that session in the app, or archive it
   there, first." **Wake**, where the session is alive and not watching: "it reads the Wake only when you
   next type to it"; where none is alive: "nothing would read a Wake: conduct reset NAME clears its duty,
   and Start then starts it afresh." **Stop all**, **Dormant all** and **Dream all** name the sessions that
@@ -1674,6 +1676,10 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 29 November 2026 (later): **`conduct start` refuses a live folder**: where `claude agents --json` shows a session alive in
+  the project's folder, on duty or not, it is exit 3 and nothing is sent, opened or written, the dry run too, and --again does
+  not pass it. A session that has handed over but is not archived counts: archive it, or stop it, first. Where the listing cannot
+  be read it says so and goes on. Only a Claude Code session on the Mac is looked for. podium's Start button is told so.
 - 29 November 2026 (later): **the doorbell's prompt and line are plainer**, since the first was declined as reading like a
   trick. The line is now "You have mail from bernstein, …"; a one-shot that makes no call is reported with the first
   line of what it said, where it was "the one-shot sent nothing". Nothing else changed.

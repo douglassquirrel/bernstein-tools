@@ -224,10 +224,10 @@ def test_the_claude_run_is_the_one_the_setting_names(world):
     assert f"  '{tools}/claude' logs {ID}\n" in out
 
 
-def test_a_plain_start_opens_the_link_and_never_runs_claude(world):
+def test_a_plain_start_opens_the_link_and_starts_nothing_with_claude(world):
     claw(world)
     code, out, err = world.conduct("start", "soups-tools")
-    assert (code, err) == (0, "") and len(ran(world, "open")) == 1 and ran(world, "claude") == []
+    assert (code, err) == (0, "") and len(ran(world, "open")) == 1 and started(world) == []
     assert "background" not in out
 
 

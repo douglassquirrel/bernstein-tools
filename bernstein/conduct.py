@@ -1065,18 +1065,27 @@ def script_guard(project, s, env, today, hook_found):
                                                                       "guard")
 
 
-def background_ready(project, s, env):
-    """Stop unless a session can be started in the background in this project's folder: the listing read, nobody alive
-    there (with a duty or without), and claude signed in. It only reads."""
+def folder_free(project, s, env, undone):
+    """Stop if a session is alive in this project's folder, on duty or not; undone is what was not done ("opened" or
+    "started"). Returns why the listing could not be read, or None: then it is known that none is."""
     found, why = live.read(s["CLAUDE"], env)
     if found is None:
-        raise Stop(4, f"the listing of live sessions could not be read ({why}), so whether a session is alive in its "
-                      "folder is not known: nothing was sent or started")
+        return why
     there = live.there(found, project.folder)
     if there:
         one = len(there) == 1
         raise Stop(3, f"{sessions_alive(there)}: {'a second one' if one else 'another'} is never started there. Speak to "
-                      f"{'that session, or stop it' if one else 'them, or stop them'}, first; nothing was sent or started")
+                      f"{'that session, or stop it' if one else 'them, or stop them'}, first; nothing was sent or {undone}")
+    return None
+
+
+def background_ready(project, s, env):
+    """Stop unless a session can be started in the background in this project's folder: the listing read, nobody alive
+    there (with a duty or without), and claude signed in. It only reads."""
+    why = folder_free(project, s, env, "started")
+    if why:
+        raise Stop(4, f"the listing of live sessions could not be read ({why}), so whether a session is alive in its "
+                      "folder is not known: nothing was sent or started")
     why = background.not_signed_in(s["CLAUDE"], env)
     if why:
         raise Stop(4, f"{why}; nothing was sent or started")
@@ -1187,6 +1196,11 @@ def start(a, s, env, today, out, err, sleep):
         background_ready(project, s, env)
         mode = a.permission_mode or s["BACKGROUND_MODE"]
         bg = background.command(s["CLAUDE"], name, project.model, project.effort, mode, code_line(project, name))
+    elif project.session == "code":
+        why = folder_free(project, s, env, "opened")
+        if why:
+            out.write(f"The listing of live sessions could not be read ({why}): whether a session is alive in its folder "
+                      "is not known.\n")
     if a.dry_run:
         body = start_message(brief, today, name, can_rename=project.session == "code")
         out.write(f"Would send to {a.project}, as bernstein, subject \"Start: {a.project}\":\n\n{body}\n")

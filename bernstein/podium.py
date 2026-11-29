@@ -378,8 +378,8 @@ def button_note(row, verb):
     already alive in the folder with nobody on duty, and a Wake for a session that is not watching mail."""
     found = alive(row)
     if verb == "start" and found is not None and not row.get("duty"):
-        return (f"A session is already alive in this project's folder ({named(found)}): a Start would open a "
-                "second one. Speak to that session in the app, or archive it there, first.")
+        return (f"A session is already alive in this project's folder ({named(found)}): a Start is refused. "
+                "Speak to that session in the app, or archive it there, first.")
     if verb == "wake" and not watching(row):
         if found is not None:
             return (f"Its session is alive ({named(found)}) but not watching mail: it reads the Wake only when "
