@@ -493,12 +493,12 @@ Sent the Start message to knives.
 ```
 conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--dry-run]
                 [--background [--permission-mode MODE]]
-conduct stop    <project> | --all  [--wait SECONDS] [--dry-run]
+conduct stop    <project> | --all  [--wait SECONDS] [--no-ring] [--dry-run]
 conduct finish  <feeler>  [--dry-run]
 conduct reset   <project> [--handover FILE] [--dry-run]
-conduct dormant <project> | --all  [--dry-run]
-conduct wake    <project> | --all  [--dry-run]
-conduct dream   <project> | --all  [--minutes N] [--then dormant|stop] [--dry-run]
+conduct dormant <project> | --all  [--no-ring] [--dry-run]
+conduct wake    <project> | --all  [--no-ring] [--dry-run]
+conduct dream   <project> | --all  [--minutes N] [--then dormant|stop] [--no-ring] [--dry-run]
 conduct status  [--json]
 conduct waiting [--json]
 ```
@@ -602,6 +602,8 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   one left waiting would be carried out whenever Squirrel next typed to that session, and `stop` says so
   ("… reports itself dormant and its duty is stale …: … none was sent. Speak to that session in the app
   first, then stop it."), for the one named or, with `--all`, for each after what was sent. Exit 0.
+  **Since 29 November 2026 one session alive on the Mac is sent the Stop and rung instead** ("The doorbell",
+  below). The words that follow are printed with `--no-ring`, and where no session is alive, or several are.
   **Any stale duty of a project whose session is a Claude Code session on the Mac** is spoken of with
   the fact, from the listing of live sessions ("Whether a session is alive", below), in place of
   "Nobody is on duty for X: nothing to stop." and, with `--all`, where nothing was said before:
@@ -613,11 +615,11 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   stews-tools's duty is stale (last beat 2026-10-18T09:30:00Z) and no session is alive in its folder: it ended without a handover, and no Stop was sent. conduct reset stews-tools clears it.
   ```
 
-  Nothing more is sent or left unsent than before. `claude` is run only when there is such a stale duty
+  With `--no-ring` nothing more is sent or left unsent than before, `claude` is run only when there is such a stale duty
   to speak of; if the listing cannot be read, or the project runs in Claude Cowork, the words are exactly
   as they were. `dormant` says the same of a stale duty, with "a Dormant" and "then make it dormant".
 - **`dormant`** puts a running session to sleep without a handover, for a pause such as overnight. Only
-  sessions fresh on duty; `--all` is every one but bernstein's. `conduct status` shows a session as
+  sessions fresh on duty, and those it rings ("The doorbell"); `--all` is every one but bernstein's. `conduct status` shows a session as
   `dormant` from the moment it reports so. What it is told depends on the kind of session, which
   `conduct` takes from who holds the mailbox's duty when the command runs:
   - **A Claude Code session on the Mac** (the duty is held by `mac`) is told to report `dormant`, to stop
@@ -641,7 +643,7 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
     other name gets these words too, and `conduct` says so.
 - **`wake`** mails a Wake message (clear the `dormant` status, watch mail again, read what arrived,
   carry on). A dormant session on the Mac reads it within moments, because its quiet watch ends. Any
-  other session, and a session on the Mac whose duty has gone stale (its watch has stopped, or it was
+  other session, and a session on the Mac whose duty has gone stale and that is not rung ("The doorbell"; its watch has stopped, or it was
   made dormant before 16 November 2026), reads it at its next turn, which is when Squirrel next types to
   it: `wake` says so for each ("It is not watching mail …"). Stale duties count. The pace is set to
   `normal` first, except for a session on the Mac whose pace is not `relaxed`, which is left as it is.
@@ -656,7 +658,8 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   it replies, tells Squirrel in a line with no question, and goes dormant, asking nothing until he next
   speaks to it; or with `--then stop` hands over and stops. A session on the Mac that goes dormant at
   the end of a dream keeps the same quiet watch as after `dormant`, and leaves its pace alone. `conduct`
-  sets no pace for a dream. Only sessions fresh on duty; `--all` is every one but bernstein's.
+  sets no pace for a dream. Only sessions fresh on duty, and those it rings ("The doorbell"); `--all` is every one but
+  bernstein's.
 - **`--dry-run`** shows the message and the link, and sends and opens nothing (for `dormant` and
   `wake`, sets nothing either). For `dormant`, `dream` and `wake` it shows each project the words for its
   own kind of session, and says whether its pace would be set or left.
@@ -799,6 +802,39 @@ To end it:
 A background session has not the desktop app's own tools: it cannot archive itself, and the app's list does not
 show it. It ends with `claude stop`, which keeps its conversation.
 
+### The doorbell: a session that is alive but not watching its mail
+
+A session at the relaxed pace checks its mail only at the end of a turn, so an idle one would not see a Stop until you
+next typed to it. `stop`, `dormant`, `wake` and `dream` therefore send their message and then ring that session: one
+fixed line, which gives an idle session a turn and tells it to read its mail. The mail is the message and the record;
+the line is always:
+
+    bernstein has sent this project mail. Read it now with lobster-mail checkin, and do what it says.
+
+- **Which sessions.** A project whose session is a Claude Code session on the Mac, with exactly one session alive in its
+  folder (`claude agents --json`), when its duty is stale; when nobody is on duty and no handover waits; or when its duty is
+  fresh, its pace is relaxed, it has not reported itself dormant, and the listing calls it idle. In the first two cases the
+  message used to be refused. With `--all`, each such session is rung in turn. Any other session is sent to as before, and
+  not rung. A conductor's own session never is.
+- **Not rung, and nothing sent:** two or more sessions in the folder (with a fresh duty the message is sent, and none is
+  rung); no session alive (`wake` still sends, as before). Where the listing cannot be read, what was sent before is still
+  sent, nothing more is, nothing is rung, and the exit code is 6.
+- **How.** No program can send a line to a session, so a one-shot `claude -p` on the haiku model does, with no tool but
+  SendMessage, from a new empty temporary folder, leaving no session behind. It takes about 16 seconds and uses a little
+  of the plan. The command must be signed in (`claude auth status`).
+- **What it reports.** `Rang soups-tools's session ("soups-tools · 18 October", idle): the line was delivered.` A busy
+  session's line is queued behind its turn. Since a model makes the call, its output is checked afterwards: the wrong
+  words, the wrong session or more than one send is reported as "rung wrongly". That finds a wrong ring; it cannot prevent
+  one. A ring that failed says why and what to do. In each of these cases the message was sent, and the exit code is 6.
+- **`--no-ring`** does exactly what these verbs did before. podium's buttons use it, so nothing is rung from the page.
+- **`--dry-run`** prints "Would ring …" with the session and the line. It reads the listing and runs nothing else.
+
+```
+$ ./conduct stop soups-tools --dry-run | tail -2
+Would ring soups-tools's session ("soups-tools · 18 October", idle) with this line: bernstein has sent this project mail. Read it now with lobster-mail checkin, and do what it says.
+Dry run: nothing was sent.
+```
+
 `start` checks the project before it sends or opens anything, and refuses (exit 3) with a message
 saying what to fix when any part a lobster project has is missing: the folder (`<CODE_DIR>/<name>`
 or `<CODE_DIR>/<name>-code` for a name ending `-tools`; for any other name, `<NON_CODE_DIR>/<name>`
@@ -816,7 +852,8 @@ could not be written), `conduct` counts the message as sent: it says so on stand
 sends it again, and carries on (opening the session, or waiting for the handover).
 
 A session sees mail at its own pace: at once when eager, at the next pause when normal, only at
-the end of a turn when relaxed. So a Stop to a relaxed session waits until you next talk to it.
+the end of a turn when relaxed. An idle relaxed session is rung ("The doorbell"); with `--no-ring`, a Stop to it waits
+until you next talk to it.
 
 | Code | Meaning |
 |---|---|
@@ -825,7 +862,7 @@ the end of a turn when relaxed. So a Stop to a relaxed session waits until you n
 | 3 | No such project or mailbox, or the project lacks a part `start` needs; or, for `start`, a session is already on duty, or a Start sent in the last ten minutes still waits unread; or, for `reset`, a session is fresh on duty |
 | 4 | A program failed, or the duty listing or a list of the project's mail could not be read; for `waiting`, `git` failed in a repository too |
 | 5 | `--wait` ran out before the handover arrived |
-| 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. The message says whether a session was started, and the line to run |
+| 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. For `stop`, `dormant`, `wake` and `dream`: a session was not rung as it should have been, or whether to ring it could not be told. The message says what was sent, and what to do |
 
   `session` is the project's newest session in the Claude desktop app: `{"id", "link", "app",
   "last_activity"}`, or `null` when there is none. The link opens that session in the app. `app` says
@@ -1636,6 +1673,11 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 29 November 2026: **`conduct stop`, `dormant`, `wake` and `dream` ring a session that is alive but not watching its
+  mail** ("The doorbell"), where they refused a stale duty or left the message unread. New: `--no-ring` (as before), the
+  lines "Rang …" and "Would ring …", and exit 6 (the message was sent, the ring was not made as it should be; or the
+  listing could not be read). These verbs now read `claude agents --json` for a mailbox with nobody on duty too. podium
+  passes `--no-ring`, and its log says so.
 - 29 November 2026: **`conduct start --background`** starts a project's session with `claude --bg` in place of
   opening the app ("Starting a session in the background"). New: the flags `--background` and `--permission-mode`,
   the setting `BACKGROUND_MODE` (`auto`), and exit 6 (the Start was sent, `claude --bg` failed). A plain start is as it was.

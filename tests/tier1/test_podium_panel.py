@@ -52,9 +52,9 @@ def test_an_action_is_run_for_real_at_once_and_recorded(panel, conduct):
     conduct.answer = (0, "Sent the Dream message to recipes.\n", "")
     code, entry = panel.send({"verb": "dream", "all": True, "minutes": 30, "then": "stop"})
     assert code == 200 and entry == {
-        "time": "2026-10-18T09:40:05Z", "command": "conduct dream --all --minutes 30 --then stop", "exit": 0,
+        "time": "2026-10-18T09:40:05Z", "command": "conduct dream --all --minutes 30 --then stop --no-ring", "exit": 0,
         "output": "Sent the Dream message to recipes.\n", "error": "", "reminder": None, "log_error": None}
-    assert conduct.actions() == [["dream", "--all", "--minutes", "30", "--then", "stop"]]
+    assert conduct.actions() == [["dream", "--all", "--minutes", "30", "--then", "stop", "--no-ring"]]
     argv, kwargs = conduct.calls[-1]
     assert argv[0] == "/x/conduct"
     assert kwargs == {"env": {"HOME": "/h"}, "capture_output": True, "text": True, "check": False, "timeout": 60}
@@ -76,7 +76,7 @@ def test_podium_has_no_preview_and_never_runs_conduct_with_dry_run(panel, conduc
 def test_the_same_action_sent_twice_is_run_twice(panel, conduct):
     for _ in range(2):
         assert panel.send({"verb": "wake", "project": "recipes"})[0] == 200
-    assert conduct.actions() == [["wake", "recipes"], ["wake", "recipes"]] and len(panel.entries) == 2
+    assert conduct.actions() == [["wake", "recipes", "--no-ring"], ["wake", "recipes", "--no-ring"]] and len(panel.entries) == 2
 
 
 def test_an_action_conduct_refuses_is_recorded_with_its_message(panel, conduct):
@@ -144,7 +144,7 @@ def test_a_second_action_while_one_runs_is_409_busy_and_is_not_run(panel, conduc
     conduct.during = lambda: seen.append(panel.send({"verb": "wake", "project": "recipes"}))
     assert panel.send({"verb": "stop", "project": "recipes"})[0] == 200
     assert seen == [(409, {"error": "podium is busy with another action: try again when it has finished"})]
-    assert conduct.actions() == [["stop", "recipes"]]
+    assert conduct.actions() == [["stop", "recipes", "--no-ring"]]
     conduct.during = None
     assert panel.send({"verb": "wake", "project": "recipes"})[0] == 200       # free again afterwards
 
@@ -155,7 +155,7 @@ def test_each_run_is_appended_to_the_log_file_whose_folder_is_made(panel, conduc
         conduct.answer = answer
         assert panel.send({"verb": verb, "project": "recipes"})[1]["log_error"] is None
     assert (tmp_path / "logs" / "podium.log").read_text(encoding="utf-8") == (
-        "2026-10-18T09:40:05Z  conduct stop recipes  (exit 0)\n"
+        "2026-10-18T09:40:05Z  conduct stop recipes --no-ring  (exit 0)\n"
         "  Sent the Stop message to recipes.\n"
         "2026-10-18T09:40:05Z  conduct start recipes  (exit 3)\n"
         "  conduct: a session is already running for recipes\n"
@@ -167,7 +167,7 @@ def test_the_log_is_added_to_never_written_over(panel, conduct, tmp_path):
     (tmp_path / "logs" / "podium.log").write_text("earlier line\n", encoding="utf-8")
     panel.send({"verb": "wake", "all": True})
     text = (tmp_path / "logs" / "podium.log").read_text(encoding="utf-8")
-    assert text.startswith("earlier line\n2026-10-18T09:40:05Z  conduct wake --all  (exit 0)\n")
+    assert text.startswith("earlier line\n2026-10-18T09:40:05Z  conduct wake --all --no-ring  (exit 0)\n")
 
 
 def test_when_the_log_cannot_be_written_the_run_still_counts_and_says_so(conduct, tmp_path):

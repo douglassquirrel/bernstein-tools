@@ -20,6 +20,7 @@ done
     printf 'prog\0%s\0cwd\0%s\0' "$name" "$(pwd -P)"
     for a in "$@"; do printf 'arg\0%s\0' "$a"; done
     if [ "$last" = - ]; then printf 'stdin\0'; /bin/cat; printf '\0'; fi
+    if [ "$name" = claude ] && [ "${1-}" = -p ]; then prompt=$(/bin/cat); printf 'stdin\0%s\0' "$prompt"; fi
     if [ "$name" = conduct ] && [ -n "$brief" ] && [ "$last" != --brief ]; then
         printf 'brief\0'; /bin/cat "$brief"; printf '\0'
     fi
@@ -69,7 +70,16 @@ claude)
         if [ -f "$here/bg.txt" ]; then /bin/cat "$here/bg.txt"; fi
         if [ -f "$here/live-after.json" ]; then /bin/cp "$here/live-after.json" "$here/live.json"; fi
     fi
-    if [ "${1-}" = logs ] && [ -f "$here/logs.txt" ]; then /bin/cat "$here/logs.txt"; fi ;;
+    if [ "${1-}" = logs ] && [ -f "$here/logs.txt" ]; then /bin/cat "$here/logs.txt"; fi
+    if [ "${1-}" = -p ]; then
+        if [ -f "$here/ring.txt" ]; then /bin/cat "$here/ring.txt"; else
+            asked=${prompt#*"
+{"}; asked="{${asked%%"}
+"*}}"
+            printf '{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "SendMessage", "input": %s}]}}\n' "$asked"
+            printf '%s\n' '{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "{\"success\": true, \"message\": \"queued there\"}"}]}}'
+        fi
+    fi ;;
 python3)
     if [ "${1-}" = -m ] && [ "${2-}" = venv ]; then
         /bin/mkdir -p "$3/bin" && /bin/ln -s "$0" "$3/bin/pip"

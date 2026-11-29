@@ -15,7 +15,8 @@ and exits with the number in `.git/stub-<verb>-exit` (World.repo() writes them).
 and their first two arguments, and a `--brief FILE` is read into the call's record as `brief`. The claude
 stub's `agents --json` prints the text in `live.json` (default: `[]`, no session alive; World.live() writes it).
 Its `--bg` prints `bg.txt`, if there is one, and makes `live-after.json` what `agents --json` prints from then on;
-its `logs` prints `logs.txt`.
+its `logs` prints `logs.txt`; its `-p` records the prompt and prints `ring.txt`, or, with none, what a one-shot that sent
+exactly what it was asked to send would print.
 """
 
 import datetime

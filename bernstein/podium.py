@@ -1291,6 +1291,8 @@ def command_for(action, names):
         if then not in ("dormant", "stop"):
             raise Refused("then must be dormant or stop")
         argv += ["--minutes", str(minutes), "--then", then]
+    if verb != "start":
+        argv += ["--no-ring"]       # the page says what is sent and to whom, and it does not ring (PLAN.md, Settled 181)
     return argv, brief
 
 

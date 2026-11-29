@@ -311,14 +311,14 @@ def test_an_action_is_sent_at_once_with_no_dry_run_and_logged(world):
     assert got["preview"][0] == 404 and got["log after that"] is False       # there is no preview to ask for
     assert got["old way"] == (400, {"error": "an action must be a JSON object"})
     code, entry = got["run"]
-    assert code == 200 and entry == {"time": "2026-10-18T09:40:00Z", "command": "conduct stop lone-tools", "exit": 0,
+    assert code == 200 and entry == {"time": "2026-10-18T09:40:00Z", "command": "conduct stop lone-tools --no-ring", "exit": 0,
                                      "output": "conduct stub: stop lone-tools\n", "error": "", "reminder": None,
                                      "log_error": None}
-    assert acted(world) == [["stop", "lone-tools"]]
+    assert acted(world) == [["stop", "lone-tools", "--no-ring"]]
     with open(log, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools  (exit 0)\n"
+        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --no-ring  (exit 0)\n"
                             "  conduct stub: stop lone-tools\n")
-    assert "<h2>Activity</h2>" in got["view"][2] and "<code>conduct stop lone-tools</code>" in got["view"][2]
+    assert "<h2>Activity</h2>" in got["view"][2] and "<code>conduct stop lone-tools --no-ring</code>" in got["view"][2]
 
 
 def test_the_log_goes_where_the_setting_says(world, tmp_path):
@@ -331,7 +331,7 @@ def test_the_log_goes_where_the_setting_says(world, tmp_path):
 
     assert serving(world, talk) == (0, "")
     with open(log, encoding="utf-8") as f:
-        assert f.read() == "2026-10-18T09:40:00Z  conduct wake --all  (exit 0)\n  conduct stub: wake --all\n"
+        assert f.read() == "2026-10-18T09:40:00Z  conduct wake --all --no-ring  (exit 0)\n  conduct stub: wake --all\n"
     assert not os.path.exists(os.path.join(world.home, ".bernstein"))
 
 

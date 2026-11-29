@@ -365,7 +365,7 @@ def test_stop_and_reset_of_a_stale_duty_say_what_is_alive_in_a_feelers_folder_on
     folder = feeler(world, "SESSION=code")
     world.listing([entry("agents", "stale")])
     world.live([listed(folder, name=NAME)])
-    code, out, err = world.conduct("stop", "agents")
+    code, out, err = world.conduct("stop", "agents", "--no-ring")
     assert (code, err) == (0, "")
     assert out == (f"agents's duty is stale (last beat 2026-10-18T09:30:00Z) and a session is alive in its folder "
                    f"(\"{NAME}\", idle): it is not watching mail, so a Stop would wait until Squirrel next types to "

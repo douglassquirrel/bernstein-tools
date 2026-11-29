@@ -493,7 +493,7 @@ def test_wake_dry_run_shows_the_message_and_sets_nothing(world):
 def test_help_names_the_dream_verb_and_its_options(world):
     code, out, _err = world.conduct("--help")
     assert code == 0
-    assert "conduct dream <project> | --all [--minutes N] [--then dormant|stop] [--dry-run]" in out
+    assert "conduct dream <project> | --all [--minutes N] [--then dormant|stop] [--no-ring] [--dry-run]" in out
 
 
 def test_dream_sends_the_dream_message_to_each_session_fresh_on_duty_and_sets_no_pace(world):
