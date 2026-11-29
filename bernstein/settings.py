@@ -34,7 +34,7 @@ DEFAULTS = {
     "CLAUDE": "claude",
     "IDLE_WARN": "60",
     "BACKGROUND_MODE": "auto",
-    "BACKGROUND_ISOLATION": "worktree",
+    "BACKGROUND_ISOLATION": "none",
 }
 
 # settings that are whole numbers: the least and the most each may be

@@ -44,4 +44,4 @@
 #BACKGROUND_MODE=auto
 # Whether a session that conduct start --background starts is left to Claude Code's worktree isolation (worktree),
 # which refuses its edits to a shared git checkout, or may edit its folder directly (none).
-#BACKGROUND_ISOLATION=worktree
+#BACKGROUND_ISOLATION=none

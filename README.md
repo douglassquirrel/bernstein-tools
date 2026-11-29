@@ -150,7 +150,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `CLAUDE` | `claude`, as `PATH` finds it | |
 | `IDLE_WARN` | `60` (minutes; podium marks a session idle for that long or longer) | |
 | `BACKGROUND_MODE` | `auto` (`acceptEdits`, `auto`, `manual` or `plan`; the permission mode of `conduct start --background`) | `--permission-mode` |
-| `BACKGROUND_ISOLATION` | `worktree` (or `none`; whether a background session may edit its folder directly) | `--isolation` |
+| `BACKGROUND_ISOLATION` | `none` (or `worktree`; whether a background session may edit its folder directly) | `--isolation` |
 
 ### The template
 
@@ -781,12 +781,12 @@ order and with the same refusals (the global files, the mail hook, the script gu
 - **The permission mode** is the setting `BACKGROUND_MODE` (`auto` unless set), or `--permission-mode MODE` for one
   start: `acceptEdits`, `auto`, `manual` or `plan`. `bypassPermissions` and `dontAsk` are refused by name.
 - **Worktree isolation.** In a git repository Claude Code refuses a background session's Edit and Write on the shared checkout
-  until it moves into a worktree. Where every commit goes straight onto `main`, that stops it working. With the setting
-  `BACKGROUND_ISOLATION=none`, or `--isolation none` for one start, that session alone is given
+  until it moves into a worktree. Where every commit goes straight onto `main`, that stops it working. So with the setting
+  `BACKGROUND_ISOLATION` at `none`, as it is unless set, or with `--isolation none` for one start, that session alone is given
   `--settings '{"worktree":{"bgIsolation":"none"}}'`: it may edit its folder directly, no settings file is written, and no
   other session changes. The start says so. **What the guard is for:** it keeps two sessions from editing one folder at once. With it
   off, `conduct start` still refuses a second session in a live folder, but one opened there by hand in the app is not
-  stopped, and nothing then keeps the two apart. `worktree` (the default) leaves the guard on. Tried for real on 29 November
+  stopped, and nothing then keeps the two apart. `worktree`, in the setting or the flag, leaves the guard on. Tried for real on 29 November
   2026 with Claude Code 2.1.285: refused without it and allowed with it, in the folder itself and in a checkout inside it.
 - **It refuses, before anything is sent or written:** a session alive in the folder, on duty or not; a listing of
   live sessions (`claude agents --json`) that cannot be read; a `claude` that is not signed in (`claude auth
@@ -1686,8 +1686,8 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
-- 29 November 2026 (later): **`conduct start --background --isolation none`** and the setting `BACKGROUND_ISOLATION`
-  (`worktree` unless set, as before): the session may then edit its git checkout directly. The start says so.
+- 29 November 2026 (later): **`conduct start --background` lets its session edit its git checkout directly**, with Claude Code's
+  worktree isolation off for that session alone. `--isolation worktree`, or `BACKGROUND_ISOLATION=worktree`, leaves it on.
 - 29 November 2026 (later): **`conduct start` refuses a live folder**: where `claude agents --json` shows a session alive in
   the project's folder, on duty or not, it is exit 3 and nothing is sent, opened or written, the dry run too, and --again does
   not pass it. A session that has handed over but is not archived counts: archive it, or stop it, first. Where the listing cannot
