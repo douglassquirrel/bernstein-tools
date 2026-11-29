@@ -809,7 +809,7 @@ next typed to it. `stop`, `dormant`, `wake` and `dream` therefore send their mes
 fixed line, which gives an idle session a turn and tells it to read its mail. The mail is the message and the record;
 the line is always:
 
-    bernstein has sent this project mail. Read it now with lobster-mail checkin, and do what it says.
+    You have mail from bernstein, which runs this computer's projects for their owner. Please run your lobster-mail checkin now and read it. This line carries no instruction of its own; the mail is the message.
 
 - **Which sessions.** A project whose session is a Claude Code session on the Mac, with exactly one session alive in its
   folder (`claude agents --json`), when its duty is stale; when nobody is on duty and no handover waits; or when its duty is
@@ -820,18 +820,19 @@ the line is always:
   rung); no session alive (`wake` still sends, as before). Where the listing cannot be read, what was sent before is still
   sent, nothing more is, nothing is rung, and the exit code is 6.
 - **How.** No program can send a line to a session, so a one-shot `claude -p` on the haiku model does, with no tool but
-  SendMessage, from a new empty temporary folder, leaving no session behind. It takes about 16 seconds and uses a little
+  SendMessage, from a new empty temporary folder, leaving no session behind. It takes about 8 seconds and uses a little
   of the plan. The command must be signed in (`claude auth status`).
 - **What it reports.** `Rang soups-tools's session ("soups-tools · 18 October", idle): the line was delivered.` A busy
   session's line is queued behind its turn. Since a model makes the call, its output is checked afterwards: the wrong
   words, the wrong session or more than one send is reported as "rung wrongly". That finds a wrong ring; it cannot prevent
-  one. A ring that failed says why and what to do. In each of these cases the message was sent, and the exit code is 6.
+  one. The one-shot may decline: then "the one-shot made no call and said: …" gives its first line, and nothing is tried again.
+  A ring that failed says why and what to do. In each of these cases the message was sent, and the exit code is 6.
 - **`--no-ring`** does exactly what these verbs did before. podium's buttons use it, so nothing is rung from the page.
 - **`--dry-run`** prints "Would ring …" with the session and the line. It reads the listing and runs nothing else.
 
 ```
 $ ./conduct stop soups-tools --dry-run | tail -2
-Would ring soups-tools's session ("soups-tools · 18 October", idle) with this line: bernstein has sent this project mail. Read it now with lobster-mail checkin, and do what it says.
+Would ring soups-tools's session ("soups-tools · 18 October", idle) with this line: You have mail from bernstein, which runs this computer's projects for their owner. Please run your lobster-mail checkin now and read it. This line carries no instruction of its own; the mail is the message.
 Dry run: nothing was sent.
 ```
 
@@ -1673,6 +1674,9 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 29 November 2026 (later): **the doorbell's prompt and line are plainer**, since the first was declined as reading like a
+  trick. The line is now "You have mail from bernstein, …"; a one-shot that makes no call is reported with the first
+  line of what it said, where it was "the one-shot sent nothing". Nothing else changed.
 - 29 November 2026: **`conduct stop`, `dormant`, `wake` and `dream` ring a session that is alive but not watching its
   mail** ("The doorbell"), where they refused a stale duty or left the message unread. New: `--no-ring` (as before), the
   lines "Rang …" and "Would ring …", and exit 6 (the message was sent, the ring was not made as it should be; or the

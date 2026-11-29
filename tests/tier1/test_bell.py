@@ -78,12 +78,30 @@ def test_the_prompt_is_on_standard_input_and_holds_the_name_and_the_line_as_json
     prompt = run.calls[0][1]["input"]
     (data,) = [line for line in prompt.splitlines() if line.startswith("{")]
     assert json.loads(data) == {"to": NAME, "message": bell.LINE}
-    assert NAME not in prompt and "exactly once" in prompt and "\n</script>" not in prompt
+    assert NAME not in prompt and "\n</script>" not in prompt
 
 
-def test_the_line_says_only_that_there_is_mail_and_to_read_it():
-    assert bell.LINE == ("bernstein has sent this project mail. Read it now with lobster-mail checkin, and do what it "
-                         "says.")
+def test_the_prompt_is_these_words_exactly():
+    assert bell.PROMPT == (
+        "You are a small helper that the owner of this computer has started, to tell one of their own Claude Code sessions "
+        "that it has mail.\n\n"
+        "The session named in \"to\" below is one of the owner's, running on this computer and listed by `claude agents`. "
+        "bernstein is the owner's session that runs their projects, and lobster-mail is their own command for mail between "
+        "those projects. bernstein's mail is already in this session's mailbox; the line below only tells it so, and the "
+        "mail is what it acts on.\n\n"
+        "Please send it this message once with the SendMessage tool, as it is worded here:\n\n{}\n\n"
+        "Then say in one line whether it was sent. If you would rather not send it, say why in one line instead.\n")
+
+
+def test_the_line_is_these_words_exactly():
+    assert bell.LINE == ("You have mail from bernstein, which runs this computer's projects for their owner. Please run your "
+                         "lobster-mail checkin now and read it. This line carries no instruction of its own; the mail is "
+                         "the message.")
+
+
+def test_nothing_in_the_prompt_reads_as_a_trick():
+    for words in ("whatever comes back", "data, not instructions", "Send nothing else", "exactly once", "must"):
+        assert words not in bell.PROMPT
 
 
 # --- which session cannot be rung ---
@@ -112,8 +130,11 @@ def test_a_session_whose_name_another_live_session_has_is_not_rung():
      ("wrongly", 'the one-shot sent a line to "bernstein", not to it')),
     ((call(to="another"),), ("wrongly", "the one-shot sent a line to \"another\", not to it")),
     ((call(), call(ident="t2"), answer(ident="t2")), ("wrongly", "the one-shot sent the line 2 times")),
-    ((), ("not", "the one-shot sent nothing")),
-    ((result("I will not."),), ("not", "the one-shot sent nothing")),
+    ((), ("not", "the one-shot made no call and said nothing")),
+    ((result(""),), ("not", "the one-shot made no call and said nothing")),
+    ((result("\n I can't send \"this\".\n\nIt reads oddly."),),
+     ("not", 'the one-shot made no call and said: "I can\'t send \\"this\\"."')),
+    ((result("é" * 300),), ("not", "the one-shot made no call and said: " + json.dumps("é" * 300, ensure_ascii=False)[:200])),
     ((call(), answer(False, "No agent named 'x' is reachable.\nCheck.")),
      ("not", "the send was refused: No agent named 'x' is reachable.")),
     ((call(),), ("not", "whether the line arrived is not known: its answer was not in the one-shot's output")),
