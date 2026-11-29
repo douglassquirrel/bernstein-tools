@@ -65,3 +65,19 @@ def test_only_a_session_s_claude_ai_link_is_taken(text, link):
 
 def test_a_link_beside_a_failure_of_claude_logs_is_not_taken():
     assert background.link("claude", "0a1b2c3d", {}, run=answering(1, "https://claude.ai/code/session_01")) is None
+
+
+def test_ending_a_session_says_nothing_when_it_worked_and_why_when_it_did_not():
+    assert background.end("claude", "0a1b2c3d", {}, run=answering(0, "stopped 0a1b2c3d\n")) is None
+    assert background.end("claude", "x", {}, run=answering(1, "", "No job matching 'x'.\n")) == (
+        "claude stop failed (exit 1)\n  No job matching 'x'.")
+    assert background.end("claude", "x", {}, run=answering(1, "out\n")) == "claude stop failed (exit 1)\n  out"
+    assert background.end("claude", "x", {}, run=answering(2)) == "claude stop failed (exit 2)"
+    assert background.end("claude", "x", {}, run=raising(GONE)) == "claude could not be run (No such file or directory)"
+    assert background.end("claude", "x", {}, run=raising(LATE)) == "claude stop gave no answer in 20 seconds"
+
+
+@pytest.mark.parametrize("ident, usable", [("0a1b2c3d", True), ("a-b_9", False), ("a-b9", True), ("-a", False), ("", False),
+                                           ("a b", False), (None, False), ("a\nb", False)])
+def test_only_letters_digits_and_dashes_make_a_usable_id(ident, usable):
+    assert background.usable(ident) is usable

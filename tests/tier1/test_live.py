@@ -18,7 +18,7 @@ def listed(cwd, name="soups-tools · 18 October", status="idle", started=1792051
 
 def a_session(**changed):
     session = {"name": "soups-tools · 18 October", "status": "idle", "kind": "interactive", "pid": 4242,
-               "started": "2026-10-15T08:00:00Z", "id": "00000000-0000-4000-8000-000000000000"}
+               "started": "2026-10-15T08:00:00Z", "id": "00000000-0000-4000-8000-000000000000", "short": None}
     session.update(changed)
     return session
 
@@ -74,7 +74,7 @@ def test_a_fact_that_is_not_the_type_expected_is_not_known(key, value, fact, tmp
 def test_a_listing_from_a_later_claude_with_keys_missing_and_keys_added_is_still_read(tmp_path):
     text = json.dumps([{"cwd": str(tmp_path), "somethingNew": {"a": 1}}])
     assert live.sessions(text) == {os.path.realpath(str(tmp_path)): [
-        {"name": None, "status": None, "kind": None, "pid": None, "started": None, "id": None}]}
+        {"name": None, "status": None, "kind": None, "pid": None, "started": None, "id": None, "short": None}]}
 
 
 def test_a_name_is_data_whatever_is_in_it(tmp_path):

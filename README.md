@@ -494,7 +494,7 @@ Sent the Start message to knives.
 ```
 conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--dry-run]
                 [--background [--permission-mode MODE] [--isolation HOW]]
-conduct stop    <project> | --all  [--wait SECONDS] [--no-ring] [--dry-run]
+conduct stop    <project> | --all  [--wait SECONDS] [--keep] [--no-ring] [--dry-run]
 conduct finish  <feeler>  [--dry-run]
 conduct reset   <project> [--handover FILE] [--dry-run]
 conduct dormant <project> | --all  [--no-ring] [--dry-run]
@@ -812,7 +812,35 @@ To end it:
 ```
 
 A background session has not the desktop app's own tools: it cannot archive itself, and the app's list does not
-show it. It ends with `claude stop`, which keeps its conversation.
+show it. `conduct stop` ends it, with `claude stop`, once it has handed over (below).
+
+### Ending a background session: conduct stop
+
+A background session (`conduct start --background`) cannot archive itself, so after its handover it would stay open, and a start
+in its folder is refused while it is. `conduct stop` therefore ends it with `claude stop`, which keeps its conversation.
+
+- **Which:** a project on the Mac that Stop is sent to, or that has handed over already (nobody on duty and a handover waiting:
+  then no Stop is sent), with exactly one session alive in its folder (`claude agents --json`) and that one of kind background. Two
+  sessions, or any interactive one, are named and left alone. A conductor's is never ended.
+- **When:** only once its mailbox holds its handover, nobody is on duty, and the listing calls it idle: read again just before. A
+  session **waiting for an answer or an approval is not idle** and is never ended: answer it, and run `conduct stop` again. A busy one
+  is waited for. Never forced, at any wait.
+- **How long:** `--wait SECONDS`, or 120 seconds when none is given and there is such a session, looking every 10. If it runs out:
+  exit 5, with why it is still open and the line to run.
+- **Afterwards** the listing must no longer show it: if it does, or `claude stop` fails, exit 7.
+- **`--keep`** leaves it open, as before. **`--dry-run`** says "Would end …", now or once it has handed over.
+- **`dream --then stop`** hands over long after the command has gone, so it ends nothing: it prints the `conduct stop` line to run
+  afterwards. `dormant`, `finish` and `reset` are as they were.
+- **podium's Stop** ends it too (its Stop may take up to four minutes when there is one, and the page is busy meanwhile). On the line
+  of a project that has handed over and whose one session is a background one, it offers Stop, which only ends the session.
+- A session whose last words asked a question in plain text, its turn over, is idle to the listing: nothing can tell it from any
+  other idle session.
+
+```
+$ ./conduct stop soups-tools
+Sent the Stop message to soups-tools.
+Ended soups-tools's background session 0a1b2c3d: the conversation is kept.
+```
 
 ### The doorbell: a session that is alive but not watching its mail
 
@@ -874,8 +902,9 @@ until you next talk to it.
 | 2 | Bad arguments or settings, or `--minutes` outside 5 to 240, or a brief or handover note that cannot be read |
 | 3 | No such project or mailbox, or the project lacks a part `start` needs; or, for `start`, a session is already on duty or alive in its folder, or a Start sent in the last ten minutes still waits unread; or, for `reset`, a session is fresh on duty |
 | 4 | A program failed, or the duty listing or a list of the project's mail could not be read; for `waiting`, `git` failed in a repository too |
-| 5 | `--wait` ran out before the handover arrived |
+| 5 | `--wait` ran out before the handover arrived, or before a background session could be ended |
 | 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. For `stop`, `dormant`, `wake` and `dream`: a session was not rung as it should have been, or whether to ring it could not be told. The message says what was sent, and what to do |
+| 7 | For `stop`: a background session was not ended (`claude stop` failed, or it was still listed). The message gives the line to run |
 
   `session` is the project's newest session in the Claude desktop app: `{"id", "link", "app",
   "last_activity"}`, or `null` when there is none. The link opens that session in the app. `app` says
@@ -1686,6 +1715,10 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 29 November 2026 (later): **`conduct stop` ends a background session once it has handed over** ("Ending a background session").
+  New: `--keep` (as before), a wait of up to 120 seconds when there is such a session and no `--wait`, exit 7 (it was not ended), and, for a project
+  that has handed over already, "NAME has handed over already: no Stop was sent.". `stop` now reads `claude agents --json` for every
+  project on the Mac it acts on, unless `--keep`. podium's Stop does the same.
 - 29 November 2026 (later): **`conduct start --background` lets its session edit its git checkout directly**, with Claude Code's
   worktree isolation off for that session alone. `--isolation worktree`, or `BACKGROUND_ISOLATION=worktree`, leaves it on.
 - 29 November 2026 (later): **`conduct start` refuses a live folder**: where `claude agents --json` shows a session alive in

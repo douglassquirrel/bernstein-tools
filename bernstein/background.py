@@ -94,3 +94,26 @@ def looked_for(look, sleep, looks):
         looks -= 1
         found = look()
     return found or None
+
+
+USABLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
+
+
+def usable(ident):
+    """Whether a listed short id can be given to `claude stop`: never anything that could be an option."""
+    return bool(ident) and USABLE.fullmatch(ident) is not None
+
+
+def end(claude, ident, env, run=subprocess.run, limit=LIMIT):
+    """End a background session with `claude stop ID`, which keeps its conversation: None, or why it was not ended."""
+    try:
+        done = run([claude, "stop", ident], env=env, capture_output=True, text=True, check=False, timeout=limit,
+                   stdin=subprocess.DEVNULL)
+    except OSError as why:
+        return f"{claude} could not be run ({why.strerror})"
+    except subprocess.TimeoutExpired:
+        return f"{claude} stop gave no answer in {limit} seconds"
+    if done.returncode != 0:
+        detail = (done.stderr or done.stdout).strip()
+        return f"{claude} stop failed (exit {done.returncode})" + (f"\n  {detail}" if detail else "")
+    return None

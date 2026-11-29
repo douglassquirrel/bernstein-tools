@@ -200,3 +200,17 @@ def test_the_listing_is_what_ask_conduct_gives_and_a_failed_one_keeps_the_earlie
     assert panel.listing() == ([], None, "conduct status failed (exit 4)\n  conduct: gone")
     panel.run = conduct
     assert panel.send({"verb": "stop", "project": "recipes"})[0] == 200
+
+
+def test_a_stop_is_given_the_time_conduct_may_wait_for_a_background_session(panel, conduct):
+    panel.send({"verb": "stop", "project": "recipes"})
+    assert conduct.calls[-1][1]["timeout"] == 240          # its 120 seconds, and two minutes
+    panel.send({"verb": "stop", "project": "recipes", "wait": 30})
+    assert conduct.calls[-1][1]["timeout"] == 90
+    panel.send({"verb": "dormant", "project": "recipes"})
+    assert conduct.calls[-1][1]["timeout"] == 60
+
+
+def test_stop_never_passes_keep_so_a_background_session_is_ended(panel, conduct):
+    panel.send({"verb": "stop", "project": "recipes"})
+    assert "--keep" not in conduct.actions()[-1]

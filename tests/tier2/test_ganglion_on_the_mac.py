@@ -187,7 +187,8 @@ def test_every_other_verb_does_for_a_ganglion_on_the_mac_what_it_does_for_any_ga
         log = os.path.join(world.bin, "calls.log")
         if os.path.exists(log):
             os.remove(log)
-        return world.conduct(*argv), world.calls()
+        # stop, and dream --then stop, read the listing of live sessions on the Mac: nothing is alive here to be ended
+        return world.conduct(*argv), [c for c in world.calls() if c["prog"] != "claude"]
 
     plain = run()
     with open(os.path.join(folder, "lobster.conf"), "a") as f:

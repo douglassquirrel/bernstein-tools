@@ -45,7 +45,8 @@ def sessions(text):
         found.setdefault(os.path.realpath(entry["cwd"]), []).append({
             "name": words(entry, "name"), "status": words(entry, "status"), "kind": words(entry, "kind"),
             "pid": pid if isinstance(pid, int) and not isinstance(pid, bool) else None,
-            "started": started(entry.get("startedAt")), "id": words(entry, "sessionId")})
+            "started": started(entry.get("startedAt")), "id": words(entry, "sessionId"),
+            "short": words(entry, "id")})      # a background session's: what `claude stop` takes
     for there in found.values():
         there.sort(key=lambda session: session["started"] or "")
     return found

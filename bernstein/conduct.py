@@ -3,7 +3,7 @@
 PLAN.md ("The start and stop tool", "As built") is the specification. Exit codes: 0 done, 2 bad
 arguments or settings, 3 no such project or mailbox (or, for start, a session already running),
 4 a program failed or the duty listing could not be read, 5 --wait ran out, 6 the message was sent and what
-was to follow it was not (a background session not started). `conduct waiting` is
+was to follow it was not (a background session not started, or a session not rung), 7 a background session was not ended. `conduct waiting` is
 PLAN.md's "`conduct waiting`": it reads only, and is 0 whenever its report is made.
 """
 
@@ -644,7 +644,7 @@ def parser():
                "hand over and stop, by mail as bernstein.",
                epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--dry-run]\n"
                       "                [--background [--permission-mode MODE] [--isolation HOW]]\n"
-                      "conduct stop <project> | --all [--wait SECONDS] [--no-ring] [--dry-run]\n"
+                      "conduct stop <project> | --all [--wait SECONDS] [--keep] [--no-ring] [--dry-run]\n"
                       "conduct finish <feeler> [--dry-run]\n"
                       "conduct reset <project> [--handover FILE] [--dry-run]\n"
                       "conduct dormant <project> | --all [--no-ring] [--dry-run]\n"
@@ -675,6 +675,8 @@ def parser():
     t.add_argument("--all", action="store_true", help="every session on duty except bernstein's")
     t.add_argument("--wait", type=int, metavar="SECONDS", help="wait this long for the handover")
     t.add_argument("--dry-run", action="store_true", help="show the message; send nothing")
+    t.add_argument("--keep", action="store_true", help="leave a background session open after its handover, as it is when "
+                   "claude --bg started it")
     t.add_argument("--no-ring", action="store_true", help="never ring a session that is alive but not watching its "
                    "mail: send to the sessions on duty alone, as before the doorbell")
     f = verbs.add_parser("finish", help="ask a running feeler (a one-off project) to write up what it found, "
@@ -1096,6 +1098,8 @@ def background_ready(project, s, env):
 UNISOLATED = ("This background session {} its folder directly (worktree isolation off): do not open another session there "
               "while it runs, for nothing then keeps the two from editing the same files.\n")
 NOT_STARTED = 6     # the Start message was sent, and claude --bg then failed
+NOT_ENDED = 7       # a background session was to be ended, and was not
+END_WAIT = 120      # seconds stop waits for the handover of a background session when it is given no --wait
 NOT_RUNG = 6        # the message was sent (or could not be), and its session was not rung as it should have been
 
 
@@ -1496,11 +1500,140 @@ class Bells:
             raise Stop(NOT_RUNG, "\nconduct: ".join(self.failures))
 
 
+def handed_over(entry):
+    """Whether a mailbox's session has handed over: nobody on duty, and its handover waiting."""
+    return entry is not None and entry.get("duty") is None and bool(entry.get("handover_waiting"))
+
+
+WAITS = "it is waiting for an answer"       # Squirrel, 29 November 2026: a session waiting for an answer is not idle
+
+
+def why_not_idle(session, entry):
+    """Why a listed session, or the mailbox it belongs to, is not idle; None when it is. A session at a question or at a
+    permission prompt is listed as waiting; a mailbox may still report a status that says it waits for the user."""
+    reported = (entry or {}).get("reported") or {}
+    if session["status"] == "waiting" or str(reported.get("status", "")).strip().lower().startswith("waiting for user"):
+        return WAITS
+    if session["status"] == "idle":
+        return None
+    return "it is busy" if session["status"] == "busy" else "it is not idle"
+
+
+class Endings:
+    """The background sessions one run of stop is to end (PLAN.md, "`conduct stop` ends a background session"): which, and
+    the ending of each, once its project has handed over. Only exactly one session in a folder, of kind background and
+    idle, is ever ended, and the duty and the listing are read again just before."""
+
+    def __init__(self, s, env, sleep, keep):
+        self.s, self.env, self.sleep, self.keep = s, env, sleep, keep
+        self.open, self.why, self.failures = {}, {}, []      # open: {project: its session's short id}
+
+    def there(self, name):
+        """(the sessions alive in a project's folder, or None, why the listing could not be read), read now."""
+        alive = Alive(self.s, self.env)
+        there = alive.there(name)
+        return there, alive.unread
+
+    def choose(self, name, out):
+        """Take a project's session as one to end, if it is one; say what is left alone, and why."""
+        if self.keep or own(name, self.s):
+            return
+        there, unread = self.there(name)
+        if unread:
+            out.write(f"The listing of live sessions could not be read ({unread}): if {name}'s session is a background one, "
+                      "it was left open.\n")
+        elif there and any(session["kind"] == "background" for session in there):
+            if len(there) > 1:
+                out.write(f"{name}'s background session was left open: {sessions_alive(there)}. Look at them in the app.\n")
+            elif not background.usable(there[0]["short"]):
+                out.write(f"{name}'s background session ({live.shown(there[0])}) was left open: the listing gives no id for "
+                          "it. claude agents shows it.\n")
+            else:
+                self.open[name] = there[0]["short"]
+                self.why[name] = "it has not handed over"
+
+    def alone(self, name):
+        """The words for a session alive after its handover that is not a background one, or ""."""
+        there = None if self.keep or own(name, self.s) else self.there(name)[0]
+        if not there or any(session["kind"] == "background" for session in there):
+            return ""
+        return f" {sessions_alive(there)[0].upper()}{sessions_alive(there)[1:]}, which is not a background one: it was left alone."
+
+    def would(self, name, entry, out):
+        """The dry run's line for a project whose session would be ended."""
+        ident, there = self.open[name], self.there(name)[0] or []
+        if not handed_over(entry):
+            when = " once it has handed over"
+        else:
+            when = "" if len(there) == 1 and why_not_idle(there[0], entry) is None else " once it is idle"
+        out.write(f"Would end {name}'s background session {ident}{when}.\n")
+
+    def look(self, boxes, out):
+        """End each session whose project has handed over and which can be ended now."""
+        for name in list(self.open):
+            if handed_over(boxes.get(name)):
+                self._end(name, boxes[name], out)
+
+    def _end(self, name, entry, out):
+        ident = self.open[name]
+        there, unread = self.there(name)
+        if unread or there is None:
+            self.why[name] = f"the listing could not be read ({unread})"
+            return
+        if not there:
+            out.write(f"{name}'s background session is no longer alive: there was nothing to end.\n")
+            del self.open[name]
+            return
+        if len(there) > 1 or there[0]["kind"] != "background" or there[0]["short"] != ident:
+            out.write(f"{name}'s background session was left open: {sessions_alive(there)}. Look at them in the app.\n")
+            del self.open[name]
+            return
+        self.why[name] = why_not_idle(there[0], entry)
+        if self.why[name]:
+            return
+        again = listing(self.s, self.env, self.sleep).get(name)
+        self.why[name] = why_not_idle(there[0], again) if handed_over(again) else "it has not handed over"
+        if self.why[name]:            # taken up again since it was read
+            return
+        del self.open[name]
+        why = background.end(self.s["CLAUDE"], ident, self.env)
+        if why:
+            self.failures.append(f"{name}'s background session {ident} was not ended: {why}\nTo end it:\n  "
+                                 + shlex.join([self.s["CLAUDE"], "stop", ident]))
+            return
+
+        def gone():
+            left, unread = self.there(name)
+            return not unread and all(session["short"] != ident for session in left or [])
+
+        if background.looked_for(gone, self.sleep, background.LISTED_LOOKS):
+            out.write(f"Ended {name}'s background session {ident}: the conversation is kept.\n")
+        else:
+            self.failures.append(f"{name}'s background session {ident} was still listed, or the listing could not be read, "
+                                 f"{background.WAIT * background.LISTED_LOOKS} seconds after claude stop: look with conduct status")
+
+    def still_open(self, seconds):
+        """One line for each session that could not be ended in the time."""
+        for name, ident in self.open.items():
+            why = self.why[name]
+            how = (f"To end it once it has: conduct stop {name}" if why == "it has not handed over" else
+                   f"Answer it, then: conduct stop {name}" if why == WAITS else
+                   f"To end it:\n  {shlex.join([self.s['CLAUDE'], 'stop', ident])}")
+            yield f"after {seconds} seconds, {name}'s background session {ident} is still open: {why}. {how}"
+
+
 def stop(a, s, env, today, out, err, sleep):
     if a.all == (a.project is not None):
         raise Stop(2, "name one project, or give --all")
     boxes = listing(s, env, sleep)
     bells = Bells(s, env, "Stop", a.no_ring)
+    ends = Endings(s, env, sleep, a.keep)
+
+    def finish(late=()):
+        """Stop with whatever went wrong: a wait that ran out, an ending that failed, a ring that failed, or nothing."""
+        said = [*late, *ends.failures, *bells.failures]
+        if said:
+            raise Stop(5 if late else NOT_ENDED if ends.failures else NOT_RUNG, "\nconduct: ".join(said))
 
     def asleep(entry):
         return stale(entry) and state_of(entry) == "dormant"
@@ -1515,51 +1648,74 @@ def stop(a, s, env, today, out, err, sleep):
             return stale_words(name, entry, there, "Stop", "stop it")
         return not_watching(name, entry) if asleep(entry) else None
 
+    over = []
     if a.all:
         targets = [n for n, m in boxes.items() if not own(n, s) and bells.wants(n, m, fresh(m))]
         passed = "".join(passed_over(n, m) or "" for n, m in boxes.items() if not own(n, s) and n not in targets)
-        if not targets:
+        over = [n for n, m in boxes.items() if not own(n, s) and handed_over(m) and n not in targets]
+        for name in over:
+            ends.choose(name, out)
+        if not targets and not ends.open:
             out.write(passed + "Nobody is on duty anywhere but bernstein: nothing to stop.\n")
-            bells.finish()
+            finish()
             return
     else:
         if a.project not in boxes:
             raise Stop(3, f"there is no mailbox {a.project} in {s['MAIL_ROOT']}")
         if not bells.wants(a.project, boxes[a.project], fresh(boxes[a.project])):
-            said = passed_over(a.project, boxes[a.project])
-            if said or not bells.failures:
-                out.write(said or f"Nobody is on duty for {a.project}: nothing to stop.\n")
-            bells.finish()
-            return
-        targets, passed = [a.project], ""
+            if handed_over(boxes[a.project]):
+                ends.choose(a.project, out)
+            if not ends.open:
+                said = passed_over(a.project, boxes[a.project])
+                if said or not bells.failures:
+                    alone = ends.alone(a.project) if handed_over(boxes[a.project]) else ""
+                    out.write(said or f"Nobody is on duty for {a.project}: nothing to stop.{alone}\n")
+                finish()
+                return
+            targets, passed, over = [], "", [a.project]
+        else:
+            targets, passed = [a.project], ""
     body = stop_message(today)
     if a.dry_run:
-        out.write(f"Would send to {', '.join(targets)}, as bernstein, subject \"Stop: hand over\":\n\n{body}\n")
+        if targets:
+            out.write(f"Would send to {', '.join(targets)}, as bernstein, subject \"Stop: hand over\":\n\n{body}\n")
         for name in targets:
             bells.would(name, boxes[name], out)
-        out.write("Dry run: nothing was sent.\n" + passed)
+            ends.choose(name, out)
+        for name in over:
+            if name in ends.open:
+                out.write(f"{name} has handed over already: no Stop would be sent.\n")
+        for name in ends.open:
+            ends.would(name, boxes[name], out)
+        out.write(f"Dry run: nothing was sent{'' if targets else ' or ended'}.\n" + passed)
         bells.finish()
         return
     for name in targets:
         send(s, env, name, "Stop: hand over", body, err)
         out.write(f"Sent the Stop message to {name}.\n")
         bells.ring(name, boxes[name], out)
+        ends.choose(name, out)
+    for name in over:
+        if name in ends.open:
+            out.write(f"{name} has handed over already: no Stop was sent.\n")
     out.write(passed)
-    if a.wait is None:
-        bells.finish()
+    if a.wait is None and not ends.open:
+        finish()
         return
-    waited = 0
+    waiting, waited = END_WAIT if a.wait is None else a.wait, 0
+    watched = targets if a.wait is not None else []
     while True:
         boxes = listing(s, env, sleep)
-        left = [n for n in targets if boxes.get(n, {}).get("duty") is not None
-                or not boxes.get(n, {}).get("handover_waiting")]
-        if not left:
-            for name in targets:
+        left = [n for n in watched if not handed_over(boxes.get(n))]
+        ends.look(boxes, out)
+        if not left and not ends.open:
+            for name in watched:
                 out.write(f"{name} has handed over.\n")
-            bells.finish()
+            finish()
             return
-        if waited >= a.wait:
-            raise Stop(5, f"after {a.wait} seconds, still on duty: {', '.join(left)}")
+        if waited >= waiting:
+            late = [f"after {waiting} seconds, still on duty: {', '.join(left)}"] if left else []
+            finish([*late, *ends.still_open(waiting)])
         sleep(WAIT_STEP)
         waited += WAIT_STEP
 
@@ -1838,11 +1994,20 @@ def dream(a, s, env, now, out, err, sleep):
         bells.finish()
         return
     subject = dream_subject(now, a.minutes)
+    ends = Endings(s, env, sleep, a.then != "stop")
+
+    def later(name):
+        """dream --then stop hands over long after this command has gone: the line that then ends a background session."""
+        there = None if ends.keep else ends.there(name)[0]
+        if there and any(session["kind"] == "background" for session in there):
+            out.write(f"When {name} has handed over, end its background session with: conduct stop {name}\n")
+
     if a.dry_run:
         for name in found:
             out.write(f"Would send to {name}, as bernstein, subject \"{subject}\":\n\n"
                       f"{dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells))}\n")
             bells.would(name, boxes[name], out)
+            later(name)
         out.write("Dry run: nothing was sent.\n" + bells.refused_of_all(a, boxes, found, "dream"))
         bells.finish()
         return
@@ -1852,6 +2017,7 @@ def dream(a, s, env, now, out, err, sleep):
              dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells)), err)
         out.write(f"Sent the Dream message to {name}: until {until(now, a.minutes)}, then {after}.\n")
         bells.ring(name, boxes[name], out)
+        later(name)
     out.write(bells.refused_of_all(a, boxes, found, "dream"))
     bells.finish()
 

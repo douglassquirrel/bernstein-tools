@@ -402,3 +402,46 @@ def test_a_feeler_that_runs_on_the_mac_is_drawn_as_a_session_on_the_mac_and_a_co
     assert facts(podium.row_html(alive, NOW)) == facts(podium.row_html(a_row(live=replied(5)), NOW))
     in_cowork = dict(on_the_mac, runs_in="cowork")
     assert facts(podium.row_html(in_cowork, NOW, unread=True)) == []
+
+
+# --- a background session, which conduct stop ends once it has handed over (Settled 187) ---
+
+BACKGROUND = dict(LIVE, kind="background")
+ONLY_ENDS = ("Its session has handed over: Stop sends nothing and only ends its background session (soups-tools · 18 October, "
+             "idle). The conversation is kept.")
+ENDS_TOO = ("Its session is a background one (soups-tools · 18 October, idle): Stop ends it once it has handed over, and may take two "
+            "minutes. The conversation is kept.")
+
+
+def test_a_background_session_that_has_handed_over_can_be_stopped_from_its_line_and_the_button_says_what_it_does():
+    found = a_row("handed-over", None, live=BACKGROUND, live_note="alive after its handover: not archived")
+    assert podium.buttons(found) == ["start", "stop"]
+    html = podium.row_html(found, NOW)
+    assert note_of(html, "stop") == ONLY_ENDS and "refused" in note_of(html, "start")
+
+
+def test_a_background_session_that_is_running_says_that_stop_ends_it():
+    assert note_of(line("running", live=BACKGROUND), "stop") == ENDS_TOO
+    assert note_of(line("running", live=LIVE), "stop") is None and note_of(line("running"), "stop") is None
+
+
+@pytest.mark.parametrize("live", [None, LIVE, dict(BACKGROUND, count=2, names=["a", "b"]), dict(BACKGROUND, count=None)])
+def test_nothing_is_offered_for_any_other_session_that_has_handed_over(live):
+    found = a_row("handed-over", None, live=live)
+    assert podium.buttons(found) == ["start"]
+
+
+def test_a_project_conduct_would_refuse_to_start_can_still_have_its_background_session_ended():
+    assert podium.buttons(a_row("handed-over", None, live=BACKGROUND, refused="no lobster.conf")) == ["stop"]
+
+
+def test_stop_all_is_offered_for_a_background_session_that_has_handed_over():
+    rows = [a_row("handed-over", None, live=BACKGROUND)]
+    assert podium.buttons_for_all(rows) == ["stop"]
+    assert podium.buttons_for_all([a_row("handed-over", None, live=LIVE)]) == []
+
+
+def test_a_conductor_s_own_background_session_is_never_offered():
+    own = dict(a_row("handed-over", None, live=BACKGROUND), mailbox="bernstein")
+    assert podium.buttons(own) == [] and podium.buttons_for_all([own]) == []
+    assert podium.buttons_for_all([dict(a_row("handed-over", None, live=BACKGROUND), kind="conductor")]) == []

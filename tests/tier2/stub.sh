@@ -71,6 +71,12 @@ claude)
         if [ -f "$here/live-after.json" ]; then /bin/cp "$here/live-after.json" "$here/live.json"; fi
     fi
     if [ "${1-}" = logs ] && [ -f "$here/logs.txt" ]; then /bin/cat "$here/logs.txt"; fi
+    if [ "${1-}" = stop ]; then
+        for a in "live-stopped-${2-}.json" live-stopped.json; do
+            if [ -f "$here/$a" ]; then /bin/cp "$here/$a" "$here/live.json"; break; fi
+        done
+        echo "stopped ${2-}"
+    fi
     if [ "${1-}" = -p ]; then
         if [ -f "$here/ring.txt" ]; then /bin/cat "$here/ring.txt"; else
             asked=${prompt#*"

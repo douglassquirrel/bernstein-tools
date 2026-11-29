@@ -193,7 +193,19 @@ def buttons(row):
         return ["stop", "dormant", "dream"]
     if state in ASLEEP:
         return ["wake"]
-    return ["start"] if row["kind"] is not None and not row["refused"] else []
+    start = ["start"] if row["kind"] is not None and not row["refused"] else []
+    return start + (["stop"] if ends_only(row) else [])
+
+
+def background_alone(row):
+    """The one session alive in the row's folder, when it is a background one, or None: conduct stop ends it."""
+    found = alive(row)
+    return found if found is not None and found.get("kind") == "background" and found.get("count") == 1 else None
+
+
+def ends_only(row):
+    """Whether a Stop would send nothing and only end a background session: the project has handed over already."""
+    return row["state"] == "handed-over" and background_alone(row) is not None
 
 
 WAKE_WAITS = ("This session is not watching mail (a Claude Cowork session, or one whose watch has stopped): it wakes "
@@ -216,8 +228,10 @@ def noted(note):
 
 def buttons_for_all(rows):
     """The verbs offered for every session at once: bernstein's own and a conductor's are never among them."""
-    states = {r["state"] for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor"}
-    return (["stop", "dormant", "dream"] if "running" in states else []) + (
+    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor"]
+    states = {r["state"] for r in own}
+    over = any(ends_only(r) for r in own)
+    return (["stop", "dormant", "dream"] if "running" in states else ["stop"] if over else []) + (
         ["wake"] if states.intersection(ASLEEP) else [])
 
 
@@ -380,6 +394,12 @@ def button_note(row, verb):
     if verb == "start" and found is not None and not row.get("duty"):
         return (f"A session is already alive in this project's folder ({named(found)}): a Start is refused. "
                 "Speak to that session in the app, or archive it there, first.")
+    if verb == "stop" and background_alone(row) is not None:
+        if ends_only(row):
+            return (f"Its session has handed over: Stop sends nothing and only ends its background session ({named(found)}). "
+                    "The conversation is kept.")
+        return (f"Its session is a background one ({named(found)}): Stop ends it once it has handed over, and may take two "
+                "minutes. The conversation is kept.")
     if verb == "wake" and not watching(row):
         if found is not None:
             return (f"Its session is alive ({named(found)}) but not watching mail: it reads the Wake only when "
@@ -1344,7 +1364,9 @@ class Panel:
     def call(self, argv, brief):
         """Run conduct with these arguments: (exit code or None if it did not run to the end, what it
         printed, what it said on standard error or why it did not run). The brief is a file while it runs."""
-        seconds = 60 + (int(argv[argv.index("--wait") + 1]) if "--wait" in argv else 0)
+        # a stop with no --wait may wait 120 seconds for a background session's handover, and then end it
+        waits = int(argv[argv.index("--wait") + 1]) if "--wait" in argv else 180 if argv[0] == "stop" else 0
+        seconds = 60 + waits
         full, path = [self.conduct, *argv], None
         try:
             if brief:

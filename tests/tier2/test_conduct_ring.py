@@ -128,7 +128,7 @@ def test_all_rings_each_session_not_watching_and_sends_to_the_rest_as_before(wor
     world.listing([entry("pies-tools", "fresh"), entry("soups-tools", "stale"), entry("stews-tools", None),
                    entry("jams-tools", "stale"), entry("bernstein", "stale")])
     world.live([listed(folders[0], name="p"), listed(folders[1], name="s1"), listed(folders[2], name="s2")])
-    code, out, err = world.conduct("stop", "--all")
+    code, out, err = world.conduct("stop", "--all", "--keep")
     assert (code, err) == (0, "")
     assert sent(world) == [("pies-tools", "Stop"), ("soups-tools", "Stop"), ("stews-tools", "Stop")]
     assert [json.loads(next(line for line in c["stdin"].splitlines() if line.startswith("{")))["to"]
@@ -143,7 +143,7 @@ def test_all_rings_each_session_not_watching_and_sends_to_the_rest_as_before(wor
 def test_a_fresh_duty_at_another_pace_is_sent_to_and_claude_is_not_run(world, verb):
     for pace in ("normal", "eager"):
         claw(world, "fresh", pace=pace)
-        code, out, err = world.conduct(verb, "soups-tools")
+        code, out, err = world.conduct(verb, "soups-tools", *(["--keep"] if verb == "stop" else []))
         assert (code, err) == (0, "") and "Rang" not in out
     assert ran(world) == [] and len(sent(world)) == 2
 
@@ -195,8 +195,10 @@ def test_two_sessions_and_a_fresh_duty_at_the_relaxed_pace_are_sent_to_and_neith
 @pytest.mark.parametrize("verb", VERBS)
 def test_a_session_that_has_handed_over_is_never_rung_or_sent_to(world, verb):
     claw(world, None, handover=True)
+    said = "" if verb != "stop" else (f" A session is alive in its folder {IDLE}, which is not a background one: it was left "
+                                      "alone.")
     assert world.conduct(verb, "soups-tools") == (
-        0, f"Nobody is on duty for soups-tools: nothing to {NOTHING[verb]}.\n", "")
+        0, f"Nobody is on duty for soups-tools: nothing to {NOTHING[verb]}.{said}\n", "")
     assert sent(world) == [] and ran(world, "-p") == []
 
 
@@ -249,7 +251,7 @@ def test_the_dry_run_says_it_would_ring_which_session_with_what_line_and_calls_n
     assert (code, err) == (0, "") and tree(world.home) == before
     assert f"Would ring soups-tools's session {IDLE} with this line: {bell.LINE}\n" in out
     assert "Would send to" in out or "then send to it" in out
-    assert sent(world) == [] and [c["args"] for c in ran(world)] == [["agents", "--json"]]
+    assert sent(world) == [] and {tuple(c["args"]) for c in ran(world)} == {("agents", "--json")}
 
 
 # --- failures: the message is sent all the same, and the exit code is 6 ---

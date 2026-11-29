@@ -24,7 +24,8 @@ def claws(world, soups="stale", stews=None, **how):
 
 def conduct(world, verb, *argv):
     """Run conduct, the verbs that ring without ringing."""
-    return world.conduct(verb, *argv, *(["--no-ring"] if verb in ("stop", "dormant", "wake", "dream") else []))
+    return world.conduct(verb, *argv, *(["--no-ring"] if verb in ("stop", "dormant", "wake", "dream") else []),
+                         *(["--keep"] if verb == "stop" else []))      # and stop without ending a background session
 
 
 def progs(world):
