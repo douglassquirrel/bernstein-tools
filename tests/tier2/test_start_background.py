@@ -242,6 +242,7 @@ def test_it_says_the_id_the_session_alive_the_link_and_the_two_commands(world):
     assert (code, err) == (0, "")
     assert out == (
         "The template's code/.claude/settings.json has no script guard: none was added.\n"
+        "The template's code/.claude/settings.json has no compaction hook: none was added.\n"
         "Sent the Start message to soups-tools.\n"
         f"The session is to be named: {NAME}\n"
         f"Started a background session for soups-tools, {ID}, in {folder}: opus at high, permission mode auto.\n"

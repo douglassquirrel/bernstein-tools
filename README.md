@@ -489,6 +489,45 @@ Sent the Start message to knives.
 ...
 ```
 
+## The compaction hook: lobster-tools' session-check compacted in every project on the Mac
+
+When Claude Code compacts a session's conversation, it runs the project's `SessionStart` hooks whose matcher is
+`compact`; lobster-tools' `session-check compacted` is the command that has the session hand over then.
+**`conduct start` puts that hook in `.claude/settings.json`** of every tools project (a pair's tools half, a lone
+claw, a conductor's claw), every non-code project with `SESSION=code` **and every feeler with `SESSION=code`**, at
+each start. Never a Cowork ganglion or feeler, nor the conductor. Its text is the template's: the `SessionStart`
+entry in that half's `.claude/settings.json` (`code/`, `non-code/` or `feeler/`) one of whose commands runs
+`session-check` with the word `compacted` after it. Entries are told apart by that command, never by their
+matcher, so the lobster-mail start hook's entry and any hook of the project's own are never touched.
+
+- **Right, absent, older, refused:** as for the script guard, above. An absent hook is added at the end of
+  `hooks.SessionStart`, after the lobster-mail start hook; an older one is replaced where it was. The file as it
+  was is kept whole in `_to_delete/before-compact-<stamp>/.claude/settings.json`, and the Start message tells the
+  session. A file whose `SessionStart` hooks are not a list is refused (exit 3) with nothing written, sent or opened.
+- **The order:** the mail hook, then the guard, then this, on the file as the steps before leave it. Where an
+  earlier step writes the template's whole file (no file at all, or a ganglion or feeler on the Mac without the
+  mail hook), that file brings the compaction hook and nothing more is said. A start that adds both the guard and
+  this hook keeps two copies of the file: as it was, in `before-guard-…`, and with the guard, in `before-compact-…`.
+- **The template has none:** nothing is added, and the start says "The template's code/.claude/settings.json has
+  no compaction hook: none was added." (`none would be added` in the dry run).
+- **`conform`** lists, for the same projects and only while the template has the hook, "the compaction hook (a
+  SessionStart hook running session-check compacted) in .claude/settings.json" or "the template's current
+  compaction hook in .claude/settings.json"; a start mends either.
+- **`new-lobster`** writes the template's settings file for the half, so a new project has the hook as soon as
+  the template's three settings files have it.
+
+```
+$ ./conduct start --dry-run knives
+...
+Would add the compaction hook to /Users/sq/projects/code/knives/.claude/settings.json, keeping the file as it is in /Users/sq/projects/code/knives/_to_delete/before-compact-2026-12-04-2355/.claude/settings.json
+Would open:
+...
+$ ./conduct start knives
+Added the compaction hook to /Users/sq/projects/code/knives/.claude/settings.json (the file as it was is in /Users/sq/projects/code/knives/_to_delete/before-compact-2026-12-04-2355/.claude/settings.json).
+Sent the Start message to knives.
+...
+```
+
 ## conduct: starting and stopping a project's session
 
 ```
@@ -772,7 +811,7 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
 
 `conduct start <project> --background` starts a Claude Code session with `claude --bg` and opens nothing on the
 Mac's screen, so it can be run when nobody is there. It does everything a plain start does first, in the same
-order and with the same refusals (the global files, the mail hook, the script guard, the pace, the Start message).
+order and with the same refusals (the global files, the mail hook, the script guard, the compaction hook, the pace, the Start message).
 
 - **What is run:** one command, in the project's folder: `claude --bg` with the session's name (for both `--name`
   and `--remote-control`, so it can be opened from a phone), the model and effort in the project's `lobster.conf`,
@@ -1214,7 +1253,8 @@ saying to name both. It finds each half
 where `conduct` looks (one subfolder down included), then checks: `lobster.conf` (readable, with the right KIND, SELF and SISTER and a MODEL
 and EFFORT), for a non-code project every claw in CLAWS present in the code folder, `START-HERE.txt`,
 `.claude/settings.json` with the `lobster-mail start` hook passing this mail root to `--root` (and, for a
-tools project or a ganglion on the Mac, the template's script guard: "The script guard" below),
+tools project or a ganglion on the Mac, the template's script guard: "The script guard" below; and for those and a
+feeler on the Mac, the template's compaction hook: "The compaction hook" below),
 `inbox/README.md`, CLAUDE.md having each section the template's CLAUDE.md for that half takes from
 `common/sections/` and each heading naming the pair, the Inbox and Mail sections in the template's
 exact wording (blank lines aside), every folder named in FOLDERS present (and none named by a tools
@@ -1715,6 +1755,15 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 4 December 2026: **`conduct start` puts lobster-tools' compaction hook in every project on the Mac** ("The
+  compaction hook"): a `SessionStart` entry running `session-check compacted`, from the template's
+  `.claude/settings.json`, in every tools project and every ganglion and **feeler** with `SESSION=code`; the file
+  as it was is kept in `_to_delete/before-compact-<stamp>/`. New lines in `start` and its dry run: "Would add the
+  compaction hook to …", "Would bring the compaction hook in … up to date", "Would put the template's
+  .claude/settings.json, with the compaction hook, in …", and, while the template has none, "The template's
+  <half>/.claude/settings.json has no compaction hook: none would be added." (`none was added` in a real start),
+  which every such start prints until the template has the hook. New refusals (exit 3), as for the guard; exit 4
+  if the hook cannot be written. `conform` lists a missing or older hook. Never a Cowork project or the conductor.
 - 29 November 2026 (later): **`conduct stop` ends a background session once it has handed over** ("Ending a background session").
   New: `--keep` (as before), a wait of up to 120 seconds when there is such a session and no `--wait`, exit 7 (it was not ended), and, for a project
   that has handed over already, "NAME has handed over already: no Stop was sent.". `stop` now reads `claude agents --json` for every

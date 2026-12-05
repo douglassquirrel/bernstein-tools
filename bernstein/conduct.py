@@ -67,13 +67,14 @@ def name_refusal(text):
     return None
 
 
-def start_message(brief, today, name, updated=(), kept=None, can_rename=True, hook_kept=False, guard=None):
+def start_message(brief, today, name, updated=(), kept=None, can_rename=True, hook_kept=False, guard=None,
+                  compact=None):
     """The body of the Start message: follow START-HERE.txt, name the session (a Claude Code session can
     give itself its name; a Claude Cowork session cannot), say which global files bernstein has just
     replaced, and whether it has just put the mail hook in .claude/settings.json (hook_kept: None when
     there was no such file, or where in the project the file it replaced is kept), and what it has just done
-    about the script guard (guard: None, or ("added" or "updated", where the file as it was is kept) or ("put",
-    None)), then the brief or wait."""
+    about the script guard and the compaction hook (guard, compact: None, or ("added" or "updated", where the file
+    as it was is kept) or ("put", None)), then the brief or wait."""
     text = (f"Start (from bernstein, {day(today)}).\n\n"
             "Squirrel has started this session through bernstein. Follow START-HERE.txt in this\n"
             "project's folder from the top: step 0 (the model and effort question) first, then the\n"
@@ -111,6 +112,19 @@ def start_message(brief, today, name, updated=(), kept=None, can_rename=True, ho
                    "before this session started" if done == "added" else
                    "brought lobster-tools' script guard (a PreToolUse hook for Bash) in .claude/settings.json up to\n"
                    "date just before this session started")
+            text += (f"bernstein {did}, keeping every other setting in it. The file as it was is\n{where}. "
+                     "Say so in the diary, and commit it with your next commit.\n\n")
+    if compact is not None:
+        done, where = compact
+        if done == "put":
+            text += ("bernstein put the template's .claude/settings.json, with lobster-tools' compaction hook (a "
+                     "SessionStart\nhook running session-check compacted), in this project just before this session "
+                     "started: there was no such file. Say so in the diary,\nand commit it with your next commit.\n\n")
+        else:
+            did = ("added lobster-tools' compaction hook (a SessionStart hook running session-check compacted) to\n"
+                   ".claude/settings.json just before this session started" if done == "added" else
+                   "brought lobster-tools' compaction hook (a SessionStart hook running session-check compacted) in\n"
+                   ".claude/settings.json up to date just before this session started")
             text += (f"bernstein {did}, keeping every other setting in it. The file as it was is\n{where}. "
                      "Say so in the diary, and commit it with your next commit.\n\n")
     if brief is None:
@@ -1025,6 +1039,17 @@ def mail_hook(project, s, env, today):
     return found, text, kept
 
 
+def template_settings(project, s, env, today):
+    """The template's .claude/settings.json for this project's half, filled in, or None when it has none. Stops when
+    the project's ticket settings or the template cannot be read."""
+    try:
+        return global_files_of(project, s, env["HOME"], today, only=[hook.REL]).get(hook.REL)
+    except globalfiles.ProjectUnreadable as why:
+        raise Stop(3, str(why))
+    except (TemplateRefused, OSError) as why:
+        raise Stop(4, f"the template cannot be read: {why}")
+
+
 def script_guard(project, s, env, today, hook_found):
     """What conduct start is to do about lobster-tools' script guard in the .claude/settings.json of a tools
     project or a ganglion on the Mac (PLAN.md, "The script guard in every project on the Mac", Settled 178, 179):
@@ -1036,12 +1061,7 @@ def script_guard(project, s, env, today, hook_found):
     if hook_found != "right":
         return "by-hook", None, None
     path = os.path.join(project.folder, hook.REL)
-    try:
-        template_text = global_files_of(project, s, env["HOME"], today, only=[hook.REL]).get(hook.REL)
-    except globalfiles.ProjectUnreadable as why:
-        raise Stop(3, str(why))
-    except (TemplateRefused, OSError) as why:
-        raise Stop(4, f"the template cannot be read: {why}")
+    template_text = template_settings(project, s, env, today)
     try:
         if template_text is None or hook.guard_of(template_text) is None:
             return "none", None, None
@@ -1067,6 +1087,49 @@ def script_guard(project, s, env, today, hook_found):
         return found, None, None
     return found, hook.with_guard(text, template_text), hook.kept_place(project.folder, f"{today:%Y-%m-%d-%H%M}",
                                                                       "guard")
+
+
+def compaction_hook(project, s, env, today, hook_found, guard_found, guard_text):
+    """What conduct start is to do about lobster-tools' compaction hook in the .claude/settings.json of a project on
+    the Mac (PLAN.md, "The compaction hook in every project on the Mac", Settled 188), after the mail hook and the
+    guard, on the file as they leave it: (what it found, the text to write or None, where the file there then would
+    be kept or None). Found: "right" (left alone), "by-hook" or "by-guard" (an earlier step writes the template's
+    whole file, which brings it), "none" (the template has none), "absent" or "older" (it is put in, the file kept),
+    or "missing" (there is no file: the template's is written). Stops when the file is a folder, a link, or not one
+    the hook can be put in."""
+    if hook_found != "right":
+        return "by-hook", None, None
+    if guard_found == "missing":
+        return "by-guard", None, None
+    path = os.path.join(project.folder, hook.REL)
+    template_text = template_settings(project, s, env, today)
+    try:
+        if template_text is None or hook.compact_of(template_text) is None:
+            return "none", None, None
+    except hook.NotSettings:
+        return "none", None, None
+    if os.path.islink(path) or (os.path.lexists(path) and not os.path.isfile(path)):
+        what = "link" if os.path.islink(path) else "folder"
+        raise Stop(3, f"{path} is a {what}, not a file: it is left alone, and the compaction hook cannot be put in "
+                      f"it: {UNSENT}")
+    text = guard_text
+    if text is None:
+        if not os.path.lexists(path):
+            return "missing", template_text, None
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError as why:
+            raise Stop(3, f"{path} cannot be read ({why.strerror}): check its permissions; {UNSENT}")
+    try:
+        found = hook.compact_state(text, template_text)
+    except hook.NotSettings as why:
+        raise Stop(3, f"{path} is not a settings file the compaction hook can be put in ({why}): it is left alone; "
+                      f"correct it or move it away, then start again: {UNSENT}")
+    if found == "right":
+        return found, None, None
+    return found, hook.with_compact(text, template_text), hook.kept_place(project.folder, f"{today:%Y-%m-%d-%H%M}",
+                                                                          "compact")
 
 
 def folder_free(project, s, env, undone):
@@ -1206,6 +1269,10 @@ def start(a, s, env, today, out, err, sleep):
     guarded = project.kind == "code" or (project.kind == "non-code" and on_the_mac)      # never a feeler (Settled 179)
     guard_found, guard_text, guard_kept = (script_guard(project, s, env, today, hook_found) if guarded
                                            else ("right", None, None))
+    compacted = project.kind == "code" or on_the_mac          # feelers on the Mac too (Settled 188)
+    compact_found, compact_text, compact_kept = (
+        compaction_hook(project, s, env, today, hook_found, guard_found, guard_text) if compacted
+        else ("right", None, None))
     half = project.kind
     if a.background:
         background_ready(project, s, env)
@@ -1241,6 +1308,16 @@ def start(a, s, env, today, out, err, sleep):
                       "which is not there.\n")
         elif guard_found == "none":
             out.write(f"The template's {half}/{hook.REL} has no script guard: none would be added.\n")
+        if compact_found == "absent":
+            out.write(f"Would add the compaction hook to {hook_path}, keeping the file as it is in {compact_kept}\n")
+        elif compact_found == "older":
+            out.write(f"Would bring the compaction hook in {hook_path} up to date, keeping the file as it is in "
+                      f"{compact_kept}\n")
+        elif compact_found == "missing":
+            out.write(f"Would put the template's .claude/settings.json, with the compaction hook, in {hook_path}, "
+                      "which is not there.\n")
+        elif compact_found == "none":
+            out.write(f"The template's {half}/{hook.REL} has no compaction hook: none would be added.\n")
         if a.background:
             out.write(f"Would run, in {project.folder}:\n  {shlex.join(bg)}\n")
             if isolation == "none":
@@ -1300,13 +1377,34 @@ def start(a, s, env, today, out, err, sleep):
                       "no such file).\n")
     elif guard_found == "none":
         out.write(f"The template's {half}/{hook.REL} has no script guard: none was added.\n")
-    guard_said = None
-    if guard_text is not None:
-        guard_said = (("added" if guard_found == "absent" else "updated"),
-                      os.path.relpath(guard_kept, project.folder)) if guard_kept else ("put", None)
+    if compact_text is not None:
+        try:
+            hook.put(project.folder, compact_text, compact_kept)
+        except OSError as why:
+            moved = f"; the file as it was is in {compact_kept}" if compact_kept and os.path.lexists(compact_kept) else ""
+            raise Stop(4, f"the compaction hook could not be put in {hook_path} ({why.strerror}){moved}: {UNSENT}")
+        if compact_found == "absent":
+            out.write(f"Added the compaction hook to {hook_path} (the file as it was is in {compact_kept}).\n")
+        elif compact_found == "older":
+            out.write(f"Brought the compaction hook in {hook_path} up to date (the file as it was is in "
+                      f"{compact_kept}).\n")
+        else:
+            out.write(f"Put the template's .claude/settings.json, with the compaction hook, in {hook_path} (there was "
+                      "no such file).\n")
+    elif compact_found == "none":
+        out.write(f"The template's {half}/{hook.REL} has no compaction hook: none was added.\n")
+
+    def said_of(found, text, kept_at):
+        if text is None:
+            return None
+        if kept_at is None:
+            return "put", None
+        return ("added" if found == "absent" else "updated"), os.path.relpath(kept_at, project.folder)
+
     said = False if hook_found == "right" else hook_kept and os.path.relpath(hook_kept, project.folder)
     body = start_message(brief, today, name, updated, kept, can_rename=project.session == "code", hook_kept=said,
-                         guard=guard_said)
+                         guard=said_of(guard_found, guard_text, guard_kept),
+                         compact=said_of(compact_found, compact_text, compact_kept))
     if a.pace:
         pace(s, env, a.project, a.pace)
     send(s, env, a.project, f"Start: {a.project}", body, err)

@@ -231,7 +231,7 @@ def test_start_puts_the_hook_in_a_feeler_on_the_mac_and_opens_a_claude_code_sess
                    "Opened a Claude Code session for agents: confirm its folder, then send its first line.\n"
                    "Ask a bernstein session in the desktop app to set its model and effort to opus, high.\n")
     code, out, err = world.conduct("start", "--again", "agents")             # and the next start finds it right
-    assert (code, err) == (0, "") and "hook" not in out and tree(folder) == dict(before, **{REL: hook.encode()})
+    assert (code, err) == (0, "") and "start hook" not in out and tree(folder) == dict(before, **{REL: hook.encode()})
 
 
 def test_a_feelers_settings_file_without_the_hook_is_replaced_whole_and_kept_as_it_was(world):

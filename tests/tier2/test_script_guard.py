@@ -150,6 +150,7 @@ def test_the_dry_run_says_the_guard_would_be_added_and_changes_nothing(world):
     code, out, err = world.conduct("start", "--dry-run", "word-tools")
     assert (code, err) == (0, "")
     assert (f"Would add the script guard to {path}, keeping the file as it is in {os.path.join(folder, KEPT)}\n"
+            "The template's code/.claude/settings.json has no compaction hook: none would be added.\n"  # Settled 188
             "Would open:\n") in out
     assert read(path) == before and not os.path.exists(os.path.join(folder, "_to_delete"))
     assert calls(world, "send") == [] and calls(world, "open") == []
@@ -165,6 +166,7 @@ def test_start_adds_the_guard_beside_every_other_hook_and_setting_and_keeps_the_
     assert after == json.loads(before)
     assert read(os.path.join(folder, KEPT)) == before
     assert out.startswith(f"Added the script guard to {path} (the file as it was is in {os.path.join(folder, KEPT)}).\n"
+                          "The template's code/.claude/settings.json has no compaction hook: none was added.\n"
                           "Sent the Start message to word-tools.\n")
     assert ("bernstein added lobster-tools' script guard (a PreToolUse hook for Bash) to .claude/settings.json just\n"
             f"before this session started, keeping every other setting in it. The file as it was is\n{KEPT}. "

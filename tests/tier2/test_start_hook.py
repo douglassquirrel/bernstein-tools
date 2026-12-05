@@ -45,7 +45,7 @@ def test_a_ganglion_on_the_mac_with_no_settings_file_is_given_the_templates_hook
     assert [c["prog"] for c in world.calls() if c["prog"] in ("open",) or c["args"][:1] == ["send"]] == [
         "lobster-mail", "open"]
     code, out, err = world.conduct("start", "recipes")                    # and the next start finds it right
-    assert (code, err) == (0, "") and "hook" not in out and "hook" not in calls(world, "send")[1]["stdin"]
+    assert (code, err) == (0, "") and "start hook" not in out and "hook" not in calls(world, "send")[1]["stdin"]
     assert tree(folder) == dict(before, **{REL: hook.encode()})
 
 
@@ -89,7 +89,7 @@ def test_a_settings_file_that_has_the_hook_is_left_alone_whatever_else_it_holds(
         assert (code, err) == (0, "")
         assert f"{path} has the lobster-mail start hook: it would be left as it is.\n" in out
         code, out, err = world.conduct("start", "recipes")
-        assert (code, err) == (0, "") and "hook" not in out
+        assert (code, err) == (0, "") and "start hook" not in out
         assert "hook" not in calls(world, "send")[-1]["stdin"]
         assert tree(folder) == before and os.stat(path).st_mtime_ns == stamp
 
@@ -114,7 +114,7 @@ def test_a_ganglion_in_claude_cowork_is_never_given_the_hook_nor_is_a_tools_proj
     for project in ("recipes", "recipes-tools"):
         for argv in (("start", "--dry-run", project), ("start", project)):
             code, out, err = world.conduct(*argv)
-            assert (code, err) == (0, "") and "hook" not in out
+            assert (code, err) == (0, "") and "start hook" not in out
     assert (tree(folder), tree(tools)) == before
     assert all("hook" not in c["stdin"] for c in calls(world, "send"))
 

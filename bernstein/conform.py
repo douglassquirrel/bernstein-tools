@@ -198,25 +198,38 @@ def guard_gaps(folder, template_text):
     """What the script guard in a folder's .claude/settings.json lacks, against the template's file for that half:
     nothing while the template has no guard, or the folder no settings file (hook_gaps says that). Asked of every
     tools project and every non-code project on the Mac, never of a feeler (PLAN.md, Settled 178, 179)."""
+    return entry_gaps(folder, template_text, hook.guard_of, hook.guard_state, "script guard",
+                      "a PreToolUse hook for Bash running script-guard")
+
+
+def compact_gaps(folder, template_text):
+    """What the compaction hook in a folder's .claude/settings.json lacks, as guard_gaps: asked of every tools project
+    and every non-code project and feeler on the Mac (PLAN.md, Settled 188)."""
+    return entry_gaps(folder, template_text, hook.compact_of, hook.compact_state, "compaction hook",
+                      "a SessionStart hook running session-check compacted")
+
+
+def entry_gaps(folder, template_text, of, state_of, name, what):
+    """What one hook entry the template gives (found by of, judged by state_of) lacks in a folder's settings file:
+    nothing while the template has none, or the folder no settings file (hook_gaps says that)."""
     path = os.path.join(folder, hook.REL)
     if template_text is None or not os.path.isfile(path):
         return []
     try:
-        if hook.guard_of(template_text) is None:
+        if of(template_text) is None:
             return []
     except hook.NotSettings:
         return []
     with open(path, encoding="utf-8", errors="replace") as f:
         text = f.read()
     try:
-        state = hook.guard_state(text, template_text)
+        state = state_of(text, template_text)
     except hook.NotSettings as why:
-        return [f"a .claude/settings.json the script guard can be put in ({why})"]
+        return [f"a .claude/settings.json the {name} can be put in ({why})"]
     if state == "absent":
-        return [StartMends("the script guard (a PreToolUse hook for Bash running script-guard) in "
-                           ".claude/settings.json")]
+        return [StartMends(f"the {name} ({what}) in .claude/settings.json")]
     if state == "older":
-        return [StartMends("the template's current script guard in .claude/settings.json")]
+        return [StartMends(f"the template's current {name} in .claude/settings.json")]
     return []
 
 
@@ -251,10 +264,11 @@ def gaps_of(name, kind, sister, found, s, conductor=None):
                                    claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws})
     gaps += global_gaps(rendered, folder)
     if kind == "code" or session == "code":
-        gaps += guard_gaps(folder, globalfiles.renders(
+        template_settings = globalfiles.renders(
             s, kind, name, sister, folder, checkout, other, claws, s["HOME"], datetime.date.today(),
             conductor=bool(conductor), session=session,
-            claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws}, only=[hook.REL]).get(hook.REL))
+            claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws}, only=[hook.REL]).get(hook.REL)
+        gaps += guard_gaps(folder, template_settings) + compact_gaps(folder, template_settings)
     if checkout != folder:
         beside = OUTER_FILES + OUTER_FOLDERS + tuple(r for r in rendered if not r.startswith(OUTER_FOLDERS))
         for rel in dict.fromkeys(beside):
@@ -341,6 +355,10 @@ def feeler_gaps(name, folder, s):
                                    session=session,
                                    claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws})
     gaps += global_gaps(rendered, folder)
+    if session:                                                                   # Settled 188
+        gaps += compact_gaps(folder, globalfiles.renders(
+            s, "feeler", name, "", folder, folder, None, claws, s["HOME"], datetime.date.today(), session=session,
+            claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws}, only=[hook.REL]).get(hook.REL))
     if not os.path.isdir(os.path.join(folder, ".git")):
         gaps.append(f"a git repository in {folder}")
     if not os.path.isdir(os.path.join(s["MAIL_ROOT"], name)):
