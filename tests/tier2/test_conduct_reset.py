@@ -23,12 +23,15 @@ def test_reset_refuses_an_unknown_mailbox_and_a_session_fresh_on_duty_with_exit_
     world.duty({"recipes": "fresh"})
     code, out, err = world.conduct("reset", "menus")
     assert (code, out, err) == (3, "", f"conduct: there is no mailbox menus in {world.mail}\n")
+    world.project("recipes", "code", sister="")                    # its watch still running (Settled 189)
+    world.processes("  7 lobster-mail wait --as recipes --session mac\n")
     for argv in (("reset", "recipes"), ("reset", "recipes", "--dry-run")):
         code, out, err = world.conduct(*argv)
         assert (code, out) == (3, "")
         assert err == ("conduct: a session is on duty for recipes (mac, last beat 2026-10-18T09:30:00Z): reset is "
-                       "for a session that is gone. Use conduct stop; or, if that session has just died, run "
-                       "reset again once its duty has gone stale\n")
+                       "for a session that is gone, and a mail watch is running for it on this Mac (process 7: "
+                       "lobster-mail wait --as recipes --session mac). Use conduct stop; or, if that session has just "
+                       "died, run reset again once its duty has gone stale\n")
     assert writes(world) == []
 
 

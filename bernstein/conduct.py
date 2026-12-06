@@ -18,7 +18,7 @@ import subprocess
 import urllib.parse
 from types import SimpleNamespace
 
-from bernstein import background, bell, facts, globalfiles, hook, live, waiting
+from bernstein import background, bell, facts, globalfiles, hook, live, waiting, watches
 from bernstein.context import context_of, reply_of
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings
@@ -1818,6 +1818,34 @@ def stop(a, s, env, today, out, err, sleep):
         waited += WAIT_STEP
 
 
+def not_gone(name, duty, s, env):
+    """Why a fresh duty cannot be taken for a session that is gone (PLAN.md, "`conduct reset` for a fresh duty whose
+    session is gone", Settled 189), or None when it can: held by the Mac, the project's session a Claude Code one,
+    no session alive in its folder and no mail watch running for it, each known for certain."""
+    if duty.get("holder") != ON_THE_MAC:
+        return f"its duty is held by a Claude Cowork session ({duty.get('holder')}), which nothing on this Mac can see"
+    try:
+        project = find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"])
+    except ProjectRefused as why:
+        return f"its project cannot be read ({why}), so whether its session is alive is not known"
+    if project.session == "cowork":
+        return "it runs as a Claude Cowork session, which nothing on this Mac can see"
+    found, why = live.read(s["CLAUDE"], env)
+    if found is None:
+        return f"the listing of live sessions could not be read ({why}), so whether its session is alive is not known"
+    there = live.there(found, project.folder)
+    if there:
+        return sessions_alive(there)
+    text, why = watches.read(s["PS"], env)
+    if text is None:
+        return f"the processes on this Mac could not be listed ({why}), so whether a mail watch is running is not known"
+    running = watches.found(text, name)
+    if running:
+        return ("a mail watch is running" if len(running) == 1 else f"{len(running)} mail watches are running") + (
+            " for it on this Mac ({})".format("; ".join(f"process {pid}: {command}" for pid, command in running)))
+    return None
+
+
 def reset(a, s, env, today, out, err, sleep):
     note = None
     if a.handover is not None:
@@ -1834,13 +1862,20 @@ def reset(a, s, env, today, out, err, sleep):
     if a.project not in boxes:
         raise Stop(3, f"there is no mailbox {a.project} in {s['MAIL_ROOT']}")
     duty = boxes[a.project].get("duty")
-    if fresh(boxes[a.project]):
-        raise Stop(3, f"a session is on duty for {a.project} ({duty['holder']}, last beat {duty['last_beat']}): "
-                      "reset is for a session that is gone. Use conduct stop; or, if that session has just "
-                      "died, run reset again once its duty has gone stale")
+    on_duty = fresh(boxes[a.project])
+    if on_duty:
+        why = not_gone(a.project, duty, s, env)
+        if why:
+            raise Stop(3, f"a session is on duty for {a.project} ({duty['holder']}, last beat {duty['last_beat']}): "
+                          f"reset is for a session that is gone, and {why}. Use conduct stop; or, if that session has "
+                          "just died, run reset again once its duty has gone stale")
     closing = [m for box in ("new", "open") for m in conduct_mail(s, env, a.project, box)]
     if duty is None:
         out.write(f"{a.project}: nobody is on duty.\n")
+    elif on_duty:
+        out.write(f"{a.project}: {duty['holder']} is on duty, fresh (last beat {duty['last_beat']}), but no session is "
+                  "alive in its folder and no mail watch is running for it on this Mac: its session is gone, which is "
+                  "what reset is for.\n")
     else:
         out.write(f"{a.project}: {duty['holder']} is on duty but stale (last beat {duty['last_beat']}).")
         state = state_of(boxes[a.project])

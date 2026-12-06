@@ -1,6 +1,6 @@
 #!/bin/sh
 # The stand-in for every external program the Tier 2 tests need (git, backlog, lobster-mail, python3, open,
-# conduct, pip, claude). One file for them all: each test's World links to it by each program's name, and it acts by
+# conduct, pip, claude, ps). One file for them all: each test's World links to it by each program's name, and it acts by
 # the name it was called as. It is a file of its own, never written by a test, because macOS takes about a
 # sixth of a second over the first run of a script it has not seen, and a few thousandths over a link to one
 # it has. Its folder of canned answers and its log are the first folder of PATH, which is the World's bin.
@@ -90,5 +90,7 @@ python3)
     if [ "${1-}" = -m ] && [ "${2-}" = venv ]; then
         /bin/mkdir -p "$3/bin" && /bin/ln -s "$0" "$3/bin/pip"
     fi ;;
+ps)
+    if [ -f "$here/ps.txt" ]; then /bin/cat "$here/ps.txt"; fi ;;
 esac
 exit 0

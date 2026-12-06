@@ -17,7 +17,8 @@ stub's `agents --json` prints the text in `live.json` (default: `[]`, no session
 Its `--bg` prints `bg.txt`, if there is one, and makes `live-after.json` what `agents --json` prints from then on;
 its `stop ID` makes `live-stopped-ID.json` or `live-stopped.json` what `agents --json` prints and says "stopped ID"; its `logs` prints
 `logs.txt`; its `-p` records the prompt and prints `ring.txt`, or, with none, what a one-shot that sent
-exactly what it was asked to send would print.
+exactly what it was asked to send would print. The ps stub prints `ps.txt` (default: nothing, no process;
+World.processes() writes it); the settings name it as PS.
 """
 
 import datetime
@@ -119,15 +120,18 @@ class World:
         for d in (self.home, self.bin, self.non_code, self.code, self.mail):
             os.makedirs(d, exist_ok=True)
         write_tree(self.template, TEMPLATE)
-        for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude"):
+        for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude", "ps"):
             os.symlink(STUB, os.path.join(self.bin, prog))
         self.conf = os.path.join(base, "bernstein.conf")
         self.write_conf("")
 
     def write_conf(self, extra):
         with open(self.conf, "w") as f:
-            f.write("TEMPLATE={}\nNON_CODE_DIR={}\nCODE_DIR={}\nMAIL_ROOT={}\nLOBSTER_MAIL={}\nPYTHON={}\n{}".format(self.template, self.non_code, self.code, self.mail,
-                       os.path.join(self.bin, "lobster-mail"), os.path.join(self.bin, "python3"), extra))
+            # PS last, so that a test's own lines keep the numbers its words give them
+            f.write("TEMPLATE={}\nNON_CODE_DIR={}\nCODE_DIR={}\nMAIL_ROOT={}\nLOBSTER_MAIL={}\nPYTHON={}\n{}{}PS={}\n".format(
+                self.template, self.non_code, self.code, self.mail, os.path.join(self.bin, "lobster-mail"),
+                os.path.join(self.bin, "python3"), extra, "\n" if extra and not extra.endswith("\n") else "",
+                os.path.join(self.bin, "ps")))
 
     def fail(self, *progs):
         with open(os.path.join(self.bin, "fail"), "w") as f:
@@ -165,6 +169,11 @@ class World:
         """Set what `claude agents --json` prints: the sessions alive, as a list, or the raw text."""
         with open(os.path.join(self.bin, "live.json"), "w", encoding="utf-8") as f:
             f.write(sessions if isinstance(sessions, str) else json.dumps(sessions))
+
+    def processes(self, text):
+        """Set what `ps -axo pid=,command=` prints."""
+        with open(os.path.join(self.bin, "ps.txt"), "w", encoding="utf-8") as f:
+            f.write(text)
 
     def waiting(self, messages):
         """Set the new mail `lobster-mail check --json` lists: (sender, date, subject) each, or the raw text."""

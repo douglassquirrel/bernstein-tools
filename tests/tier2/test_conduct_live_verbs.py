@@ -287,10 +287,10 @@ def test_reset_with_the_listing_unread_and_of_a_cowork_project_is_as_before(worl
     assert [c["prog"] for c in world.calls()].count("claude") == 1      # the first run's, not the Cowork project's
 
 
-def test_reset_with_nobody_on_duty_or_a_fresh_duty_does_not_run_claude(world):
-    claws(world, soups=None, stews="fresh")
+def test_reset_with_nobody_on_duty_does_not_run_claude(world):
+    # a fresh duty is looked at since Settled 189: test_reset_fresh.py
+    claws(world, soups=None)
     assert conduct(world, "reset", "soups-tools")[0] == 0
-    assert conduct(world, "reset", "stews-tools")[0] == 3
     assert "claude" not in [c["prog"] for c in world.calls()]
 
 

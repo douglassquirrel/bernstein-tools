@@ -167,6 +167,7 @@ def test_reset_and_stop_by_name_are_still_open_for_a_conductor(world):
     assert out.startswith("maestro: mac is on duty but stale") and out.endswith(
         "Dry run: nothing was closed, given up or sent.\n")
     world.duty({"maestro": "fresh"})
+    world.processes("  7 lobster-mail wait --as maestro --session mac\n")       # its watch running (Settled 189)
     code, out, err = world.conduct("reset", "maestro")
     assert code == 3 and err.startswith("conduct: a session is on duty for maestro (mac, last beat")
     code, out, err = world.conduct("stop", "maestro")

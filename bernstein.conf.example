@@ -37,6 +37,9 @@
 # read only, no model), from which conduct status says whether each project has a live session. A name
 # that PATH finds, or a path.
 #CLAUDE=claude
+# The process listing, from which conduct reset tells whether a mail watch is still running for a project whose
+# duty is fresh but whose session is gone (ps -axo pid=,command=: read only). A path.
+#PS=/bin/ps
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or

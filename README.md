@@ -148,6 +148,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `MAIL_ROOT` | `~/projects/mail` | |
 | `PYTHON` | `/usr/bin/python3` | |
 | `CLAUDE` | `claude`, as `PATH` finds it | |
+| `PS` | `/bin/ps` (the process listing `conduct reset` reads for a fresh duty) | |
 | `IDLE_WARN` | `60` (minutes; podium marks a session idle for that long or longer) | |
 | `BACKGROUND_MODE` | `auto` (`acceptEdits`, `auto`, `manual` or `plan`; the permission mode of `conduct start --background`) | `--permission-mode` |
 | `BACKGROUND_ISOLATION` | `none` (or `worktree`; whether a background session may edit its folder directly) | `--isolation` |
@@ -611,8 +612,21 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
      the mailbox, which messages were closed, whose duty was given up, and then the lost session's own
      note if you have it (`--handover FILE`, passed on unchanged), or a line saying none was given.
 
-  It refuses (exit 3) while a session is fresh on duty: stop that one with `stop`; if it has just died,
-  run `reset` again once its duty has gone stale. A dormant Cowork session, and one at the relaxed pace,
+  **A fresh duty** (since 6 December 2026) is reset only when the facts show its session is gone: the
+  project's session is a Claude Code one on the Mac and its duty is held by `mac`; the listing of live
+  sessions (`claude agents --json`) can be read and shows no session in its folder, in any state; and the
+  process listing (`ps -axo pid=,command=`, the setting `PS`, `/bin/ps` unless set) shows no `lobster-mail`
+  running `wait` or `checkin` with `--as` naming the project. It then says "NAME: mac is on duty, fresh (last
+  beat …), but no session is alive in its folder and no mail watch is running for it on this Mac: its session
+  is gone, which is what reset is for." and does all of the above. Otherwise it refuses (exit 3, nothing
+  closed, given up or sent, the dry run too), saying why: "a session is on duty for NAME (mac, last beat …):
+  reset is for a session that is gone, and" a session is alive in its folder; a mail watch is running for it
+  on this Mac (each process's number and command); the listing of live sessions, or the processes on this Mac,
+  could not be read (why); it runs as a Claude Cowork session; or its duty is held by a Claude Cowork session.
+  Stop a live session with `stop`; if it has just died, run `reset` again once its duty has gone stale. A watch
+  that names its mailbox only in `LOBSTER_MAIL_AS` cannot be seen; anything else that names `lobster-mail
+  wait --as NAME` the same way (a shell running one, a search for one) counts as a watch, so reset refuses.
+  `reset` never stops or signals a process. A dormant Cowork session, and one at the relaxed pace,
   have a stale duty while they are still open in the app; a dormant session on the Mac has a stale duty
   only when its quiet watch has ended (the session is gone, or the Mac slept). `reset` says which first.
   For a project whose session is a Claude Code session on the Mac it says the fact instead, from the
@@ -1755,6 +1769,11 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 6 December 2026: **`conduct reset` resets a fresh duty whose session is gone**: no session alive in the
+  project's folder (`claude agents --json`) and no mail watch for it running on the Mac (`ps`). No new flag:
+  where it refused every fresh duty, it now looks, and resets only when both are so, saying the facts first.
+  Otherwise it refuses (exit 3) as before, the reason added to the words. New setting `PS` (`/bin/ps`). Never for
+  a Cowork project or a duty held by a Cowork session. A stale duty, and nobody on duty, are as before.
 - 4 December 2026: **`conduct start` puts lobster-tools' compaction hook in every project on the Mac** ("The
   compaction hook"): a `SessionStart` entry running `session-check compacted`, from the template's
   `.claude/settings.json`, in every tools project and every ganglion and **feeler** with `SESSION=code`; the file

@@ -26,6 +26,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "IDLE_WARN": "60",
         "BACKGROUND_MODE": "auto",
         "BACKGROUND_ISOLATION": "none",
+        "PS": "/bin/ps",
     }
 
 
@@ -209,3 +210,8 @@ def test_background_isolation_refuses_anything_else(value):
     with pytest.raises(SettingsRefused) as refused:
         read_settings(f"BACKGROUND_ISOLATION={value}\n", HOME)
     assert str(refused.value) == "line 1: BACKGROUND_ISOLATION must be worktree or none"
+
+
+def test_the_process_listing_command_is_bin_ps_or_a_path_with_home_filled_in():
+    assert read_settings("", HOME)["PS"] == "/bin/ps"                          # Settled 189
+    assert read_settings("PS=~/my tools/ps\n", HOME)["PS"] == "/home/sq/my tools/ps"
