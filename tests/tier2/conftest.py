@@ -10,7 +10,13 @@ the text in `check.json` (default: `[]`, no new mail); its `list --new` and `lis
 mailbox named by `--as`; its `send --json` prints an id made from the recipient; its `read ... ID` prints the
 file `read-ID.txt` if there is one. The git stub prints
 the file `.git/stub-<verb>` of its working folder, if there is one, for its first argument that is not a flag,
-and exits with the number in `.git/stub-<verb>-exit` (World.repo() writes them). The conduct stub's
+and exits with the number in `.git/stub-<verb>-exit` (World.repo() writes them); where a folder has no
+`.git/stub-<verb>`, it prints the stub folder's `git-<verb>` (World.git_answers() writes them), for a folder a run
+makes itself. The curl stub prints, for `--request METHOD` (GET without one) and its URL under
+https://api.github.com/, the file `github/METHOD/<the rest of the URL>` in the stub folder (World.github() writes
+it: the body, a newline and the status, as `--write-out` would add it), or a 404 where there is none; for a POST,
+the file is `github/POST/<the rest of the URL>/<the "name" in the data it was given>`. It records what it reads from
+standard input after `--config -`. The conduct stub's
 `status` prints the text in `status.json` (default: no mailboxes); its other verbs print "conduct stub: "
 and their first two arguments, and a `--brief FILE` is read into the call's record as `brief`. The claude
 stub's `agents --json` prints the text in `live.json` (default: `[]`, no session alive; World.live() writes it).
@@ -123,7 +129,7 @@ class World:
             os.makedirs(d, exist_ok=True)
         write_tree(self.template, TEMPLATE)
         for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude", "ps", "server-up",
-                     "server-card"):
+                     "server-card", "curl"):
             os.symlink(STUB, os.path.join(self.bin, prog))
         self.conf = os.path.join(base, "bernstein.conf")
         self.write_conf("")
@@ -181,6 +187,19 @@ class World:
                     f.write(said if isinstance(said, str) else json.dumps(said))
             with open(os.path.join(self.bin, f"{name}-exit"), "w") as f:
                 f.write(str(code))
+
+    def github(self, method, path, status, body):
+        """What the curl stub prints for METHOD https://api.github.com/PATH: body (an object as JSON), then the status."""
+        p = os.path.join(self.bin, "github", method, path)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(f"{body if isinstance(body, str) else json.dumps(body)}\n{status}")
+
+    def git_answers(self, **verbs):
+        """What the git stub prints for each verb in a folder with no .git/stub-<verb> of its own."""
+        for verb, text in verbs.items():
+            with open(os.path.join(self.bin, "git-" + verb.replace("_", "-")), "w") as f:
+                f.write(text)
 
     def processes(self, text):
         """Set what `ps -axo pid=,command=` prints."""

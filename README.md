@@ -18,6 +18,8 @@ projects; the projects talk by `lobster-mail`, from the
 - Only for a project that keeps tickets (`--backlog`): Backlog, the `backlog.md` package (`backlog` on
   `PATH`; tested with 1.53.0).
 - A checkout of `lobster-tools` for `lobster-mail`, and a mail root it can use.
+- Only for `new-lobster --github-only` and `--github`: the Mac's own `curl`, lobster-tools' `secrets`, and a GitHub
+  token in its set `github` (see "A project's GitHub repository").
 - A lobster-project template: a folder with `common/`, `non-code/` and `code/`. It is not part of
   this repository; `new-lobster` reads it from the `TEMPLATE` setting. See "The template" below.
 
@@ -72,7 +74,11 @@ new-lobster [--dry-run] [--public] [--backlog] [--session cowork|code] [--templa
 new-lobster --claw [--dry-run] [--public] [--backlog] <name>
 new-lobster --feeler [--dry-run] [--claws "a b"] <name>
 new-lobster --check-template [--template DIR] [--show WAY FILE]
+new-lobster --github-only [--dry-run] <name>           # through: secrets run github --need GITHUB_TOKEN --
 ```
+
+`--github`, added to a run that makes a pair or a claw, also makes its GitHub repositories at the end: see "A
+project's GitHub repository" below.
 
 - `<name>`: the non-code project's name: lower-case letters, digits and single hyphens, starting
   with a letter, 2 to 40 characters, not ending in `-tools`. The tools project is `<name>-tools`.
@@ -96,7 +102,7 @@ new-lobster --check-template [--template DIR] [--show WAY FILE]
 What it makes, for `recipes`: `<non-code dir>/recipes/` and `<code dir>/recipes-tools/`, each a git
 repository on `main` with a first commit (and Backlog, with `--backlog`); the mailboxes `recipes` and
 `recipes-tools`; and the tools project's `.venv` with its dev tooling. It never writes over
-anything, never changes the template, never deletes, and never touches GitHub.
+anything, never changes the template, never deletes, and never touches GitHub unless it is given `--github`.
 
 **Ganglia and claws.** A non-code project (a *ganglion*, where the work is done) has a *home claw*, the
 tools project `new-lobster` makes with it, where its new tools are born; `lobster.conf` names it as
@@ -130,6 +136,68 @@ new-lobster --render-into /tmp/ba --tools book-tools --claws "word-tools google-
     --tools-path ~/projects/code/writing/book-tools-code/book-tools beyond-ai
 new-lobster --render-into /tmp/wt --claw --public \
     --tools-path ~/projects/code/writing/word-tools-code/word-tools word-tools
+```
+
+### A project's GitHub repository: --github-only and --github
+
+`new-lobster --github-only <name>` gives a project made earlier by `new-lobster` its GitHub repository, in three
+steps and nothing else: it creates `douglassquirrel/<name>`, empty; adds it as `origin` in the project's git folder
+(a non-code project's folder, a tools project's checkout); and pushes `main` once with `-u`, then checks that `main`
+is at the same commit on GitHub. A lone claw or a tools half named gives one repository; a non-code project's name
+gives two, its own and its home claw's (`SISTER`), both or neither. `--github` on a run that makes a pair or a claw
+does the same for what it made, at the end, in place of "GitHub is left to you"; it reads the names on GitHub before
+it makes anything. `--github` cannot go with `--feeler`, `--render-into` or `--github-only`, and `--github-only`
+takes only `--dry-run`, `--non-code-dir` and `--code-dir` (exit 2).
+
+**Private or public.** A non-code project's repository is always private. A tools project's is public only where its
+`LOBSTER-RULES.md` says ``The repository is **public** (`git@github.com:douglassquirrel/<name>.git` `` and its
+checkout is inside the folder `<name>-code/`; private only where it says ``This folder is the repository
+(`git@github.com:douglassquirrel/<name>.git`, private`` and the folder is the checkout. Anything else is refused,
+never guessed. A making run uses its own `--public`.
+
+**The token.** It needs a GitHub token in the environment as `GITHUB_TOKEN`, and reads it from nowhere else: keep
+it in lobster-tools' secret set `github` (`secrets init github --names GITHUB_TOKEN`, then `secrets set github
+GITHUB_TOKEN`) and run the command through `secrets run`:
+
+```
+~/projects/code/lobster-tools-code/lobster-tools/secrets run github --need GITHUB_TOKEN -- \
+    ~/projects/code/bernstein-tools-code/bernstein-tools/new-lobster --github-only soups-tools --dry-run
+```
+
+No GitHub token can create a repository and do nothing else. The one proposed is a classic personal access token
+with only the `repo` scope, and an expiry: GitHub itself refuses it a deletion (that needs `delete_repo`), but it can
+change, rename, archive, transfer and read every repository of the account, so everything else is refused only by
+this command. The token is handed to `curl` (the Mac's own) on standard input as a configuration file, never as an
+argument, and never printed; a token with a line break in it is refused. The push goes over the SSH key git already
+uses, not the token.
+
+What it asks GitHub, and nothing more: `GET /user` (the token must be `douglassquirrel`'s, or exit 2: a repository
+made with another account's token would be made there), `GET /repos/douglassquirrel/<name>` (it must be 404, free),
+and `POST /user/repos` with the name, private or not, and nothing in it. It never deletes, renames, archives or
+transfers a repository, never changes visibility, settings, collaborators, protection, hooks, keys or secrets, opens
+no issue or pull request, never force-pushes, never pushes a branch but `main`, and never pushes to a repository it
+did not make in the same run. After the first push, pushing is the project's own business.
+
+Refused, with nothing made: a name that is not a lobster project, whose `lobster.conf` does not say `SELF=<name>`,
+a feeler or a conductor, or the visibility not clear (exit 2); a folder that is not a git repository (exit 2); an
+`origin` already there, no `main` with a commit, any branch but `main`, or the name already on GitHub (exit 3). Every
+check, for both halves of a pair, comes before anything is made. A failure after a repository was made (GitHub made
+it otherwise than asked, the push failed, `main` not level after it) is exit 5 and names what was already made.
+
+```
+$ secrets run github --need GITHUB_TOKEN -- ./new-lobster --github-only soups-tools --dry-run
+Would make douglassquirrel/soups-tools on GitHub, private: the name is free
+  then in /Users/me/projects/code/soups-tools: git remote add origin git@github.com:douglassquirrel/soups-tools.git
+  and: git push -u origin main, then check that main is level with GitHub
+Dry run: nothing was made.
+```
+
+(Real output from a run on scratch folders with the real git and an invented stand-in for `curl`, the path
+shortened.) A real run prints, for each repository:
+
+```
+Made douglassquirrel/soups-tools on GitHub, private
+  /Users/me/projects/code/soups-tools: origin is git@github.com:douglassquirrel/soups-tools.git; main pushed, level with GitHub at 0123456
 ```
 
 ### Settings
@@ -1720,10 +1788,10 @@ Every failure is one line on standard error starting `new-lobster:`, saying what
 | Code | Meaning | What to do |
 |---|---|---|
 | 0 | Done, or a dry run | |
-| 2 | A bad name, flag or settings line | The message names the rule or the line; `--help` shows the form |
-| 3 | A folder or a mailbox it would make already exists | Choose another name, or move the existing one yourself |
+| 2 | A bad name, flag or settings line; with `--github-only` or `--github`, no `GITHUB_TOKEN` or one of another account, not a lobster project, or its visibility not clear | The message names the rule or the line; `--help` shows the form |
+| 3 | A folder or a mailbox it would make already exists; with `--github-only` or `--github`, an `origin` already there, no `main` with a commit or another branch, or the repository already on GitHub | Choose another name, or move the existing one yourself |
 | 4 | The template cannot be used (missing, a missing include, an unknown placeholder) | Fix the template; nothing was written |
-| 5 | A program it runs failed (`git`, `lobster-mail`, Python, or `backlog` with `--backlog`) | The message says what failed and lists what was already made, which is left as it is |
+| 5 | A program it runs failed (`git`, `lobster-mail`, Python, `curl`, or `backlog` with `--backlog`), or GitHub answered otherwise than expected | The message says what failed and lists what was already made, which is left as it is |
 
 ## Testing
 
@@ -1765,6 +1833,15 @@ Manual check of `notice` against the real `lobster-mail` (Tier 3), only ever on 
 `MAIL_ROOT` a scratch folder, make there the mailboxes of two scratch projects and one named `bernstein`
 (`lobster-mail init`); write facts with `./set-conf --facts-to`; run `./notice --dry-run`, then for real
 with `--keep`, and read the mailboxes with `lobster-mail list`; run it again to see both passed over.
+
+`new-lobster --github-only` and `--github` are tested against the stub of `curl`, which answers as GitHub would
+from files each test writes, and records what it was given on standard input, so that the tests can see the token
+only there. Manual check (Tier 3), only ever on scratch folders and never against GitHub: make small invented
+projects there with the real git (private, public, one with a second branch, one with an `origin`), put an invented
+`curl` that answers as GitHub would first on `PATH`, set an invented `GITHUB_TOKEN`, and run `./new-lobster
+--github-only <name> --dry-run` on each; then hand the real `curl` the same configuration with `--config -`,
+sending to `nc -l 127.0.0.1 <port>`, and read the headers and body it sent. A real run pushes to github.com, so it is
+never tried by whoever builds the command.
 
 `./new-lobster --check-template` only reads the template, so it is run on the real one as it is, with
 scratch settings for everything else; `--show` likewise.
@@ -1812,8 +1889,9 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Known limitations and non-goals
 
-- The GitHub owner in the printed commands is fixed (`douglassquirrel`); creating repositories is
-  left to the user.
+- The GitHub owner is fixed (`douglassquirrel`). Without `--github`, creating repositories is left to the user.
+  `--github-only` and `--github` have been tried only against a stand-in for GitHub: a real run pushes to
+  github.com, so the first real check is the user's own dry run.
 - One pair at a time; no bulk or scheduled use; macOS only.
 - The template is not shipped with this repository.
 - A dormant session on the Mac depends on one background command that never gives up (`lobster-mail wait
@@ -1828,6 +1906,11 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 10 December 2026 (evening): **new `new-lobster --github-only <name> [--dry-run]`, and `--github` on a making run**
+  ("A project's GitHub repository"): creates the project's GitHub repository (private, or public as its rules and
+  folders say), adds `origin`, pushes `main` once and checks it is level; nothing else on GitHub. It needs
+  `GITHUB_TOKEN`, given by `secrets run github --need GITHUB_TOKEN -- …`, and the Mac's own `curl`. Without these
+  flags `new-lobster` is unchanged.
 - 10 December 2026 (later still): **new verb `conduct ring <project> … | --all [--dry-run]`, and `notice --ring`**
   ("conduct ring"): after a message is sent, ring each project's session so it reads it now, busy, idle or waiting for an
   answer, at any pace; never a Cowork one, or one of several in a folder; nothing is sent. Exit 6 when a ring fails.

@@ -1,6 +1,6 @@
 #!/bin/sh
 # The stand-in for every external program the Tier 2 tests need (git, backlog, lobster-mail, python3, open,
-# conduct, pip, claude, ps, server-up, server-card). One file for them all: each test's World links to it by each program's name, and it acts by
+# conduct, pip, claude, ps, server-up, server-card, curl). One file for them all: each test's World links to it by each program's name, and it acts by
 # the name it was called as. It is a file of its own, never written by a test, because macOS takes about a
 # sixth of a second over the first run of a script it has not seen, and a few thousandths over a link to one
 # it has. Its folder of canned answers and its log are the first folder of PATH, which is the World's bin.
@@ -8,9 +8,11 @@
 set -f
 here=${PATH%%:*}
 name=${0##*/}
-last=; prev=; brief=; as=; to=; json=
+last=; prev=; brief=; as=; to=; json=; method=GET; url=
 for a in "$@"; do
     [ "$prev" = --brief ] && brief=$a
+    [ "$prev" = --request ] && method=$a
+    case "$a" in https://*) url=$a ;; esac
     [ "$prev" = --as ] && as=$a
     [ "$prev" = --to ] && to=$a
     [ "$a" = --json ] && json=1
@@ -19,7 +21,9 @@ done
 {
     printf 'prog\0%s\0cwd\0%s\0' "$name" "$(pwd -P)"
     for a in "$@"; do printf 'arg\0%s\0' "$a"; done
-    if [ "$last" = - ]; then printf 'stdin\0'; /bin/cat; printf '\0'; fi
+    if [ "$last" = - ] && [ "$name" = curl ]; then
+        /bin/cat > "$here/curl-in"; printf 'stdin\0'; /bin/cat "$here/curl-in"; printf '\0'
+    elif [ "$last" = - ]; then printf 'stdin\0'; /bin/cat; printf '\0'; fi
     if [ "$name" = claude ] && [ "${1-}" = -p ]; then prompt=$(/bin/cat); printf 'stdin\0%s\0' "$prompt"; fi
     if [ "$name" = conduct ] && [ -n "$brief" ] && [ "$last" != --brief ]; then
         printf 'brief\0'; /bin/cat "$brief"; printf '\0'
@@ -63,8 +67,15 @@ conduct)
 git)
     verb=
     for a in "$@"; do case "$a" in -*) ;; *) verb=$a; break ;; esac; done
-    if [ -n "$verb" ] && [ -f ".git/stub-$verb" ]; then /bin/cat ".git/stub-$verb"; fi
+    if [ -n "$verb" ] && [ -f ".git/stub-$verb" ]; then /bin/cat ".git/stub-$verb"
+    elif [ -n "$verb" ] && [ -f "$here/git-$verb" ]; then /bin/cat "$here/git-$verb"; fi
     if [ -n "$verb" ] && [ -f ".git/stub-$verb-exit" ]; then exit "$(/bin/cat ".git/stub-$verb-exit")"; fi ;;
+curl)
+    asked=$here/github/$method/${url#https://api.github.com/}
+    if [ "$method" = POST ]; then
+        made=$(/bin/cat "$here/curl-in"); made=${made#*'\"name\": \"'}; asked=$asked/${made%%'\"'*}
+    fi
+    if [ -f "$asked" ]; then /bin/cat "$asked"; else printf '{"message": "Not Found"}\n404'; fi ;;
 claude)
     if [ "${1-}" = agents ] && [ "${2-}" = --json ]; then show live.json "[]"; fi
     if [ "${1-}" = --bg ]; then

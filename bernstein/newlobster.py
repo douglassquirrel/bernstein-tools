@@ -7,6 +7,7 @@ PLAN.md ("The command", "How it works") is the specification. Exit codes: 0 done
 
 import json
 import os
+import re
 import shlex
 import subprocess
 
@@ -166,32 +167,38 @@ def claw_plan(o, outer, repo):
     ] + outer_history_plan(o, outer)
 
 
-def claw_report(o, outer, repo, out):
+def claw_report(o, outer, repo, out, github):
     visibility = "public" if o.public else "private"
     out.write(f"Made the claw {o.name}: {outer}\n")
     out.write(f"Mailbox {o.name} in {o.mail_root}\n\n")
-    out.write("GitHub is left to you. Create one repository on github.com, empty:\n")
-    out.write(f"  douglassquirrel/{o.name} ({visibility})\n")
-    out.write("then push it:\n")
-    out.write(f"  git -C {quote(repo)} remote add origin git@github.com:douglassquirrel/{o.name}.git\n")
-    out.write(f"  git -C {quote(repo)} push -u origin main\n")
+    if github:
+        github()
+    else:
+        out.write("GitHub is left to you. Create one repository on github.com, empty:\n")
+        out.write(f"  douglassquirrel/{o.name} ({visibility})\n")
+        out.write("then push it:\n")
+        out.write(f"  git -C {quote(repo)} remote add origin git@github.com:douglassquirrel/{o.name}.git\n")
+        out.write(f"  git -C {quote(repo)} push -u origin main\n")
     out.write("\nIts first session asks you which lobster projects will use it, and for its purpose.\n")
 
 
-def report(o, nc, tools_outer, tools_repo, out):
+def report(o, nc, tools_outer, tools_repo, out, github):
     visibility = "public" if o.public else "private"
     out.write(f"Made {o.name}: {nc}\n")
     if o.session == "code":
         out.write(f"  Its session is {ON_THE_MAC}\n")
     out.write(f"Made {o.name}-tools: {tools_outer}\n")
     out.write(f"Mailboxes {o.name} and {o.name}-tools in {o.mail_root}\n\n")
-    out.write("GitHub is left to you. Create two repositories on github.com, empty:\n")
-    out.write(f"  douglassquirrel/{o.name} (private)\n")
-    out.write(f"  douglassquirrel/{o.name}-tools ({visibility})\n")
-    out.write("then push each:\n")
-    for folder, repo in ((nc, o.name), (tools_repo, o.name + "-tools")):
-        out.write(f"  git -C {quote(folder)} remote add origin git@github.com:douglassquirrel/{repo}.git\n")
-        out.write(f"  git -C {quote(folder)} push -u origin main\n")
+    if github:
+        github()
+    else:
+        out.write("GitHub is left to you. Create two repositories on github.com, empty:\n")
+        out.write(f"  douglassquirrel/{o.name} (private)\n")
+        out.write(f"  douglassquirrel/{o.name}-tools ({visibility})\n")
+        out.write("then push each:\n")
+        for folder, repo in ((nc, o.name), (tools_repo, o.name + "-tools")):
+            out.write(f"  git -C {quote(folder)} remote add origin git@github.com:douglassquirrel/{repo}.git\n")
+            out.write(f"  git -C {quote(folder)} push -u origin main\n")
     out.write("\nEach project's first session asks you for its purpose and brief.\n")
 
 
@@ -269,12 +276,15 @@ def make_claw(o, env, today, out):
     """Make a lone claw: a tools project with no non-code half."""
     outer = os.path.join(o.code_dir, o.name + "-code") if o.public else os.path.join(o.code_dir, o.name)
     repo = os.path.join(outer, o.name) if o.public else outer
+    github = OnGitHub(o, env, [(o.name, repo, not o.public)], out)
     in_the_way(o, env, (outer,), (o.name,))
     rendered = render_code_half(o, None, o.name, env, today)
     beside = global_names(o)
+    github.free()
     if o.dry_run:
         for line in claw_plan(o, outer, repo):
             out.write(line + "\n")
+        github.plan()
         out.write("Dry run: nothing was made.\n")
         return
     outer_files, repo_files = split_public(rendered, beside) if o.public else ({}, rendered)
@@ -299,7 +309,7 @@ def make_claw(o, env, today, out):
     venv(o, repo, env, made)
     if o.public:
         outer_history(outer, repo, env, made, out)
-    claw_report(o, outer, repo, out)
+    claw_report(o, outer, repo, out, github.maker(made))
 
 
 def render_feeler(o, env, today):
@@ -357,7 +367,240 @@ def make_feeler(o, env, today, out):
     out.write("Its first session asks you what it is for.\n")
 
 
+OWNER = "douglassquirrel"
+API = "https://api.github.com/"
+CURL = ["curl", "--silent", "--show-error", "--max-time", "60", "--write-out", "\\n%{http_code}"]
+
+
+def github_token(o, env):
+    """The token secrets run gives in GITHUB_TOKEN; exit 2 without one."""
+    token = env.get("GITHUB_TOKEN", "")
+    if not token:
+        raise Stop(2, "GITHUB_TOKEN is not set: run new-lobster through lobster-tools' secrets, as secrets run github "
+                      "--need GITHUB_TOKEN -- new-lobster " + " ".join(quote(a) for a in o.argv))
+    if any(ord(c) < 32 or ord(c) == 127 for c in token):
+        raise Stop(2, "GITHUB_TOKEN holds a line break or another control character, which no GitHub token has: set "
+                      "it again with secrets set github GITHUB_TOKEN")
+    return token
+
+
+def config_value(text):
+    """text as a double-quoted value in curl's configuration file."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+class GitHub:
+    """GitHub's API through curl, the token handed to it on standard input and never shown."""
+
+    def __init__(self, token, env):
+        self.token, self.env = token, env
+
+    def call(self, method, path, made, data=None):
+        """(status, the answer's JSON or {}) for one request; exit 5 if curl fails or prints no status."""
+        lines = ["Authorization: Bearer " + self.token, "Accept: application/vnd.github+json",
+                 "X-GitHub-Api-Version: 2022-11-28"] + (["Content-Type: application/json"] if data is not None else [])
+        config = "".join(f"header = {config_value(line)}\n" for line in lines)
+        if data is not None:
+            config += f"data-binary = {config_value(json.dumps(data))}\n"
+        argv = CURL + (["--request", method] if method != "GET" else []) + [API + path, "--config", "-"]
+        try:
+            done = subprocess.run(argv, input=config, env=self.env, capture_output=True, text=True, check=False)
+        except OSError as why:
+            raise Stop(5, f"curl could not be run ({why.strerror}){already(made)}")
+        if done.returncode != 0:
+            detail = self.hidden(done.stderr.strip())
+            raise Stop(5, f"curl could not reach GitHub (exit {done.returncode}){': ' + detail if detail else ''}"
+                          f"{already(made)}")
+        body, _, status = done.stdout.rpartition("\n")
+        if not status.strip().isdigit():
+            raise Stop(5, f"curl printed no status for {method} {API + path}{already(made)}")
+        try:
+            answer = json.loads(body) if body.strip() else {}
+        except ValueError:
+            answer = {}
+        return int(status), answer if isinstance(answer, dict) else {}
+
+    def hidden(self, text):
+        return text.replace(self.token, "[GITHUB_TOKEN]")
+
+    def said(self, answer):
+        message = answer.get("message")
+        return f": {self.hidden(message)}" if isinstance(message, str) and message else ""
+
+
+def remote_url(name):
+    return f"git@github.com:{OWNER}/{name}.git"
+
+
+def checked_self(name, folder):
+    """Stop unless folder's lobster.conf says SELF=name, as new-lobster wrote it."""
+    conf = os.path.join(folder, "lobster.conf")
+    said = conduct.read_conf_file(conf).get("SELF", "")
+    if said != name:
+        raise Stop(2, f"{conf} says SELF={said}, not {name}: is it a project new-lobster made? Nothing was made")
+
+
+def code_private(name, folder, checkout):
+    """Whether a tools project made earlier has a private repository, from its rules and its folders; exit 2 if
+    the two do not agree or say nothing."""
+    path = os.path.join(folder, "LOBSTER-RULES.md")
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError):
+        text = ""
+    remote = re.escape(f"(`{remote_url(name)}`")
+    public = re.search(r"The repository is\s+\*\*public\*\*\s+" + remote, text)
+    private = re.search(r"This folder is the repository\s+" + remote + r",\s+private", text)
+    inside = checkout != folder
+    if public and not private and inside:
+        return False
+    if private and not public and not inside:
+        return True
+    raise Stop(2, f"whether {name}'s repository is private or public is not clear from {path} and its folders: a public "
+                  f"one's rules say \"The repository is **public** (`{remote_url(name)}`\" and its checkout is inside "
+                  f"its folder; a private one's say \"This folder is the repository (`{remote_url(name)}`, private\" "
+                  "and its folder is the checkout. Nothing was made")
+
+
+def found_project(name, o):
+    """conduct's view of a project made earlier; exit 2 if it cannot be found or read."""
+    try:
+        return conduct.find_project(name, o.non_code_dir, o.code_dir)
+    except conduct.ProjectRefused as why:
+        said = str(why)
+        raise Stop(2, said + (" " if said.endswith("?") else ". ") + "Nothing was made")
+
+
+def github_targets(o):
+    """[(repository name, folder, private)] for the project named, as new-lobster made it; exit 2 if it is not one."""
+    project = found_project(o.name, o)
+    if project.kind not in ("code", "non-code"):
+        raise Stop(2, f"{o.name} is a {project.kind}: only a tools project or a non-code project and its home claw "
+                      "get a repository from new-lobster. Nothing was made")
+    checked_self(o.name, project.folder)
+    if project.kind == "code":
+        return [(o.name, project.checkout, code_private(o.name, project.folder, project.checkout))]
+    claw = found_project(project.sister, o)
+    checked_self(project.sister, claw.folder)
+    return [(o.name, project.folder, True),
+            (project.sister, claw.checkout, code_private(project.sister, claw.folder, claw.checkout))]
+
+
+def git_ready(folder, env):
+    """Stop unless folder is a git repository with no origin and main as its one branch, with a commit."""
+    if not conduct.is_repository(folder):
+        raise Stop(2, f"{folder} is not a git repository. Nothing was made")
+    if "origin" in run_program(["git", "remote"], folder, env, "git remote", []).split():
+        raise Stop(3, f"{folder} already has a remote called origin, so its repository is not new: nothing was made")
+    branches = run_program(["git", "for-each-ref", "--format=%(refname:short)", "refs/heads"], folder, env,
+                           "git for-each-ref", []).split()
+    if "main" not in branches:
+        raise Stop(3, f"{folder} has no main branch with a commit, so there is nothing to push: nothing was made")
+    others = [b for b in branches if b != "main"]
+    if others:
+        raise Stop(3, f"{folder} has branches besides main ({', '.join(others)}), and only main is pushed: take them "
+                      "out or merge them first. Nothing was made")
+
+
+def names_free(hub, targets):
+    """Stop unless the token is the owner's and no repository of these names is on GitHub."""
+    status, answer = hub.call("GET", "user", [])
+    if status != 200:
+        raise Stop(5, f"GitHub would not say whose GITHUB_TOKEN is ({status}{hub.said(answer)}): check it with "
+                      "secrets check github. Nothing was made")
+    if answer.get("login") != OWNER:
+        raise Stop(2, f"GITHUB_TOKEN is {answer.get('login') or 'nobody'}'s, not {OWNER}'s, so a repository made "
+                      "with it would be made there: set the right one with secrets set github GITHUB_TOKEN. "
+                      "Nothing was made")
+    for name, _folder, _private in targets:
+        status, answer = hub.call("GET", f"repos/{OWNER}/{name}", [])
+        if status == 200:
+            raise Stop(3, f"{OWNER}/{name} is on GitHub already, and new-lobster never adopts or pushes into one "
+                          "that is there: nothing was made")
+        if status != 404:
+            raise Stop(5, f"GitHub would not say whether {OWNER}/{name} is free ({status}{hub.said(answer)}). "
+                          "Nothing was made")
+
+
+def github_only(o, env, out):
+    """Give a project made earlier its GitHub repository: PLAN.md, "A project's GitHub repository"."""
+    hub = GitHub(github_token(o, env), env)
+    targets = github_targets(o)
+    for _name, folder, _private in targets:
+        git_ready(folder, env)
+    names_free(hub, targets)
+    if o.dry_run:
+        github_plan(targets, out)
+        out.write("Dry run: nothing was made.\n")
+        return
+    made = []
+    for name, folder, private in targets:
+        make_on_github(hub, name, folder, private, env, made, out)
+
+
+def github_plan(targets, out):
+    for name, folder, private in targets:
+        out.write(f"Would make {OWNER}/{name} on GitHub, {visibility(private)}: the name is free\n")
+        out.write(f"  then in {folder}: git remote add origin {remote_url(name)}\n")
+        out.write("  and: git push -u origin main, then check that main is level with GitHub\n")
+
+
+class OnGitHub:
+    """The GitHub step at the end of a making run with --github; with no --github, each step does nothing. The token
+    is checked when it is made, before anything is run; the names are read before anything is made."""
+
+    def __init__(self, o, env, targets, out):
+        self.hub = GitHub(github_token(o, env), env) if o.github else None
+        self.env, self.targets, self.out = env, targets, out
+
+    def free(self):
+        if self.hub:
+            names_free(self.hub, self.targets)
+
+    def plan(self):
+        if self.hub:
+            github_plan(self.targets, self.out)
+
+    def maker(self, made):
+        """What the report runs in place of "GitHub is left to you", or None."""
+        if not self.hub:
+            return None
+        return lambda: [make_on_github(self.hub, name, folder, private, self.env, made, self.out)
+                        for name, folder, private in self.targets]
+
+
+def visibility(private):
+    return "private" if private else "public"
+
+
+def make_on_github(hub, name, folder, private, env, made, out):
+    """Make OWNER/name on GitHub, add it as folder's origin, push main once and check that it is level."""
+    status, answer = hub.call("POST", "user/repos", made, data={"name": name, "private": private, "auto_init": False})
+    if status != 201:
+        raise Stop(5, f"GitHub did not make {OWNER}/{name} ({status}{hub.said(answer)}){already(made)}")
+    made.append(f"{OWNER}/{name} on GitHub")
+    out.write(f"Made {OWNER}/{name} on GitHub, {visibility(private)}\n")
+    if answer.get("full_name") != f"{OWNER}/{name}" or answer.get("private") is not private:
+        shown = answer.get("full_name") or "a repository with no name"
+        raise Stop(5, f"GitHub made {shown} {visibility(answer.get('private') is True)}, not {OWNER}/{name} "
+                      f"{visibility(private)}: look at it on github.com before anything else{already(made)}")
+    url = remote_url(name)
+    run_program(["git", "remote", "add", "origin", url], folder, env, "git remote add origin", made)
+    made.append(f"origin in {folder}")
+    run_program(["git", "push", "-u", "origin", "main"], folder, env, "git push -u origin main", made)
+    here = run_program(["git", "rev-parse", "main"], folder, env, "git rev-parse main", made).strip()
+    there = (run_program(["git", "ls-remote", "origin", "refs/heads/main"], folder, env, "git ls-remote origin", made)
+             .split() or [""])[0]
+    if not here or here != there:
+        raise Stop(5, f"main in {folder} is at {here[:7] or 'nothing'} but GitHub's is at {there[:7] or 'nothing'}: "
+                      f"look at the push before anything else{already(made)}")
+    out.write(f"  {folder}: origin is {url}; main pushed, level with GitHub at {here[:7]}\n")
+
+
 def make(o, env, today, out):
+    if o.github_only:
+        return github_only(o, env, out)
     if o.feeler:
         return make_feeler(o, env, today, out)
     if o.render_into:
@@ -369,6 +612,7 @@ def make(o, env, today, out):
     tools = o.name + "-tools"
     tools_outer = os.path.join(o.code_dir, tools + "-code") if o.public else os.path.join(o.code_dir, tools)
     tools_repo = os.path.join(tools_outer, tools) if o.public else tools_outer
+    github = OnGitHub(o, env, [(o.name, nc, True), (tools, tools_repo, not o.public)], out)
 
     in_the_way(o, env, (nc, tools_outer), (o.name, tools))
 
@@ -385,10 +629,12 @@ def make(o, env, today, out):
     package = tools.replace("-", "")
     rendered["code"][package + "/__init__.py"] = ""
     beside = global_names(o)
+    github.free()
 
     if o.dry_run:
         for line in plan(o, nc, tools_outer, tools_repo):
             out.write(line + "\n")
+        github.plan()
         out.write("Dry run: nothing was made.\n")
         return
 
@@ -426,7 +672,7 @@ def make(o, env, today, out):
     venv(o, tools_repo, env, made)
     if o.public:
         outer_history(tools_outer, tools_repo, env, made, out)
-    report(o, nc, tools_outer, tools_repo, out)
+    report(o, nc, tools_outer, tools_repo, out, github.maker(made))
 
 
 def main(argv, env, today, out, err):
@@ -446,6 +692,7 @@ def main(argv, env, today, out, err):
             o = options_for_new_lobster(argv, settings)
         except SettingsRefused as why:
             raise Stop(2, f"{why} (new-lobster --help shows the form)")
+        o.argv = list(argv)
         make(o, env, today, out)
     except Stop as stop:
         err.write(f"new-lobster: {stop.message}\n")

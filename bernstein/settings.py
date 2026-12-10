@@ -175,12 +175,36 @@ def parser_for_new_lobster():
     p.add_argument("--feeler", action="store_true", help="NAME is a feeler, a light one-off project with no "
                    "tools project of its own: make only its folder and mailbox (or with --render-into, render "
                    "only its files)")
+    p.add_argument("--github-only", action="store_true", help="NAME is a project made earlier: only make its "
+                   "GitHub repository (a non-code project's name: its own and its home claw's), add origin and push "
+                   "main once; run it through lobster-tools' secrets run github --need GITHUB_TOKEN")
+    p.add_argument("--github", action="store_true", help="when making a pair or a claw, then make its GitHub "
+                   "repositories, add origin and push main once in each, as --github-only does")
     return p
 
 
 def options_for_new_lobster(argv, settings):
     """The options for one run of new-lobster: the flags over the settings."""
     a = parser_for_new_lobster().parse_args(argv)
+    for flag, value in (("--github-only", a.github_only), ("--feeler", a.feeler), ("--render-into", a.render_into)):
+        if a.github and value:
+            raise SettingsRefused(f"--github cannot be used with {flag}")
+    if a.github_only:
+        for flag, value in (("--public", a.public), ("--backlog", a.backlog), ("--claw", a.claw),
+                            ("--feeler", a.feeler), ("--session", a.session), ("--model", a.model),
+                            ("--effort", a.effort), ("--template", a.template), ("--render-into", a.render_into),
+                            ("--tools", a.tools), ("--non-code-path", a.non_code_path),
+                            ("--tools-path", a.tools_path), ("--claws", a.claws)):
+            if value not in (None, False):
+                raise SettingsRefused(f"{flag} cannot be used with --github-only, which only gives a project made "
+                                      "earlier its repository")
+        try:
+            check_name(a.name, claw=True)
+        except NameRefused as why:
+            raise SettingsRefused(f"the name {a.name} cannot be used: {why}")
+        return SimpleNamespace(name=a.name, github_only=True, github=False, dry_run=a.dry_run,
+                               non_code_dir=a.non_code_dir or settings["NON_CODE_DIR"],
+                               code_dir=a.code_dir or settings["CODE_DIR"])
     if a.feeler and a.claw:
         raise SettingsRefused("--feeler cannot be used with --claw: a feeler is not a tools project")
     if a.feeler and a.backlog:
@@ -245,4 +269,6 @@ def options_for_new_lobster(argv, settings):
         claws=claws,
         feeler=a.feeler,
         session=a.session or "cowork",
+        github=a.github,
+        github_only=False,
     )
