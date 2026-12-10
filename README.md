@@ -75,6 +75,7 @@ new-lobster --claw [--dry-run] [--public] [--backlog] <name>
 new-lobster --feeler [--dry-run] [--claws "a b"] <name>
 new-lobster --check-template [--template DIR] [--show WAY FILE]
 new-lobster --github-only [--dry-run] <name>           # through: secrets run github --need GITHUB_TOKEN --
+new-lobster --for-claw CLAW [--session code] [--claws "a b"] [--backlog] [--github] [--facts-to FILE] [--dry-run] <name>
 ```
 
 `--github`, added to a run that makes a pair or a claw, also makes its GitHub repositories at the end: see "A
@@ -201,6 +202,45 @@ shortened.) A real run prints, for each repository:
 Made douglassquirrel/soups-tools on GitHub, private
   /Users/me/projects/code/soups-tools: origin is git@github.com:douglassquirrel/soups-tools.git; main pushed, level with GitHub at 0123456
 ```
+
+### A ganglion for a claw that exists: --for-claw
+
+A lone claw sometimes turns out to need a ganglion of its own, for the judgment work a claw should not do.
+`new-lobster --for-claw CLAW <name>` makes the non-code project `<name>` exactly as a pair's non-code half is made (its
+folder, files rendered with CLAW, at its real checkout, as its home claw, git with a first commit, its mailbox, Backlog
+with `--backlog`), and then, last, sets CLAW's `SISTER=` to `<name>` the way `set-conf` does it: that one line changed,
+the file as it was kept in CLAW's `_to_delete/before-conf-change-<time>/`, nothing committed or sent there. `--facts-to
+FILE` writes the facts of that change for `notice`, as `set-conf --facts-to` does: CLAW is owed a notice. `--session
+code` makes a ganglion for the Mac, `--claws` gives it further claws, and `--github` makes its repository (always
+private; CLAW's is left as it is). `--public`, `--claw`, `--feeler`, `--render-into`, `--tools`, `--tools-path`,
+`--non-code-path` and `--github-only` cannot go with it (exit 2): a ganglion is always private.
+
+Everything is checked before anything is made: CLAW must be a claw `new-lobster` made (`KIND=code`, `SELF=CLAW`) with
+an empty `SISTER` (exit 2), each further claw must exist (exit 2), `<name>`'s folder and mailbox must be free (exit 3),
+no session may be on duty for CLAW (exit 3, as `set-conf`), and with `--github` the name must be free there.
+
+CLAW's next `conduct start` renders its global files from its `lobster.conf`, so its LOBSTER-RULES.md takes the
+template's words for a claw with a sister by itself. Its CLAUDE.md is its own session's to change: the run says what
+`conform` would find missing there once the sister is set, or that nothing is, for the notice. For example (an invented
+claw):
+
+```
+$ ./new-lobster --for-claw soups-tools --session code --dry-run soups
+Make soups: /Users/me/projects/non-code/soups
+  Its session would be a Claude Code one on the Mac (SESSION=code in its lobster.conf).
+  its home claw would be soups-tools (/Users/me/projects/code/soups-tools)
+Then: git init -b main; lobster-mail init soups in /Users/me/projects/mail; a first commit.
+soups-tools: /Users/me/projects/code/soups-tools/lobster.conf
+  is:       SISTER=
+  would be: SISTER=soups
+  the file as it is would be kept in /Users/me/projects/code/soups-tools/_to_delete/before-conf-change-2026-12-10-2215/lobster.conf
+soups-tools's CLAUDE.md has every section conform asks of a claw with a sister.
+Dry run: nothing was made.
+```
+
+(Real output from a run on scratch folders with the real git, `lobster-mail` and template, the paths shortened.) After
+the real run, `conform soups soups-tools` finds the ganglion in line and lists only the claw's LOBSTER-RULES.md and
+START-HERE.txt as behind the template, which the claw's next `conduct start` brings up to date by itself.
 
 ### Settings
 
@@ -1845,6 +1885,11 @@ projects there with the real git (private, public, one with a second branch, one
 sending to `nc -l 127.0.0.1 <port>`, and read the headers and body it sent. A real run pushes to github.com, so it is
 never tried by whoever builds the command.
 
+`new-lobster --for-claw` is tried (Tier 3) only on scratch folders: render an invented lone claw with `--render-into
+--claw`, give it git, a first commit and a mailbox on a scratch mail root, run `--for-claw` with `--dry-run` and then
+for real, and read the claw's `lobster.conf`, its `_to_delete/`, `git status` there, the ganglion's files and log,
+`conform <ganglion> <claw>` and `conduct start --dry-run <claw>`.
+
 `./new-lobster --check-template` only reads the template, so it is run on the real one as it is, with
 scratch settings for everything else; `--show` likewise.
 
@@ -1908,6 +1953,10 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 10 December 2026 (night): **new `new-lobster --for-claw CLAW <name>`** ("A ganglion for a claw that exists"): makes
+  a ganglion for a lone claw that exists and sets the claw's `SISTER` to it, as `set-conf` would, last; `--facts-to`
+  for the notice the claw is owed. The `new-lobster` command file now passes the time in UTC, which names that kept
+  copy. Nothing else changes.
 - 10 December 2026 (evening): **new `new-lobster --github-only <name> [--dry-run]`, and `--github` on a making run**
   ("A project's GitHub repository"): creates the project's GitHub repository (private, or public as its rules and
   folders say), adds `origin`, pushes `main` once and checks it is level; nothing else on GitHub. It needs

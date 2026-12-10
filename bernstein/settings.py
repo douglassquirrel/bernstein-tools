@@ -180,12 +180,30 @@ def parser_for_new_lobster():
                    "main once; run it through lobster-tools' secrets run github --need GITHUB_TOKEN")
     p.add_argument("--github", action="store_true", help="when making a pair or a claw, then make its GitHub "
                    "repositories, add origin and push main once in each, as --github-only does")
+    p.add_argument("--for-claw", metavar="CLAW", help="make only the non-code project NAME, a ganglion, for CLAW, a lone "
+                   "claw made earlier, and set CLAW's SISTER to NAME as set-conf does (the old lobster.conf kept in "
+                   "its _to_delete/); with --session, --claws, --backlog, --github, --facts-to")
+    p.add_argument("--facts-to", metavar="FILE", help="with --for-claw: write the facts of the claw's changed line "
+                   "there, for notice, as set-conf --facts-to does")
     return p
 
 
 def options_for_new_lobster(argv, settings):
     """The options for one run of new-lobster: the flags over the settings."""
     a = parser_for_new_lobster().parse_args(argv)
+    if a.facts_to is not None and a.for_claw is None:
+        raise SettingsRefused("--facts-to needs --for-claw")
+    if a.for_claw is not None:
+        for flag, value in (("--public", a.public), ("--claw", a.claw), ("--feeler", a.feeler),
+                            ("--render-into", a.render_into), ("--tools", a.tools), ("--tools-path", a.tools_path),
+                            ("--non-code-path", a.non_code_path), ("--github-only", a.github_only)):
+            if value not in (None, False):
+                raise SettingsRefused(f"{flag} cannot be used with --for-claw, which makes a ganglion, always "
+                                      "private, for a claw that exists")
+        try:
+            check_name(a.for_claw, claw=True)
+        except NameRefused as why:
+            raise SettingsRefused(f"the claw name {a.for_claw} cannot be used: {why}")
     for flag, value in (("--github-only", a.github_only), ("--feeler", a.feeler), ("--render-into", a.render_into)):
         if a.github and value:
             raise SettingsRefused(f"--github cannot be used with {flag}")
@@ -202,7 +220,7 @@ def options_for_new_lobster(argv, settings):
             check_name(a.name, claw=True)
         except NameRefused as why:
             raise SettingsRefused(f"the name {a.name} cannot be used: {why}")
-        return SimpleNamespace(name=a.name, github_only=True, github=False, dry_run=a.dry_run,
+        return SimpleNamespace(name=a.name, github_only=True, github=False, for_claw=None, dry_run=a.dry_run,
                                non_code_dir=a.non_code_dir or settings["NON_CODE_DIR"],
                                code_dir=a.code_dir or settings["CODE_DIR"])
     if a.feeler and a.claw:
@@ -226,7 +244,7 @@ def options_for_new_lobster(argv, settings):
         raise SettingsRefused(f"the {kind}name {a.name} cannot be used: {why}")
     for flag, value in (("--tools", a.tools), ("--non-code-path", a.non_code_path), ("--tools-path", a.tools_path),
                         ("--claws", a.claws)):
-        if value is not None and a.render_into is None and not (flag == "--claws" and a.feeler):
+        if value is not None and a.render_into is None and not (flag == "--claws" and (a.feeler or a.for_claw)):
             raise SettingsRefused(f"{flag} needs --render-into")
     for flag, value in (("--tools", a.tools), ("--non-code-path", a.non_code_path), ("--claws", a.claws)):
         if value is not None and a.claw:
@@ -271,4 +289,6 @@ def options_for_new_lobster(argv, settings):
         session=a.session or "cowork",
         github=a.github,
         github_only=False,
+        for_claw=a.for_claw,
+        facts_to=a.facts_to,
     )

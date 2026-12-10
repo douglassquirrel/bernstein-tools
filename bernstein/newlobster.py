@@ -5,13 +5,17 @@ PLAN.md ("The command", "How it works") is the specification. Exit codes: 0 done
 5 a program it ran failed.
 """
 
+import datetime
+import io
 import json
 import os
 import re
 import shlex
 import subprocess
+import time
+from types import SimpleNamespace
 
-from bernstein import checktemplate, conduct, hook
+from bernstein import checktemplate, conduct, globalfiles, hook
 from bernstein.globalfiles import declared
 from bernstein.render import TemplateRefused, render_half, values_for
 from bernstein.settings import (
@@ -601,9 +605,125 @@ def make_on_github(hub, name, folder, private, env, made, out):
     out.write(f"  {folder}: origin is {url}; main pushed, level with GitHub at {here[:7]}\n")
 
 
+def tool_settings(o):
+    """The settings as set-conf and conform take them, with this run's flags over them."""
+    return dict(o.settings, TEMPLATE=o.template, NON_CODE_DIR=o.non_code_dir, CODE_DIR=o.code_dir, HOME=o.home)
+
+
+def lone_claw(o):
+    """The claw --for-claw names, found as conduct finds a project; exit 2 unless it is a lone claw new-lobster made."""
+    claw = found_project(o.for_claw, o)
+    if claw.kind != "code":
+        raise Stop(2, f"{o.for_claw} is a {claw.kind} project, not a claw: --for-claw takes a lone claw. Nothing was made")
+    checked_self(o.for_claw, claw.folder)
+    if claw.sister:
+        raise Stop(2, f"{o.for_claw} already has a sister, {claw.sister} (SISTER= in its lobster.conf): --for-claw takes a "
+                      "lone claw only. Nothing was made")
+    for further in o.claws:
+        if not os.path.isdir(conduct.tools_folders(further, o.code_dir)[1]):
+            raise Stop(2, f"the claw {further} is not in {o.code_dir} or a folder directly inside it. Nothing was made")
+    return claw
+
+
+def claw_sister(o, env, now, dry_run, made):
+    """set-conf's own run, setting the claw's SISTER to the ganglion: its lines, without its own dry-run line."""
+    from bernstein import setconf
+    said = io.StringIO()
+    a = SimpleNamespace(setting=f"SISTER={o.name}", project=o.for_claw, dry_run=dry_run, facts_to=o.facts_to)
+    try:
+        setconf.run(a, tool_settings(o), env, now, said, o.sleep)
+    except setconf.Stop as stop:
+        raise Stop(stop.code, stop.message + already(made))
+    return [line for line in said.getvalue().splitlines(keepends=True) if not line.startswith("Dry run:")]
+
+
+def claude_lines(o, claw):
+    """What conform would find missing in the claw's CLAUDE.md once it has the ganglion as its sister."""
+    from bernstein import conform
+    s = tool_settings(o)
+    try:
+        headings, wording = conform.required_sections(s, "code", o.name, o.for_claw, claw.folder != claw.checkout,
+                                                      s["HOME"], backlog=globalfiles.keeps_tickets(claw.folder))
+    except (OSError, TemplateRefused) as why:
+        raise Stop(4, f"the template cannot be used: {why}")
+    gaps = conform.claude_gaps(claw.folder, headings, wording)
+    if not gaps:
+        return [f"{o.for_claw}'s CLAUDE.md has every section conform asks of a claw with a sister.\n"]
+    return ([(f"Once its SISTER is {o.name}, {o.for_claw}'s CLAUDE.md lacks, for its own session to add (say so in "
+             "the notice):\n")] + [f"  {gap}\n" for gap in gaps])
+
+
+def make_for_claw(o, env, today, out):
+    """Make a ganglion for a lone claw that exists, then set the claw's SISTER: PLAN.md, "A ganglion for a claw that
+    exists"."""
+    claw = lone_claw(o)
+    nc = os.path.join(o.non_code_dir, o.name)
+    github = OnGitHub(o, env, [(o.name, nc, True)], out)
+    in_the_way(o, env, (nc,), (o.name,))
+    paths = {further: conduct.tools_folders(further, o.code_dir)[1] for further in o.claws}
+    values = values_for(o.name, "non-code", model=o.model, effort=o.effort, non_code_dir=o.non_code_dir,
+                        code_dir=o.code_dir, mail_root=o.mail_root, lobster_mail=o.lobster_mail,
+                        public=claw.folder != claw.checkout, today=today, home=env["HOME"], tools=o.for_claw,
+                        tools_path=claw.checkout, claws=o.claws, backlog=o.backlog, session=o.session,
+                        claw_paths=paths)
+    try:
+        rendered = render_half(o.template, "non-code", values, claw.folder != claw.checkout)
+    except TemplateRefused as why:
+        raise Stop(4, f"the template cannot be used: {why}")
+    says_its_session(o, rendered)
+    claude = "".join(claude_lines(o, claw))
+    if o.dry_run:
+        line = claw_sister(o, env, o.now, True, [])
+        github.free()
+        out.write(f"Make {o.name}: {nc}\n")
+        if o.session == "code":
+            out.write(f"  Its session would be {ON_THE_MAC}\n")
+        out.write(f"  its home claw would be {o.for_claw} ({claw.checkout})\n")
+        out.write(f"Then: git init -b main; {'backlog init; ' if o.backlog else ''}lobster-mail init {o.name} in "
+                  f"{o.mail_root}; a first commit.\n")
+        out.write("".join(line) + claude)
+        github.plan()
+        out.write("Dry run: nothing was made.\n")
+        return
+    claw_sister(o, env, o.now, True, [])
+    github.free()
+    made = []
+    try:
+        os.makedirs(nc)
+    except FileExistsError:
+        raise Stop(3, f"{nc} appeared while new-lobster was running; it was left alone")
+    made.append(nc)
+    write_files(nc, rendered)
+    for empty in (os.path.join(nc, "reference"), os.path.join(nc, "_to_delete")):
+        os.makedirs(empty, exist_ok=True)
+    git_init(nc, env, made)
+    if o.backlog:
+        backlog_init(nc, o.name, o.name.replace("-", "")[:2], env, made)
+    run_program([o.lobster_mail, "init", "--root", o.mail_root, o.name], os.getcwd(), env,
+                f"lobster-mail init {o.name}", made)
+    made.append(f"the mailbox {o.name}")
+    commit(nc, rendered, o.backlog, f"Start {o.name} from bernstein's lobster-project template", env, made)
+    out.write(f"Made {o.name}: {nc}\n")
+    if o.session == "code":
+        out.write(f"  Its session is {ON_THE_MAC}\n")
+    out.write(f"  Its home claw is {o.for_claw}\nMailbox {o.name} in {o.mail_root}\n")
+    out.write("".join(claw_sister(o, env, o.now, False, made)) + claude + "\n")
+    maker = github.maker(made + [f"SISTER={o.name} in {o.for_claw}'s lobster.conf"])
+    if maker:
+        maker()
+    else:
+        out.write("GitHub is left to you. Create one repository on github.com, empty:\n")
+        out.write(f"  {OWNER}/{o.name} (private)\nthen push it:\n")
+        out.write(f"  git -C {quote(nc)} remote add origin {remote_url(o.name)}\n")
+        out.write(f"  git -C {quote(nc)} push -u origin main\n")
+    out.write("\nIts first session asks you for its purpose and brief.\n")
+
+
 def make(o, env, today, out):
     if o.github_only:
         return github_only(o, env, out)
+    if o.for_claw:
+        return make_for_claw(o, env, today, out)
     if o.feeler:
         return make_feeler(o, env, today, out)
     if o.render_into:
@@ -678,8 +798,9 @@ def make(o, env, today, out):
     report(o, nc, tools_outer, tools_repo, out, github.maker(made))
 
 
-def main(argv, env, today, out, err):
-    """Run new-lobster; return its exit code."""
+def main(argv, env, today, out, err, now=None, sleep=time.sleep):
+    """Run new-lobster; return its exit code. now, a datetime in UTC, names the claw's kept lobster.conf with
+    --for-claw (else today at midnight); sleep is what a wait on a changing duty uses."""
     if "-h" in argv or "--help" in argv:
         out.write(parser_for_new_lobster().format_help())
         return 0
@@ -695,7 +816,8 @@ def main(argv, env, today, out, err):
             o = options_for_new_lobster(argv, settings)
         except SettingsRefused as why:
             raise Stop(2, f"{why} (new-lobster --help shows the form)")
-        o.argv = list(argv)
+        o.argv, o.settings, o.home, o.sleep = list(argv), settings, env["HOME"], sleep
+        o.now = now or datetime.datetime(today.year, today.month, today.day, tzinfo=datetime.timezone.utc)
         make(o, env, today, out)
     except Stop as stop:
         err.write(f"new-lobster: {stop.message}\n")
