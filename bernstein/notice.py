@@ -43,7 +43,7 @@ def parser():
                    "--facts-to)")
     p.add_argument("--keep", metavar="DIR", help="write each notice as sent, with its id, into this folder")
     p.add_argument("--ring", action="store_true", help="once every notice is sent, ring the session alive in each project "
-                   "sent one, busy or idle, as conduct ring does; never one at a question, never a Cowork one")
+                   "sent one, busy, idle or at a question, as conduct ring does; never a Cowork one")
     p.add_argument("projects", nargs="+", metavar="PROJECT", help="a project's name, which is its mailbox's")
     return p
 
@@ -173,7 +173,7 @@ def run(a, s, env, today, out, err, sleep):
     ringer = conduct.Ringer(s, env, waiting=False) if a.ring else None      # Settled 195: the notice is what waits
     if a.dry_run:
         if ringer:
-            ringer.go([name for name, _text in notices if not waiting[name]], boxes, True, out)
+            ringer.go([name for name, _text in notices if not waiting[name]], True, out)
         out.write("Dry run: nothing was sent." + (f" Each notice sent would be kept in {a.keep}." if a.keep else "")
                   + "\n")
     elif not sent:
@@ -183,7 +183,7 @@ def run(a, s, env, today, out, err, sleep):
         out.write(f"Sent {len(sent)} notice{'s' if len(sent) != 1 else ''} as {SENDER}, subject \"{a.subject}\""
                   f"{also}.\n")
         if ringer:
-            ringer.go([name for name, _ident in sent], boxes, False, out)
+            ringer.go([name for name, _ident in sent], False, out)
     if ringer:
         try:
             ringer.finish("notice")

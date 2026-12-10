@@ -1100,15 +1100,16 @@ until you next talk to it.
 
 `conduct ring <project> [<project> ...]`, or `--all` (every project but bernstein's own and a conductor's), is for after
 bernstein has sent a message, by `lobster-mail send` or `notice`: it rings the session alive in each project's folder with
-the doorbell's line, so that it reads its mail now, **busy or idle, at any pace** (a busy one's line is queued behind its
-turn). It sends nothing itself, and rings each session at most once. `notice … --ring` does the same for each project it
+the doorbell's line, so that it reads its mail now, **busy, idle or waiting for an answer, at any pace** (a busy one's
+line is queued behind its turn; one at a question or an approval reads it once that is answered). It sends nothing itself,
+and rings each session at most once. `notice … --ring` does the same for each project it
 has just sent a notice to. Run it with `--dry-run` first: it says "Would ring NAME's session (…) with this line: …", and
 rings no one.
 
 A project is passed over, in a line that says why ("Passed over: NAME: …"), when nothing from bernstein waits unread in
 its mailbox (not with `notice --ring`, where the notice is what waits); when it is bernstein's own or a conductor's
-mailbox; when its project cannot be read or runs as a Claude Cowork session; when no session, or more than one, is alive
-in its folder; or when its session waits for an answer, at a question or an approval ("ring it once you have answered").
+mailbox; when its project cannot be read or runs as a Claude Cowork session (only the Mac's Claude Code sessions can be
+rung); or when no session, or more than one, is alive in its folder.
 
 ```
 $ ./conduct ring soups-tools stews-tools
@@ -1828,8 +1829,8 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 ## Notes for users
 
 - 10 December 2026 (later still): **new verb `conduct ring <project> … | --all [--dry-run]`, and `notice --ring`**
-  ("conduct ring"): after a message is sent, ring each project's session so it reads it now, busy or idle, at any pace;
-  never one waiting for an answer, a Cowork one, or one of several in a folder; nothing is sent. Exit 6 when a ring fails.
+  ("conduct ring"): after a message is sent, ring each project's session so it reads it now, busy, idle or waiting for an
+  answer, at any pace; never a Cowork one, or one of several in a folder; nothing is sent. Exit 6 when a ring fails.
   `stop`, `dormant`, `wake` and `dream` ring as before.
 - 10 December 2026 (later): **podium shows the rented server's state and the card's queue, with no AWS key** ("The
   server line"): new `conduct status --json --server`, new settings `SERVER_TOOLS`, `SERVER_SETTINGS`, `SERVER_EVERY`

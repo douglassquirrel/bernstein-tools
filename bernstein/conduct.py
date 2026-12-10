@@ -742,9 +742,9 @@ def parser():
     u.add_argument("--json", action="store_true", help="print the rows as JSON")
     u.add_argument("--server", action="store_true", help="with --json: also the rented server's state and its card's "
                    "queue, from server-tools' server-up, aws-server's state file and server-card status (no AWS key)")
-    r = verbs.add_parser("ring", help="ring the session alive in each project, busy or idle, that has mail from "
-                         "bernstein waiting unread, so that it reads it now: for after a message has been sent. Never one "
-                         "at a question, never a Cowork one; it sends nothing")
+    r = verbs.add_parser("ring", help="ring the session alive in each project, busy, idle or at a question, that has mail "
+                         "from bernstein waiting unread, so that it reads it now: for after a message has been sent. Never "
+                         "a Cowork one; it sends nothing")
     r.add_argument("projects", nargs="*", metavar="PROJECT", help="a project's name, which is its mailbox's")
     r.add_argument("--all", action="store_true", help="every project but bernstein's own and a conductor's")
     r.add_argument("--dry-run", action="store_true", help="say whom it would ring, and ring no one")
@@ -1618,15 +1618,15 @@ class Bells:
 
 
 class Ringer:
-    """The doorbell after any message (PLAN.md, "`conduct ring` and `notice --ring`", Settled 195): every session alive in a
-    project's folder, busy or idle, at any pace, is rung once, unless it waits for an answer, is a Cowork one, or is one of
-    several. With waiting, only a project with something from bernstein unread in its mailbox."""
+    """The doorbell after any message (PLAN.md, "`conduct ring` and `notice --ring`", Settled 195, 196): every session alive
+    in a project's folder, busy, idle or waiting for an answer, at any pace, is rung once, unless it is a Cowork one or one
+    of several. With waiting, only a project with something from bernstein unread in its mailbox."""
 
     def __init__(self, s, env, waiting=True):
         self.s, self.env, self.waiting = s, env, waiting
         self.alive, self.failures, self.signed_out = Alive(s, env), [], None
 
-    def judge(self, name, entry):
+    def judge(self, name):
         """(the session to ring, None), (None, why it is passed over), or (None, None) for a failure, said at the end."""
         if own(name, self.s):
             return None, ("bernstein's own mailbox is never rung" if name == "bernstein"
@@ -1649,8 +1649,6 @@ class Ringer:
             return None, "no session is alive in its folder: the mail waits for its next session"
         if len(there) > 1:
             return None, f"{sessions_alive(there)}: which to ring is not clear"
-        if why_not_idle(there[0], entry) == WAITS:
-            return None, f"its session ({live.shown(there[0])}) is waiting for an answer: ring it once you have answered"
         return there[0], None
 
     def ring(self, name, session, out):
@@ -1661,17 +1659,18 @@ class Ringer:
             self.s["CLAUDE"], session, self.alive.every(), self.env)
         shown = live.shown(session)
         if done == "rung":
-            heard = {"idle": "was delivered", "busy": "is queued behind its turn"}.get(session["status"], "was accepted")
+            heard = {"idle": "was delivered", "busy": "is queued behind its turn",
+                     "waiting": "waits until its question is answered"}.get(session["status"], "was accepted")
             out.write(f"Rang {name}'s session ({shown}): the line {heard}.\n")
         elif done == "wrongly":
             self.failures.append(f"{name}'s session ({shown}) was rung wrongly: {why}. Look at that session in the app.")
         else:
             self.failures.append(f"{name}'s session ({shown}) was not rung: {why}. Speak to that session in the app.")
 
-    def go(self, names, boxes, dry_run, out):
+    def go(self, names, dry_run, out):
         """Judge and ring (or, in a dry run, say whom it would ring) each project in turn."""
         for name in names:
-            session, why = self.judge(name, boxes[name])
+            session, why = self.judge(name)
             if why:
                 out.write(f"Passed over: {name}: {why}.\n")
             elif session and dry_run:
@@ -1700,7 +1699,7 @@ def ring_verb(a, s, env, today, out, err, sleep):
         if name not in boxes:
             raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}: nothing was rung")
     ringer = Ringer(s, env)
-    ringer.go(names, boxes, a.dry_run, out)
+    ringer.go(names, a.dry_run, out)
     if a.dry_run:
         out.write("Dry run: nothing was rung.\n")
     ringer.finish()

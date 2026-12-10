@@ -58,7 +58,7 @@ def test_nothing_from_bernstein_waiting_unread_is_passed_over(world, waiting):
     assert ran(world, "-p") == []
 
 
-def test_no_session_several_and_one_at_a_question_are_passed_over_and_named(world):
+def test_no_session_and_several_are_passed_over_and_named(world):
     soups(world, sessions=0)
     assert world.conduct("ring", "soups-tools")[1] == (
         "Passed over: soups-tools: no session is alive in its folder: the mail waits for its next session.\n")
@@ -66,11 +66,14 @@ def test_no_session_several_and_one_at_a_question_are_passed_over_and_named(worl
     assert world.conduct("ring", "soups-tools")[1] == (
         f'Passed over: soups-tools: 2 sessions are alive in its folder ("{NAME}", idle; "second 1", idle): which to '
         "ring is not clear.\n")
-    soups(world, status="waiting")
-    assert world.conduct("ring", "soups-tools")[1] == (
-        f'Passed over: soups-tools: its session ("{NAME}", waiting) is waiting for an answer: ring it once you have '
-        "answered.\n")
     assert ran(world, "-p") == []
+
+
+def test_a_session_at_a_question_or_an_approval_is_rung_and_its_line_waits_for_the_answer(world):   # Settled 196
+    soups(world, status="waiting")
+    assert world.conduct("ring", "soups-tools") == (
+        0, f'Rang soups-tools\'s session ("{NAME}", waiting): the line waits until its question is answered.\n', "")
+    assert len(ran(world, "-p")) == 1
 
 
 def test_a_cowork_project_and_bernsteins_own_mailbox_are_never_rung(world):

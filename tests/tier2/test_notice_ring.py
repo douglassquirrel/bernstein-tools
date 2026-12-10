@@ -55,13 +55,13 @@ def test_a_project_that_already_had_it_unread_is_neither_sent_nor_rung(world, tm
     assert "Rang stews-tools's session" in out and "Rang soups-tools's" not in out
 
 
-def test_one_at_a_question_is_passed_over_and_a_failed_ring_is_exit_6_after_all_is_sent(world, tmp_path):
+def test_one_at_a_question_is_rung_too_and_a_failed_ring_is_exit_6_after_all_is_sent(world, tmp_path):
     argv = two(world, tmp_path, soups="waiting")
+    assert notice(world, *argv, "--ring", "soups-tools")[1].endswith(           # Settled 196
+        f'Rang soups-tools\'s session ("{NAME}", waiting): the line waits until its question is answered.\n')
     world.fail("claude:auth")
-    code, out, err = notice(world, *argv, "--ring", "soups-tools", "stews-tools")
-    assert code == 6 and calls(world) == [("lobster-mail", "send")] * 2
-    assert (f'Passed over: soups-tools: its session ("{NAME}", waiting) is waiting for an answer: ring it once you have '
-            "answered.\n") in out
+    code, out, err = notice(world, *argv, "--ring", "stews-tools")
+    assert code == 6 and "Rang " not in out
     assert err.startswith('notice: stews-tools\'s session ("stews · 18 October", busy) was not rung: ')
 
 
