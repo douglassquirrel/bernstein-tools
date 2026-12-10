@@ -1061,6 +1061,14 @@ until you next talk to it.
     oldest first, each `{"folder", "name", "status", "kind", "started", "pid"}`; `[]` when there is none,
     `null` when the listing could not be read. A session opened in the wrong folder shows here. The text
     form does not show it, nor the model, effort or reply.
+  - `server_waits` (since 10 December 2026; `--json` only): what the project waits on, on the rented server, from
+    the Mac's own process listing (`PS -axo pid=,ppid=,etime=,command=`, one run): a list, `[]` when nothing,
+    each `{"what": "card" or "server", "job", "tool", "pid", "since"}`; `null` when the listing could not be
+    read. "card" is server-tools' `server-card run`, `server-card wait N` (job N), `server-card reserve … --wait`
+    and `after-job … --card-job N` (job N); "server" is `after-job` otherwise, `server-run` and `server-copy`. A
+    wait is the project's when it descends from a session alive in its folder, or names it with `--who`; a
+    wait inside another (a shell running one) counts once. Nothing of server-tools is ever run.
+  - `server_waits_listing`, beside `root`: `{"read": true, "why": null}`, or `false` with the reason.
 
   **If the listing cannot be read** (`claude` is not found or cannot be run, it fails, it gives no
   answer in five seconds, or it prints anything but a JSON array), `conduct status` prints exactly what
@@ -1111,6 +1119,8 @@ above), after who is on duty. podium works none of it out but the lengths of tim
 - **named …**: the session's name, only when it is not the name `conduct start` gives one started that
   day (the project, " · " and the day).
 - **2 sessions: …**, marked, with each name, when more than one is alive in the folder.
+- **waiting for card (job 241, since 09:12 UTC)**, or **waiting for server (since …)**, in bold, for each wait
+  `server_waits` gives (since 10 December 2026); nothing when there is none or the process listing was unread.
 - **in use: claude-sonnet-5-5, high (lower than asked)**, beside the project's own model and effort, only
   when the model or the effort the session is really running on differs from what the project's
   `lobster.conf` asks for. It is marked "lower than asked" when it is the lower (models from lowest by the
@@ -1769,6 +1779,11 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 10 December 2026: **podium and `conduct status --json` say when a project waits on the card or the server**
+  ("waiting for card (job 241, since 09:12 UTC)", "waiting for server (since …)"), from the Mac's own process
+  listing: new `server_waits` on each row and `server_waits_listing` at the top of the JSON; `conduct status
+  --json` now runs `ps` once (the setting `PS`); the text form is unchanged. Nothing of server-tools is run. The
+  server's state and the card's queue are not shown yet.
 - 6 December 2026: **`conduct reset` resets a fresh duty whose session is gone**: no session alive in the
   project's folder (`claude agents --json`) and no mail watch for it running on the Mac (`ps`). No new flag:
   where it refused every fresh duty, it now looks, and resets only when both are so, saying the facts first.

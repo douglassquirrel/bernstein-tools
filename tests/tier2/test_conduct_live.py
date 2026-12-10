@@ -87,7 +87,7 @@ def test_status_says_no_session_alive_of_a_project_that_is_off_and_has_none(worl
 def test_status_json_says_the_listing_was_read(world):
     claw(world)
     said = json.loads(world.conduct("status", "--json")[1])
-    assert sorted(said) == ["live_elsewhere", "live_listing", "mailboxes", "root", "skipped"]
+    assert sorted(said) == ["live_elsewhere", "live_listing", "mailboxes", "root", "server_waits_listing", "skipped"]
     assert said["live_listing"] == {"read": True, "why": None}
 
 
@@ -287,7 +287,7 @@ def test_status_with_no_mailboxes_still_says_whether_the_listing_was_read(world)
     assert world.conduct("status") == (0, f"No mailboxes in {world.mail}.\n", "")
     assert json.loads(world.conduct("status", "--json")[1]) == {
         "root": world.mail, "mailboxes": [], "skipped": [], "live_listing": {"read": True, "why": None},
-        "live_elsewhere": []}
+        "live_elsewhere": [], "server_waits_listing": {"read": True, "why": None}}
 
 
 def test_the_readme_s_example_is_what_status_prints(world):
@@ -402,7 +402,7 @@ def test_each_row_says_where_its_session_runs(world):
     assert {name: rows[name]["runs_in"] for name in names} == {
         "recipes": "cowork", "recipes-tools": "code", "agents": "cowork", "maestro": "code", "maestro-tools": "code",
         "stews": "code", "stews-tools": "code", "lost": None, "nowhere": None}
-    assert list(rows["recipes"])[-3:] == ["live", "live_note", "runs_in"]
+    assert list(rows["recipes"])[-4:] == ["live", "live_note", "runs_in", "server_waits"]
     world.fail("claude")
     again = {r["mailbox"]: r["runs_in"] for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]}
     assert again == {name: rows[name]["runs_in"] for name in names}     # whether or not the listing was read

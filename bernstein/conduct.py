@@ -18,7 +18,17 @@ import subprocess
 import urllib.parse
 from types import SimpleNamespace
 
-from bernstein import background, bell, facts, globalfiles, hook, live, waiting, watches
+from bernstein import (
+    background,
+    bell,
+    facts,
+    globalfiles,
+    hook,
+    live,
+    serverwaits,
+    waiting,
+    watches,
+)
 from bernstein.context import context_of, reply_of
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings
@@ -2182,10 +2192,17 @@ def status(a, s, env, now, out, err, sleep):
         err.write(f"conduct status: the listing of live sessions could not be read ({why}): nothing is said of "
                   "which sessions are alive.\n")
     if a.json:
+        processes, unread = serverwaits.read(s["PS"], env)          # Settled 191: --json only
+        waits = {} if processes is None else serverwaits.find(
+            processes, {name: {session["pid"] for session in there if session["pid"]} for name, there in looked.items()},
+            set(boxes), now)
+        for row in rows:
+            row["server_waits"] = None if processes is None else waits.get(row["mailbox"], [])
         out.write(json.dumps({"root": s["MAIL_ROOT"], "mailboxes": rows, "skipped": skipped,
                               "live_listing": {"read": why is None, "why": why},
                               "live_elsewhere": None if alive is None else live.elsewhere(
-                                  alive, [r["folder"] for r in rows if r["folder"]])}, indent=1) + "\n")
+                                  alive, [r["folder"] for r in rows if r["folder"]]),
+                              "server_waits_listing": {"read": processes is not None, "why": unread}}, indent=1) + "\n")
     elif not rows:
         out.write(f"No mailboxes in {s['MAIL_ROOT']}.\n")
     else:

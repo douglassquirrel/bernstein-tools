@@ -263,7 +263,8 @@ def test_status_lists_a_conductor_and_its_claw_as_a_pair(world):
         "  new 0  open 0  pace normal  no session alive, though its duty is fresh: a watch has outlived its session\n"
         "maestro-tools  off      code       nobody on duty  new 0  open 0  pace normal  no session alive\n"
         "word-tools     off      code       nobody on duty  new 0  open 0  pace normal  no session alive\n")
-    assert [c["args"][:2] for c in world.calls()] == [["duty", "status"], ["agents", "--json"]] * 2
+    assert [c["args"][:2] for c in world.calls()] == [["duty", "status"], ["agents", "--json"], ["-axo", "pid=,ppid=,etime=,command="],
+                                                       ["duty", "status"], ["agents", "--json"]]      # ps for --json only
 
 
 HOOK = '{{"command": "\\"$HOME/l/lobster-mail\\" start --project \\"$CLAUDE_PROJECT_DIR\\" --root {root}"}}\n'

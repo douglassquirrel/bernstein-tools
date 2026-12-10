@@ -294,6 +294,26 @@ def span(minutes):
     return ago(minutes)[: -len(" ago")]
 
 
+def wait_items(row, now):
+    """Each wait on the card or the server conduct found for the row's project (PLAN.md, "Waits on the card or the
+    server, step 1", Settled 191): "waiting for card (job 241, since 09:12 UTC)", with what is known of the job and
+    the time. Nothing when there is none, the listing was unread, or conduct says nothing of waits."""
+    items = []
+    for found in row.get("server_waits") or []:
+        if not isinstance(found, dict) or not isinstance(found.get("what"), str):
+            continue
+        parts = []
+        job = found.get("job")
+        if isinstance(job, int) and not isinstance(job, bool):
+            parts.append(f"job {job}")
+        when = stamp(found.get("since"))
+        if when:
+            parts.append(f"since {clock(when, now)}")
+        said = f"waiting for {found['what']}" + (f" ({', '.join(parts)})" if parts else "")
+        items.append(f'<li class="wait">{e(said)}</li>')
+    return items
+
+
 def alive(row):
     """The session conduct says is alive in the row's folder, or None."""
     return row.get("live") if isinstance(row.get("live"), dict) else None
@@ -518,6 +538,7 @@ def row_html(row, now, label=None, claw=False, anchor=False, unread=False, idle_
     if duty:
         facts.append(f"<li>{e(session_name(duty.get('holder')))}, {ago(duty.get('minutes'))}</li>")
     facts.extend(live_items(row, now, idle_warn, unread))
+    facts.extend(wait_items(row, now))
     if row["pace"] != "normal":
         facts.append(f"<li>pace {e(row['pace'])}</li>")
     if row["new"]:
@@ -697,6 +718,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .facts .context.warn .bar { border-color: var(--mistake-text); }
 .facts .context.warn .fill { fill: var(--mistake-text); }
 .facts .context.unknown, .facts .live.unknown { font-style: italic; }
+.facts .wait { color: var(--ink); font-weight: 600; }
 .facts .live.long, .facts .live.several, .facts .live.lower { color: var(--ink); font-weight: 600;
   border: 2px solid var(--gold); border-radius: 11px; padding: 0 7px; }
 .labels { display: flex; flex-wrap: wrap; gap: 5px 8px; padding: 5px 12px 6px 28px;

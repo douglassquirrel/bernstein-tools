@@ -49,22 +49,22 @@ def test_status_json_joins_each_mailbox_with_its_project(world):
     code, out, err = world.conduct("status", "--json")
     assert (code, err) == (0, "")
     said = json.loads(out)
-    assert sorted(said) == ["live_elsewhere", "live_listing", "mailboxes", "root", "skipped"]
+    assert sorted(said) == ["live_elsewhere", "live_listing", "mailboxes", "root", "server_waits_listing", "skipped"]
     assert (said["root"], said["skipped"]) == (world.mail, ["odd"])
     assert said["mailboxes"] == [
         {"mailbox": "recipes", "state": "running", "kind": "non-code", "folder": nc, "model": "opus",
          "effort": "high", "sister": "recipes-tools", "claws": ["recipes-tools", "video-tools"], "serves": [],
          "refused": None, "duty": recipes["duty"], "pace": "normal", "new": 2, "open": 0,
          "handover_waiting": False, "reported": DREAMING, "session": None, "context": None, "live": None,
-         "live_note": None, "runs_in": "cowork"},
+         "live_note": None, "runs_in": "cowork", "server_waits": []},
         {"mailbox": "recipes-tools", "state": "handed-over", "kind": "code", "folder": tools, "model": "opus",
          "effort": "high", "sister": "recipes", "claws": [], "serves": ["recipes"], "refused": None,
          "duty": None, "pace": "normal", "new": 0, "open": 0, "handover_waiting": True, "reported": None, "session": None,
-         "context": None, "live": None, "live_note": None, "runs_in": "code"},
+         "context": None, "live": None, "live_note": None, "runs_in": "code", "server_waits": []},
         {"mailbox": "video-tools", "state": "off", "kind": "code", "folder": video, "model": "opus",
          "effort": "high", "sister": "", "claws": [], "serves": ["recipes"], "refused": None,
          "duty": None, "pace": "normal", "new": 0, "open": 0, "handover_waiting": False, "reported": None, "session": None,
-         "context": None, "live": None, "live_note": None, "runs_in": "code"}]
+         "context": None, "live": None, "live_note": None, "runs_in": "code", "server_waits": []}]
 
 
 def test_status_says_why_start_would_refuse_a_project(world):
@@ -86,7 +86,7 @@ def test_status_asks_lobster_mail_once_and_sends_opens_and_writes_nothing(world)
     assert tree(projects) == before and len(before) == 6
     assert [(c["prog"], c["args"]) for c in world.calls()] == [
         ("lobster-mail", ["duty", "status", "--all", "--json", "--root", world.mail]),
-        ("claude", ["agents", "--json"])] * 2
+        ("claude", ["agents", "--json"])] * 2 + [("ps", ["-axo", "pid=,ppid=,etime=,command="])]   # --json only
 
 
 def test_status_with_no_mailboxes_says_so_and_exits_0(world):
@@ -94,7 +94,8 @@ def test_status_with_no_mailboxes_says_so_and_exits_0(world):
     assert world.conduct("status") == (0, f"No mailboxes in {world.mail}.\n", "")
     code, out, _err = world.conduct("status", "--json")
     assert code == 0 and json.loads(out) == {"root": world.mail, "mailboxes": [], "skipped": [],
-                                             "live_listing": {"read": True, "why": None}, "live_elsewhere": []}
+                                             "live_listing": {"read": True, "why": None}, "live_elsewhere": [],
+                                             "server_waits_listing": {"read": True, "why": None}}
 
 
 def test_status_keeps_an_awkward_reported_status_exactly_in_json(world):
@@ -297,11 +298,12 @@ def test_status_json_says_how_full_the_context_window_of_each_claude_code_sessio
                                                 "as_of": "2026-10-18T09:30:07Z", "warn": False}
     assert rows["video-tools"]["session"]["id"] == OLD and rows["video-tools"]["context"] is None   # no transcript
     assert rows["recipes"]["session"] is None and rows["recipes"]["context"] is None                # no session
-    assert list(rows["recipes-tools"])[-5:] == ["session", "context", "live", "live_note", "runs_in"]
+    assert list(rows["recipes-tools"])[-6:] == ["session", "context", "live", "live_note", "runs_in", "server_waits"]
     assert PRIVATE not in out
     assert (tree(store), tree(root)) == before                  # the app's files are only read
     assert [(c["prog"], c["args"][:2]) for c in world.calls()] == [("lobster-mail", ["duty", "status"]),
-                                                                   ("claude", ["agents", "--json"])]
+                                                                   ("claude", ["agents", "--json"]),
+                                                                   ("ps", ["-axo", "pid=,ppid=,etime=,command="])]
 
 
 def test_the_window_s_size_the_warning_level_and_where_transcripts_are_come_from_the_settings(world, tmp_path):
