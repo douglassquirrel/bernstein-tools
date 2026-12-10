@@ -169,7 +169,9 @@ with only the `repo` scope, and an expiry: GitHub itself refuses it a deletion (
 change, rename, archive, transfer and read every repository of the account, so everything else is refused only by
 this command. The token is handed to `curl` (the Mac's own) on standard input as a configuration file, never as an
 argument, and never printed; a token with a line break in it is refused. The push goes over the SSH key git already
-uses, not the token.
+uses, not the token. Give the token an expiry (90 days was proposed): GitHub emails before it ends, and a token it
+refuses, expired or revoked, is exit 2 saying so; make a new one and store it again with `secrets set github
+GITHUB_TOKEN`.
 
 What it asks GitHub, and nothing more: `GET /user` (the token must be `douglassquirrel`'s, or exit 2: a repository
 made with another account's token would be made there), `GET /repos/douglassquirrel/<name>` (it must be 404, free),
@@ -1788,7 +1790,7 @@ Every failure is one line on standard error starting `new-lobster:`, saying what
 | Code | Meaning | What to do |
 |---|---|---|
 | 0 | Done, or a dry run | |
-| 2 | A bad name, flag or settings line; with `--github-only` or `--github`, no `GITHUB_TOKEN` or one of another account, not a lobster project, or its visibility not clear | The message names the rule or the line; `--help` shows the form |
+| 2 | A bad name, flag or settings line; with `--github-only` or `--github`, no `GITHUB_TOKEN`, one GitHub refuses (expired or revoked) or one of another account, not a lobster project, or its visibility not clear | The message names the rule or the line; `--help` shows the form |
 | 3 | A folder or a mailbox it would make already exists; with `--github-only` or `--github`, an `origin` already there, no `main` with a commit or another branch, or the repository already on GitHub | Choose another name, or move the existing one yourself |
 | 4 | The template cannot be used (missing, a missing include, an unknown placeholder) | Fix the template; nothing was written |
 | 5 | A program it runs failed (`git`, `lobster-mail`, Python, `curl`, or `backlog` with `--backlog`), or GitHub answered otherwise than expected | The message says what failed and lists what was already made, which is left as it is |

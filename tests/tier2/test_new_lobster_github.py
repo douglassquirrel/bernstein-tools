@@ -194,13 +194,14 @@ def test_a_token_of_another_account_is_refused_with_exit_2(world):
     assert made_nothing(world)
 
 
-def test_a_token_github_refuses_is_exit_5_with_githubs_words(world):
+def test_a_token_github_refuses_is_exit_2_saying_it_may_have_expired(world):
     claw(world)
     world.github("GET", "user", 401, {"message": "Bad credentials"})
     code, _out, err = run(world, "--github-only", "recipes-tools")
-    assert code == 5
-    assert err == ("new-lobster: GitHub would not say whose GITHUB_TOKEN is (401: Bad credentials): check it with "
-                   "secrets check github. Nothing was made\n")
+    assert code == 2
+    assert err == ("new-lobster: GitHub refused GITHUB_TOKEN (401: Bad credentials): it may have expired or been "
+                   "revoked. Make a new one on github.com and store it with secrets set github GITHUB_TOKEN. Nothing "
+                   "was made\n")
     assert made_nothing(world)
 
 
@@ -396,7 +397,7 @@ def test_githubs_words_with_the_token_in_them_are_shown_without_it(world):
     claw(world)
     world.github("GET", "user", 401, {"message": f"no such token {TOKEN}"})
     code, _out, err = run(world, "--github-only", "recipes-tools")
-    assert code == 5
+    assert code == 2
     assert TOKEN not in err and "no such token [GITHUB_TOKEN]" in err
 
 

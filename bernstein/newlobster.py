@@ -506,6 +506,9 @@ def git_ready(folder, env):
 def names_free(hub, targets):
     """Stop unless the token is the owner's and no repository of these names is on GitHub."""
     status, answer = hub.call("GET", "user", [])
+    if status == 401:
+        raise Stop(2, f"GitHub refused GITHUB_TOKEN ({status}{hub.said(answer)}): it may have expired or been revoked. "
+                      "Make a new one on github.com and store it with secrets set github GITHUB_TOKEN. Nothing was made")
     if status != 200:
         raise Stop(5, f"GitHub would not say whose GITHUB_TOKEN is ({status}{hub.said(answer)}): check it with "
                       "secrets check github. Nothing was made")
