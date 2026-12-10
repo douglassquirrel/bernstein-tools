@@ -742,6 +742,12 @@ def parser():
     u.add_argument("--json", action="store_true", help="print the rows as JSON")
     u.add_argument("--server", action="store_true", help="with --json: also the rented server's state and its card's "
                    "queue, from server-tools' server-up, aws-server's state file and server-card status (no AWS key)")
+    r = verbs.add_parser("ring", help="ring the session alive in each project, busy or idle, that has mail from "
+                         "bernstein waiting unread, so that it reads it now: for after a message has been sent. Never one "
+                         "at a question, never a Cowork one; it sends nothing")
+    r.add_argument("projects", nargs="*", metavar="PROJECT", help="a project's name, which is its mailbox's")
+    r.add_argument("--all", action="store_true", help="every project but bernstein's own and a conductor's")
+    r.add_argument("--dry-run", action="store_true", help="say whom it would ring, and ring no one")
     g = verbs.add_parser("waiting", help="show what is waiting in every project: commits not pushed, files "
                          "uncommitted, and bernstein's mail not dealt with; it reads only")
     g.add_argument("--json", action="store_true", help="print everything as JSON, the projects with nothing "
@@ -1611,6 +1617,95 @@ class Bells:
             raise Stop(NOT_RUNG, "\nconduct: ".join(self.failures))
 
 
+class Ringer:
+    """The doorbell after any message (PLAN.md, "`conduct ring` and `notice --ring`", Settled 195): every session alive in a
+    project's folder, busy or idle, at any pace, is rung once, unless it waits for an answer, is a Cowork one, or is one of
+    several. With waiting, only a project with something from bernstein unread in its mailbox."""
+
+    def __init__(self, s, env, waiting=True):
+        self.s, self.env, self.waiting = s, env, waiting
+        self.alive, self.failures, self.signed_out = Alive(s, env), [], None
+
+    def judge(self, name, entry):
+        """(the session to ring, None), (None, why it is passed over), or (None, None) for a failure, said at the end."""
+        if own(name, self.s):
+            return None, ("bernstein's own mailbox is never rung" if name == "bernstein"
+                          else "a conductor's mailbox is never rung")
+        if self.waiting and not any(sender == "bernstein" and message["state"] == "unread"
+                                    for sender, message in listed_mail(self.s, self.env, name)):
+            return None, "nothing from bernstein waits unread for it"
+        try:
+            project = find_project(name, self.s["NON_CODE_DIR"], self.s["CODE_DIR"], self.env["HOME"])
+        except ProjectRefused as why:
+            return None, f"its project cannot be read ({why}), so it cannot be rung"
+        if project.session == "cowork":
+            return None, "it runs as a Claude Cowork session, which cannot be rung"
+        there = self.alive.there(name)
+        if there is None:
+            self.failures.append(f"whether a session is alive for {name} is not known (the listing of live sessions "
+                                 f"could not be read: {self.alive.unread}), so nothing was rung")
+            return None, None
+        if not there:
+            return None, "no session is alive in its folder: the mail waits for its next session"
+        if len(there) > 1:
+            return None, f"{sessions_alive(there)}: which to ring is not clear"
+        if why_not_idle(there[0], entry) == WAITS:
+            return None, f"its session ({live.shown(there[0])}) is waiting for an answer: ring it once you have answered"
+        return there[0], None
+
+    def ring(self, name, session, out):
+        """Ring one session with the doorbell's line, and say how it went; a failure is kept for the end."""
+        if self.signed_out is None:
+            self.signed_out = background.not_signed_in(self.s["CLAUDE"], self.env) or ""
+        done, why = ("not", self.signed_out) if self.signed_out else bell.ring(
+            self.s["CLAUDE"], session, self.alive.every(), self.env)
+        shown = live.shown(session)
+        if done == "rung":
+            heard = {"idle": "was delivered", "busy": "is queued behind its turn"}.get(session["status"], "was accepted")
+            out.write(f"Rang {name}'s session ({shown}): the line {heard}.\n")
+        elif done == "wrongly":
+            self.failures.append(f"{name}'s session ({shown}) was rung wrongly: {why}. Look at that session in the app.")
+        else:
+            self.failures.append(f"{name}'s session ({shown}) was not rung: {why}. Speak to that session in the app.")
+
+    def go(self, names, boxes, dry_run, out):
+        """Judge and ring (or, in a dry run, say whom it would ring) each project in turn."""
+        for name in names:
+            session, why = self.judge(name, boxes[name])
+            if why:
+                out.write(f"Passed over: {name}: {why}.\n")
+            elif session and dry_run:
+                out.write(f"Would ring {name}'s session ({live.shown(session)}) with this line: {bell.LINE}\n")
+            elif session:
+                self.ring(name, session, out)
+
+    def finish(self, said="conduct"):
+        """Stop with the failures, if there were any; said names the command whose words they are, on every line."""
+        if self.failures:
+            raise Stop(NOT_RUNG, f"\n{said}: ".join(self.failures))
+
+
+def ring_verb(a, s, env, today, out, err, sleep):
+    """conduct ring: ring the named projects' sessions, or every project's with --all, after a message has been sent."""
+    if not a.projects and not a.all:
+        raise Stop(2, "name the projects to ring, or --all")
+    if a.projects and a.all:
+        raise Stop(2, "name the projects to ring, or --all, not both")
+    for name in a.projects:
+        if a.projects.count(name) > 1:
+            raise Stop(2, f"{name} is named twice")
+    boxes = listing(s, env, sleep)
+    names = a.projects or [name for name in boxes if not own(name, s)]
+    for name in names:
+        if name not in boxes:
+            raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}: nothing was rung")
+    ringer = Ringer(s, env)
+    ringer.go(names, boxes, a.dry_run, out)
+    if a.dry_run:
+        out.write("Dry run: nothing was rung.\n")
+    ringer.finish()
+
+
 def handed_over(entry):
     """Whether a mailbox's session has handed over: nobody on duty, and its handover waiting."""
     return entry is not None and entry.get("duty") is None and bool(entry.get("handover_waiting"))
@@ -2304,7 +2399,7 @@ def main(argv, env, today, out, err, sleep):
             raise Stop(2, "say start, stop, finish, reset, dormant, wake, dream, status or waiting (conduct --help shows "
                           "the form)")
         verbs = {"start": start, "stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
-                 "dream": dream, "status": status, "waiting": waiting_report}
+                 "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb}
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")

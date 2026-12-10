@@ -544,8 +544,9 @@ conduct reset   <project> [--handover FILE] [--dry-run]
 conduct dormant <project> | --all  [--no-ring] [--dry-run]
 conduct wake    <project> | --all  [--no-ring] [--dry-run]
 conduct dream   <project> | --all  [--minutes N] [--then dormant|stop] [--no-ring] [--dry-run]
-conduct status  [--json]
+conduct status  [--json [--server]]
 conduct waiting [--json]
+conduct ring    <project> [<project> ...] | --all  [--dry-run]
 ```
 
 `conduct` talks to a lobster project's session by mail, as `bernstein`; each project's guidance
@@ -1095,6 +1096,30 @@ until you next talk to it.
   `conduct` runs `claude` with `agents --json` and nothing else. It never stops, archives, opens or
   writes to a session.
 
+### conduct ring: the doorbell after any message
+
+`conduct ring <project> [<project> ...]`, or `--all` (every project but bernstein's own and a conductor's), is for after
+bernstein has sent a message, by `lobster-mail send` or `notice`: it rings the session alive in each project's folder with
+the doorbell's line, so that it reads its mail now, **busy or idle, at any pace** (a busy one's line is queued behind its
+turn). It sends nothing itself, and rings each session at most once. `notice … --ring` does the same for each project it
+has just sent a notice to. Run it with `--dry-run` first: it says "Would ring NAME's session (…) with this line: …", and
+rings no one.
+
+A project is passed over, in a line that says why ("Passed over: NAME: …"), when nothing from bernstein waits unread in
+its mailbox (not with `notice --ring`, where the notice is what waits); when it is bernstein's own or a conductor's
+mailbox; when its project cannot be read or runs as a Claude Cowork session; when no session, or more than one, is alive
+in its folder; or when its session waits for an answer, at a question or an approval ("ring it once you have answered").
+
+```
+$ ./conduct ring soups-tools stews-tools
+Rang soups-tools's session ("soups-tools · 10 December", busy): the line is queued behind its turn.
+Passed over: stews-tools: nothing from bernstein waits unread for it.
+```
+
+Exit 0; 2 for no project and no `--all`, both, or a project named twice; 3 for a project with no mailbox, before anything
+is rung; 6 when a ring failed (not signed in, the one-shot failed or did something else) or the listing of live sessions
+could not be read, said at the end, the others rung all the same.
+
 ## podium: a page showing every session, with buttons
 
 ```
@@ -1491,7 +1516,7 @@ and what the run had made is taken away again, or named if it could not be).
 ## notice: one notice to several projects, each with its own facts
 
 ```
-notice [--dry-run] --subject TEXT --body FILE [--facts FILE] [--keep DIR] PROJECT [PROJECT ...]
+notice [--dry-run] --subject TEXT --body FILE [--facts FILE] [--keep DIR] [--ring] PROJECT [PROJECT ...]
 ```
 
 When something is changed in several projects, each is told by mail what was changed, when, and where
@@ -1802,6 +1827,10 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 10 December 2026 (later still): **new verb `conduct ring <project> … | --all [--dry-run]`, and `notice --ring`**
+  ("conduct ring"): after a message is sent, ring each project's session so it reads it now, busy or idle, at any pace;
+  never one waiting for an answer, a Cowork one, or one of several in a folder; nothing is sent. Exit 6 when a ring fails.
+  `stop`, `dormant`, `wake` and `dream` ring as before.
 - 10 December 2026 (later): **podium shows the rented server's state and the card's queue, with no AWS key** ("The
   server line"): new `conduct status --json --server`, new settings `SERVER_TOOLS`, `SERVER_SETTINGS`, `SERVER_EVERY`
   (15) and `SERVER_IDLE_WARN` (60). Set the first two to use it; until then podium says "server: not set up". podium
