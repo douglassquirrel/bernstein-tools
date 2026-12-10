@@ -36,13 +36,18 @@ DEFAULTS = {
     "BACKGROUND_MODE": "auto",
     "BACKGROUND_ISOLATION": "none",
     "PS": "/bin/ps",
+    "SERVER_TOOLS": "",
+    "SERVER_SETTINGS": "",
+    "SERVER_EVERY": "15",
+    "SERVER_IDLE_WARN": "60",
 }
 
 # settings that are whole numbers: the least and the most each may be
-WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WARN": (1, 100000)}
+WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WARN": (1, 100000),
+         "SERVER_EVERY": (1, 1440), "SERVER_IDLE_WARN": (1, 100000)}
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
-         "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS")
+         "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS")
 
 
 def expand(value, home):

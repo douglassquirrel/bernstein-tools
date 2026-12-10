@@ -148,7 +148,11 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `MAIL_ROOT` | `~/projects/mail` | |
 | `PYTHON` | `/usr/bin/python3` | |
 | `CLAUDE` | `claude`, as `PATH` finds it | |
-| `PS` | `/bin/ps` (the process listing `conduct reset` reads for a fresh duty) | |
+| `PS` | `/bin/ps` (the process listing `conduct reset` and `conduct status --json` read) | |
+| `SERVER_TOOLS` | empty (the folder of server-tools' checkout, for podium's server line) | |
+| `SERVER_SETTINGS` | empty (the settings file server-tools' commands read; either empty: "not set up") | |
+| `SERVER_EVERY` | `15` (minutes between podium's looks at the server; 1 to 1440) | |
+| `SERVER_IDLE_WARN` | `60` (minutes the card may be idle while the server is up before podium marks it) | |
 | `IDLE_WARN` | `60` (minutes; podium marks a session idle for that long or longer) | |
 | `BACKGROUND_MODE` | `auto` (`acceptEdits`, `auto`, `manual` or `plan`; the permission mode of `conduct start --background`) | `--permission-mode` |
 | `BACKGROUND_ISOLATION` | `none` (or `worktree`; whether a background session may edit its folder directly) | `--isolation` |
@@ -1069,6 +1073,15 @@ until you next talk to it.
     wait is the project's when it descends from a session alive in its folder, or names it with `--who`; a
     wait inside another (a shell running one) counts once. Nothing of server-tools is ever run.
   - `server_waits_listing`, beside `root`: `{"read": true, "why": null}`, or `false` with the reason.
+  - **With `--server`** (since 10 December 2026; with `--json` only, else exit 2): `server`, beside `root`, says what
+    is known of the rented server with no AWS key: `{"set_up", "asked", "up", "up_why", "state", "state_why", "queue",
+    "queue_why"}`. `up` is what server-tools' `SERVER_TOOLS/server-up --json` printed (20 seconds at most); `state`, the
+    file `aws-server-state-NAME.json` that `aws-server` keeps beside `SERVER_SETTINGS`; `queue`, only while `up` says
+    "up", from `SERVER_TOOLS/server-card status --json` (45 seconds at most): `{"running", "waiting", "reservation",
+    "idle_since"}`. Each part that cannot be read is null with its `_why`. Each row gains `card_places`, `[{"job",
+    "place"}]` (0 on the card, 1, 2, … waiting), null when the queue was not read. With `SERVER_TOOLS` or
+    `SERVER_SETTINGS` empty, `set_up` is false and nothing is run. Both commands are given `SERVER_TOOLS_SETTINGS`;
+    nothing else of server-tools is ever run, and nothing is written.
 
   **If the listing cannot be read** (`claude` is not found or cannot be run, it fails, it gives no
   answer in five seconds, or it prints anything but a JSON array), `conduct status` prints exactly what
@@ -1121,6 +1134,16 @@ above), after who is on duty. podium works none of it out but the lengths of tim
 - **2 sessions: …**, marked, with each name, when more than one is alive in the folder.
 - **waiting for card (job 241, since 09:12 UTC)**, or **waiting for server (since …)**, in bold, for each wait
   `server_waits` gives (since 10 December 2026); nothing when there is none or the process listing was unread.
+- **on the card (job 241)**, **2nd in the queue (job 244)**, in bold, for the project's jobs in the card's queue.
+
+**The server line** (since 10 December 2026), under the time at the top of the page: podium asks `conduct status --json
+--server` at its first look and then once every `SERVER_EVERY` minutes (15), and keeps the last answer between, with
+the time it was asked (in `/status` too). For example "server aws: up since 06:35 UTC (1 d 3 h, 190.73 EUR at 10:05 UTC);
+card: job 241 for soups-tools, 1 waiting; asked 10:12 UTC", or "server aws: not answering (stopped, starting or
+unreachable); AWS said stopped at 10:05 UTC". The start and the cost come from `aws-server`'s state file, as of its last
+look at AWS; without it, the start from `server-up` and no cost. With nothing running or waiting on the card for
+`SERVER_IDLE_WARN` minutes (60) while the server is up, the line is marked in words: "card idle 2 h 5 min while the
+server is up". With the server settings empty it says "server: not set up", on the page only.
 - **in use: claude-sonnet-5-5, high (lower than asked)**, beside the project's own model and effort, only
   when the model or the effort the session is really running on differs from what the project's
   `lobster.conf` asks for. It is marked "lower than asked" when it is the lower (models from lowest by the
@@ -1779,6 +1802,11 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 10 December 2026 (later): **podium shows the rented server's state and the card's queue, with no AWS key** ("The
+  server line"): new `conduct status --json --server`, new settings `SERVER_TOOLS`, `SERVER_SETTINGS`, `SERVER_EVERY`
+  (15) and `SERVER_IDLE_WARN` (60). Set the first two to use it; until then podium says "server: not set up". podium
+  runs server-tools' `server-up --json` at most every 15 minutes and `server-card status --json` only while the server
+  is up, and reads `aws-server`'s state file; nothing else of server-tools, and no AWS call.
 - 10 December 2026: **podium and `conduct status --json` say when a project waits on the card or the server**
   ("waiting for card (job 241, since 09:12 UTC)", "waiting for server (since …)"), from the Mac's own process
   listing: new `server_waits` on each row and `server_waits_listing` at the top of the JSON; `conduct status

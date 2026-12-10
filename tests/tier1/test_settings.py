@@ -27,6 +27,10 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "BACKGROUND_MODE": "auto",
         "BACKGROUND_ISOLATION": "none",
         "PS": "/bin/ps",
+        "SERVER_TOOLS": "",
+        "SERVER_SETTINGS": "",
+        "SERVER_EVERY": "15",
+        "SERVER_IDLE_WARN": "60",
     }
 
 
@@ -215,3 +219,22 @@ def test_background_isolation_refuses_anything_else(value):
 def test_the_process_listing_command_is_bin_ps_or_a_path_with_home_filled_in():
     assert read_settings("", HOME)["PS"] == "/bin/ps"                          # Settled 189
     assert read_settings("PS=~/my tools/ps\n", HOME)["PS"] == "/home/sq/my tools/ps"
+
+
+def test_the_server_settings_are_paths_with_home_filled_in_and_two_whole_numbers():   # Settled 194
+    got = read_settings("SERVER_TOOLS=~/code/server tools\nSERVER_SETTINGS=~/servers/servers.conf\n"
+                        "SERVER_EVERY=5\nSERVER_IDLE_WARN=90\n", HOME)
+    assert (got["SERVER_TOOLS"], got["SERVER_SETTINGS"], got["SERVER_EVERY"], got["SERVER_IDLE_WARN"]) == (
+        "/home/sq/code/server tools", "/home/sq/servers/servers.conf", "5", "90")
+
+
+@pytest.mark.parametrize("line, why", [
+    ("SERVER_EVERY=0", "line 1: SERVER_EVERY must be a whole number from 1 to 1440"),
+    ("SERVER_EVERY=1441", "line 1: SERVER_EVERY must be a whole number from 1 to 1440"),
+    ("SERVER_EVERY=a while", "line 1: SERVER_EVERY must be a whole number from 1 to 1440"),
+    ("SERVER_IDLE_WARN=0", "line 1: SERVER_IDLE_WARN must be a whole number from 1 to 100000"),
+    ("SERVER_IDLE_WARN=100001", "line 1: SERVER_IDLE_WARN must be a whole number from 1 to 100000")])
+def test_a_server_time_that_is_not_a_whole_number_in_its_range_is_refused(line, why):
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(line + "\n", HOME)
+    assert str(refused.value) == why

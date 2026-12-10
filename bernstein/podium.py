@@ -314,6 +314,90 @@ def wait_items(row, now):
     return items
 
 
+def ordinal(n):
+    """1st, 2nd, 3rd, 4th, ... 11th, 12th, 13th, ... 21st."""
+    if n % 100 in (11, 12, 13):
+        return f"{n}th"
+    return f"{n}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th') }"
+
+
+def an_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def place_items(row):
+    """The row's jobs in the card's queue (PLAN.md, "The server's state and the card's queue, steps 2 and 3"): "on the
+    card (job 241)", "2nd in the queue (job 244)"; nothing for a place that is not a whole number."""
+    items = []
+    for found in row.get("card_places") or []:
+        if not isinstance(found, dict) or not an_int(found.get("job")) or not an_int(found.get("place")):
+            continue
+        where = "on the card" if found["place"] == 0 else f"{ordinal(found['place'])} in the queue"
+        items.append(f'<li class="wait">{e(where)} (job {found["job"]})</li>')
+    return items
+
+
+def server_line(found, now, idle_warn=60):
+    """The line at the top of the page about the rented server, from conduct status --json --server's `server` (Settled
+    194): up since when and at what cost, or not answering and what AWS last said, or not set up; the card's queue or
+    how long it has been idle, marked in words at or past idle_warn minutes; and when it was asked. Nothing when
+    conduct was not asked about the server."""
+    if not isinstance(found, dict):
+        return ""
+    if not found.get("set_up"):
+        return '<p class="server">server: not set up (SERVER_TOOLS, SERVER_SETTINGS)</p>'
+    asked = stamp(found.get("asked"))
+    tail = f"; asked {clock(asked, now)}" if asked else ""
+    up = found.get("up")
+    if not isinstance(up, dict):
+        return f'<p class="server">{e("server: not known (" + str(found.get("up_why")) + ")" + tail)}</p>'
+    name = up.get("server") if isinstance(up.get("server"), str) else "?"
+    said, marked = f"server {name}: ", False
+    state = found.get("state") if isinstance(found.get("state"), dict) else None
+    read = stamp(state.get("read")) if state else None
+    if up.get("state") == "up":
+        since, cost = None, None
+        if state and state.get("state") == "running" and stamp(state.get("since")):
+            since, cost = stamp(state["since"]), state.get("cost")
+        elif asked and an_int(up.get("up_seconds")):
+            since = asked - datetime.timedelta(seconds=up["up_seconds"])
+        said += "up"
+        if since:
+            said += f" since {clock(since, now)} ({span(int((now - since).total_seconds() // 60))}"
+            if isinstance(cost, (int, float)) and not isinstance(cost, bool) and read:
+                said += f", {cost:.2f} {state.get('currency') or ''} at {clock(read, now)}".replace("  ", " ")
+            said += ")"
+        queue = found.get("queue")
+        if not isinstance(queue, dict):
+            said += f"; card: not known ({found.get('queue_why')})"
+        elif queue.get("running") or queue.get("waiting"):
+            parts = []
+            running = queue.get("running")
+            if isinstance(running, dict):
+                parts.append(f"job {running.get('id')} for {running.get('who')}")
+            if queue.get("waiting"):
+                parts.append(f"{len(queue['waiting'])} waiting")
+            said += "; card: " + ", ".join(parts)
+        else:
+            idle = stamp(queue.get("idle_since"))
+            minutes = int((now - idle).total_seconds() // 60) if idle and idle <= now else None
+            marked = minutes is not None and minutes >= idle_warn
+            said += "; card idle" + (f" {span(minutes)}" if minutes is not None else "") + (
+                " while the server is up" if marked else "")
+    elif up.get("state") == "not answering":
+        said += "not answering (stopped, starting or unreachable)"
+        if state and read and isinstance(state.get("state"), str):
+            said += f"; AWS said {state['state']} at {clock(read, now)}"
+    elif up.get("state") == "not set up":
+        said += "not set up" + (f" ({up['why']})" if isinstance(up.get("why"), str) else "")
+    else:
+        said += str(up.get("state"))
+    if marked:
+        return (f'<p class="server long" title="the card idle for {idle_warn} minutes or more while the server is up '
+                f'(the setting SERVER_IDLE_WARN)">{e(said + tail)}</p>')
+    return f'<p class="server">{e(said + tail)}</p>'
+
+
 def alive(row):
     """The session conduct says is alive in the row's folder, or None."""
     return row.get("live") if isinstance(row.get("live"), dict) else None
@@ -539,6 +623,7 @@ def row_html(row, now, label=None, claw=False, anchor=False, unread=False, idle_
         facts.append(f"<li>{e(session_name(duty.get('holder')))}, {ago(duty.get('minutes'))}</li>")
     facts.extend(live_items(row, now, idle_warn, unread))
     facts.extend(wait_items(row, now))
+    facts.extend(place_items(row))
     if row["pace"] != "normal":
         facts.append(f"<li>pace {e(row['pace'])}</li>")
     if row["new"]:
@@ -592,14 +677,16 @@ def activity(entries, checks=()):
     return '<h2>Activity</h2><section class="card log">' + "".join(runs) + "</section>"
 
 
-def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=()):
+def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60):
     """The part of the page that is made again at every refresh: when, then the cards or the error, then
     what podium has run. top is everything conduct status --json printed (for whether it read the listing
-    of live sessions); idle_warn, the minutes at which an idle session is marked; checks, what became of
-    the Starts podium sent (start_checks)."""
+    of live sessions, and the server's line); idle_warn, the minutes at which an idle session is marked;
+    checks, what became of the Starts podium sent (start_checks); server_idle_warn, the minutes at which an
+    idle card is marked while the server is up."""
     parts = [f'<p class="asof">As of {now:%H:%M:%S} UTC</p>']
     if error:
         return parts[0] + f'<p class="error">{e(error)}</p>' + activity(entries, checks)
+    parts[0] += server_line(top.get("server") if isinstance(top, dict) else None, now, server_idle_warn)
     if not rows:
         return parts[0] + '<p class="empty">No mailboxes.</p>' + activity(entries, checks)
     some_wait = any(r["state"] in ASLEEP and not watching(r) for r in rows
@@ -1028,16 +1115,18 @@ def page(made):
 
 
 CONDUCT_SECONDS = 30
+SERVER_SECONDS = 20 + 45        # server-up's limit and server-card status's, which conduct gives them (server.py)
 
 
-def ask_conduct(conduct, env, run=subprocess.run):
-    """conduct status --json, as (rows, the text it printed, None), or ([], None, why it failed).
-    conduct is run as an argument list, never through a shell."""
+def ask_conduct(conduct, env, run=subprocess.run, server=False):
+    """conduct status --json (with --server, when server is true), as (rows, the text it printed, None), or ([], None,
+    why it failed). conduct is run as an argument list, never through a shell."""
+    limit = CONDUCT_SECONDS + (SERVER_SECONDS if server else 0)
     try:
-        done = run([conduct, "status", "--json"], env=env, capture_output=True, text=True, check=False,
-                   timeout=CONDUCT_SECONDS)
+        done = run([conduct, "status", "--json", *(["--server"] if server else [])], env=env, capture_output=True,
+                   text=True, check=False, timeout=limit)
     except subprocess.TimeoutExpired:
-        return [], None, f"conduct status did not answer within {CONDUCT_SECONDS} seconds"
+        return [], None, f"conduct status did not answer within {limit} seconds"
     except OSError as why:
         return [], None, f"{conduct} could not be run ({why.strerror})"
     if done.returncode != 0:
@@ -1057,7 +1146,8 @@ NO_TOKEN = (403, "text/plain",
 BODY_LIMIT = 200000
 
 
-def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=None):
+def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=None, server_idle_warn=60,
+            server_fallback=None):
     """(status, content type, body) for a request to look. Nothing is answered without the token; fetch,
     which asks conduct, is called only for an address that shows the listing. idle_warn is the minutes at
     which the page marks an idle session; check(rows, top, now) says what became of the Starts podium sent."""
@@ -1078,8 +1168,10 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
         top = json.loads(raw) if raw else None
     except ValueError:
         top = None
+    if isinstance(top, dict) and "server" not in top and server_fallback is not None:
+        top = dict(top, server=server_fallback)                    # "not set up", on the page only
     checks = check(rows, top, now) if check and not error else ()
-    made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks)
+    made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks, server_idle_warn=server_idle_warn)
     return 200, "text/html", page(made) if parts.path == "/" else made
 
 
@@ -1109,7 +1201,9 @@ def answer(method, target, body, token, panel, now):
         if method == "POST":
             return act(target, body, token, panel)
         return respond(method, target, token, panel.listing, now, panel.entries,
-                       idle_warn=getattr(panel, "idle_warn", 60), check=getattr(panel, "checks", None))
+                       idle_warn=getattr(panel, "idle_warn", 60), check=getattr(panel, "checks", None),
+                       server_idle_warn=getattr(panel, "server_idle_warn", 60),
+                       server_fallback=getattr(panel, "server_fallback", None))
     except Exception as fault:  # noqa: BLE001 - the last line of defence for a page someone is looking at
         return 500, "text/plain", (f"podium: something went wrong inside podium ({type(fault).__name__}: {fault}); "
                                    "try Refresh\n")
@@ -1222,7 +1316,9 @@ def main(argv, env, out, err, conduct=None, token=None, serve=None, clock=None, 
         token = token or secrets.token_urlsafe(32)
         conduct = conduct or conduct_beside()
         clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
-        handler = handler_for(token, Panel(conduct, env, clock, s["PODIUM_LOG"], idle_warn=int(s["IDLE_WARN"])),
+        handler = handler_for(token, Panel(conduct, env, clock, s["PODIUM_LOG"], idle_warn=int(s["IDLE_WARN"]),
+                                           server_every=int(s["SERVER_EVERY"]) if s["SERVER_TOOLS"] and s["SERVER_SETTINGS"]
+                                           else 0, server_idle_warn=int(s["SERVER_IDLE_WARN"])),
                               clock)
         try:
             server, busy = listen(port, handler, make_server)
@@ -1365,18 +1461,38 @@ class Panel:
     is no preview since 15 November 2026: an action sent is run), and writes only the brief's temporary
     file and the log."""
 
-    def __init__(self, conduct, env, clock, log_path, run=subprocess.run, idle_warn=60):
+    def __init__(self, conduct, env, clock, log_path, run=subprocess.run, idle_warn=60, server_every=None,
+                 server_idle_warn=60):
         self.conduct, self.env, self.clock, self.log_path, self.run = conduct, env, clock, log_path, run
         self.idle_warn = idle_warn      # the minutes at which the page marks an idle session (IDLE_WARN)
         self.starts = {}                # the Starts that worked, by project, for start_checks: in memory only
         self.names, self.entries = None, []
         self.lock = threading.Lock()
+        # the server (Settled 194): None, not looked at; 0, not set up; else the minutes between looks (SERVER_EVERY)
+        self.server_every, self.server_idle_warn = server_every, server_idle_warn
+        self.server_fallback = {"set_up": False} if server_every == 0 else None     # for the page alone, not /status
+        self.server, self.server_seen, self.places = None, None, {}
 
     def listing(self):
-        """conduct status --json, remembering the mailboxes it names for the actions that follow."""
-        rows, raw, error = ask_conduct(self.conduct, self.env, self.run)
-        if not error:
-            self.names = {r["mailbox"] for r in rows}
+        """conduct status --json, remembering the mailboxes it names for the actions that follow. With the server set
+        up, --server at the first look and whenever the last is SERVER_EVERY minutes old; between, the last server
+        facts are put into what conduct printed, so the page and /status always have them, with the time asked."""
+        now = self.clock() if self.server_every else None         # the clock only when there is a server to time
+        due = bool(self.server_every) and (
+            self.server_seen is None or now - self.server_seen >= datetime.timedelta(minutes=self.server_every))
+        rows, raw, error = ask_conduct(self.conduct, self.env, self.run, server=due)
+        if error:
+            return rows, raw, error
+        self.names = {r["mailbox"] for r in rows}
+        top = json.loads(raw)
+        if due and isinstance(top.get("server"), dict):
+            self.server, self.server_seen = top["server"], now
+            self.places = {r["mailbox"]: r.get("card_places") for r in rows}
+        elif self.server is not None:
+            top["server"] = self.server
+            for r in top["mailboxes"]:
+                r["card_places"] = self.places.get(r["mailbox"])
+            raw, rows = json.dumps(top, indent=1) + "\n", top["mailboxes"]
         return rows, raw, error
 
     def checks(self, rows, top, now):

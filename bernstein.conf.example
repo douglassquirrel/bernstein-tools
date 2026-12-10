@@ -40,6 +40,15 @@
 # The process listing, from which conduct reset tells whether a mail watch is still running for a project whose
 # duty is fresh but whose session is gone (ps -axo pid=,command=: read only). A path.
 #PS=/bin/ps
+# The rented server, for podium's server line (conduct status --json --server): the folder of server-tools' checkout,
+# and the settings file its tools read. Either empty: "not set up". No AWS key is ever used: server-up and the state
+# file aws-server keeps beside the settings file are read, and server-card status only while the server is up.
+#SERVER_TOOLS=~/projects/code/server-tools-code/server-tools
+#SERVER_SETTINGS=~/projects/servers/servers.conf
+# The minutes between podium's looks at the server, and the minutes the card may be idle while it is up before the
+# line is marked.
+#SERVER_EVERY=15
+#SERVER_IDLE_WARN=60
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or

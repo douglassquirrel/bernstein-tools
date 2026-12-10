@@ -18,7 +18,9 @@ Its `--bg` prints `bg.txt`, if there is one, and makes `live-after.json` what `a
 its `stop ID` makes `live-stopped-ID.json` or `live-stopped.json` what `agents --json` prints and says "stopped ID"; its `logs` prints
 `logs.txt`; its `-p` records the prompt and prints `ring.txt`, or, with none, what a one-shot that sent
 exactly what it was asked to send would print. The ps stub prints `ps.txt` (default: nothing, no process;
-World.processes() writes it); the settings name it as PS.
+World.processes() writes it); the settings name it as PS. The server-up and server-card stubs print `server-up.json`
+and `server-card.json` and exit with the number in `server-up-exit` and `server-card-exit` (World.server() writes them), and
+record the SERVER_TOOLS_SETTINGS they were given as `settings`.
 """
 
 import datetime
@@ -120,7 +122,8 @@ class World:
         for d in (self.home, self.bin, self.non_code, self.code, self.mail):
             os.makedirs(d, exist_ok=True)
         write_tree(self.template, TEMPLATE)
-        for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude", "ps"):
+        for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude", "ps", "server-up",
+                     "server-card"):
             os.symlink(STUB, os.path.join(self.bin, prog))
         self.conf = os.path.join(base, "bernstein.conf")
         self.write_conf("")
@@ -169,6 +172,15 @@ class World:
         """Set what `claude agents --json` prints: the sessions alive, as a list, or the raw text."""
         with open(os.path.join(self.bin, "live.json"), "w", encoding="utf-8") as f:
             f.write(sessions if isinstance(sessions, str) else json.dumps(sessions))
+
+    def server(self, up=None, up_exit=0, card=None, card_exit=0):
+        """Set what the server-up and server-card stubs print (objects as JSON, text as it is) and exit with."""
+        for name, said, code in (("server-up", up, up_exit), ("server-card", card, card_exit)):
+            if said is not None:
+                with open(os.path.join(self.bin, f"{name}.json"), "w", encoding="utf-8") as f:
+                    f.write(said if isinstance(said, str) else json.dumps(said))
+            with open(os.path.join(self.bin, f"{name}-exit"), "w") as f:
+                f.write(str(code))
 
     def processes(self, text):
         """Set what `ps -axo pid=,command=` prints."""

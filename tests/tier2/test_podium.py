@@ -204,7 +204,7 @@ def test_over_a_real_loopback_socket_the_page_view_and_status_need_the_token(wor
 
     code, _out, err = world.podium("--port", "0", "--no-open", serve=serve)
     assert (code, err) == (0, "")
-    made = podium.view(ROWS, NOW)
+    made = podium.view(ROWS, NOW, top={"server": {"set_up": False}})        # no server settings (Settled 194)
     assert got["page"][0] == 200 and got["page"][2] == podium.page(made)
     assert got["view"][0] == 200 and got["view"][2] == made and '<span class="name">lone-tools</span>' in made
     assert got["status"][0] == 200 and got["status"][2] == RAW
@@ -413,7 +413,7 @@ def test_over_the_socket_the_page_shows_what_conduct_says_of_each_context_window
 
     assert serving(world, talk) == (0, "")
     view = got["view"][2]
-    assert got["view"][0] == 200 and view == podium.view(rows, NOW)
+    assert got["view"][0] == 200 and view == podium.view(rows, NOW, top=dict(json.loads(told), server={"set_up": False}))
     assert ('<li class="context warn" title="61% of context: 612,000 tokens in use at 09:38 UTC, of a window of '
             '1,000,000 (the setting CONTEXT_WINDOW); at or over the warning level (the setting CONTEXT_WARN)">'
             '<svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="61% of context">'
@@ -442,12 +442,13 @@ def test_over_the_socket_the_page_says_what_each_live_session_is_doing_by_podium
 
     world.status(json.dumps(read))
     assert serving(world, talk) == (0, "")
-    assert got["view"] == podium.view(rows, NOW, top=read) and "long idle" not in got["view"]
+    unset = dict(read, server={"set_up": False})                           # no server settings (Settled 194)
+    assert got["view"] == podium.view(rows, NOW, top=unset) and "long idle" not in got["view"]
     assert '<li class="live">idle 30 min</li><li class="live">since 07:36 UTC</li>' in got["view"]
     assert "in use: claude-sonnet-5-5, high (lower than asked)" in got["view"] and got["view"] in got["page"]
     world.write_conf("IDLE_WARN=30\n")
     assert serving(world, talk) == (0, "")
-    assert got["view"] == podium.view(rows, NOW, top=read, idle_warn=30) and "long idle: 30 min" in got["view"]
+    assert got["view"] == podium.view(rows, NOW, top=unset, idle_warn=30) and "long idle: 30 min" in got["view"]
     assert "live state not known" not in got["view"]
     unread = dict(read, live_listing={"read": False, "why": "claude was not found"})
     world.status(json.dumps(unread))

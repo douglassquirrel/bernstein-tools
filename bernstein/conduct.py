@@ -25,6 +25,7 @@ from bernstein import (
     globalfiles,
     hook,
     live,
+    server,
     serverwaits,
     waiting,
     watches,
@@ -739,6 +740,8 @@ def parser():
     u = verbs.add_parser("status", help="show every mailbox's session: what it is doing, its project, its mail, and "
                          "for a project on the Mac whether a session is alive in its folder")
     u.add_argument("--json", action="store_true", help="print the rows as JSON")
+    u.add_argument("--server", action="store_true", help="with --json: also the rented server's state and its card's "
+                   "queue, from server-tools' server-up, aws-server's state file and server-card status (no AWS key)")
     g = verbs.add_parser("waiting", help="show what is waiting in every project: commits not pushed, files "
                          "uncommitted, and bernstein's mail not dealt with; it reads only")
     g.add_argument("--json", action="store_true", help="print everything as JSON, the projects with nothing "
@@ -2170,6 +2173,8 @@ def status(a, s, env, now, out, err, sleep):
     from lobster-mail, each project's lobster.conf, the desktop app's own files for each session and how
     full its context window is, and the listing of the sessions alive on the Mac that `claude agents --json`
     prints. Nothing is sent, set, opened or written."""
+    if getattr(a, "server", False) and not a.json:
+        raise Stop(2, "--server goes with --json (conduct status --json --server)")
     skipped = []
     boxes = listing(s, env, sleep, skipped)
     alive, why = live.read(s["CLAUDE"], env)
@@ -2198,11 +2203,17 @@ def status(a, s, env, now, out, err, sleep):
             set(boxes), now)
         for row in rows:
             row["server_waits"] = None if processes is None else waits.get(row["mailbox"], [])
-        out.write(json.dumps({"root": s["MAIL_ROOT"], "mailboxes": rows, "skipped": skipped,
-                              "live_listing": {"read": why is None, "why": why},
-                              "live_elsewhere": None if alive is None else live.elsewhere(
-                                  alive, [r["folder"] for r in rows if r["folder"]]),
-                              "server_waits_listing": {"read": processes is not None, "why": unread}}, indent=1) + "\n")
+        top = {"root": s["MAIL_ROOT"], "mailboxes": rows, "skipped": skipped,
+               "live_listing": {"read": why is None, "why": why},
+               "live_elsewhere": None if alive is None else live.elsewhere(
+                   alive, [r["folder"] for r in rows if r["folder"]]),
+               "server_waits_listing": {"read": processes is not None, "why": unread}}
+        if getattr(a, "server", False):                                   # Settled 194
+            top["server"] = server.look(s, env, now)
+            places = server.places(top["server"]["queue"], [r["mailbox"] for r in rows])
+            for row in rows:
+                row["card_places"] = places[row["mailbox"]]
+        out.write(json.dumps(top, indent=1) + "\n")
     elif not rows:
         out.write(f"No mailboxes in {s['MAIL_ROOT']}.\n")
     else:
