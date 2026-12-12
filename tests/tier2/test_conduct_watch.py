@@ -263,6 +263,38 @@ def test_with_card_the_line_between_short_and_long_is_the_setting_card_short(wor
     assert watch(world, "soups-tools", "--card", "--timeout", "10")[0] == 5      # a ten-minute job is long at 5
 
 
+OLDER_CARD = "conduct watch: the card gives no short (an older card): CARD_SHORT, {} minutes, is used\n"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_a_card_that_gives_no_short_is_said_once_with_card_short(world):
+    soups(world)
+    card(world, {"running": LONG_RUNNING, "waiting": [], "ended": [], "reservation": None})
+    code, _, err = watch(world, "soups-tools", "--card", "--timeout", "240")
+    assert (code, err) == (5, OLDER_CARD.format(30) + nothing_in(240))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_the_card_s_own_short_wins_and_card_short_set_is_said_to_be_ignored_with_its_line(world):
+    soups(world)
+    settings = card(world, {"running": dict(LONG_RUNNING, short=False), "short": 600, "ended": [], "reservation": None,
+                            "waiting": [dict(job(939, "soups-tools", "picture", EPOCH - 720, size=7200), short=True)]})
+    world.write_conf(f"SERVER_TOOLS={world.bin}\nSERVER_SETTINGS={settings}\n# a comment\nCARD_SHORT=5\n")
+    code, out, err = watch(world, "soups-tools", "--card")
+    assert code == 0 and out.startswith('soups-tools: card job 939 "picture" (short) has waited 12 minutes')
+    assert err == (f"conduct watch: CARD_SHORT on line 10 of {world.conf} is ignored: the card says which jobs are short; "
+                   "take the line out\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_the_card_s_short_and_no_card_short_line_says_nothing_on_stderr(world):
+    soups(world)
+    card(world, {"running": dict(LONG_RUNNING, short=False), "short": 600, "ended": [], "reservation": None,
+                 "waiting": [dict(job(939, "soups-tools", "picture", EPOCH - 720, size=7200), short=True)]})
+    code, out, err = watch(world, "soups-tools", "--card")
+    assert (code, err) == (0, "") and out.startswith('soups-tools: card job 939 "picture" (short)')
+
+
 def test_with_card_a_wait_under_the_setting_is_not_said_and_the_card_is_asked_every_watch_card_every_minutes(world):
     soups(world)
     settings = card(world, {"running": None, "waiting": [job(4, "soups-tools", "a", EPOCH - 300)], "ended": [],
