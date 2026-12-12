@@ -266,7 +266,6 @@ def test_with_card_the_line_between_short_and_long_is_the_setting_card_short(wor
 OLDER_CARD = "conduct watch: the card gives no short (an older card): CARD_SHORT, {} minutes, is used\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_card_a_card_that_gives_no_short_is_said_once_with_card_short(world):
     soups(world)
     card(world, {"running": LONG_RUNNING, "waiting": [], "ended": [], "reservation": None})
@@ -274,7 +273,6 @@ def test_with_card_a_card_that_gives_no_short_is_said_once_with_card_short(world
     assert (code, err) == (5, OLDER_CARD.format(30) + nothing_in(240))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_card_the_card_s_own_short_wins_and_card_short_set_is_said_to_be_ignored_with_its_line(world):
     soups(world)
     settings = card(world, {"running": dict(LONG_RUNNING, short=False), "short": 600, "ended": [], "reservation": None,
@@ -286,7 +284,6 @@ def test_with_card_the_card_s_own_short_wins_and_card_short_set_is_said_to_be_ig
                    "take the line out\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_card_the_card_s_short_and_no_card_short_line_says_nothing_on_stderr(world):
     soups(world)
     card(world, {"running": dict(LONG_RUNNING, short=False), "short": 600, "ended": [], "reservation": None,

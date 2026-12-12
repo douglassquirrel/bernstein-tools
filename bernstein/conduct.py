@@ -2438,6 +2438,33 @@ def card_queue(s, env):
         return None, "server-card status --json did not print the expected JSON"
 
 
+def card_short_line(env):
+    """(the settings file, the number of its line that sets CARD_SHORT), or (the file, None) when none does."""
+    path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return path, None
+    found = [n for n, line in enumerate(lines, 1) if line.strip().startswith("CARD_SHORT=")]
+    return path, found[0] if found else None
+
+
+def say_card_short(queue, s, env, short, said, err):
+    """Say once in a watch what CARD_SHORT is to the card just read (Settled 204): used, for a card that gives no short;
+    ignored, when the card gives it and the settings file still sets it. Returns whether it has been said."""
+    if said:
+        return True
+    if queue["short_seconds"] is None:
+        err.write(f"conduct watch: the card gives no short (an older card): CARD_SHORT, {short} minutes, is used\n")
+        return True
+    path, number = card_short_line(env)
+    if number is not None:
+        err.write(f"conduct watch: CARD_SHORT on line {number} of {path} is ignored: the card says which jobs are short; "
+                  "take the line out\n")
+    return True
+
+
 def watch(a, s, env, today, out, err, sleep, clock=None):
     """conduct watch (PLAN.md, "`conduct watch`", Settled 200): look every WATCH_EVERY seconds at the named projects'
     sessions, bernstein's new mail, the duties and, with --card, the card, and return the moment something there needs
@@ -2469,7 +2496,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     window, warn = int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"])
     card_every = datetime.timedelta(minutes=int(s["WATCH_CARD_EVERY"]))
     named = names + (["card"] if a.card else [])
-    unread_before, missing_said, card_looked, unwritable = {}, set(), None, False
+    unread_before, missing_said, card_looked, unwritable, card_short_said = {}, set(), None, False, False
     while True:
         now = now_of()
         events, unread, carried = [], {}, set()
@@ -2511,6 +2538,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
                 unread["card"] = why
             elif queue is not None:
                 events += stuck.card_events(names, queue, now, wait, short)
+                card_short_said = say_card_short(queue, s, env, short, card_short_said, err)
         elif a.card:
             carried.add("card")         # not asked at this look: what it said stands, and so does its being unread
             if "card" in unread_before:

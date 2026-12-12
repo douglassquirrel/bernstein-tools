@@ -197,7 +197,6 @@ def queue(running=None, waiting=(), ended=(), reservation=None, window=None):
     return json.dumps(found)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_queue_is_read_with_sizes_whether_each_can_be_stopped_or_is_held_and_the_window():
     found = stuck().read_queue(queue(runs(), [job(4, "soups-tools", "a", EPOCH - 900, held="held for the window")],
                                      [{"id": 2, "ended": EPOCH - 1200}], {"who": "ana", "until": EPOCH + 600}, True))
@@ -219,7 +218,6 @@ def with_short(printed, top):
     return json.dumps(found)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_card_s_short_is_read_at_the_top_and_on_each_job_and_anything_but_true_or_false_is_not_known():
     found = read(with_short(queue(runs(short=False), [job(4, "soups-tools", "a", EPOCH, short=True),
                                                        job(5, "soups-tools", "b", EPOCH, short="yes")]), 600))
@@ -228,7 +226,6 @@ def test_the_card_s_short_is_read_at_the_top_and_on_each_job_and_anything_but_tr
     assert read(with_short(queue(None, []), "600"))["short_seconds"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_job_the_card_calls_short_is_short_whatever_its_size_and_one_it_calls_long_is_long():
     big = job(4, "soups-tools", "big", EPOCH - 3600, size=LONG, short=True)
     small = job(5, "soups-tools", "small", EPOCH - 3600, size=180, short=False)
@@ -236,13 +233,11 @@ def test_a_job_the_card_calls_short_is_short_whatever_its_size_and_one_it_calls_
     assert kinds == ["card-job|soups-tools|4"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_running_job_the_card_calls_short_is_not_in_the_way():
     found = read(with_short(queue(runs(short=True), [job(4, "soups-tools", "a", EPOCH - 3600, short=True)]), 600))
     assert events(found) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("top, card_short, said", [(600, 30, []), (1800, 5, ["card-job|soups-tools|4"])])
 def test_without_a_job_s_own_short_the_card_s_short_at_the_top_is_the_line_not_card_short(top, card_short, said):
     fifteen = job(4, "soups-tools", "a", EPOCH - 3600, size=900)

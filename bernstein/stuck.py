@@ -156,6 +156,11 @@ def size_of(job):
     return size if size is not None else number(job.get("limit"))
 
 
+def said_short(job):
+    """What the card says of a job: short (True), long (False), or nothing (None)."""
+    return job.get("short") if isinstance(job.get("short"), bool) else None
+
+
 def read_queue(printed):
     """The card's queue from what `server-card status --json` printed: the job running (its size, whether it can be
     stopped), those waiting (when each was added, its size, why it is held for the long-jobs window, if it is), when the
@@ -170,14 +175,15 @@ def read_queue(printed):
     window = found.get("long_window")
     ended = [from_epoch(entry.get("ended")) for entry in found.get("ended") or [] if isinstance(entry, dict)]
     return {"running": dict({k: running.get(k) for k in ("id", "who", "name")}, size=size_of(running),
-                            stoppable=running.get("stoppable") is True) if running else None,
+                            stoppable=running.get("stoppable") is True, short=said_short(running)) if running else None,
             "waiting": [{"id": e.get("id"), "who": e.get("who"), "name": e.get("name"), "added": from_epoch(e.get("added")),
-                         "size": size_of(e), "held": e.get("held") or None}
+                         "size": size_of(e), "short": said_short(e), "held": e.get("held") or None}
                         for e in found["waiting"]],
             "ended": [when for when in ended if when is not None],
             "reservation": {"who": held.get("who"), "until": from_epoch(held.get("until"))}
             if isinstance(held, dict) else None,
-            "window_open": isinstance(window, dict) and window.get("open") is True}
+            "window_open": isinstance(window, dict) and window.get("open") is True,
+            "short_seconds": number(found.get("short"))}
 
 
 def minutes(now, since):
@@ -188,11 +194,16 @@ def card_events(projects, queue, now, wait, short):
     """The card's events (Settled 201): a short job of a named project waiting more than wait minutes behind a running
     long job that can be stopped, outside the long-jobs window (card would have stopped it); and nothing running while
     jobs not held for the window wait, for more than wait minutes since the later of the last job's end and the
-    earliest of those jobs' start. A job is short when its size is at most short minutes."""
+    earliest of those jobs' start. A job is short when the card says so (Settled 204); else when its size is at most
+    the card's SHORT, or, from a card that gives none, short minutes (CARD_SHORT)."""
     events, limit, running = [], datetime.timedelta(minutes=wait), queue["running"]
     def is_short(job):
-        return job["size"] is not None and job["size"] <= short * 60
-    in_the_way = (running is not None and running["size"] is not None and not is_short(running)
+        if job["short"] is not None:                       # the card's own word (Settled 204)
+            return job["short"]
+        line = queue["short_seconds"] if queue["short_seconds"] is not None else short * 60
+        return job["size"] is not None and job["size"] <= line
+    in_the_way = (running is not None and (running["short"] is not None or running["size"] is not None)
+                  and not is_short(running)
                   and running["stoppable"] and not queue["window_open"])
     for job in queue["waiting"] if in_the_way else []:
         if job["who"] in projects and is_short(job) and job["added"] is not None and now - job["added"] > limit:
