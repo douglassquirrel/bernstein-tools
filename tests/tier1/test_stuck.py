@@ -163,7 +163,6 @@ def test_mail_not_the_shape_expected_is_refused(listed):
         stuck().mail_events(["soups-tools"], listed)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stale_duty_is_a_not_watching_event_since_its_last_beat():
     assert stuck().stale_event("soups-tools", "2026-10-18T09:30:00Z") == {
         "key": "stale|soups-tools|2026-10-18T09:30:00Z", "project": "soups-tools", "kind": "not-watching",
@@ -465,7 +464,6 @@ def mailed(ident, minutes_ago, who="film-director", subject="Request 30: render 
     return {"id": ident, "from": who, "subject": subject, "date": f"{when:%Y-%m-%dT%H:%M:%SZ}", "box": "new"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_mail_unread_past_the_limit_at_the_normal_pace_is_an_event_and_under_it_is_not():
     found = stuck().unread_events("film-director-tools", [mailed("m1", 11), mailed("m2", 9), mailed("m3", 10)],
                                   "normal", 10, NOW)
@@ -474,7 +472,6 @@ def test_mail_unread_past_the_limit_at_the_normal_pace_is_an_event_and_under_it_
                       "what": 'mail waits unread for 11 minutes: "Request 30: render scene 4" from film-director'}]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("pace, minutes, said", [("eager", 6, True), ("eager", 4, False), ("relaxed", 60, False),
                                                  (None, 11, True), ("something new", 11, True)])
 def test_the_limit_is_half_at_eager_none_at_relaxed_and_the_normal_one_otherwise(pace, minutes, said):
@@ -482,14 +479,12 @@ def test_the_limit_is_half_at_eager_none_at_relaxed_and_the_normal_one_otherwise
     assert bool(found) is said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_message_whose_date_cannot_be_read_is_passed_over_and_words_are_kept_as_they_are():
     odd = dict(mailed("m2", 30, who="bernstein", subject='Stop: "hand over" ¿now?'))
     found = stuck().unread_events("soups-tools", [dict(mailed("m1", 30), date="yesterday"), odd], "normal", 10, NOW)
     assert [e["what"] for e in found] == ['mail waits unread for 30 minutes: "Stop: \\"hand over\\" ¿now?" from bernstein']
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("listed", [{}, [1], [{"id": "m1"}]])
 def test_new_mail_not_the_shape_expected_is_refused_for_unread_too(listed):
     with pytest.raises(ValueError):

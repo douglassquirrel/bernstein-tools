@@ -1267,15 +1267,20 @@ each project named, these are the events, each said in one line, `PROJECT: what 
 - **asked**: a session alive there is idle, and its last reply ends with a question mark. None of its words are printed.
 - **mail**: a message from it waits in bernstein's new mail (read with `lobster-mail check --as bernstein --json`,
   which reads only).
-- **stale**: its duty is stale (not at the relaxed pace, where that is normal, nor dormant) while a session is alive in
-  its folder.
+- **not-watching**: its session is alive but not watching mail: its duty is stale (not at the relaxed pace, where that is
+  normal, nor dormant). Once for each spell.
+- **unread**: a message has waited unread in its own mailbox (`lobster-mail check --as PROJECT --json`, which only
+  reads) for more than `MAIL_UNREAD_WARN` minutes (default 10) by its Date, at the normal pace; half that at eager; never
+  at relaxed: `mail waits unread for N minutes: "SUBJECT" from SENDER`. Once for each message.
 - **context**: a session alive there has reached a level of its context window, read from its transcript as `conduct
   status` reads it: `its session "NAME" is at N% of its context window`, once at `CONTEXT_WARN` (60) and once at each 10
   more below 100 (70, 80, 90), at the highest level reached. A new session starts afresh; after a compaction the levels
   are said again as it climbs. `--json` gives `percent` too.
 - with **`--card`**, asked every `WATCH_CARD_EVERY` minutes (default 2), only while `server-up` says the server is up,
-  only the waits that are obstacles: a short job of the project (its size at most `CARD_SHORT` minutes, default 30,
-  which must match `SHORT` in the server's card.conf) waiting more than `CARD_WAIT` minutes (default 10) behind a running
+  only the waits that are obstacles: a short job of the project (short as the card says in its `status --json`; from an
+  older card that does not say, its size at most `CARD_SHORT` minutes, default 30, said once on standard error; a
+  `CARD_SHORT` line left in the settings while the card says is named once as ignored)
+  waiting more than `CARD_WAIT` minutes (default 10) behind a running
   long job that can be stopped, outside the long-jobs window, which card should have stopped for it; and, as `card:`,
   nothing running for more than `CARD_WAIT` minutes while jobs wait that are not held for the window. A long job waiting
   its turn, or a job behind one that cannot be stopped, is never said.
@@ -2029,6 +2034,11 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 12 December 2026 (afternoon): **`conduct watch` says mail waiting unread in a watched project's mailbox** (kind
+  `unread`, over `MAIL_UNREAD_WARN` minutes, a new setting, default 10, at the normal pace; half at eager; never at
+  relaxed), and **its stale-duty event is now kind `not-watching`**, worded `its session is alive but not watching mail
+  (its duty is stale, last beat TIME)`. **`--card` takes short from the card's own `status --json`**; `CARD_SHORT` is
+  used only with an older card, and a line of it left in the settings is named once as ignored: take it out.
 - 12 December 2026 (late morning): **new verb `conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]`**
   ("conduct restart"): stop, wait for the handover, start the next with a brief to carry on, and wait for it to be
   opened. Exit 0 once a new session is in its folder, 5 when the handover does not come, 8 when no new session is opened

@@ -2438,13 +2438,31 @@ def card_queue(s, env):
         return None, "server-card status --json did not print the expected JSON"
 
 
+def new_mail_of(s, env, mailbox):
+    """(a mailbox's new mail as `lobster-mail check --json` lists it, None), or (None, why). check only reads."""
+    try:
+        text = run([s["LOBSTER_MAIL"], "check", "--as", mailbox, "--json", "--root", s["MAIL_ROOT"]], env,
+                   f"lobster-mail check --as {mailbox}")
+    except Stop as stopped:
+        return None, first_line(stopped)
+    try:
+        return json.loads(text), None
+    except ValueError:
+        return None, NOT_JSON_MAIL
+
+
+def source_name(key):
+    """What a source of conduct watch is called: one of SOURCES, or a watched project's own new mail."""
+    return SOURCES.get(key) or f"{key.split(':', 1)[1]}'s new mail"
+
+
 def card_short_line(env):
     """(the settings file, the number of its line that sets CARD_SHORT), or (the file, None) when none does."""
     path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
     try:
         with open(path, encoding="utf-8") as f:
             lines = f.read().splitlines()
-    except (OSError, UnicodeDecodeError):
+    except (OSError, UnicodeDecodeError):  # pragma: no cover (--card needs this file's settings: only if it vanishes mid-run)
         return path, None
     found = [n for n, line in enumerate(lines, 1) if line.strip().startswith("CARD_SHORT=")]
     return path, found[0] if found else None
@@ -2493,7 +2511,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     now_of = clock or (lambda: today + datetime.timedelta(seconds=slept[0]))
     started = now_of()
     every, wait, short = int(s["WATCH_EVERY"]), int(s["CARD_WAIT"]), int(s["CARD_SHORT"])
-    window, warn = int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"])
+    window, warn, mail_warn = int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]), int(s["MAIL_UNREAD_WARN"])
     card_every = datetime.timedelta(minutes=int(s["WATCH_CARD_EVERY"]))
     named = names + (["card"] if a.card else [])
     unread_before, missing_said, card_looked, unwritable, card_short_said = {}, set(), None, False, False
@@ -2515,6 +2533,15 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
                 why = NOT_JSON_MAIL
         if why is not None:
             unread["mail"] = why
+        for name in projects:                                       # Settled 205: their own mail, unread
+            messages, why = new_mail_of(s, env, name)
+            if why is None and "duty" not in unread:
+                try:
+                    events += stuck.unread_events(name, messages, (boxes.get(name) or {}).get("pace"), mail_warn, now)
+                except ValueError:
+                    why = NOT_JSON_MAIL
+            if why is not None:
+                unread[f"mailbox:{name}"] = why
         for name, project in projects.items():
             if project.session == "cowork" or alive is None:
                 continue
@@ -2545,7 +2572,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
                 unread["card"] = unread_before["card"]
         for source, why in unread.items():
             if source not in unread_before:
-                err.write(f"conduct watch: {SOURCES[source]} cannot be read ({why}): going on with the rest\n")
+                err.write(f"conduct watch: {source_name(source)} cannot be read ({why}): going on with the rest\n")
         unread_before = unread
         new, after = stuck.merge(said, events, named, set(unread) | carried)
         if after != said:
@@ -2563,7 +2590,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             if a.json:
                 out.write(json.dumps({"events": [{k: e[k] for k in ("project", "kind", "what", "since", "percent") if k in e}
                                                  for e in new],
-                                      "unread": [{"source": SOURCES[k], "why": v} for k, v in unread.items()],
+                                      "unread": [{"source": source_name(k), "why": v} for k, v in unread.items()],
                                       "timed_out": bool(timed_out)}, indent=1, ensure_ascii=False) + "\n")
             else:
                 out.write("".join(stuck.line(e) + "\n" for e in new))

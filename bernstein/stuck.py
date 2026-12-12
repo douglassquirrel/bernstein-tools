@@ -131,8 +131,40 @@ def mail_events(projects, messages):
 
 
 def stale_event(project, beat):
-    return event(f"stale|{project}|{beat}", project, "stale",
-                 f"its duty is stale (last beat {beat}) while a session is alive in its folder", beat, ["duty", "live"])
+    """A session alive in the project's folder whose duty is stale (Settled 205: kind not-watching)."""
+    return event(f"stale|{project}|{beat}", project, "not-watching",
+                 f"its session is alive but not watching mail (its duty is stale, last beat {beat})", beat, ["duty", "live"])
+
+
+def sent_at(text):
+    """A message's Date as a datetime in UTC, or None when it is not lobster-mail's stamp."""
+    try:
+        return datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def unread_events(project, messages, pace, warn, now):
+    """The events of a watched project's new mail, as `lobster-mail check --json` lists it (Settled 205): each message
+    unread for more than the limit by the mailbox's pace (warn minutes at normal or no pace, half at eager, none at
+    relaxed). ValueError when the listing is not the shape expected."""
+    if not isinstance(messages, list) or not all(
+            isinstance(m, dict) and all(isinstance(m.get(k), str) for k in ("id", "from", "subject", "date"))
+            for m in messages):
+        raise ValueError("not the expected listing")
+    if pace == "relaxed":
+        return []
+    limit = datetime.timedelta(minutes=warn / 2 if pace == "eager" else warn)
+    events = []
+    for m in messages:
+        when = sent_at(m["date"])
+        if when is None or now - when <= limit:
+            continue
+        events.append(event(f"unread|{project}|{m['id']}", project, "unread",
+                            f"mail waits unread for {minutes(now, when)} minutes: "
+                            f"{json.dumps(m['subject'], ensure_ascii=False)} from {m['from']}",
+                            m["date"], ["duty", f"mailbox:{project}"]))
+    return events
 
 
 def from_epoch(value):
