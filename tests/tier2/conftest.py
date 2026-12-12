@@ -299,6 +299,16 @@ class World:
         code = podium.main(list(argv), env=env, out=out, err=err, **injected)
         return code, out.getvalue(), err.getvalue()
 
+    def rename(self, *argv, token=None):
+        """Run rename-lobster's main; token= puts GITHUB_TOKEN in its environment, as secrets run would."""
+        from bernstein import rename
+        out, err = io.StringIO(), io.StringIO()
+        env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
+        if token is not None:
+            env["GITHUB_TOKEN"] = token
+        code = rename.main(list(argv), env=env, today=NOW, out=out, err=err, sleep=lambda seconds: None)
+        return code, out.getvalue(), err.getvalue()
+
     def conform(self, *argv):
         from bernstein import conform
         out, err = io.StringIO(), io.StringIO()

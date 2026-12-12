@@ -1,0 +1,311 @@
+"""rename-lobster: rename a lone claw or a ganglion (PLAN.md, "`rename-lobster`", Settled 206). git, lobster-mail, claude
+and curl are the stand-ins; every project, mailbox, message and token is invented."""
+
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+from conftest import tree, write_tree
+from test_conduct import feeler
+from test_conduct_status import entry
+
+WAITING = "waiting for the code"
+TOKEN = "ghp_invented0token"
+STAMP = "2026-10-18-0940"
+HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def mailbox(world, name, files=("new/m1.md", "open/m2.md", "done/m3.md", "duty/.keep")):
+    write_tree(os.path.join(world.mail, name), {rel: f"invented message {rel}\n" for rel in files})
+
+
+def voice(world, duty=None, origin="git@github.com:douglassquirrel/voice-tools.git"):
+    """A lone claw voice-tools whose folder is its checkout, with a mailbox, git and an origin."""
+    folder = world.project("voice-tools", "code", sister="")
+    write_tree(folder, {"CLAUDE.md": "# voice-tools\nvoice-tools makes voices.\nNothing else.\n",
+                        "voicetools/__init__.py": "", "voice-tools.conf.example": "# ~/.voice-tools.conf\n",
+                        ".venv/bin/pip": f"#!{folder}/.venv/bin/python3\n"})
+    world.repo(folder)
+    if origin:
+        with open(os.path.join(folder, ".git", "stub-config"), "w") as f:
+            f.write(origin + "\n")
+    mailbox(world, "voice-tools")
+    mailbox(world, "bernstein", ("new/x.md",))
+    world.listing([entry("voice-tools", duty), entry("bernstein", None)])
+    return folder
+
+
+def others(world):
+    """Two projects that name voice-tools: film's CLAWS and FOLDERS, and a ganglion speaker whose home claw it is."""
+    film = world.project("film", "non-code", claws=("voice-tools", "video-tools"))
+    with open(os.path.join(film, "lobster.conf"), "a") as f:
+        f.write("FOLDERS=~/projects/code/voice-tools/samples:~/models/kokoro\n")
+    speaker = world.project("speaker", "non-code", sister="voice-tools")
+    world.listing([entry("voice-tools", None), entry("film", None), entry("speaker", None), entry("bernstein", None)])
+    return film, speaker
+
+
+def conf(folder):
+    with open(os.path.join(folder, "lobster.conf"), encoding="utf-8") as f:
+        return f.read()
+
+
+def git_calls(world):
+    return [c["args"] for c in world.calls() if c["prog"] == "git"]
+
+
+# --- a rename ---
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_a_lone_claw_s_folder_mailbox_and_self_are_renamed_and_the_old_file_kept(world):
+    folder = voice(world)
+    code, out, err = world.rename("voice-tools", "cast-tools")
+    assert (code, err) == (0, "")
+    new = os.path.join(world.code, "cast-tools")
+    assert not os.path.exists(folder) and os.path.isdir(new)
+    assert sorted(tree(os.path.join(world.mail, "cast-tools"))) == ["done/m3.md", "duty/.keep", "new/m1.md", "open/m2.md"]
+    assert not os.path.exists(os.path.join(world.mail, "voice-tools"))
+    assert "SELF=cast-tools\n" in conf(new) and "SELF=voice-tools" not in conf(new)
+    kept = os.path.join(new, "_to_delete", f"before-rename-{STAMP}", "lobster.conf")
+    assert "SELF=voice-tools\n" in conf(os.path.dirname(kept))
+    assert f"Renamed the folder: {folder} -> {new}\n" in out
+    assert f"Moved the mailbox: {world.mail}/voice-tools -> {world.mail}/cast-tools\n" in out
+    assert out.endswith("Nothing was committed or sent: cast-tools and each project changed are owed a notice.\n")
+    assert not [args for args in git_calls(world) if args[:1] == ["commit"]]
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_other_projects_lines_that_name_it_are_changed_each_with_its_old_file_kept(world):
+    voice(world)
+    film, speaker = others(world)
+    code, out, _ = world.rename("voice-tools", "cast-tools")
+    assert code == 0
+    assert "CLAWS=cast-tools video-tools\n" in conf(film)
+    assert "FOLDERS=~/projects/code/cast-tools/samples:~/models/kokoro\n" in conf(film)
+    assert "SISTER=cast-tools\n" in conf(speaker)
+    for folder in (film, speaker):
+        kept = os.path.join(folder, "_to_delete", f"before-rename-{STAMP}", "lobster.conf")
+        assert "voice-tools" in conf(os.path.dirname(kept))
+    assert f"film: CLAWS=voice-tools video-tools -> CLAWS=cast-tools video-tools in {film}/lobster.conf" in out
+    assert f"speaker: SISTER=voice-tools -> SISTER=cast-tools in {speaker}/lobster.conf" in out
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_a_public_claw_is_renamed_at_both_levels(world):
+    outer = world.project("soups-tools", "code", public=True, sister="")
+    world.repo(os.path.join(outer, "soups-tools"))
+    mailbox(world, "soups-tools")
+    world.listing([entry("soups-tools", None)])
+    assert world.rename("soups-tools", "stocks-tools")[0] == 0
+    assert os.path.isdir(os.path.join(world.code, "stocks-tools-code", "stocks-tools", ".git"))
+    assert not os.path.exists(outer)
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_a_ganglion_is_renamed_and_its_claw_s_sister_line_follows(world):
+    world.project("soups-tools", "code", sister="soups")
+    ganglion = world.project("soups", "non-code", sister="soups-tools")
+    mailbox(world, "soups")
+    world.listing([entry("soups", None), entry("soups-tools", None)])
+    assert world.rename("soups", "stocks")[0] == 0
+    assert not os.path.exists(ganglion)
+    assert "SISTER=stocks\n" in conf(os.path.join(world.code, "soups-tools"))
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_what_is_left_for_its_own_session_is_listed(world):
+    voice(world)
+    write_tree(world.home, {".voice-tools.conf": "X=1\n"})
+    code, out, _ = world.rename("voice-tools", "cast-tools")
+    assert code == 0
+    new = os.path.join(world.code, "cast-tools")
+    left = out.split("Left for cast-tools's own session:\n", 1)[1]
+    assert f"  {new}/CLAUDE.md names voice-tools on 2 lines\n" in left
+    assert f"  {new}/voicetools: the package, named after voice-tools\n" in left
+    assert f"  {new}/voice-tools.conf.example\n" in left
+    assert f"  {world.home}/.voice-tools.conf: the settings file of its users\n" in left
+    assert (f"  {new}/.venv holds the old folder's path: move it into _to_delete/ and make it again with "
+            "/usr/bin/python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt\n") in left
+    assert "  its global files (LOBSTER-RULES.md, START-HERE.txt): the next conduct start brings them up to date\n" in left
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_facts_to_holds_a_block_for_it_and_each_project_changed(world, tmp_path):
+    voice(world)
+    others(world)
+    facts = tmp_path / "facts.json"
+    assert world.rename("voice-tools", "cast-tools", "--facts-to", str(facts))[0] == 0
+    found = json.loads(facts.read_text())
+    assert set(found) == {"cast-tools", "film", "speaker"}
+    assert (found["cast-tools"]["OLD"], found["cast-tools"]["NEW"]) == ("voice-tools", "cast-tools")
+    assert found["speaker"]["KEY"] == "SISTER" and found["speaker"]["NOW"] == "SISTER=cast-tools"
+    assert found["film"]["WHEN"] == "18 October 2026, 09:40Z"
+
+
+# --- the dry run ---
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_the_dry_run_says_every_step_and_changes_nothing(world):
+    folder = voice(world)
+    others(world)
+    before = tree(world.home)
+    code, out, err = world.rename("voice-tools", "cast-tools", "--dry-run")
+    assert (code, err) == (0, "")
+    assert tree(world.home) == before
+    assert f"Would rename the folder: {folder} -> {world.code}/cast-tools\n" in out
+    assert "Would change film: CLAWS=voice-tools video-tools -> CLAWS=cast-tools video-tools" in out
+    assert "Would change cast-tools: SELF=voice-tools -> SELF=cast-tools" in out
+    assert out.endswith("Dry run: nothing was changed.\n")
+
+
+# --- GitHub ---
+
+def hub(world, new_free=True):
+    world.github("GET", "user", 200, {"login": "douglassquirrel"})
+    world.github("GET", "repos/douglassquirrel/voice-tools", 200, {"name": "voice-tools"})
+    if not new_free:
+        world.github("GET", "repos/douglassquirrel/cast-tools", 200, {"name": "cast-tools"})
+    world.github("PATCH", "repos/douglassquirrel/voice-tools", 200, {"name": "cast-tools"})
+
+
+def curls(world):
+    return [c for c in world.calls() if c["prog"] == "curl"]
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_with_github_the_repository_is_renamed_by_name_alone_and_the_remote_follows(world):
+    voice(world)
+    hub(world)
+    code, out, _ = world.rename("voice-tools", "cast-tools", "--github", token=TOKEN)
+    assert code == 0
+    (patch,) = [c for c in curls(world) if "PATCH" in c["args"]]
+    assert patch["args"][patch["args"].index("--request") + 2] == "https://api.github.com/repos/douglassquirrel/voice-tools"
+    assert '"{\\"name\\": \\"cast-tools\\"}"' in patch["stdin"]
+    assert all(TOKEN not in arg for c in curls(world) for arg in c["args"]) and TOKEN not in out
+    assert ["remote", "set-url", "origin", "git@github.com:douglassquirrel/cast-tools.git"] in git_calls(world)
+    assert "Renamed on GitHub: douglassquirrel/voice-tools -> douglassquirrel/cast-tools\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_without_github_the_remote_is_left_and_the_steps_to_follow_are_said(world):
+    voice(world)
+    code, out, _ = world.rename("voice-tools", "cast-tools")
+    assert code == 0 and curls(world) == []
+    assert not [args for args in git_calls(world) if args[:2] == ["remote", "set-url"]]
+    assert ("GitHub's douglassquirrel/voice-tools is left as it is: rename it there to cast-tools, then in "
+            f"{world.code}/cast-tools: git remote set-url origin git@github.com:douglassquirrel/cast-tools.git\n") in out
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+@pytest.mark.parametrize("how, code, words", [
+    ("no token", 2, "GITHUB_TOKEN is not set: run rename-lobster through lobster-tools' secrets"),
+    ("taken", 3, "douglassquirrel/cast-tools is on GitHub already"),
+    ("no origin", 2, "has no origin naming voice-tools"),
+])
+def test_with_github_a_missing_token_a_name_taken_or_no_origin_is_refused_before_anything_moves(world, how, code, words):
+    folder = voice(world, origin=None if how == "no origin" else "git@github.com:douglassquirrel/voice-tools.git")
+    hub(world, new_free=how != "taken")
+    before = tree(world.home)
+    found = world.rename("voice-tools", "cast-tools", "--github", token=None if how == "no token" else TOKEN)
+    assert found[0] == code and words in found[2] and found[2].endswith("nothing was changed\n")
+    assert tree(world.home) == before and os.path.isdir(folder)
+    assert not [c for c in curls(world) if "PATCH" in c["args"]]
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_with_github_a_rename_github_refuses_is_exit_5_and_nothing_on_the_mac_has_moved(world):
+    folder = voice(world)
+    hub(world)
+    world.github("PATCH", "repos/douglassquirrel/voice-tools", 422, {"message": "name already exists"})
+    code, _, err = world.rename("voice-tools", "cast-tools", "--github", token=TOKEN)
+    assert code == 5 and "GitHub would not rename douglassquirrel/voice-tools (422: name already exists)" in err
+    assert os.path.isdir(folder) and os.path.isdir(os.path.join(world.mail, "voice-tools"))
+
+
+# --- refusals ---
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+@pytest.mark.parametrize("make, code, words", [
+    ("on duty", 3, "is on duty for voice-tools"),
+    ("alive", 3, "a session is alive in its folder"),
+    ("folder taken", 3, "is there already"),
+    ("mailbox taken", 3, "a mailbox cast-tools is there already"),
+    ("another on duty", 3, "is on duty for film, whose lobster.conf would change"),
+    ("listing unread", 4, "whether a session is alive in its folder is not known"),
+])
+def test_a_rename_that_cannot_be_made_safely_is_refused_and_nothing_changes(world, make, code, words):
+    folder = voice(world, duty="fresh" if make == "on duty" else None)
+    if make == "alive":
+        world.live([{"pid": 1, "cwd": folder, "kind": "interactive", "startedAt": 1, "sessionId": "s", "name": "v",
+                     "status": "idle"}])
+    if make == "folder taken":
+        os.makedirs(os.path.join(world.code, "cast-tools"))
+    if make == "mailbox taken":
+        mailbox(world, "cast-tools", ("new/y.md",))
+    if make == "another on duty":
+        others(world)
+        world.listing([entry("voice-tools", None), entry("film", "fresh"), entry("speaker", None)])
+    if make == "listing unread":
+        world.fail("claude:agents")
+    before = tree(world.home)
+    found = world.rename("voice-tools", "cast-tools")
+    assert found[0] == code and words in found[2] and found[2].endswith("nothing was changed\n")
+    assert tree(world.home) == before
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+@pytest.mark.parametrize("old, new, code, words", [
+    ("voice-tools", "Cast", 2, "use only lower-case letters"),
+    ("voice-tools", "voice-tools", 2, "is its name already"),
+    ("nobody-tools", "cast-tools", 3, "no project nobody-tools"),
+    ("bernstein", "maestro", 3, "is a conductor"),
+    ("recipes", "dishes", 3, "is one half of a pair"),
+    ("recipes-tools", "dishes-tools", 3, "is one half of a pair"),
+    ("agents", "envoys", 3, "is a feeler"),
+    ("orphan-tools", "lost-tools", 3, "has no mailbox"),
+    ("soups", "stocks-tools", 2, "must not end in -tools"),
+])
+def test_names_and_kinds_it_will_not_rename_are_refused(world, old, new, code, words):
+    voice(world)
+    world.conductor("bernstein")
+    world.project("recipes", "non-code")
+    world.project("recipes-tools", "code")
+    feeler(world)
+    world.project("orphan-tools", "code", sister="")
+    world.project("soups-tools", "code", sister="soups")
+    world.project("soups", "non-code", sister="soups-tools")
+    for name in ("recipes", "recipes-tools", "agents", "soups", "soups-tools"):
+        mailbox(world, name)
+    before = tree(world.home)
+    found = world.rename(old, new)
+    assert found[0] == code and words in found[2], found
+    assert tree(world.home) == before
+
+
+# --- part way ---
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_a_failure_part_way_says_what_was_done_and_what_is_left(world):
+    voice(world)
+    os.chmod(world.mail, 0o555)                 # the mailbox cannot be moved
+    try:
+        code, _, err = world.rename("voice-tools", "cast-tools")
+    finally:
+        os.chmod(world.mail, 0o755)
+    assert code == 4
+    assert err.startswith(f"rename-lobster: the mailbox {world.mail}/voice-tools could not be moved to "
+                          f"{world.mail}/cast-tools (")
+    assert f"Done: the folder renamed to {world.code}/cast-tools." in err
+    assert "Left: the mailbox, SELF in its lobster.conf, the lines in other projects, and what its own session does." in err
+
+
+# --- the command ---
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_the_command_file_runs_as_a_program_and_help_names_its_form(tmp_path):
+    done = subprocess.run([sys.executable, os.path.join(HERE, "rename-lobster"), "--help"], capture_output=True, text=True,
+                          check=False, env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"})
+    assert done.returncode == 0, done.stderr
+    assert "rename-lobster OLD NEW [--github] [--facts-to FILE] [--dry-run]" in done.stdout
