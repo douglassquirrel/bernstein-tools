@@ -136,9 +136,10 @@ def question_events(project, sessions, ends, now, wait):
         elif end["found"] and end["text"] is not None and end["text"].rstrip().endswith("?"):
             what = f"has waited {minutes(now, when)} minutes on the question its last reply ends with"
         else:
-            continue
-        events.append(event(f"question-waiting|{project}|{session.get('id')}|{end['when']}", project, "question-waiting",
-                            f"{called(session)} {what}", end["when"], ["live"]))
+            what = None                                   # idle, and not on a question
+        if what is not None:
+            events.append(event(f"question-waiting|{project}|{session.get('id')}|{end['when']}", project,
+                                "question-waiting", f"{called(session)} {what}", end["when"], ["live"]))
     return events
 
 
