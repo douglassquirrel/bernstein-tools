@@ -474,3 +474,76 @@ def test_a_state_file_that_cannot_be_written_twice_in_one_watch_is_said_once(wor
         kept.chmod(0o755)
     assert (code, out) == (0, QUESTION_LINE)
     assert err.count("cannot be written") == 1
+
+
+# --- the context window (Request 66, Settled 202) ---
+
+def at_percent(world, percent, when="2026-10-18T09:12:00.000Z", sid=SID):
+    folder = os.path.join(world.home, ".claude", "projects", "-invented-folder")
+    os.makedirs(folder, exist_ok=True)
+    row = {"type": "assistant", "isSidechain": False, "timestamp": when,
+           "message": {"content": [{"type": "text", "text": "Working."}],
+                       "usage": {"input_tokens": 0, "cache_creation_input_tokens": 0,
+                                 "cache_read_input_tokens": percent * 10000}}}
+    with open(os.path.join(folder, sid + ".jsonl"), "w", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
+
+
+def context_line(percent, since="2026-10-18T09:12:00Z", name=NAME):
+    return f'soups-tools: its session "{name}" is at {percent}% of its context window (since {since})\n'
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_live_session_is_said_once_at_each_level_its_context_window_reaches(world):
+    folder = soups(world)
+    alive(world, folder, "busy")
+    at_percent(world, 59)
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+    at_percent(world, 61)
+    assert watch(world, "soups-tools", "--timeout", "10")[:2] == (0, context_line(61))
+    at_percent(world, 66, when="2026-10-18T09:20:00.000Z")
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5           # 60 is said already
+    at_percent(world, 72, when="2026-10-18T09:25:00.000Z")
+    assert watch(world, "soups-tools", "--timeout", "10")[:2] == (0, context_line(72, "2026-10-18T09:25:00Z"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_new_session_in_the_folder_starts_afresh(world):
+    folder = soups(world)
+    alive(world, folder, "busy")
+    at_percent(world, 83)
+    assert watch(world, "soups-tools")[:2] == (0, context_line(83))
+    alive(world, folder, "busy", sid=OTHER, name="soups-tools · next")
+    at_percent(world, 20, sid=OTHER)
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+    at_percent(world, 61, sid=OTHER)
+    assert watch(world, "soups-tools", "--timeout", "10")[:2] == (0, context_line(61, name="soups-tools · next"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_levels_follow_context_warn_and_context_window(world):
+    folder = soups(world)
+    alive(world, folder, "busy")
+    at_percent(world, 26)                                   # 260,000 tokens: 52% of a window of 500,000
+    world.write_conf("CONTEXT_WARN=50\nCONTEXT_WINDOW=500000\n")
+    assert watch(world, "soups-tools")[:2] == (0, context_line(52))
+    assert json.loads(state_file_text(world))["said"] == {
+        f"context|soups-tools|{SID}|50": {"project": "soups-tools", "needs": ["live"]}}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_json_gives_the_figure_and_a_transcript_not_found_says_nothing(world):
+    folder = soups(world)
+    alive(world, folder, "busy")
+    code, _, err = watch(world, "soups-tools", "--timeout", "10")
+    assert (code, err) == (5, nothing_in(10))
+    at_percent(world, 91)
+    code, out, _ = watch(world, "soups-tools", "--json")
+    assert code == 0 and json.loads(out)["events"] == [{
+        "project": "soups-tools", "kind": "context", "since": "2026-10-18T09:12:00Z", "percent": 91,
+        "what": 'its session "soups-tools · 18 October" is at 91% of its context window'}]
+
+
+def state_file_text(world):
+    with open(state_file(world), encoding="utf-8") as f:
+        return f.read()
