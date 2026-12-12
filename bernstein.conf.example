@@ -60,6 +60,9 @@
 # conduct watch: the minutes a message may wait unread in a watched project's mailbox at the normal pace (half at eager,
 # never at relaxed) before it is said.
 #MAIL_UNREAD_WARN=10
+# conduct watch --problems: the level of a context window from which it is said, and the minutes a question may wait.
+#PROBLEM_CONTEXT=80
+#QUESTION_WAIT=60
 # conduct restart: the seconds it waits, after the Start, for Squirrel to open the new session.
 #RESTART_OPEN_WAIT=900
 # The minutes a live session may sit idle before podium marks it "long idle".

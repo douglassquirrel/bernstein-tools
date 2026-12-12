@@ -118,6 +118,30 @@ def context_events(project, sessions, figure_of, warn):
     return events
 
 
+def question_events(project, sessions, ends, now, wait):
+    """conduct watch --problems' question-waiting events (Settled 207): a session at a question, a plan or an approval, or
+    idle on a question, whose newest reply is more than wait minutes old; once per wait, by the session and that reply."""
+    events = []
+    for session in sessions:
+        if session.get("status") not in ("waiting", "idle"):
+            continue
+        end = ends(session.get("id"))
+        when = sent_at(end["when"])
+        if when is None or now - when <= datetime.timedelta(minutes=wait):
+            continue
+        if session["status"] == "waiting":
+            tool = end["tool"]
+            how = WAITS_AT.get(tool) or (f"to approve a call of {tool}" if tool else "")
+            what = f"has waited {minutes(now, when)} minutes for Squirrel" + (f" {how}" if how else "")
+        elif end["found"] and end["text"] is not None and end["text"].rstrip().endswith("?"):
+            what = f"has waited {minutes(now, when)} minutes on the question its last reply ends with"
+        else:
+            continue
+        events.append(event(f"question-waiting|{project}|{session.get('id')}|{end['when']}", project, "question-waiting",
+                            f"{called(session)} {what}", end["when"], ["live"]))
+    return events
+
+
 def mail_events(projects, messages):
     """The events of bernstein's new mail, as `lobster-mail check --json` lists it: one for each message from a named
     project. ValueError when the listing is not the shape expected."""
@@ -207,7 +231,9 @@ def read_queue(printed):
     window = found.get("long_window")
     ended = [from_epoch(entry.get("ended")) for entry in found.get("ended") or [] if isinstance(entry, dict)]
     return {"running": dict({k: running.get(k) for k in ("id", "who", "name")}, size=size_of(running),
-                            stoppable=running.get("stoppable") is True, short=said_short(running)) if running else None,
+                            stoppable=running.get("stoppable") is True, short=said_short(running),
+                            limit=number(running.get("limit")), started=from_epoch(running.get("started")))
+            if running else None,
             "waiting": [{"id": e.get("id"), "who": e.get("who"), "name": e.get("name"), "added": from_epoch(e.get("added")),
                          "size": size_of(e), "short": said_short(e), "held": e.get("held") or None}
                         for e in found["waiting"]],
@@ -222,7 +248,7 @@ def minutes(now, since):
     return int((now - since).total_seconds() // 60)
 
 
-def card_events(projects, queue, now, wait, short):
+def card_events(projects, queue, now, wait, short, over_limit=False):
     """The card's events (Settled 201): a short job of a named project waiting more than wait minutes behind a running
     long job that can be stopped, outside the long-jobs window (card would have stopped it); and nothing running while
     jobs not held for the window wait, for more than wait minutes since the later of the last job's end and the
@@ -255,6 +281,12 @@ def card_events(projects, queue, now, wait, short):
             if held:
                 what += f"; reserved by {held['who']}" + (f" until {at(held['until'])}" if held["until"] else "")
             events.append(event(f"card-stuck|{at(since)}", "card", "card stuck", what, at(since), ["card"]))
+    if over_limit and running is not None and running["limit"] is not None and running["started"] is not None:
+        ends = running["started"] + datetime.timedelta(seconds=running["limit"])         # card ends it there itself
+        if now - ends > datetime.timedelta(minutes=1):
+            events.append(event(f"card-over|{running['id']}", "card", "card job over its limit",
+                                f"job {running['id']} {json.dumps(running['name'], ensure_ascii=False)} ({running['who']}) is "
+                                f"still running {minutes(now, ends)} minutes past its limit", at(ends), ["card"]))
     return events
 
 

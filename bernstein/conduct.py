@@ -682,7 +682,7 @@ def parser():
                       "conduct dream <project> | --all [--minutes N] [--then dormant|stop] [--no-ring] [--dry-run]\n"
                       "conduct status [--json]\n"
                       "conduct waiting [--json]\n"
-                      "conduct watch PROJECT [PROJECT ...] [--card] [--timeout SECONDS] [--json]\n"
+                      "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
                       "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]",
                formatter_class=argparse.RawDescriptionHelpFormatter)
     verbs = p.add_subparsers(dest="verb", parser_class=Parser)
@@ -775,6 +775,8 @@ def parser():
     h.add_argument("--timeout", type=int, default=WATCH_TIMEOUT, metavar="SECONDS", help="give up after this long with "
                    f"exit 5 (default {WATCH_TIMEOUT}; 0 for never)")
     h.add_argument("--json", action="store_true", help="print the events as JSON")
+    h.add_argument("--problems", action="store_true", help="say only what is wrong: mail unread, a session not watching, "
+                   "the card, a context window from PROBLEM_CONTEXT, a question waiting past QUESTION_WAIT minutes")
     return p
 
 
@@ -2500,7 +2502,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
         except ProjectRefused as why:
             raise Stop(3, f"{why}: nothing was watched")
     for name, project in projects.items():
-        if project.session == "cowork":
+        if project.session == "cowork" and not a.problems:
             err.write(f"conduct watch: {name} runs in Claude Cowork: its session cannot be seen from the Mac, so only its "
                       + ("mail and the card are" if a.card else "mail is") + " watched\n")
     path = s["WATCH_STATE"]
@@ -2512,6 +2514,9 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     started = now_of()
     every, wait, short = int(s["WATCH_EVERY"]), int(s["CARD_WAIT"]), int(s["CARD_SHORT"])
     window, warn, mail_warn = int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]), int(s["MAIL_UNREAD_WARN"])
+    if a.problems:                                                  # Settled 207
+        warn = int(s["PROBLEM_CONTEXT"])
+    question_wait = int(s["QUESTION_WAIT"])
     card_every = datetime.timedelta(minutes=int(s["WATCH_CARD_EVERY"]))
     named = names + (["card"] if a.card else [])
     unread_before, missing_said, card_looked, unwritable, card_short_said = {}, set(), None, False, False
@@ -2528,7 +2533,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
         messages, why = bernstein_mail(s, env)
         if why is None:
             try:
-                events += stuck.mail_events(names, messages)
+                events += [] if a.problems else stuck.mail_events(names, messages)
             except ValueError:
                 why = NOT_JSON_MAIL
         if why is not None:
@@ -2548,6 +2553,9 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             there = live.there(alive, project.folder)
             found, missing = stuck.session_events(
                 name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now)
+            if a.problems:
+                found = stuck.question_events(
+                    name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now, question_wait)
             events += found + stuck.context_events(
                 name, there, lambda sid: stuck.context_figure(s["APP_TRANSCRIPTS"], sid, window), warn)
             for session in missing:
@@ -2564,7 +2572,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             if why is not None:
                 unread["card"] = why
             elif queue is not None:
-                events += stuck.card_events(names, queue, now, wait, short)
+                events += stuck.card_events(names, queue, now, wait, short, over_limit=a.problems)
                 card_short_said = say_card_short(queue, s, env, short, card_short_said, err)
         elif a.card:
             carried.add("card")         # not asked at this look: what it said stands, and so does its being unread

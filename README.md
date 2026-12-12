@@ -657,7 +657,7 @@ conduct dream   <project> | --all  [--minutes N] [--then dormant|stop] [--no-rin
 conduct status  [--json [--server]]
 conduct waiting [--json]
 conduct ring    <project> [<project> ...] | --all  [--dry-run]
-conduct watch   <project> [<project> ...] [--card] [--timeout SECONDS] [--json]
+conduct watch   <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]
 conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]
 ```
 
@@ -1257,7 +1257,7 @@ nothing and opens nothing.
 
 ### conduct watch: return the moment a task's path needs attention
 
-`conduct watch <project> [<project> ...] [--card] [--timeout SECONDS] [--json]` is for running as a background command
+`conduct watch <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]` is for running as a background command
 while a task is under way across several projects: it looks every `WATCH_EVERY` seconds (default 10) and returns the
 moment something on that path needs attention, so that the session that runs it is woken only then. It reads only. For
 each project named, these are the events, each said in one line, `PROJECT: what (since TIME)`:
@@ -1291,6 +1291,13 @@ conduct watch: nothing needed attention in 3 seconds (soups-tools)
 $ ./conduct watch soups-tools --timeout 3
 soups-tools: mail to bernstein: "Re: Request 1: done" (since 2026-12-12T09:28:25Z)
 ```
+
+**`--problems`** says only what is wrong: `unread`, `not-watching`, the card's lines, sources that cannot be read,
+`context` only from `PROBLEM_CONTEXT` (80) and 90, and two kinds of its own: `question-waiting`, a session at a question,
+a plan or an approval, or idle on a question, for more than `QUESTION_WAIT` minutes (60), said once a wait with how long
+(`its session "NAME" has waited 61 minutes for Squirrel at a question`); and, with `--card`, `card job over its limit`, a
+job still running more than a minute past its limit, which card should have ended itself. Left out: younger questions,
+mail to bernstein, and the lines about Cowork projects. Without it nothing changes.
 
 Each event is said once. What has been said is kept in `WATCH_STATE` (default `~/.bernstein/watch-state.json`), the one
 file it writes, so a watch run again after an event says only what is new, and a state that goes and comes back (a
@@ -2078,6 +2085,10 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 12 December 2026 (late evening): **`conduct watch --problems`** says only what is wrong: unread mail, not-watching, the
+  card (with `--card`, now also a job still running past its limit), context from `PROBLEM_CONTEXT` (80), and a question
+  waiting more than `QUESTION_WAIT` minutes (60, kind `question-waiting`). New settings `PROBLEM_CONTEXT` and
+  `QUESTION_WAIT`. Without the flag nothing changes.
 - 12 December 2026 (evening): **new command `rename-lobster OLD NEW [--github] [--facts-to FILE] [--dry-run]`**
   ("rename-lobster"): renames a lone claw or a ganglion, its folder, mailbox, `SELF` and the lines of other projects that
   name it, and with `--github` its GitHub repository and origin. Read its dry run first; stop its session first.

@@ -197,7 +197,6 @@ def queue(running=None, waiting=(), ended=(), reservation=None, window=None):
     return json.dumps(found)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_queue_is_read_with_sizes_whether_each_can_be_stopped_or_is_held_and_the_window():
     found = stuck().read_queue(queue(runs(), [job(4, "soups-tools", "a", EPOCH - 900, held="held for the window")],
                                      [{"id": 2, "ended": EPOCH - 1200}], {"who": "ana", "until": EPOCH + 600}, True))
@@ -495,7 +494,6 @@ def test_new_mail_not_the_shape_expected_is_refused_for_unread_too(listed):
 
 # --- --problems: a question that has waited, and a job over its limit (Request 76, Settled 207) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("status, end_of, said_as", [
     ("waiting", end(tool="AskUserQuestion", when="2026-10-18T08:39:00Z"), "has waited 61 minutes for Squirrel at a question"),
     ("waiting", end(tool="ExitPlanMode", when="2026-10-18T08:39:00Z"), "has waited 61 minutes for Squirrel to accept a plan"),
@@ -510,7 +508,6 @@ def test_a_question_older_than_the_limit_is_an_event_saying_how_long(status, end
                       "what": f'its session "soups-tools · 18 October" {said_as}'}]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("status, end_of", [
     ("waiting", end(tool="AskUserQuestion", when="2026-10-18T08:41:00Z")),     # 59 minutes
     ("waiting", end(tool="AskUserQuestion", when=None)),                       # how long, not known
@@ -522,14 +519,12 @@ def test_a_younger_question_or_none_is_no_event(status, end_of):
     assert stuck().question_events("soups-tools", [session(status)], ends(**{SID: end_of}), NOW, 60) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_question_wait_is_the_limit():
     young = end(tool="AskUserQuestion", when="2026-10-18T09:09:00Z")           # 31 minutes
     assert len(stuck().question_events("soups-tools", [session("waiting")], ends(**{SID: young}), NOW, 30)) == 1
     assert stuck().question_events("soups-tools", [session("waiting")], ends(**{SID: young}), NOW, 60) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_running_job_past_its_limit_is_an_event_only_when_asked_for():
     over = read(queue(runs(started=EPOCH - 4000, limit=3600, size=3600)))
     s = stuck()
@@ -539,7 +534,6 @@ def test_a_running_job_past_its_limit_is_an_event_only_when_asked_for():
          "since": "2026-10-18T09:33:20Z", "what": 'job 3 "r" (stews-tools) is still running 6 minutes past its limit'}]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("started, limit", [(EPOCH - 3630, 3600), (None, 3600), (EPOCH - 9000, None)])
 def test_a_job_under_a_minute_past_its_limit_or_with_no_start_or_limit_is_not_over_it(started, limit):
     found = read(queue(runs(started=started, limit=limit, size=3600)))
