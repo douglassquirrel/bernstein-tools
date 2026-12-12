@@ -1,0 +1,423 @@
+"""conduct watch: return the moment a project on a task's path needs attention (PLAN.md, "`conduct watch`", Settled 200).
+claude, lobster-mail, server-up and server-card are the stand-ins; every project, session, transcript and job is invented."""
+
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+from conftest import NOW, tree
+from test_conduct_status import entry
+from test_status_server import set_up
+
+SID = "00000000-0000-4000-8000-000000000000"
+OTHER = "11111111-1111-4111-8111-111111111111"
+NAME = "soups-tools · 18 October"
+EPOCH = NOW.timestamp()
+WAITING = "waiting for the code"
+CONDUCT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "conduct")
+
+
+def soups(world, duty="fresh", pace="normal"):
+    folder = world.project("soups-tools", "code", sister="")
+    world.listing([entry("soups-tools", duty, pace=pace)])
+    return folder
+
+
+def alive(world, folder, status, sid=SID, name=NAME):
+    world.live([{"pid": 4242, "cwd": folder, "kind": "interactive", "startedAt": 1792051200000, "sessionId": sid,
+                 "name": name, "status": status}])
+
+
+def transcript(world, content, when="2026-10-18T09:12:00.000Z", sid=SID):
+    folder = os.path.join(world.home, ".claude", "projects", "-invented-folder")
+    os.makedirs(folder, exist_ok=True)
+    rows = [{"type": "user", "message": {"content": "private words"}},
+            {"type": "assistant", "isSidechain": False, "timestamp": when, "message": {"content": content}}]
+    with open(os.path.join(folder, sid + ".jsonl"), "w", encoding="utf-8") as f:
+        f.write("".join(json.dumps(row) + "\n" for row in rows))
+
+
+ASKING = [{"type": "text", "text": "One question."}, {"type": "tool_use", "id": "t1", "name": "AskUserQuestion",
+                                                       "input": {}}]
+DONE = [{"type": "text", "text": "It is done."}]
+
+
+def state_file(world):
+    return os.path.join(world.home, ".bernstein", "watch-state.json")
+
+
+def watch(world, *argv, sleep=None):
+    return world.conduct("watch", *argv, sleep=sleep)
+
+
+def at_question(world):
+    folder = soups(world)
+    alive(world, folder, "waiting")
+    transcript(world, ASKING)
+    return folder
+
+
+QUESTION_LINE = ('soups-tools: its session "soups-tools · 18 October" is waiting for Squirrel at a question '
+                 "(since 2026-10-18T09:12:00Z)\n")
+
+
+def nothing_in(seconds, names="soups-tools"):
+    return f"conduct watch: nothing needed attention in {seconds} seconds ({names})\n"
+
+
+# --- what it refuses ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_project_it_does_not_know_is_refused_before_anything_is_read(world):
+    soups(world)
+    code, out, err = watch(world, "soups-tools", "no-such-tools")
+    assert (code, out) == (3, "")
+    assert err.startswith("conduct: no project no-such-tools in ")
+    assert world.calls() == [] and not os.path.exists(state_file(world))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("argv, words", [((), "the following arguments are required: PROJECT"),
+                                         (("soups-tools", "--timeout", "-1"), "--timeout is a number of seconds"),
+                                         (("soups-tools", "--card"), "--card needs SERVER_TOOLS and SERVER_SETTINGS")])
+def test_no_project_a_negative_timeout_or_a_card_not_set_up_is_exit_2(world, argv, words):
+    soups(world)
+    code, out, err = watch(world, *argv)
+    assert (code, out) == (2, "") and words in err
+    assert world.calls() == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_help_names_watch_and_its_flags(world):
+    code, out, _ = world.conduct("--help")
+    assert code == 0 and "conduct watch PROJECT [PROJECT ...] [--card] [--timeout SECONDS] [--json]" in out
+    code, out, _ = world.conduct("watch", "--help")
+    assert code == 0 and "--card" in out and "--timeout" in out and "--json" in out
+
+
+# --- a session waiting for Squirrel ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_at_a_question_is_said_at_once_with_exit_0(world):
+    at_question(world)
+    slept = []
+    code, out, err = watch(world, "soups-tools", sleep=slept.append)
+    assert (code, out, err, slept) == (0, QUESTION_LINE, "", [])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_approval_waiting_is_said_with_its_tool(world):
+    folder = soups(world)
+    alive(world, folder, "waiting")
+    transcript(world, [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}}])
+    code, out, _ = watch(world, "soups-tools")
+    assert (code, out) == (0, ('soups-tools: its session "soups-tools · 18 October" is waiting for Squirrel to approve a '
+                              "call of Bash (since 2026-10-18T09:12:00Z)\n"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_question_said_is_not_said_again_and_once_answered_and_asked_again_it_is(world):
+    at_question(world)
+    assert watch(world, "soups-tools")[0] == 0
+    code, out, err = watch(world, "soups-tools", "--timeout", "10")
+    assert (code, out, err) == (5, "", nothing_in(10))
+    transcript(world, ASKING, when="2026-10-18T09:35:00.000Z")          # answered, and a new question
+    code, out, _ = watch(world, "soups-tools", "--timeout", "10")
+    assert (code, out) == (0, QUESTION_LINE.replace("09:12:00Z", "09:35:00Z"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_state_gone_and_come_back_is_said_again(world):
+    folder = at_question(world)
+    assert watch(world, "soups-tools")[0] == 0
+    alive(world, folder, "busy")
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+    alive(world, folder, "waiting")
+    assert watch(world, "soups-tools", "--timeout", "10")[:2] == (0, QUESTION_LINE)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_event_that_comes_later_is_said_at_the_look_after_it_every_watch_every_seconds(world):
+    folder = soups(world)
+    alive(world, folder, "busy")
+    transcript(world, ASKING)
+    world.write_conf("WATCH_EVERY=7\n")
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        if len(slept) == 2:
+            alive(world, folder, "waiting")
+    code, out, _ = watch(world, "soups-tools", "--timeout", "60", sleep=sleep)
+    assert (code, out, slept) == (0, QUESTION_LINE, [7, 7])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_idle_session_whose_last_reply_is_a_question_is_said_and_one_that_is_not_is_not(world):
+    folder = soups(world)
+    alive(world, folder, "idle")
+    transcript(world, [{"type": "text", "text": "Shall I send it?"}])
+    code, out, _ = watch(world, "soups-tools")
+    assert (code, out) == (0, ('soups-tools: its session "soups-tools · 18 October" is idle, and its last reply ends with '
+                              "a question (since 2026-10-18T09:12:00Z)\n"))
+    transcript(world, DONE, when="2026-10-18T09:20:00.000Z")
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_idle_session_with_no_transcript_is_said_once_as_not_known(world):
+    folder = soups(world)
+    alive(world, folder, "idle")
+    code, out, err = watch(world, "soups-tools", "--timeout", "20")
+    assert (code, out) == (5, "")
+    assert err == ('conduct watch: soups-tools: the transcript of its session "soups-tools · 18 October" cannot be found: '
+                   "whether it asked a question is not known\n" + nothing_in(20))
+
+
+# --- the mail and the duty ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_mail_to_bernstein_from_a_named_project_is_said_and_from_another_is_not(world):
+    soups(world)
+    world.waiting([("stews-tools", "2026-10-18T09:31:00Z", "Re: Request 8"),
+                   ("soups-tools", "2026-10-18T09:30:00Z", "Re: Request 7: done")])
+    code, out, _ = watch(world, "soups-tools")
+    assert (code, out) == (0, 'soups-tools: mail to bernstein: "Re: Request 7: done" (since 2026-10-18T09:30:00Z)\n')
+    checks = [c["args"] for c in world.calls() if c["prog"] == "lobster-mail" and c["args"][0] == "check"]
+    assert checks == [["check", "--as", "bernstein", "--json", "--root", world.mail]]
+    world.waiting([("stews-tools", "2026-10-18T09:31:00Z", "Re: Request 8")])
+    os.remove(state_file(world))
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_stale_duty_with_a_session_alive_is_said_but_not_at_the_relaxed_pace_or_with_none_alive(world):
+    folder = soups(world, "stale")
+    alive(world, folder, "busy")
+    code, out, _ = watch(world, "soups-tools")
+    assert (code, out) == (0, ("soups-tools: its duty is stale (last beat 2026-10-18T09:30:00Z) while a session is alive "
+                              "in its folder (since 2026-10-18T09:30:00Z)\n"))
+    os.remove(state_file(world))
+    soups(world, "stale", pace="relaxed")
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+    soups(world, "stale")
+    world.live([])
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_several_events_are_said_together_oldest_first_and_a_name_twice_counts_once(world):
+    folder = at_question(world)
+    world.project("stews-tools", "code", sister="")
+    world.listing([entry("soups-tools", "fresh"), entry("stews-tools", "stale")])
+    world.waiting([("stews-tools", "2026-10-18T09:01:00Z", "Re: Request 8")])
+    assert folder
+    code, out, _ = watch(world, "soups-tools", "stews-tools", "soups-tools")
+    assert (code, out) == (0, 'stews-tools: mail to bernstein: "Re: Request 8" (since 2026-10-18T09:01:00Z)\n'
+                           + QUESTION_LINE)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_cowork_project_is_said_at_the_start_and_only_its_mail_is_watched(world):
+    world.project("recipes", "non-code")
+    world.project("recipes-tools", "code")
+    world.listing([entry("recipes", "stale")])
+    world.waiting([("recipes", "2026-10-18T09:30:00Z", "Re: Wake")])
+    code, out, err = watch(world, "recipes")
+    assert (code, out) == (0, 'recipes: mail to bernstein: "Re: Wake" (since 2026-10-18T09:30:00Z)\n')
+    assert err == ("conduct watch: recipes runs in Claude Cowork: its session cannot be seen from the Mac, so only its "
+                   "mail is watched\n")
+
+
+# --- the card ---
+
+def card(world, queue, up="up"):
+    settings = set_up(world)
+    world.server(up={"server": "aws", "state": up, "up_seconds": 97189}, card=queue)
+    return settings
+
+
+def job(ident, who, name, added):
+    return {"id": ident, "who": who, "name": name, "added": added, "state": "waiting"}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_jobs_waiting_and_none_running_past_the_setting_is_said(world):
+    soups(world)
+    card(world, {"running": None, "waiting": [job(4, "soups-tools", "a", EPOCH - 1500)], "ended": [],
+                 "reservation": None})
+    code, out, _ = watch(world, "soups-tools", "--card")
+    assert (code, out) == (0, ('soups-tools: card job 4 "a" has waited 25 minutes (since 2026-10-18T09:15:00Z)\n'
+                              "card: nothing has run for 25 minutes while 1 job waits (since 2026-10-18T09:15:00Z)\n"))
+    assert [(c["prog"], c["args"]) for c in world.calls() if c["prog"].startswith("server")] == [
+        ("server-up", ["--json"]), ("server-card", ["status", "--json"])]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_a_wait_under_the_setting_is_not_said_and_the_card_is_asked_every_watch_card_every_minutes(world):
+    soups(world)
+    settings = card(world, {"running": None, "waiting": [job(4, "soups-tools", "a", EPOCH - 300)], "ended": [],
+                 "reservation": None})
+    world.write_conf(f"SERVER_TOOLS={world.bin}\nSERVER_SETTINGS={settings}\nWATCH_EVERY=60\nWATCH_CARD_EVERY=2\nCARD_WAIT=10\n")
+    code, _, _ = watch(world, "soups-tools", "--card", "--timeout", "240")
+    assert code == 5
+    assert [c["prog"] for c in world.calls() if c["prog"] == "server-card"] == ["server-card"] * 3
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_a_server_not_up_asks_no_queue_and_is_no_event(world):
+    soups(world)
+    card(world, None, up="not answering")
+    code, _, err = watch(world, "soups-tools", "--card", "--timeout", "10")
+    assert (code, err) == (5, nothing_in(10))
+    assert "server-card" not in [c["prog"] for c in world.calls()]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_a_queue_that_cannot_be_read_is_said_once_and_the_rest_goes_on(world):
+    soups(world)
+    settings = card(world, "not json")
+    world.write_conf(f"SERVER_TOOLS={world.bin}\nSERVER_SETTINGS={settings}\nWATCH_CARD_EVERY=1\n")
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        if len(slept) == 12:
+            world.waiting([("soups-tools", "2026-10-18T09:30:00Z", "Re: Request 7")])
+    code, out, err = watch(world, "soups-tools", "--card", "--timeout", "600", sleep=sleep)
+    assert (code, out) == (0, 'soups-tools: mail to bernstein: "Re: Request 7" (since 2026-10-18T09:30:00Z)\n')
+    assert err == ("conduct watch: the card cannot be read (server-card status --json did not print the expected JSON): "
+                   "going on with the rest\n")
+
+
+# --- a source that cannot be read ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_listing_that_cannot_be_read_is_said_once_and_the_mail_is_still_watched(world):
+    soups(world)
+    world.fail("claude:agents")
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        if len(slept) == 3:
+            world.waiting([("soups-tools", "2026-10-18T09:30:00Z", "Re: Request 7")])
+    code, out, err = watch(world, "soups-tools", "--timeout", "100", sleep=sleep)
+    assert (code, out) == (0, 'soups-tools: mail to bernstein: "Re: Request 7" (since 2026-10-18T09:30:00Z)\n')
+    assert err == ("conduct watch: the listing of live sessions cannot be read (claude agents --json failed (exit 1)): "
+                   "going on with the rest\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_source_read_again_and_lost_again_is_said_again(world):
+    soups(world)
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        world.fail("lobster-mail:check" if len(slept) in (1, 3) else "nothing")
+    code, _, err = watch(world, "soups-tools", "--timeout", "40", sleep=sleep)
+    lost = "conduct watch: bernstein's new mail cannot be read (lobster-mail check --as bernstein failed (exit 1)): " \
+           "going on with the rest\n"
+    assert (code, err) == (5, lost + lost + nothing_in(40))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_state_kept_while_its_source_is_unread_is_not_said_again_when_it_is_read(world):
+    at_question(world)
+    assert watch(world, "soups-tools")[0] == 0
+    world.fail("claude:agents")
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+    world.fail("nothing")
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+
+
+# --- the time, the JSON and the state file ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_no_event_it_looks_until_the_timeout_and_returns_5(world):
+    soups(world)
+    world.write_conf("WATCH_EVERY=3\n")
+    slept = []
+    code, out, err = watch(world, "soups-tools", "--timeout", "8", sleep=slept.append)
+    assert (code, out, err, slept) == (5, "", nothing_in(8), [3, 3, 2])
+    assert [c["args"][0] for c in world.calls() if c["prog"] == "claude"] == ["agents"] * 4
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_json_says_the_events_and_what_could_not_be_read(world):
+    at_question(world)
+    world.fail("lobster-mail:check")
+    code, out, _ = watch(world, "soups-tools", "--json")
+    assert code == 0
+    assert json.loads(out) == {"events": [{"project": "soups-tools", "kind": "waiting", "since": "2026-10-18T09:12:00Z",
+                                           "what": 'its session "soups-tools · 18 October" is waiting for Squirrel at a '
+                                                   "question"}],
+                               "unread": [{"source": "bernstein's new mail",
+                                           "why": "lobster-mail check --as bernstein failed (exit 1)"}],
+                               "timed_out": False}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_json_at_the_timeout_is_exit_5_with_no_events(world):
+    soups(world)
+    code, out, err = watch(world, "soups-tools", "--json", "--timeout", "10")
+    assert (code, err) == (5, "")
+    assert json.loads(out) == {"events": [], "unread": [], "timed_out": True}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_state_file_is_where_the_setting_says_and_one_unreadable_is_said_and_taken_as_empty(world, tmp_path):
+    at_question(world)
+    path = tmp_path / "my state.json"
+    path.write_text("not json")
+    world.write_conf(f"WATCH_STATE={path}\n")
+    code, out, err = watch(world, "soups-tools")
+    assert (code, out) == (0, QUESTION_LINE)
+    assert err == (f"conduct watch: {path} is not the expected JSON: it is taken as empty, so what an earlier watch said "
+                   "may be said again\n")
+    assert json.loads(path.read_text()) == {"said": {f"waiting|soups-tools|{SID}|2026-10-18T09:12:00Z": {
+        "project": "soups-tools", "needs": ["live"]}}}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_state_file_that_cannot_be_written_is_said_after_the_events_and_the_exit_is_still_0(world, tmp_path):
+    at_question(world)
+    blocked = tmp_path / "a file"
+    blocked.write_text("")
+    world.write_conf(f"WATCH_STATE={blocked}/watch-state.json\n")
+    code, out, err = watch(world, "soups-tools")
+    assert (code, out) == (0, QUESTION_LINE)
+    assert err.startswith(f"conduct watch: {blocked}/watch-state.json cannot be written (") and err.endswith(
+        "): what was said may be said again\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_it_writes_nothing_but_its_state_and_runs_only_what_reads(world):
+    folder = at_question(world)
+    world.project("stews-tools", "code", sister="")
+    set_up(world)
+    world.server(up={"server": "aws", "state": "up"}, card={"running": None, "waiting": [], "ended": [],
+                                                           "reservation": None})
+    before = tree(world.home)
+    code, _, _ = watch(world, "soups-tools", "stews-tools", "--card")
+    assert code == 0
+    after = tree(world.home)
+    assert set(after) - set(before) == {os.path.relpath(state_file(world), world.home)}
+    assert {k: v for k, v in after.items() if k in before} == before
+    assert sorted({(c["prog"], c["args"][0]) for c in world.calls()}) == [
+        ("claude", "agents"), ("lobster-mail", "check"), ("lobster-mail", "duty"), ("server-card", "status"),
+        ("server-up", "--json")]
+    assert folder
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_run_as_a_program_it_times_out_on_the_real_clock(world):
+    soups(world)
+    world.write_conf("WATCH_EVERY=1\n")
+    env = {"PATH": world.bin + os.pathsep + "/usr/bin:/bin", "HOME": world.home, "BERNSTEIN_CONF": world.conf}
+    done = subprocess.run([sys.executable, CONDUCT, "watch", "soups-tools", "--timeout", "1"], env=env,
+                          capture_output=True, text=True, timeout=30, check=False)
+    assert (done.returncode, done.stdout, done.stderr) == (5, "", nothing_in(1))
