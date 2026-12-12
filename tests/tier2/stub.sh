@@ -46,7 +46,9 @@ show() { if [ -f "$here/$1" ]; then /bin/cat "$here/$1"; echo; else echo "$2"; f
 case "$name" in
 lobster-mail)
     if [ "${1-}" = duty ] && [ "${2-}" = status ] && [ "${3-}" = --all ]; then show duty.json "$none"; fi
-    if [ "${1-}" = check ]; then show check.json "[]"; fi
+    if [ "${1-}" = check ]; then
+        if [ -f "$here/check-$as.json" ]; then /bin/cat "$here/check-$as.json"; echo; else show check.json "[]"; fi
+    fi
     if [ "${1-}" = list ]; then
         box=new
         for a in "$@"; do [ "$a" = --open ] && box=open; done

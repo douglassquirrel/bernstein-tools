@@ -4,7 +4,8 @@ Each stub is a small shell script that records its arguments and working folder 
 by World.calls()). A stub
 fails when its name is listed in the file `fail` in the stub folder, as `name`, `name:verb` (only that
 first argument) or `name:verb:code` (that exit code; 1 otherwise). The lobster-mail stub's
-`duty status --all --json` prints the JSON in `duty.json` (default: no mailboxes), and its `check` prints
+`duty status --all --json` prints the JSON in `duty.json` (default: no mailboxes), and its `check --as NAME` prints
+`check-NAME.json` where there is one (World.new_mail() writes it), else
 the text in `check.json` (default: `[]`, no new mail); its `list --new` and `list --open` print
 `list-new.json` and `list-open.json` (default: `[]`), or `list-new-<mailbox>.json` where there is one for the
 mailbox named by `--as`; its `send --json` prints an id made from the recipient; its `read ... ID` prints the
@@ -212,6 +213,14 @@ class World:
             [{"id": f"m{i}", "from": who, "date": date, "subject": subject, "box": "new"}
              for i, (who, date, subject) in enumerate(messages)])
         with open(os.path.join(self.bin, "check.json"), "w") as f:
+            f.write(text)
+
+    def new_mail(self, mailbox, messages):
+        """Set what `lobster-mail check --as MAILBOX --json` prints: (id, sender, date, subject) each, or the raw text."""
+        text = messages if isinstance(messages, str) else json.dumps(
+            [{"id": ident, "from": who, "date": date, "subject": subject, "box": "new"}
+             for ident, who, date, subject in messages])
+        with open(os.path.join(self.bin, f"check-{mailbox}.json"), "w") as f:
             f.write(text)
 
     def boxed(self, box, messages):

@@ -1,6 +1,7 @@
 """conduct watch: return the moment a project on a task's path needs attention (PLAN.md, "`conduct watch`", Settled 200).
 claude, lobster-mail, server-up and server-card are the stand-ins; every project, session, transcript and job is invented."""
 
+import datetime
 import json
 import os
 import subprocess
@@ -22,6 +23,7 @@ CONDUCT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 def soups(world, duty="fresh", pace="normal"):
     folder = world.project("soups-tools", "code", sister="")
     world.listing([entry("soups-tools", duty, pace=pace)])
+    world.new_mail("soups-tools", [])
     return folder
 
 
@@ -181,12 +183,13 @@ def test_mail_to_bernstein_from_a_named_project_is_said_and_from_another_is_not(
     assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
 
 
-def test_a_stale_duty_with_a_session_alive_is_said_but_not_at_the_relaxed_pace_or_with_none_alive(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_stale_duty_with_a_session_alive_is_said_as_not_watching_but_not_at_the_relaxed_pace_or_with_none_alive(world):
     folder = soups(world, "stale")
     alive(world, folder, "busy")
     code, out, _ = watch(world, "soups-tools")
-    assert (code, out) == (0, ("soups-tools: its duty is stale (last beat 2026-10-18T09:30:00Z) while a session is alive "
-                              "in its folder (since 2026-10-18T09:30:00Z)\n"))
+    assert (code, out) == (0, ("soups-tools: its session is alive but not watching mail (its duty is stale, last beat "
+                              "2026-10-18T09:30:00Z) (since 2026-10-18T09:30:00Z)\n"))
     os.remove(state_file(world))
     soups(world, "stale", pace="relaxed")
     assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
@@ -199,6 +202,7 @@ def test_several_events_are_said_together_oldest_first_and_a_name_twice_counts_o
     folder = at_question(world)
     world.project("stews-tools", "code", sister="")
     world.listing([entry("soups-tools", "fresh"), entry("stews-tools", "stale")])
+    world.new_mail("stews-tools", [])
     world.waiting([("stews-tools", "2026-10-18T09:01:00Z", "Re: Request 8")])
     assert folder
     code, out, _ = watch(world, "soups-tools", "stews-tools", "soups-tools")
@@ -210,6 +214,7 @@ def test_a_cowork_project_is_said_at_the_start_and_only_its_mail_is_watched(worl
     world.project("recipes", "non-code")
     world.project("recipes-tools", "code")
     world.listing([entry("recipes", "stale")])
+    world.new_mail("recipes", [])
     world.waiting([("recipes", "2026-10-18T09:30:00Z", "Re: Wake")])
     code, out, err = watch(world, "recipes")
     assert (code, out) == (0, 'recipes: mail to bernstein: "Re: Wake" (since 2026-10-18T09:30:00Z)\n')
@@ -572,3 +577,83 @@ def test_json_gives_the_figure_and_a_transcript_not_found_says_nothing(world):
 def state_file_text(world):
     with open(state_file(world), encoding="utf-8") as f:
         return f.read()
+
+
+# --- mail unread in a watched project's mailbox (Request 71, Settled 205) ---
+
+def minutes_ago(minutes):
+    return f"{NOW - datetime.timedelta(minutes=minutes):%Y-%m-%dT%H:%M:%SZ}"
+
+
+def unread_line(minutes, since, name="soups-tools"):
+    return f'{name}: mail waits unread for {minutes} minutes: "Request 30" from film-director (since {since})\n'
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_mail_unread_past_the_limit_is_said_once_and_the_mailbox_is_read_with_check(world):
+    soups(world)
+    world.new_mail("soups-tools", [("m1", "film-director", minutes_ago(11), "Request 30")])
+    code, out, _ = watch(world, "soups-tools")
+    assert (code, out) == (0, unread_line(11, "2026-10-18T09:29:00Z"))
+    assert ["check", "--as", "soups-tools", "--json", "--root", world.mail] in [
+        c["args"] for c in world.calls() if c["prog"] == "lobster-mail"]
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_mail_under_the_limit_or_claimed_says_nothing_and_said_later_once_it_is_past(world):
+    soups(world)
+    world.new_mail("soups-tools", [("m1", "film-director", minutes_ago(9), "Request 30")])
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+    code, out, _ = watch(world, "soups-tools", "--timeout", "60", sleep=sleep)
+    assert (code, out, len(slept)) == (0, unread_line(10, "2026-10-18T09:31:00Z"), 7)      # past 10 at 09:41:10
+    world.new_mail("soups-tools", [])
+    os.remove(state_file(world))
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("pace, minutes, said", [("eager", 6, True), ("normal", 11, True)])
+def test_the_limit_follows_the_pace(world, pace, minutes, said):
+    soups(world, pace=pace)
+    world.new_mail("soups-tools", [("m1", "film-director", minutes_ago(minutes), "Request 30")])
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == (0 if said else 5)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_mail_unread_warn_sets_the_normal_limit(world):
+    soups(world)
+    world.new_mail("soups-tools", [("m1", "film-director", minutes_ago(11), "Request 30")])
+    world.write_conf("MAIL_UNREAD_WARN=20\n")
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_mailbox_that_cannot_be_read_is_said_once_by_its_name(world):
+    soups(world)
+    world.new_mail("soups-tools", "not json")
+    code, _, err = watch(world, "soups-tools", "--timeout", "20")
+    assert (code, err) == (5, "conduct watch: soups-tools's new mail cannot be read (lobster-mail check --json did not "
+                              "print the expected JSON): going on with the rest\n" + nothing_in(20))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_cowork_project_s_unread_mail_is_said_too_and_json_gives_the_kind(world):
+    world.project("recipes", "non-code")
+    world.project("recipes-tools", "code")
+    world.listing([entry("recipes", "fresh")])
+    world.new_mail("recipes", [("m1", "bernstein", minutes_ago(12), "Request 30")])
+    code, out, _ = watch(world, "recipes", "--json")
+    assert code == 0 and json.loads(out)["events"] == [{
+        "project": "recipes", "kind": "unread", "since": "2026-10-18T09:28:00Z",
+        "what": 'mail waits unread for 12 minutes: "Request 30" from bernstein'}]
+
+
+def test_at_the_relaxed_pace_unread_mail_is_never_said(world):
+    # A guard on the new code: it says nothing before the code too, so it is checked by breaking the code (the diary).
+    soups(world, pace="relaxed")
+    world.new_mail("soups-tools", [("m1", "film-director", minutes_ago(60), "Request 30")])
+    assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
