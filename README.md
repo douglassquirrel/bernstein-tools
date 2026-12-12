@@ -6,7 +6,7 @@ as a tested command. `new-lobster` makes such a pair in one step: both folders f
 git, a mailbox each, the first commits, and a Backlog issue tracker if you ask for one. `conduct` starts a project's
 session and asks a running one to hand over, and `podium` shows every session on a page in your
 browser, with buttons for what `conduct` does. `set-conf` changes one setting in a project's
-`lobster.conf`, keeping the file as it was. `manifest` records every file of some projects before a
+`lobster.conf`, keeping the file as it was, and `rename-lobster` renames a claw or a ganglion. `manifest` records every file of some projects before a
 command runs and says afterwards exactly what changed. `local-history` gives the private folder around a public
 checkout a git history of its own, with no remote. They are for one person's Mac and their own
 projects; the projects talk by `lobster-mail`, from the
@@ -1700,6 +1700,50 @@ Exit codes: 0 changed, would change, or nothing to change; 2 bad arguments or se
 nothing changed; 4 the duty listing could not be had, or the write failed (`lobster.conf` is as it was,
 and what the run had made is taken away again, or named if it could not be).
 
+## rename-lobster: rename a claw or a ganglion
+
+```
+rename-lobster OLD NEW [--github] [--facts-to FILE] [--dry-run]
+```
+
+It renames a lone claw (`SISTER` empty) or a ganglion, never one half of a pair (`NAME` and `NAME-tools`), a feeler or a
+conductor. Every check comes first, and nothing is changed if any fails: NEW a good name and free as a folder, a mailbox
+and a project; OLD with a mailbox; nobody on duty for it, nor for any project whose `lobster.conf` would change; no session
+alive in its folder. Then, in order:
+
+1. with `--github`, its repository on GitHub, by its name alone (`PATCH repos/OWNER/OLD`), with `GITHUB_TOKEN` from
+   lobster-tools' `secrets run github --need GITHUB_TOKEN -- …`, so that nothing on the Mac moves if GitHub refuses;
+2. its folder (for `OLD-code/OLD`, both levels);
+3. its mailbox, moved whole, every message where it was;
+4. `SELF=` in its `lobster.conf`, the file as it was kept in its `_to_delete/before-rename-<time>/`;
+5. every other project's `SISTER`, `CLAWS` and `FOLDERS` line that names it, each file kept the same way in that project;
+6. with `--github`, its checkout's `origin` set to `git@github.com:OWNER/NEW.git`. Without it the remote is left, and
+   the output says what to do once the repository is renamed.
+
+What only its own session should change is listed, not touched: the files at the top of its folder that name OLD (with
+how many lines), its package and `OLD.conf.example`, its users' `~/.OLD.conf`, and its `.venv`, which holds the old
+folder's path and must be made again. Its global files come up to date at the next `conduct start`. Nothing is committed
+or sent anywhere, and old mail is left as it is. `--dry-run` says each step and line as it would be; `--facts-to` writes a
+block for it and each project changed, for `notice`.
+
+```
+$ ./rename-lobster soups-tools stocks-tools --dry-run
+Would rename the folder: …/code/soups-tools -> …/code/stocks-tools
+Would move the mailbox: …/mail/soups-tools -> …/mail/stocks-tools
+Would change stocks-tools: SELF=soups-tools -> SELF=stocks-tools in …/code/stocks-tools/lobster.conf
+Would change film: CLAWS=soups-tools other-tools -> CLAWS=stocks-tools other-tools in …/non-code/film/lobster.conf
+Left for stocks-tools's own session:
+  …/code/stocks-tools/CLAUDE.md names soups-tools on 1 line
+  …/code/stocks-tools/soups-tools.conf.example
+  its global files (LOBSTER-RULES.md, START-HERE.txt): the next conduct start brings them up to date
+Dry run: nothing was changed.
+```
+
+Exit 0 done; 2 a bad name, flag, settings line or token (or `--github` with no origin naming OLD); 3 a project, kind or
+name it will not rename, NEW taken (on the Mac or on GitHub), or a session on duty or alive; 4 the listing of live
+sessions could not be read, or a step failed part way (it says what was done and what is left); 5 a program failed
+(lobster-mail, git, curl) or GitHub would not rename it.
+
 ## notice: one notice to several projects, each with its own facts
 
 ```
@@ -2034,6 +2078,9 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 12 December 2026 (evening): **new command `rename-lobster OLD NEW [--github] [--facts-to FILE] [--dry-run]`**
+  ("rename-lobster"): renames a lone claw or a ganglion, its folder, mailbox, `SELF` and the lines of other projects that
+  name it, and with `--github` its GitHub repository and origin. Read its dry run first; stop its session first.
 - 12 December 2026 (afternoon): **`conduct watch` says mail waiting unread in a watched project's mailbox** (kind
   `unread`, over `MAIL_UNREAD_WARN` minutes, a new setting, default 10, at the normal pace; half at eager; never at
   relaxed), and **its stale-duty event is now kind `not-watching`**, worded `its session is alive but not watching mail

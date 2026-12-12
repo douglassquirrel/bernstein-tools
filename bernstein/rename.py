@@ -1,0 +1,414 @@
+"""rename-lobster: rename a lone claw or a ganglion (PLAN.md, "`rename-lobster`", Settled 206).
+
+Every check is made first, and nothing is changed if any fails. Then, in order: with --github the repository on GitHub
+(by its name alone), the folder, the mailbox, SELF in its lobster.conf, each other project's SISTER, CLAWS and FOLDERS
+lines that name it, and with --github the checkout's origin. Each lobster.conf changed is kept first in its project's own
+_to_delete/; nothing is committed or sent. What only the project's own session should change (the name in its own files,
+its package, its .venv) is listed, not touched.
+"""
+
+import argparse
+import os
+import stat
+import subprocess
+from types import SimpleNamespace
+
+from bernstein import conduct, facts, live, newlobster, setconf
+from bernstein.names import NameRefused, check_name
+from bernstein.settings import SettingsRefused, read_settings
+
+NOTHING = "nothing was changed"
+OWNER = newlobster.OWNER
+FORM = "rename-lobster OLD NEW [--github] [--facts-to FILE] [--dry-run]"
+GLOBAL = ("LOBSTER-RULES.md", "START-HERE.txt")
+NOT_SCANNED = GLOBAL + ("DIARY.md", "answered-questions.md")
+SCANNED = (".md", ".txt", ".toml", ".cfg", ".json")
+VENV = "/usr/bin/python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt"
+
+
+class Stop(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise SettingsRefused(message)
+
+
+def parser():
+    p = Parser(prog="rename-lobster", description="Rename a lone claw or a ganglion: its folder, its mailbox, SELF in its "
+               "lobster.conf, the lines of other projects that name it, and with --github its GitHub repository and "
+               f"its checkout's origin.\n\n  {FORM}", formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("old", metavar="OLD", help="the project's name now")
+    p.add_argument("new", metavar="NEW", help="its new name")
+    p.add_argument("--github", action="store_true", help="rename its repository on GitHub too, with GITHUB_TOKEN from "
+                   "lobster-tools' secrets run github, and point its origin at the new name")
+    p.add_argument("--facts-to", metavar="FILE", help=facts.HELP)
+    p.add_argument("--dry-run", action="store_true", help="say every step it would take; change nothing")
+    return p
+
+
+def expand(path, home):
+    return home + path[1:] if path == "~" or path.startswith("~/") else path
+
+
+def tilde(path, home):
+    return "~" + path[len(home):] if path.startswith(home + "/") else path
+
+
+def moved(path, old, new):
+    """path with the folder old at its start made new, or None when it is not old or inside it."""
+    if path == old or path.startswith(old + "/"):
+        return new + path[len(old):]
+    return None
+
+
+def kept_place(folder, stamp):
+    base = os.path.join(folder, "_to_delete", f"before-rename-{stamp}")
+    kept, n = base, 1
+    while os.path.lexists(kept):
+        n += 1
+        kept = f"{base}-{n}"
+    return os.path.join(kept, "lobster.conf")
+
+
+def joined(items):
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + ", and " + items[-1]
+
+
+def line_changes(text, values):
+    """(the new text, [(key, the line as it was, the line as it is now)]) for {key: new value}."""
+    said = []
+    for key, value in values.items():
+        changed = setconf.change(text, key, value)
+        if changed is not None:
+            text = changed.text
+            said.append((key, changed.was, changed.now))
+    return text, said
+
+
+def lines_naming(conf_text, old, new, old_folder, new_folder, home):
+    """{key: new value} for the lines of another project's lobster.conf that name old."""
+    values = conduct.conf_settings(line for line, _end in setconf.lines_of(conf_text))
+    found = {}
+    if values.get("SISTER", "").strip() == old:
+        found["SISTER"] = new
+    claws = values.get("CLAWS", "").split()
+    if old in claws:
+        found["CLAWS"] = " ".join(new if word == old else word for word in claws)
+    entries = [entry for entry in values.get("FOLDERS", "").split(":") if entry]
+    changed = []
+    for entry in entries:
+        there = moved(expand(entry, home), old_folder, new_folder)
+        changed.append(entry if there is None else (tilde(there, home) if entry.startswith("~") else there))
+    if changed != entries:
+        found["FOLDERS"] = ":".join(changed)
+    return found
+
+
+def read_text(path):
+    with open(path, "rb") as f:
+        data = f.read()
+        mode = stat.S_IMODE(os.fstat(f.fileno()).st_mode)
+    return data, mode
+
+
+def git_origin(checkout, env):
+    """The checkout's origin URL, or None."""
+    if not conduct.is_repository(checkout):
+        return None
+    try:
+        done = subprocess.run(["git", "config", "--get", "remote.origin.url"], cwd=checkout, env=env,
+                              capture_output=True, text=True, check=False)
+    except OSError as why:
+        raise Stop(5, f"git could not be run ({why.strerror}); {NOTHING}")
+    return done.stdout.strip() or None
+
+
+def names_old(url, old):
+    return url is not None and (url.endswith((f"/{old}.git", f":{OWNER}/{old}.git", f"/{old}")))
+
+
+def plan(a, s, env):
+    """Every check, in order; the rename as it would be made. Stop when any fails, with nothing changed."""
+    old, new, home = a.old, a.new, env["HOME"]
+    if a.facts_to and facts.refusal(a.facts_to):
+        raise Stop(2, f"{facts.refusal(a.facts_to)}; {NOTHING}")
+    if new == old:
+        raise Stop(2, f"{new} is its name already; {NOTHING}")
+    if conduct.conductor_folder(old, s["CODE_DIR"]):
+        raise Stop(3, f"{old} is a conductor: it is renamed by hand, if ever; {NOTHING}")
+    try:
+        project = conduct.find_project(old, s["NON_CODE_DIR"], s["CODE_DIR"], home)
+    except conduct.ProjectRefused as why:
+        raise Stop(3, f"{why}; {NOTHING}")
+    if project.kind == "feeler":
+        raise Stop(3, f"{old} is a feeler, a one-off project: it is not renamed; {NOTHING}")
+    try:
+        check_name(new, claw=project.kind == "code")
+    except NameRefused as why:
+        raise Stop(2, f"{new} cannot be a name: {why}; {NOTHING}")
+    pair = (project.kind == "non-code" and project.sister == old + "-tools") or (
+        project.kind == "code" and project.sister and old == project.sister + "-tools")
+    if pair:
+        other = project.sister
+        raise Stop(3, f"{old} is one half of a pair ({other} is the other): a pair is renamed both halves together, and "
+                      f"rename-lobster does not do that yet; {NOTHING}")
+    old_box, new_box = os.path.join(s["MAIL_ROOT"], old), os.path.join(s["MAIL_ROOT"], new)
+    if not os.path.isdir(old_box):
+        raise Stop(3, f"{old} has no mailbox in {s['MAIL_ROOT']}; {NOTHING}")
+    folder, checkout = project.folder, project.checkout
+    parent = os.path.dirname(folder)
+    if checkout == folder:
+        new_folder = new_checkout = os.path.join(parent, new)
+        moves = [(folder, new_folder)]
+    else:
+        new_folder = os.path.join(parent, f"{new}-code")
+        new_checkout = os.path.join(new_folder, new)
+        moves = [(checkout, os.path.join(folder, new)), (folder, new_folder)]
+    for there in (new_folder, new_checkout if new_checkout != new_folder else None):
+        if there and os.path.lexists(there):
+            raise Stop(3, f"{there} is there already; {NOTHING}")
+    if os.path.lexists(new_box):
+        raise Stop(3, f"a mailbox {new} is there already ({new_box}); {NOTHING}")
+    try:
+        taken = conduct.find_folder(new, s["NON_CODE_DIR"], s["CODE_DIR"])
+    except conduct.ProjectRefused:
+        taken = None
+    if taken is not None:
+        raise Stop(3, f"a project {new} is there already ({taken[0]}); {NOTHING}")
+    try:
+        boxes = conduct.listing(s, env, lambda seconds: None)
+    except conduct.Stop as stopped:
+        raise Stop(5, f"{stopped.message}; {NOTHING}")
+    duty = (boxes.get(old) or {}).get("duty")
+    if duty is not None:
+        raise Stop(3, f"{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with conduct stop "
+                      f"first; {NOTHING}")
+    if project.session == "code":
+        alive, why = live.read(s["CLAUDE"], env)
+        if alive is None:
+            raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its "
+                          f"folder is not known; {NOTHING}")
+        there = live.there(alive, folder) + (live.there(alive, checkout) if checkout != folder else [])
+        if there:
+            raise Stop(3, f"{conduct.sessions_alive(there)}: stop it first (conduct stop {old}); {NOTHING}")
+    others = []
+    for name, places in sorted(conduct.discovered(s).items()):
+        for other_folder, _placed in places:
+            if os.path.realpath(other_folder) == os.path.realpath(folder):
+                continue
+            conf = os.path.join(other_folder, "lobster.conf")
+            try:
+                data, mode = read_text(conf)
+                text = data.decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            values = lines_naming(text, old, new, folder, new_folder, home)
+            if not values:
+                continue
+            held = (boxes.get(name) or {}).get("duty")
+            if held is not None:
+                raise Stop(3, f"{held['holder']} is on duty for {name}, whose lobster.conf would change: stop it first; "
+                              f"{NOTHING}")
+            now_text, said = line_changes(text, values)
+            others.append(SimpleNamespace(name=name, folder=other_folder, conf=conf, was=data, mode=mode,
+                                          now=now_text.encode("utf-8"), said=said))
+    origin = git_origin(checkout, env)
+    hub = None
+    if a.github:
+        token = env.get("GITHUB_TOKEN", "")
+        if not token or any(ord(c) < 32 or ord(c) == 127 for c in token):
+            raise Stop(2, "GITHUB_TOKEN is not set: run rename-lobster through lobster-tools' secrets, as secrets run "
+                          f"github --need GITHUB_TOKEN -- rename-lobster {old} {new} --github; {NOTHING}")
+        if not names_old(origin, old):
+            raise Stop(2, f"{checkout} has no origin naming {old}, so there is no repository of its name to rename; "
+                          f"{NOTHING}")
+        hub = newlobster.GitHub(token, env)
+        try:
+            status, answer = hub.call("GET", "user", [])
+            if status == 401:
+                raise Stop(2, f"GitHub refused GITHUB_TOKEN ({status}{hub.said(answer)}): it may have expired or been "
+                              f"revoked; store a new one with secrets set github GITHUB_TOKEN; {NOTHING}")
+            if status != 200 or answer.get("login") != OWNER:
+                raise Stop(2, f"GITHUB_TOKEN is not {OWNER}'s ({status}{hub.said(answer)}); {NOTHING}")
+            status, answer = hub.call("GET", f"repos/{OWNER}/{old}", [])
+            if status != 200:
+                raise Stop(3, f"{OWNER}/{old} is not on GitHub ({status}{hub.said(answer)}); {NOTHING}")
+            status, answer = hub.call("GET", f"repos/{OWNER}/{new}", [])
+            if status == 200:
+                raise Stop(3, f"{OWNER}/{new} is on GitHub already; {NOTHING}")
+            if status != 404:
+                raise Stop(5, f"GitHub would not say whether {OWNER}/{new} is free ({status}{hub.said(answer)}); "
+                              f"{NOTHING}")
+        except newlobster.Stop as stopped:
+            raise Stop(stopped.code, f"{stopped.message}; {NOTHING}")
+    return SimpleNamespace(project=project, folder=folder, checkout=checkout, new_folder=new_folder,
+                           new_checkout=new_checkout, moves=moves, old_box=old_box, new_box=new_box, others=others,
+                           origin=origin, hub=hub)
+
+
+def left_lines(r, old, new, home):
+    """What only the project's own session should change, as lines, read where the folder will be (or is)."""
+    lines = []
+    for there in dict.fromkeys([r.new_folder, r.new_checkout]):
+        here = there if os.path.isdir(there) else (r.folder if there == r.new_folder else r.checkout)
+        try:
+            names = sorted(os.listdir(here))
+        except OSError:
+            names = []
+        for name in names:
+            path = os.path.join(here, name)
+            if name in NOT_SCANNED or not name.endswith(SCANNED) or not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    count = sum(1 for line in f if old in line)
+            except (OSError, UnicodeDecodeError):
+                continue
+            if count:
+                lines.append(f"{os.path.join(there, name)} names {old} on {count} line{'s' if count != 1 else ''}")
+    inside = r.new_checkout if os.path.isdir(r.new_checkout) else r.checkout
+    package = old.replace("-", "")
+    if os.path.isdir(os.path.join(inside, package)):
+        lines.append(f"{os.path.join(r.new_checkout, package)}: the package, named after {old}")
+    if os.path.isfile(os.path.join(inside, f"{old}.conf.example")):
+        lines.append(os.path.join(r.new_checkout, f"{old}.conf.example"))
+    if os.path.isfile(os.path.join(home, f".{old}.conf")):
+        lines.append(f"{os.path.join(home, f'.{old}.conf')}: the settings file of its users")
+    if os.path.isdir(os.path.join(inside, ".venv")):
+        lines.append(f"{os.path.join(r.new_checkout, '.venv')} holds the old folder's path: move it into _to_delete/ "
+                     f"and make it again with {VENV}")
+    lines.append(f"its global files ({', '.join(GLOBAL)}): the next conduct start brings them up to date")
+    return lines
+
+
+def run(a, s, env, today, out):
+    old, new, home = a.old, a.new, env["HOME"]
+    r = plan(a, s, env)
+    stamp = f"{today:%Y-%m-%d-%H%M}"
+    self_conf = os.path.join(r.new_folder, "lobster.conf")
+    data, mode = read_text(os.path.join(r.folder, "lobster.conf"))
+    self_text, self_said = line_changes(data.decode("utf-8"), {"SELF": new})
+    new_url = f"git@github.com:{OWNER}/{new}.git"
+    left = left_lines(r, old, new, home)
+    if a.dry_run:
+        if a.github:
+            out.write(f"Would rename on GitHub: {OWNER}/{old} -> {OWNER}/{new}\n")
+        out.write(f"Would rename the folder: {r.folder} -> {r.new_folder}\n")
+        out.write(f"Would move the mailbox: {r.old_box} -> {r.new_box}\n")
+        for key, was, now in self_said:
+            out.write(f"Would change {new}: {was} -> {now} in {self_conf}\n")
+        for other in r.others:
+            for key, was, now in other.said:
+                out.write(f"Would change {other.name}: {was} -> {now} in {other.conf}\n")
+        if a.github:
+            out.write(f"Would set origin in {r.new_checkout} to {new_url}\n")
+        out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
+        out.write(f"Dry run: {NOTHING}.\n")
+        return
+    steps = (["the repository on GitHub"] if a.github else []) + [
+        "the folder", "the mailbox", "SELF in its lobster.conf", "the lines in other projects"] + (
+        ["the origin remote"] if a.github else [])
+    done = []
+
+    def failed(code, what):
+        rest = steps[len(done):]
+        raise Stop(code, f"{what}. Done: {' '.join(done) if done else 'nothing'}. Left: "
+                         f"{joined(rest + ['what its own session does'])}.")
+
+    if a.github:
+        try:
+            status, answer = r.hub.call("PATCH", f"repos/{OWNER}/{old}", [], data={"name": new})
+        except newlobster.Stop as stopped:
+            raise Stop(stopped.code, f"{stopped.message}; {NOTHING}")
+        if status != 200:
+            raise Stop(5, f"GitHub would not rename {OWNER}/{old} ({status}{r.hub.said(answer)}); {NOTHING}")
+        out.write(f"Renamed on GitHub: {OWNER}/{old} -> {OWNER}/{new}\n")
+        done.append(f"the repository renamed to {OWNER}/{new} on GitHub.")
+    try:
+        for source, target in r.moves:
+            os.rename(source, target)
+    except OSError as why:
+        failed(4, f"the folder {r.folder} could not be renamed to {r.new_folder} ({why.strerror})")
+    out.write(f"Renamed the folder: {r.folder} -> {r.new_folder}\n")
+    done.append(f"the folder renamed to {r.new_folder}.")
+    try:
+        os.rename(r.old_box, r.new_box)
+    except OSError as why:
+        failed(4, f"the mailbox {r.old_box} could not be moved to {r.new_box} ({why.strerror})")
+    out.write(f"Moved the mailbox: {r.old_box} -> {r.new_box}\n")
+    done.append(f"the mailbox moved to {r.new_box}.")
+    kept = kept_place(r.new_folder, stamp)
+    try:
+        setconf.write(self_conf, self_conf + ".rename-new", kept, data, self_text.encode("utf-8"), mode)
+    except setconf.Stop as stopped:
+        failed(4, stopped.message)
+    for key, was, now in self_said:
+        out.write(f"{new}: {was} -> {now} in {self_conf} (the file as it was is kept in {kept})\n")
+    done.append("SELF set.")
+    block = {"OLD": old, "NEW": new, "KEPT": kept, "WHEN": facts.when(today)}
+    blocks = {}
+    for other in r.others:
+        other_kept = kept_place(other.folder, stamp)
+        try:
+            setconf.write(other.conf, other.conf + ".rename-new", other_kept, other.was, other.now, other.mode)
+        except setconf.Stop as stopped:
+            failed(4, stopped.message)
+        for key, was, now in other.said:
+            out.write(f"{other.name}: {was} -> {now} in {other.conf} (the file as it was is kept in {other_kept})\n")
+        blocks[other.name] = {"KEY": " and ".join(k for k, _w, _n in other.said),
+                              "WAS": "; ".join(w for _k, w, _n in other.said),
+                              "NOW": "; ".join(n for _k, _w, n in other.said), "KEPT": other_kept,
+                              "WHEN": facts.when(today)}
+    done.append("the lines in other projects changed.")
+    if a.github:
+        try:
+            changed = subprocess.run(["git", "remote", "set-url", "origin", new_url], cwd=r.new_checkout, env=env,
+                                     capture_output=True, text=True, check=False)
+        except OSError as why:
+            failed(5, f"git could not be run ({why.strerror})")
+        if changed.returncode != 0:
+            failed(5, f"git remote set-url failed (exit {changed.returncode})")
+        out.write(f"Set origin in {r.new_checkout} to {new_url}\n")
+    elif names_old(r.origin, old):
+        out.write(f"GitHub's {OWNER}/{old} is left as it is: rename it there to {new}, then in {r.new_checkout}: "
+                  f"git remote set-url origin {new_url}\n")
+    out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
+    if a.facts_to:
+        block["LEFT"] = "; ".join(left)
+        for name, facts_block in [(new, block), *blocks.items()]:
+            why = facts.unwritten(a.facts_to, name, facts_block)
+            if why:
+                raise Stop(4, why)
+        out.write(f"The facts for the notices are in {a.facts_to}.\n")
+    out.write(f"Nothing was committed or sent: {new} and each project changed are owed a notice.\n")
+
+
+def main(argv, env, today, out, err, sleep):
+    """Run rename-lobster; return its exit code. today is a datetime in UTC, for the kept copies' names."""
+    if "-h" in argv or "--help" in argv:
+        out.write(parser().format_help())
+        return 0
+    try:
+        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
+        text = ""
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        try:
+            s = read_settings(text, env["HOME"])
+        except SettingsRefused as why:
+            raise Stop(2, f"{path}: {why}")
+        try:
+            a = parser().parse_args(argv)
+        except SettingsRefused as why:
+            raise Stop(2, f"{why} ({FORM})")
+        run(a, s, env, today, out)
+    except Stop as stopped:
+        err.write(f"rename-lobster: {stopped.message}\n")
+        return stopped.code
+    return 0
