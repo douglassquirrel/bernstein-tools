@@ -1246,6 +1246,10 @@ each project named, these are the events, each said in one line, `PROJECT: what 
   which reads only).
 - **stale**: its duty is stale (not at the relaxed pace, where that is normal, nor dormant) while a session is alive in
   its folder.
+- **context**: a session alive there has reached a level of its context window, read from its transcript as `conduct
+  status` reads it: `its session "NAME" is at N% of its context window`, once at `CONTEXT_WARN` (60) and once at each 10
+  more below 100 (70, 80, 90), at the highest level reached. A new session starts afresh; after a compaction the levels
+  are said again as it climbs. `--json` gives `percent` too.
 - with **`--card`**, asked every `WATCH_CARD_EVERY` minutes (default 2), only while `server-up` says the server is up,
   only the waits that are obstacles: a short job of the project (its size at most `CARD_SHORT` minutes, default 30,
   which must match `SHORT` in the server's card.conf) waiting more than `CARD_WAIT` minutes (default 10) behind a running
@@ -2002,6 +2006,9 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 12 December 2026 (later still): **`conduct watch` says when a live session's context window reaches a level**: `its
+  session "NAME" is at N% of its context window`, at `CONTEXT_WARN` (60) and each 10 more (70, 80, 90), once each. No new
+  flag or setting; `--json` events of this kind carry `percent`.
 - 12 December 2026 (later): **`conduct watch --card` says only the waits that are obstacles**: a short job behind a
   running long job that can be stopped, outside the long-jobs window (`card job N "NAME" (short) has waited M minutes
   behind job R (WHO), a long job that can be stopped and has not given way`), and the card stuck only for jobs not held

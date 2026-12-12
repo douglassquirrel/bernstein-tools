@@ -2454,6 +2454,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     now_of = clock or (lambda: today + datetime.timedelta(seconds=slept[0]))
     started = now_of()
     every, wait, short = int(s["WATCH_EVERY"]), int(s["CARD_WAIT"]), int(s["CARD_SHORT"])
+    window, warn = int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"])
     card_every = datetime.timedelta(minutes=int(s["WATCH_CARD_EVERY"]))
     named = names + (["card"] if a.card else [])
     unread_before, missing_said, card_looked, unwritable = {}, set(), None, False
@@ -2481,7 +2482,8 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             there = live.there(alive, project.folder)
             found, missing = stuck.session_events(
                 name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now)
-            events += found
+            events += found + stuck.context_events(
+                name, there, lambda sid: stuck.context_figure(s["APP_TRANSCRIPTS"], sid, window), warn)
             for session in missing:
                 if (name, session.get("id")) not in missing_said:
                     missing_said.add((name, session.get("id")))
@@ -2519,7 +2521,8 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
         timed_out = not new and a.timeout and elapsed >= a.timeout
         if new or timed_out:
             if a.json:
-                out.write(json.dumps({"events": [{k: e[k] for k in ("project", "kind", "what", "since")} for e in new],
+                out.write(json.dumps({"events": [{k: e[k] for k in ("project", "kind", "what", "since", "percent") if k in e}
+                                                 for e in new],
                                       "unread": [{"source": SOURCES[k], "why": v} for k, v in unread.items()],
                                       "timed_out": bool(timed_out)}, indent=1, ensure_ascii=False) + "\n")
             else:

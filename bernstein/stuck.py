@@ -11,7 +11,7 @@ import glob
 import json
 import os
 
-from bernstein.context import BLOCK, TRANSCRIPT_ID, newest_reply, stamp
+from bernstein.context import BLOCK, TRANSCRIPT_ID, figures_of, newest_reply, percent, stamp
 
 WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
 NOTHING_KNOWN = {"found": False, "text": None, "tool": None, "when": None}
@@ -79,6 +79,43 @@ def session_events(project, sessions, ends, now):
                                 f"{called(session)} is idle, and its last reply ends with a question",
                                 end["when"] or at(now), ["live"]))
     return events, missing
+
+
+def context_figure(transcripts, transcript_id, window, block=BLOCK):
+    """How full a session's context window is, from the newest reply in the transcript of that name, as `conduct status`'s
+    context reads it: {percent, when}, or None when there is no such transcript or its newest reply has no figures."""
+    if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
+        return None
+    paths = glob.glob(os.path.join(glob.escape(transcripts), "*", transcript_id + ".jsonl"))
+    if len(paths) != 1:
+        return None
+    try:
+        row = newest_reply(paths[0], block)
+    except OSError:
+        return None
+    found = figures_of(row) if row is not None else None
+    if found is None:
+        return None
+    tokens, when = found
+    return {"percent": percent(tokens, window), "when": when}
+
+
+def context_events(project, sessions, figure_of, warn):
+    """The context events of the sessions alive in a project's folder (Settled 202): one for each session whose figure
+    has reached warn, at the highest of warn and each 10 more below 100 it has reached. figure_of gives context_figure
+    for a session's id."""
+    events = []
+    for session in sessions:
+        sid = session.get("id")
+        figure = figure_of(sid)
+        if figure is None or figure["percent"] < warn:
+            continue
+        level = max(n for n in range(warn, 100, 10) if n <= figure["percent"])
+        found = event(f"context|{project}|{sid}|{level}", project, "context",
+                      f"{called(session)} is at {figure['percent']}% of its context window", figure["when"], ["live"])
+        found["percent"] = figure["percent"]
+        events.append(found)
+    return events
 
 
 def mail_events(projects, messages):

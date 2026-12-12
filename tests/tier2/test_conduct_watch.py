@@ -493,7 +493,6 @@ def context_line(percent, since="2026-10-18T09:12:00Z", name=NAME):
     return f'soups-tools: its session "{name}" is at {percent}% of its context window (since {since})\n'
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_live_session_is_said_once_at_each_level_its_context_window_reaches(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -507,7 +506,6 @@ def test_a_live_session_is_said_once_at_each_level_its_context_window_reaches(wo
     assert watch(world, "soups-tools", "--timeout", "10")[:2] == (0, context_line(72, "2026-10-18T09:25:00Z"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_session_in_the_folder_starts_afresh(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -520,7 +518,6 @@ def test_a_new_session_in_the_folder_starts_afresh(world):
     assert watch(world, "soups-tools", "--timeout", "10")[:2] == (0, context_line(61, name="soups-tools · next"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_levels_follow_context_warn_and_context_window(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -531,7 +528,6 @@ def test_the_levels_follow_context_warn_and_context_window(world):
         f"context|soups-tools|{SID}|50": {"project": "soups-tools", "needs": ["live"]}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_json_gives_the_figure_and_a_transcript_not_found_says_nothing(world):
     folder = soups(world)
     alive(world, folder, "busy")

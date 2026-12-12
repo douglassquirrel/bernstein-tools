@@ -370,19 +370,16 @@ def used(tokens, when="2026-10-18T09:12:00.000Z"):
                                                           "cache_read_input_tokens": tokens - 10}}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_context_figure_is_the_newest_reply_s_tokens_as_a_percent_of_the_window(tmp_path):
     root = write_transcript(tmp_path, [used(100000, "2026-10-18T09:00:00.000Z"), used(605000)])
     assert stuck().context_figure(root, SID, 1000000) == {"percent": 61, "when": "2026-10-18T09:12:00Z"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("rows", [[said([text("no figures")])], [{"type": "user", "message": {"content": "x"}}]])
 def test_a_reply_with_no_figures_or_no_reply_has_no_figure(tmp_path, rows):
     assert stuck().context_figure(write_transcript(tmp_path, rows), SID, 1000000) is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_transcript_of_that_name_or_one_that_cannot_be_opened_has_no_figure(tmp_path):
     s = stuck()
     assert s.context_figure(str(tmp_path), SID, 1000000) is None
@@ -395,7 +392,6 @@ def figures(**by_sid):
     return lambda sid: by_sid.get(sid)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("percent, level", [(59, None), (60, 60), (61, 60), (72, 70), (85, 80), (99, 90), (100, 90)])
 def test_the_event_is_at_the_highest_level_reached_of_the_warning_then_each_ten_more(percent, level):
     found = stuck().context_events("soups-tools", [session("busy")],
@@ -408,7 +404,6 @@ def test_the_event_is_at_the_highest_level_reached_of_the_warning_then_each_ten_
                           "what": f'its session "soups-tools · 18 October" is at {percent}% of its context window'}]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_levels_start_at_the_warning_setting():
     def level(percent):
         (found,) = stuck().context_events("soups-tools", [session("idle")], figures(**{SID: {
@@ -419,7 +414,6 @@ def test_the_levels_start_at_the_warning_setting():
         "percent": 49, "when": "2026-10-18T09:12:00Z"}}), 50) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_with_no_figure_has_no_event_and_each_session_has_its_own():
     other = "11111111-1111-4111-8111-111111111111"
     found = stuck().context_events("soups-tools", [session("busy"), session("busy", name="next", sid=other)],
