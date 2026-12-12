@@ -658,6 +658,7 @@ conduct status  [--json [--server]]
 conduct waiting [--json]
 conduct ring    <project> [<project> ...] | --all  [--dry-run]
 conduct watch   <project> [<project> ...] [--card] [--timeout SECONDS] [--json]
+conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]
 ```
 
 `conduct` talks to a lobster project's session by mail, as `bernstein`; each project's guidance
@@ -1231,6 +1232,28 @@ Passed over: stews-tools: nothing from bernstein waits unread for it.
 Exit 0; 2 for no project and no `--all`, both, or a project named twice; 3 for a project with no mailbox, before anything
 is rung; 6 when a ring failed (not signed in, the one-shot failed or did something else) or the listing of live sessions
 could not be read, said at the end, the others rung all the same.
+
+### conduct restart: a fresh session that carries on
+
+`conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]` restarts a project's session, when its context window
+is high or it has got stuck, in three steps, each with a line and the time:
+
+1. **Stop** it exactly as `conduct stop` does (the doorbell too), and wait up to `--wait` seconds (default 600) for its
+   handover. If the handover does not come: exit 5, the Stop left as sent, and nothing started.
+2. **Start** the next exactly as `conduct start` does (global files, the Start message, the app's form with the first line
+   for Squirrel to send), with a brief that begins "Written by bernstein's conduct restart at Squirrel's word." and "This
+   session follows a restart. Carry on from your handover: do its next step without waiting to be told, unless it needs
+   Squirrel's word, and ask him if it does.", then the text of `--brief FILE`, if given. The old session, which has handed
+   over and may still be open waiting for its archive card, does not stop the start.
+3. **Wait for Squirrel to open it**: up to `RESTART_OPEN_WAIT` seconds (default 900), every 10, for a session that was not
+   alive before the Start: in the project's folder, `Started, in the right folder: "NAME".` and exit 0; in another folder,
+   a line saying so, and the wait goes on. None: exit 8, with the link to open it again. A project that runs in Claude
+   Cowork ends at step 2: its new session cannot be seen from the Mac.
+
+It refuses (exit 3, nothing sent) a conductor, a feeler (finished with `conduct finish`, not restarted), a dormant session
+(speak to it first), and a project with nobody on duty and no session alive in its folder (that is a plain `conduct
+start`); exit 2 for a `--wait` under 1 or a brief that cannot be read. `--dry-run` says what each step would do, sends
+nothing and opens nothing.
 
 ### conduct watch: return the moment a task's path needs attention
 
@@ -2006,6 +2029,10 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 12 December 2026 (late morning): **new verb `conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]`**
+  ("conduct restart"): stop, wait for the handover, start the next with a brief to carry on, and wait for it to be
+  opened. Exit 0 once a new session is in its folder, 5 when the handover does not come, 8 when no new session is opened
+  in `RESTART_OPEN_WAIT` seconds (a new setting, default 900).
 - 12 December 2026 (later still): **`conduct watch` says when a live session's context window reaches a level**: `its
   session "NAME" is at N% of its context window`, at `CONTEXT_WARN` (60) and each 10 more (70, 80, 90), once each. No new
   flag or setting; `--json` events of this kind carry `percent`.

@@ -51,7 +51,6 @@ def start_body(world):
     return start["stdin"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_stops_waits_for_the_handover_starts_and_sees_the_new_session_in_order(world):
     folder = soups(world)
     sleep = handing_over(world, folder)
@@ -70,7 +69,6 @@ def test_a_restart_stops_waits_for_the_handover_starts_and_sees_the_new_session_
     assert sleep.calls == [10, 10]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_start_carries_the_restart_lines_and_then_the_brief(world, tmp_path):
     folder = soups(world)
     brief = tmp_path / "next.md"
@@ -81,14 +79,12 @@ def test_the_start_carries_the_restart_lines_and_then_the_brief(world, tmp_path)
     assert CARRY_ON + "\n" + "Next: render scene 4 with \"$HOME\" as it is.\n" in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_without_a_brief_the_start_carries_the_restart_lines_alone(world):
     folder = soups(world)
     assert world.conduct("restart", "soups-tools", sleep=handing_over(world, folder))[0] == 0
     assert CARRY_ON in start_body(world)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_handover_that_does_not_come_is_exit_5_and_nothing_is_started(world):
     soups(world)
     code, out, err = world.conduct("restart", "soups-tools", "--wait", "30", sleep=lambda seconds: None)
@@ -99,21 +95,19 @@ def test_a_handover_that_does_not_come_is_exit_5_and_nothing_is_started(world):
     assert "Step 2" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_new_session_opened_in_time_is_exit_8_with_the_link(world):
     folder = soups(world)
-    world.write_conf("RESTART_OPEN_WAIT=60\n")
+    world.write_conf("RESTART_OPEN_WAIT=40\n")
     sleep = handing_over(world, folder, then_new=False)
     code, _out, err = world.conduct("restart", "soups-tools", sleep=sleep)
     assert code == 8
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"]
     link = opened(world)[0][0]
-    assert err == (f"conduct: no new session was opened in {folder} in 60 seconds: the Start waits in its mailbox; "
+    assert err == (f"conduct: no new session was opened in {folder} in 40 seconds: the Start waits in its mailbox; "
                    f"open it with this link, or tell Squirrel:\n  {link}\n")
-    assert sleep.calls == [10] + [10] * 6
+    assert sleep.calls == [10] + [10] * 4
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_session_in_another_folder_is_said_and_the_wait_goes_on(world, tmp_path):
     folder = soups(world)
     world.write_conf("RESTART_OPEN_WAIT=30\n")
@@ -125,14 +119,12 @@ def test_a_new_session_in_another_folder_is_said_and_the_wait_goes_on(world, tmp
                     f"({folder}): if it is the restarted one, it was opened in the wrong folder.")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_old_session_still_open_after_its_handover_does_not_stop_the_start(world):
     folder = soups(world)
     code, out, _ = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder))
     assert code == 0 and "a second one is never started there" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_waiting_unread_does_not_hold_the_restart_back(world):
     folder = soups(world)
     world.waiting([("bernstein", "2026-10-18T09:35:00Z", "Start: soups-tools")])
@@ -140,7 +132,6 @@ def test_a_start_waiting_unread_does_not_hold_the_restart_back(world):
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_dry_run_says_each_step_and_sends_and_opens_nothing(world):
     soups(world)
     code, out, err = world.conduct("restart", "soups-tools", "--dry-run")
@@ -153,7 +144,6 @@ def test_dry_run_says_each_step_and_sends_and_opens_nothing(world):
     assert out.endswith("Dry run: nothing was sent or opened.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how, words", [
     ({"duty": None}, ("nobody is on duty for soups-tools and no session is alive in its folder: there is nothing to "
                      "restart; start it with conduct start")),
@@ -170,7 +160,6 @@ def test_a_project_with_nothing_to_restart_or_dormant_is_refused_and_nothing_is_
     assert sent(world) == [] and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_feeler_a_conductor_and_an_unknown_project_are_refused(world):
     feeler(world)
     world.listing([entry("agents", "fresh")])
@@ -185,7 +174,6 @@ def test_a_feeler_a_conductor_and_an_unknown_project_are_refused(world):
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv, words", [(("--wait", "0"), "--wait is a number of seconds, at least 1"),
                                          (("--brief", "/no/such/brief.md"), "the brief /no/such/brief.md cannot be read")])
 def test_a_bad_wait_or_a_brief_that_cannot_be_read_is_exit_2_before_anything_is_sent(world, argv, words):
@@ -195,7 +183,6 @@ def test_a_bad_wait_or_a_brief_that_cannot_be_read_is_exit_2_before_anything_is_
     assert world.calls() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_cowork_project_is_restarted_and_its_new_session_said_to_be_out_of_sight(world):
     world.project("recipes", "non-code")
     world.project("recipes-tools", "code")
@@ -212,9 +199,16 @@ def test_a_cowork_project_is_restarted_and_its_new_session_said_to_be_out_of_sig
                                     "seen from the Mac.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_help_names_restart(world):
     code, out, _ = world.conduct("--help")
     assert code == 0 and "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]" in out
 
 
+
+
+def test_a_project_with_no_mailbox_is_refused_and_nothing_is_sent(world):
+    world.project("soups-tools", "code", sister="")
+    world.listing([])
+    code, _, err = world.conduct("restart", "soups-tools")
+    assert (code, err) == (3, f"conduct: there is no mailbox soups-tools in {world.mail}: nothing was sent\n")
+    assert sent(world) == []

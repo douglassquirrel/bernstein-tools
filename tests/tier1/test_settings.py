@@ -36,6 +36,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "WATCH_CARD_EVERY": "2",
         "CARD_WAIT": "10",
         "CARD_SHORT": "30",
+        "RESTART_OPEN_WAIT": "900",
     }
 
 

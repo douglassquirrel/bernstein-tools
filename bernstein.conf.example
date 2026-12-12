@@ -57,6 +57,8 @@
 #WATCH_CARD_EVERY=2
 #CARD_WAIT=10
 #CARD_SHORT=30
+# conduct restart: the seconds it waits, after the Start, for Squirrel to open the new session.
+#RESTART_OPEN_WAIT=900
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or
