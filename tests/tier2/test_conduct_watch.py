@@ -225,19 +225,45 @@ def card(world, queue, up="up"):
     return settings
 
 
-def job(ident, who, name, added):
-    return {"id": ident, "who": who, "name": name, "added": added, "state": "waiting"}
+def job(ident, who, name, added, size=600):
+    return {"id": ident, "who": who, "name": name, "added": added, "state": "waiting", "size": size, "limit": size,
+            "stoppable": False}
 
 
+LONG_RUNNING = {"id": 930, "who": "stews-tools", "name": "check", "started": EPOCH - 3000, "size": 7200, "limit": 7200,
+                "stoppable": True, "state": "running"}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_card_jobs_waiting_and_none_running_past_the_setting_is_said(world):
     soups(world)
     card(world, {"running": None, "waiting": [job(4, "soups-tools", "a", EPOCH - 1500)], "ended": [],
                  "reservation": None})
     code, out, _ = watch(world, "soups-tools", "--card")
-    assert (code, out) == (0, ('soups-tools: card job 4 "a" has waited 25 minutes (since 2026-10-18T09:15:00Z)\n'
-                              "card: nothing has run for 25 minutes while 1 job waits (since 2026-10-18T09:15:00Z)\n"))
+    assert (code, out) == (0, "card: nothing has run for 25 minutes while 1 job waits (since 2026-10-18T09:15:00Z)\n")
     assert [(c["prog"], c["args"]) for c in world.calls() if c["prog"].startswith("server")] == [
         ("server-up", ["--json"]), ("server-card", ["status", "--json"])]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_a_short_job_behind_a_long_one_that_has_not_given_way_is_said(world):
+    soups(world)
+    card(world, {"running": LONG_RUNNING, "waiting": [job(939, "soups-tools", "picture", EPOCH - 720),
+                                                      job(936, "soups-tools", "write", EPOCH - 3000, size=7200)],
+                 "ended": [], "reservation": None})
+    code, out, _ = watch(world, "soups-tools", "--card")
+    assert (code, out) == (0, ('soups-tools: card job 939 "picture" (short) has waited 12 minutes behind job 930 '
+                              "(stews-tools), a long job that can be stopped and has not given way "
+                              "(since 2026-10-18T09:28:00Z)\n"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_card_the_line_between_short_and_long_is_the_setting_card_short(world):
+    soups(world)
+    settings = card(world, {"running": LONG_RUNNING, "waiting": [job(939, "soups-tools", "picture", EPOCH - 720)],
+                            "ended": [], "reservation": None})
+    world.write_conf(f"SERVER_TOOLS={world.bin}\nSERVER_SETTINGS={settings}\nCARD_SHORT=5\n")
+    assert watch(world, "soups-tools", "--card", "--timeout", "10")[0] == 5      # a ten-minute job is long at 5
 
 
 def test_with_card_a_wait_under_the_setting_is_not_said_and_the_card_is_asked_every_watch_card_every_minutes(world):

@@ -170,28 +170,53 @@ def test_a_stale_duty_is_an_event_since_its_last_beat():
         "what": "its duty is stale (last beat 2026-10-18T09:30:00Z) while a session is alive in its folder"}
 
 
-# --- the card ---
+# --- the card (Request 64, Settled 201: only waits that are obstacles) ---
 
 EPOCH = NOW.timestamp()
+LONG, SHORT = 3600, 600          # seconds, against CARD_SHORT 30 minutes
 
 
-def job(ident, who, name, added=None):
-    return {"id": ident, "who": who, "name": name, "added": added, "state": "waiting"}
+def job(ident, who, name, added=None, size=SHORT, held=None, **more):
+    found = {"id": ident, "who": who, "name": name, "added": added, "state": "waiting", "size": size, "limit": size,
+             "stoppable": False}
+    if held is not False:
+        found["held"] = held
+    found.update(more)
+    return found
 
 
-def queue(running=None, waiting=(), ended=(), reservation=None):
-    return json.dumps({"running": running, "waiting": list(waiting), "ended": list(ended), "reservation": reservation})
+def runs(ident=3, who="stews-tools", size=LONG, stoppable=True, **more):
+    return dict({"id": ident, "who": who, "name": "r", "started": EPOCH - 60, "size": size, "limit": size,
+                 "stoppable": stoppable, "state": "running"}, **more)
 
 
-def test_the_queue_is_read_with_its_times_as_datetimes():
-    found = stuck().read_queue(queue({"id": 3, "who": "stews-tools", "name": "r", "started": EPOCH - 60},
-                                     [job(4, "soups-tools", "a", EPOCH - 900)], [{"id": 2, "ended": EPOCH - 1200}],
-                                     {"who": "ana", "until": EPOCH + 600}))
-    assert found == {"running": {"id": 3, "who": "stews-tools", "name": "r"},
-                     "waiting": [{"id": 4, "who": "soups-tools", "name": "a",
-                                  "added": datetime.datetime(2026, 10, 18, 9, 25, tzinfo=UTC)}],
+def queue(running=None, waiting=(), ended=(), reservation=None, window=None):
+    found = {"running": running, "waiting": list(waiting), "ended": list(ended), "reservation": reservation}
+    if window is not None:
+        found["long_window"] = {"hours": "00:00Z to 06:30Z", "open": window, "next_edge": EPOCH + 600, "set_by": None}
+    return json.dumps(found)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_queue_is_read_with_sizes_whether_each_can_be_stopped_or_is_held_and_the_window():
+    found = stuck().read_queue(queue(runs(), [job(4, "soups-tools", "a", EPOCH - 900, held="held for the window")],
+                                     [{"id": 2, "ended": EPOCH - 1200}], {"who": "ana", "until": EPOCH + 600}, True))
+    assert found == {"running": {"id": 3, "who": "stews-tools", "name": "r", "size": LONG, "stoppable": True},
+                     "waiting": [{"id": 4, "who": "soups-tools", "name": "a", "size": SHORT,
+                                  "added": datetime.datetime(2026, 10, 18, 9, 25, tzinfo=UTC),
+                                  "held": "held for the window"}],
                      "ended": [datetime.datetime(2026, 10, 18, 9, 20, tzinfo=UTC)],
-                     "reservation": {"who": "ana", "until": datetime.datetime(2026, 10, 18, 9, 50, tzinfo=UTC)}}
+                     "reservation": {"who": "ana", "until": datetime.datetime(2026, 10, 18, 9, 50, tzinfo=UTC)},
+                     "window_open": True}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_size_is_the_limit_where_there_is_none_and_not_known_where_neither_is_a_number():
+    old = {"id": 4, "who": "soups-tools", "name": "a", "added": EPOCH, "limit": 900}
+    neither = {"id": 5, "who": "soups-tools", "name": "b", "added": EPOCH, "size": "big", "limit": None}
+    found = stuck().read_queue(queue(None, [old, neither]))
+    assert [(j["size"], j["held"]) for j in found["waiting"]] == [(900, None), (None, None)]
+    assert found["window_open"] is False
 
 
 @pytest.mark.parametrize("printed", ["", "[]", '{"running": null}', '{"running": 3, "waiting": []}',
@@ -205,39 +230,77 @@ def read(printed):
     return stuck().read_queue(printed)
 
 
-def test_a_named_project_s_job_waiting_past_the_setting_is_an_event_saying_what_it_waits_behind():
-    found = read(queue({"id": 3, "who": "stews-tools", "name": "r", "started": EPOCH - 60},
-                       [job(4, "soups-tools", "scene 3", EPOCH - 660), job(5, "soups-tools", "b", EPOCH - 540),
-                        job(6, "film", "c", EPOCH - 3600)]))
-    assert stuck().card_events(["soups-tools"], found, NOW, 10) == [
+def events(found, projects=("soups-tools",)):
+    return stuck().card_events(list(projects), found, NOW, 10, 30)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_short_job_waiting_past_the_setting_behind_a_long_one_that_can_be_stopped_is_said():
+    found = read(queue(runs(), [job(4, "soups-tools", "scene 3", EPOCH - 660), job(5, "soups-tools", "b", EPOCH - 540)]))
+    assert events(found) == [
         {"key": "card-job|soups-tools|4", "project": "soups-tools", "kind": "card job", "needs": ["card"],
-         "since": "2026-10-18T09:29:00Z", "what": 'card job 4 "scene 3" has waited 11 minutes, behind job 3 (stews-tools)'}]
+         "since": "2026-10-18T09:29:00Z",
+         "what": 'card job 4 "scene 3" (short) has waited 11 minutes behind job 3 (stews-tools), a long job that can be '
+                 "stopped and has not given way"}]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("running, waiting, window", [
+    (runs(), job(4, "soups-tools", "long", EPOCH - 3600, size=LONG), None),             # a long job behind a long one
+    (runs(size=SHORT), job(4, "soups-tools", "long", EPOCH - 3600, size=LONG), None),   # a long job behind a short one
+    (runs(size=SHORT), job(4, "soups-tools", "a", EPOCH - 3600), None),                 # a short job behind a short one
+    (runs(stoppable=False), job(4, "soups-tools", "a", EPOCH - 3600), None),            # behind one that cannot be stopped
+    (runs(), job(4, "soups-tools", "a", EPOCH - 3600), True),                           # the window open
+    (runs(), job(4, "film", "a", EPOCH - 3600), False),                                 # another project's
+    (runs(), job(4, "soups-tools", "a", None), False),                                  # added when, not known
+    (runs(), job(4, "soups-tools", "a", EPOCH - 3600, size=None, limit=None), None),    # its size not known
+    (runs(size=None, limit=None), job(4, "soups-tools", "a", EPOCH - 3600), None),      # the running one's not known
+])
+def test_any_other_wait_is_no_event_however_long(running, waiting, window):
+    assert events(read(queue(running, [waiting], window=window))) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_card_short_is_the_line_between_short_and_long_in_minutes():
+    found = read(queue(runs(size=1200), [job(4, "soups-tools", "a", EPOCH - 3600, size=900)]))
+    assert [e["kind"] for e in stuck().card_events(["soups-tools"], found, NOW, 10, 15)] == ["card job"]
+    assert stuck().card_events(["soups-tools"], found, NOW, 10, 20) == []      # both short at 20
+    assert stuck().card_events(["soups-tools"], found, NOW, 10, 14) == []      # both long at 14
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_jobs_waiting_with_none_running_past_the_setting_is_the_card_stuck():
-    found = read(queue(None, [job(4, "soups-tools", "a", EPOCH - 1500), job(5, "film", "b", EPOCH - 300)],
+    found = read(queue(None, [job(4, "soups-tools", "a", EPOCH - 1500), job(5, "film", "b", EPOCH - 300, size=LONG)],
                        [{"id": 2, "ended": EPOCH - 900}]))
-    events = stuck().card_events(["stews-tools"], found, NOW, 10)
-    assert events == [{"key": "card-stuck|2026-10-18T09:25:00Z", "project": "card", "kind": "card stuck",
-                       "needs": ["card"], "since": "2026-10-18T09:25:00Z",
-                       "what": "nothing has run for 15 minutes while 2 jobs wait"}]
+    assert stuck().card_events(["stews-tools"], found, NOW, 10, 30) == [
+        {"key": "card-stuck|2026-10-18T09:25:00Z", "project": "card", "kind": "card stuck", "needs": ["card"],
+         "since": "2026-10-18T09:25:00Z", "what": "nothing has run for 15 minutes while 2 jobs wait"}]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_jobs_held_for_the_window_are_not_counted_as_stuck():
+    held = job(4, "model-bench", "a", EPOCH - 9000, size=LONG, held="held for the long-jobs window")
+    assert events(read(queue(None, [held], window=False))) == []
+    free = job(5, "film", "b", EPOCH - 1500)
+    (event,) = events(read(queue(None, [held, free], window=False)))
+    assert (event["since"], event["what"]) == ("2026-10-18T09:15:00Z", "nothing has run for 25 minutes while 1 job waits")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stuck_card_says_who_has_it_reserved_and_one_job_is_one():
     found = read(queue(None, [job(4, "soups-tools", "a", EPOCH - 1500)], [],
                        {"who": "ana", "until": EPOCH + 600}))
-    (event,) = [e for e in stuck().card_events([], found, NOW, 10) if e["kind"] == "card stuck"]
+    (event,) = [e for e in stuck().card_events([], found, NOW, 10, 30) if e["kind"] == "card stuck"]
     assert event["what"] == ("nothing has run for 25 minutes while 1 job waits; reserved by ana until "
                              "2026-10-18T09:50:00Z")
 
 
-def test_under_the_setting_or_with_a_job_running_or_none_waiting_the_card_is_no_event():
-    s = stuck()
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_under_the_setting_or_with_none_waiting_the_card_is_not_stuck():
     young = read(queue(None, [job(4, "soups-tools", "a", EPOCH - 540)]))
-    running = read(queue({"id": 3, "who": "x", "name": "r"}, [job(4, "film", "a", EPOCH - 3600)]))
     empty = read(queue(None, [], [{"id": 2, "ended": EPOCH - 9000}]))
     unknown = read(queue(None, [job(4, "soups-tools", "a", None)]))
-    assert [s.card_events(["soups-tools"], q, NOW, 10) for q in (young, running, empty, unknown)] == [[], [], [], []]
+    assert [events(q) for q in (young, empty, unknown)] == [[], [], []]
 
 
 # --- what is said once ---
