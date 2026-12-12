@@ -234,7 +234,6 @@ LONG_RUNNING = {"id": 930, "who": "stews-tools", "name": "check", "started": EPO
                 "stoppable": True, "state": "running"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_card_jobs_waiting_and_none_running_past_the_setting_is_said(world):
     soups(world)
     card(world, {"running": None, "waiting": [job(4, "soups-tools", "a", EPOCH - 1500)], "ended": [],
@@ -245,7 +244,6 @@ def test_with_card_jobs_waiting_and_none_running_past_the_setting_is_said(world)
         ("server-up", ["--json"]), ("server-card", ["status", "--json"])]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_card_a_short_job_behind_a_long_one_that_has_not_given_way_is_said(world):
     soups(world)
     card(world, {"running": LONG_RUNNING, "waiting": [job(939, "soups-tools", "picture", EPOCH - 720),
@@ -257,7 +255,6 @@ def test_with_card_a_short_job_behind_a_long_one_that_has_not_given_way_is_said(
                               "(since 2026-10-18T09:28:00Z)\n"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_card_the_line_between_short_and_long_is_the_setting_card_short(world):
     soups(world)
     settings = card(world, {"running": LONG_RUNNING, "waiting": [job(939, "soups-tools", "picture", EPOCH - 720)],

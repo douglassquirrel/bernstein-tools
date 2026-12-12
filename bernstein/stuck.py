@@ -108,9 +108,21 @@ def from_epoch(value):
         return None
 
 
+def number(value):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def size_of(job):
+    """A job's size in seconds as card counts it: its size, else its limit (a job queued before sizes were kept); None
+    when neither is a number."""
+    size = number(job.get("size"))
+    return size if size is not None else number(job.get("limit"))
+
+
 def read_queue(printed):
-    """The card's queue from what `server-card status --json` printed: the job running, those waiting (with when each
-    was added), when the jobs ended, and the reservation. ValueError when it is not the shape expected."""
+    """The card's queue from what `server-card status --json` printed: the job running (its size, whether it can be
+    stopped), those waiting (when each was added, its size, why it is held for the long-jobs window, if it is), when the
+    jobs ended, the reservation, and whether the window is open. ValueError when it is not the shape expected."""
     found = json.loads(printed)
     if (not isinstance(found, dict) or not isinstance(found.get("waiting"), list)
             or not isinstance(found.get("running"), (dict, type(None)))
@@ -118,34 +130,45 @@ def read_queue(printed):
         raise ValueError("not the expected queue")
     running = found["running"]
     held = found.get("reservation")
+    window = found.get("long_window")
     ended = [from_epoch(entry.get("ended")) for entry in found.get("ended") or [] if isinstance(entry, dict)]
-    return {"running": {k: running.get(k) for k in ("id", "who", "name")} if running else None,
-            "waiting": [{"id": e.get("id"), "who": e.get("who"), "name": e.get("name"), "added": from_epoch(e.get("added"))}
+    return {"running": dict({k: running.get(k) for k in ("id", "who", "name")}, size=size_of(running),
+                            stoppable=running.get("stoppable") is True) if running else None,
+            "waiting": [{"id": e.get("id"), "who": e.get("who"), "name": e.get("name"), "added": from_epoch(e.get("added")),
+                         "size": size_of(e), "held": e.get("held") or None}
                         for e in found["waiting"]],
             "ended": [when for when in ended if when is not None],
             "reservation": {"who": held.get("who"), "until": from_epoch(held.get("until"))}
-            if isinstance(held, dict) else None}
+            if isinstance(held, dict) else None,
+            "window_open": isinstance(window, dict) and window.get("open") is True}
 
 
 def minutes(now, since):
     return int((now - since).total_seconds() // 60)
 
 
-def card_events(projects, queue, now, wait):
-    """The card's events: each job of a named project waiting more than wait minutes, and nothing running while jobs
-    wait, for more than wait minutes since the later of the last job's end and the earliest wait's start."""
+def card_events(projects, queue, now, wait, short):
+    """The card's events (Settled 201): a short job of a named project waiting more than wait minutes behind a running
+    long job that can be stopped, outside the long-jobs window (card would have stopped it); and nothing running while
+    jobs not held for the window wait, for more than wait minutes since the later of the last job's end and the
+    earliest of those jobs' start. A job is short when its size is at most short minutes."""
     events, limit, running = [], datetime.timedelta(minutes=wait), queue["running"]
-    for job in queue["waiting"]:
-        if job["who"] in projects and job["added"] is not None and now - job["added"] > limit:
-            behind = f", behind job {running['id']} ({running['who']})" if running else ""
+    def is_short(job):
+        return job["size"] is not None and job["size"] <= short * 60
+    in_the_way = (running is not None and running["size"] is not None and not is_short(running)
+                  and running["stoppable"] and not queue["window_open"])
+    for job in queue["waiting"] if in_the_way else []:
+        if job["who"] in projects and is_short(job) and job["added"] is not None and now - job["added"] > limit:
             events.append(event(f"card-job|{job['who']}|{job['id']}", job["who"], "card job",
-                                f"card job {job['id']} {json.dumps(job['name'], ensure_ascii=False)} has waited "
-                                f"{minutes(now, job['added'])} minutes{behind}", at(job["added"]), ["card"]))
-    starts = [job["added"] for job in queue["waiting"] if job["added"] is not None]
+                                f"card job {job['id']} {json.dumps(job['name'], ensure_ascii=False)} (short) has waited "
+                                f"{minutes(now, job['added'])} minutes behind job {running['id']} ({running['who']}), a "
+                                "long job that can be stopped and has not given way", at(job["added"]), ["card"]))
+    free = [job for job in queue["waiting"] if not job["held"]]
+    starts = [job["added"] for job in free if job["added"] is not None]
     if running is None and starts:
         since = max(queue["ended"] + [min(starts)])
         if now - since > limit:
-            count = len(queue["waiting"])
+            count = len(free)
             what = (f"nothing has run for {minutes(now, since)} minutes while {count} "
                     + ("job waits" if count == 1 else "jobs wait"))
             held = queue["reservation"]

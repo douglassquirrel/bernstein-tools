@@ -44,12 +44,13 @@ DEFAULTS = {
     "WATCH_EVERY": "10",
     "WATCH_CARD_EVERY": "2",
     "CARD_WAIT": "10",
+    "CARD_SHORT": "30",
 }
 
 # settings that are whole numbers: the least and the most each may be
 WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WARN": (1, 100000),
          "SERVER_EVERY": (1, 1440), "SERVER_IDLE_WARN": (1, 100000), "WATCH_EVERY": (1, 600),
-         "WATCH_CARD_EVERY": (1, 1440), "CARD_WAIT": (1, 1440)}
+         "WATCH_CARD_EVERY": (1, 1440), "CARD_WAIT": (1, 1440), "CARD_SHORT": (1, 1440)}
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",

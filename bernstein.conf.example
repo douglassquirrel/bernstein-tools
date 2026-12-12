@@ -50,11 +50,13 @@
 #SERVER_EVERY=15
 #SERVER_IDLE_WARN=60
 # conduct watch: the file in which it keeps what it has said (the one file it writes), the seconds between its looks,
-# the minutes between its looks at the card with --card, and the minutes a card job may wait before it is said.
+# the minutes between its looks at the card with --card, the minutes a card job may wait before it is said, and the
+# minutes at or under which a card job is short: keep it the same as SHORT in the server's card.conf (card's default 30m).
 #WATCH_STATE=~/.bernstein/watch-state.json
 #WATCH_EVERY=10
 #WATCH_CARD_EVERY=2
 #CARD_WAIT=10
+#CARD_SHORT=30
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or

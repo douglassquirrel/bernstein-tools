@@ -2453,7 +2453,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     slept = [0]
     now_of = clock or (lambda: today + datetime.timedelta(seconds=slept[0]))
     started = now_of()
-    every, wait = int(s["WATCH_EVERY"]), int(s["CARD_WAIT"])
+    every, wait, short = int(s["WATCH_EVERY"]), int(s["CARD_WAIT"]), int(s["CARD_SHORT"])
     card_every = datetime.timedelta(minutes=int(s["WATCH_CARD_EVERY"]))
     named = names + (["card"] if a.card else [])
     unread_before, missing_said, card_looked, unwritable = {}, set(), None, False
@@ -2496,7 +2496,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             if why is not None:
                 unread["card"] = why
             elif queue is not None:
-                events += stuck.card_events(names, queue, now, wait)
+                events += stuck.card_events(names, queue, now, wait, short)
         elif a.card:
             carried.add("card")         # not asked at this look: what it said stands, and so does its being unread
             if "card" in unread_before:

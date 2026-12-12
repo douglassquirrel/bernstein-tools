@@ -197,7 +197,6 @@ def queue(running=None, waiting=(), ended=(), reservation=None, window=None):
     return json.dumps(found)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_queue_is_read_with_sizes_whether_each_can_be_stopped_or_is_held_and_the_window():
     found = stuck().read_queue(queue(runs(), [job(4, "soups-tools", "a", EPOCH - 900, held="held for the window")],
                                      [{"id": 2, "ended": EPOCH - 1200}], {"who": "ana", "until": EPOCH + 600}, True))
@@ -210,7 +209,6 @@ def test_the_queue_is_read_with_sizes_whether_each_can_be_stopped_or_is_held_and
                      "window_open": True}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_size_is_the_limit_where_there_is_none_and_not_known_where_neither_is_a_number():
     old = {"id": 4, "who": "soups-tools", "name": "a", "added": EPOCH, "limit": 900}
     neither = {"id": 5, "who": "soups-tools", "name": "b", "added": EPOCH, "size": "big", "limit": None}
@@ -234,7 +232,6 @@ def events(found, projects=("soups-tools",)):
     return stuck().card_events(list(projects), found, NOW, 10, 30)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_short_job_waiting_past_the_setting_behind_a_long_one_that_can_be_stopped_is_said():
     found = read(queue(runs(), [job(4, "soups-tools", "scene 3", EPOCH - 660), job(5, "soups-tools", "b", EPOCH - 540)]))
     assert events(found) == [
@@ -244,7 +241,6 @@ def test_a_short_job_waiting_past_the_setting_behind_a_long_one_that_can_be_stop
                  "stopped and has not given way"}]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("running, waiting, window", [
     (runs(), job(4, "soups-tools", "long", EPOCH - 3600, size=LONG), None),             # a long job behind a long one
     (runs(size=SHORT), job(4, "soups-tools", "long", EPOCH - 3600, size=LONG), None),   # a long job behind a short one
@@ -260,7 +256,6 @@ def test_any_other_wait_is_no_event_however_long(running, waiting, window):
     assert events(read(queue(running, [waiting], window=window))) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_card_short_is_the_line_between_short_and_long_in_minutes():
     found = read(queue(runs(size=1200), [job(4, "soups-tools", "a", EPOCH - 3600, size=900)]))
     assert [e["kind"] for e in stuck().card_events(["soups-tools"], found, NOW, 10, 15)] == ["card job"]
@@ -268,7 +263,6 @@ def test_card_short_is_the_line_between_short_and_long_in_minutes():
     assert stuck().card_events(["soups-tools"], found, NOW, 10, 14) == []      # both long at 14
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_jobs_waiting_with_none_running_past_the_setting_is_the_card_stuck():
     found = read(queue(None, [job(4, "soups-tools", "a", EPOCH - 1500), job(5, "film", "b", EPOCH - 300, size=LONG)],
                        [{"id": 2, "ended": EPOCH - 900}]))
@@ -277,7 +271,6 @@ def test_jobs_waiting_with_none_running_past_the_setting_is_the_card_stuck():
          "since": "2026-10-18T09:25:00Z", "what": "nothing has run for 15 minutes while 2 jobs wait"}]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_jobs_held_for_the_window_are_not_counted_as_stuck():
     held = job(4, "model-bench", "a", EPOCH - 9000, size=LONG, held="held for the long-jobs window")
     assert events(read(queue(None, [held], window=False))) == []
@@ -286,7 +279,6 @@ def test_jobs_held_for_the_window_are_not_counted_as_stuck():
     assert (event["since"], event["what"]) == ("2026-10-18T09:15:00Z", "nothing has run for 25 minutes while 1 job waits")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stuck_card_says_who_has_it_reserved_and_one_job_is_one():
     found = read(queue(None, [job(4, "soups-tools", "a", EPOCH - 1500)], [],
                        {"who": "ana", "until": EPOCH + 600}))
@@ -295,7 +287,6 @@ def test_a_stuck_card_says_who_has_it_reserved_and_one_job_is_one():
                              "2026-10-18T09:50:00Z")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_under_the_setting_or_with_none_waiting_the_card_is_not_stuck():
     young = read(queue(None, [job(4, "soups-tools", "a", EPOCH - 540)]))
     empty = read(queue(None, [], [{"id": 2, "ended": EPOCH - 9000}]))

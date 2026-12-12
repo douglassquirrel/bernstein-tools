@@ -1246,9 +1246,12 @@ each project named, these are the events, each said in one line, `PROJECT: what 
   which reads only).
 - **stale**: its duty is stale (not at the relaxed pace, where that is normal, nor dormant) while a session is alive in
   its folder.
-- with **`--card`**, asked every `WATCH_CARD_EVERY` minutes (default 2), only while `server-up` says the server is up: a
-  job of the project waiting more than `CARD_WAIT` minutes (default 10), and, as `card:`, nothing running while jobs
-  wait for more than `CARD_WAIT` minutes.
+- with **`--card`**, asked every `WATCH_CARD_EVERY` minutes (default 2), only while `server-up` says the server is up,
+  only the waits that are obstacles: a short job of the project (its size at most `CARD_SHORT` minutes, default 30,
+  which must match `SHORT` in the server's card.conf) waiting more than `CARD_WAIT` minutes (default 10) behind a running
+  long job that can be stopped, outside the long-jobs window, which card should have stopped for it; and, as `card:`,
+  nothing running for more than `CARD_WAIT` minutes while jobs wait that are not held for the window. A long job waiting
+  its turn, or a job behind one that cannot be stopped, is never said.
 
 ```
 $ ./conduct watch soups-tools --timeout 3
@@ -1999,6 +2002,10 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 12 December 2026 (later): **`conduct watch --card` says only the waits that are obstacles**: a short job behind a
+  running long job that can be stopped, outside the long-jobs window (`card job N "NAME" (short) has waited M minutes
+  behind job R (WHO), a long job that can be stopped and has not given way`), and the card stuck only for jobs not held
+  for the window. New setting `CARD_SHORT` (minutes, default 30): keep it the same as `SHORT` in the server's card.conf.
 - 12 December 2026: **new verb `conduct watch <project> … [--card] [--timeout SECONDS] [--json]`** ("conduct watch"):
   run as a background command, it returns (exit 0) the moment a named project's session waits for Squirrel or is idle
   on a question, mails bernstein, or has a stale duty while alive, or, with `--card`, a job of it waits too long or the
