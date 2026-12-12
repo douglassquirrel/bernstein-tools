@@ -665,3 +665,84 @@ def test_while_the_duty_listing_cannot_be_read_the_pace_is_not_known_and_unread_
     assert (code, out) == (5, "")
     assert err == ("conduct watch: the duty listing cannot be read (lobster-mail duty status --all failed (exit 1)): going "
                    "on with the rest\n" + nothing_in(10))
+
+
+# --- --problems: only what is wrong (Request 76, Settled 207) ---
+
+def problems(world, *argv, sleep=None):
+    return watch(world, "soups-tools", "--problems", *argv, sleep=sleep)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_problems_a_young_question_is_not_said_and_one_past_question_wait_is_said_once(world):
+    folder = soups(world)
+    alive(world, folder, "waiting")
+    transcript(world, ASKING, when="2026-10-18T09:30:00.000Z")                  # 10 minutes
+    assert problems(world, "--timeout", "10")[:2] == (5, "")
+    transcript(world, ASKING, when="2026-10-18T08:39:00.000Z")                  # 61 minutes
+    code, out, _ = problems(world)
+    assert (code, out) == (0, ('soups-tools: its session "soups-tools · 18 October" has waited 61 minutes for Squirrel at a '
+                              "question (since 2026-10-18T08:39:00Z)\n"))
+    assert problems(world, "--timeout", "10")[0] == 5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_problems_an_idle_question_past_the_limit_is_said_and_question_wait_sets_it(world):
+    folder = soups(world)
+    alive(world, folder, "idle")
+    transcript(world, [{"type": "text", "text": "Shall I send it?"}], when="2026-10-18T09:09:00.000Z")   # 31 minutes
+    assert problems(world, "--timeout", "10")[0] == 5
+    world.write_conf("QUESTION_WAIT=30\n")
+    code, out, _ = problems(world)
+    assert (code, out) == (0, ('soups-tools: its session "soups-tools · 18 October" has waited 31 minutes on the question its '
+                              "last reply ends with (since 2026-10-18T09:09:00Z)\n"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_problems_mail_to_bernstein_is_not_said_but_mail_unread_is(world):
+    soups(world)
+    world.waiting([("soups-tools", "2026-10-18T09:30:00Z", "Re: Request 7: done")])
+    assert problems(world, "--timeout", "10")[:2] == (5, "")
+    world.new_mail("soups-tools", [("m1", "film-director", minutes_ago(11), "Request 30")])
+    assert problems(world)[:2] == (0, unread_line(11, "2026-10-18T09:29:00Z"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_problems_the_context_is_said_only_from_problem_context(world):
+    folder = soups(world)
+    alive(world, folder, "busy")
+    at_percent(world, 72)
+    assert problems(world, "--timeout", "10")[0] == 5
+    at_percent(world, 82, when="2026-10-18T09:30:00.000Z")
+    assert problems(world)[:2] == (0, context_line(82, "2026-10-18T09:30:00Z"))
+    os.remove(state_file(world))
+    world.write_conf("PROBLEM_CONTEXT=70\n")
+    at_percent(world, 72)
+    assert problems(world)[:2] == (0, context_line(72))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_problems_a_cowork_project_is_not_said_at_the_start(world):
+    world.project("recipes", "non-code")
+    world.project("recipes-tools", "code")
+    world.listing([entry("recipes", "fresh")])
+    world.new_mail("recipes", [])
+    code, _, err = watch(world, "recipes", "--problems", "--timeout", "10")
+    assert (code, err) == (5, nothing_in(10, "recipes"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_problems_and_card_a_job_still_running_past_its_limit_is_said(world):
+    soups(world)
+    running = dict(LONG_RUNNING, started=EPOCH - 7500, limit=7200)
+    card(world, {"running": running, "short": 600, "waiting": [], "ended": [], "reservation": None})
+    code, out, _ = problems(world, "--card")
+    assert (code, out) == (0, ('card: job 930 "check" (stews-tools) is still running 5 minutes past its limit '
+                              "(since 2026-10-18T09:35:00Z)\n"))
+    assert watch(world, "soups-tools", "--card", "--timeout", "10")[0] == 5       # without --problems: not said
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_help_names_problems(world):
+    code, out, _ = world.conduct("--help")
+    assert code == 0 and "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]" in out
