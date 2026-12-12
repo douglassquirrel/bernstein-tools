@@ -4,7 +4,8 @@ PLAN.md ("The start and stop tool", "As built") is the specification. Exit codes
 arguments or settings, 3 no such project or mailbox (or, for start, a session already running),
 4 a program failed or the duty listing could not be read, 5 --wait ran out, 6 the message was sent and what
 was to follow it was not (a background session not started, or a session not rung), 7 a background session was not ended. `conduct waiting` is
-PLAN.md's "`conduct waiting`": it reads only, and is 0 whenever its report is made.
+PLAN.md's "`conduct waiting`": it reads only, and is 0 whenever its report is made. `conduct watch` is PLAN.md's
+"`conduct watch`": 0 when something needs attention, 5 when --timeout ran out first.
 """
 
 import argparse
@@ -27,6 +28,7 @@ from bernstein import (
     live,
     server,
     serverwaits,
+    stuck,
     waiting,
     watches,
 )
@@ -39,6 +41,7 @@ WAIT_STEP = 10
 START_WAIT = datetime.timedelta(minutes=10)   # how long an unread Start holds off another (PLAN.md, Settled 140)
 CONDUCT_SUBJECTS = ("Start: ", "Stop: ", "Finish: ", "Dormant: ", "Wake: ", "Dream: ")   # what conduct itself sends
 CHANGING_TRIES = 3
+WATCH_TIMEOUT = 2700    # conduct watch's: 45 minutes, as a mail watch's, under the hour a session's cache lasts
 DELIVERED = 7  # lobster-mail: delivered, but the sender's sent copy could not be written
 
 
@@ -676,7 +679,8 @@ def parser():
                       "conduct wake <project> | --all [--no-ring] [--dry-run]\n"
                       "conduct dream <project> | --all [--minutes N] [--then dormant|stop] [--no-ring] [--dry-run]\n"
                       "conduct status [--json]\n"
-                      "conduct waiting [--json]",
+                      "conduct waiting [--json]\n"
+                      "conduct watch PROJECT [PROJECT ...] [--card] [--timeout SECONDS] [--json]",
                formatter_class=argparse.RawDescriptionHelpFormatter)
     verbs = p.add_subparsers(dest="verb", parser_class=Parser)
     s = verbs.add_parser("start", help="send a Start message and open the project's session")
@@ -752,6 +756,15 @@ def parser():
                          "uncommitted, and bernstein's mail not dealt with; it reads only")
     g.add_argument("--json", action="store_true", help="print everything as JSON, the projects with nothing "
                    "waiting too")
+    h = verbs.add_parser("watch", help="return the moment a named project needs attention: its session waiting for "
+                         "Squirrel or idle on a question, its mail to bernstein, its duty stale while it is alive, and with "
+                         "--card a job of it waiting too long or the card stuck; it reads only")
+    h.add_argument("projects", nargs="+", metavar="PROJECT", help="a project on the task's path")
+    h.add_argument("--card", action="store_true", help="watch the card's queue too (server-tools' server-up and "
+                   "server-card status, every WATCH_CARD_EVERY minutes)")
+    h.add_argument("--timeout", type=int, default=WATCH_TIMEOUT, metavar="SECONDS", help="give up after this long with "
+                   f"exit 5 (default {WATCH_TIMEOUT}; 0 for never)")
+    h.add_argument("--json", action="store_true", help="print the events as JSON")
     return p
 
 
@@ -2372,11 +2385,159 @@ def waiting_report(a, s, env, now, out, err, sleep):
     out.write(json.dumps(data, indent=1) + "\n" if a.json else waiting.text(data))
 
 
+SOURCES = {"duty": "the duty listing", "live": "the listing of live sessions", "mail": "bernstein's new mail",
+           "card": "the card"}
+NOT_JSON_MAIL = "lobster-mail check --json did not print the expected JSON"
+
+
+def first_line(stopped):
+    return stopped.message.split("\n", 1)[0]
+
+
+def bernstein_mail(s, env):
+    """(bernstein's new mail as `lobster-mail check --json` lists it, None), or (None, why). check only reads."""
+    try:
+        text = run([s["LOBSTER_MAIL"], "check", "--as", "bernstein", "--json", "--root", s["MAIL_ROOT"]], env,
+                   "lobster-mail check --as bernstein")
+    except Stop as stopped:
+        return None, first_line(stopped)
+    try:
+        return json.loads(text), None
+    except ValueError:
+        return None, NOT_JSON_MAIL
+
+
+def card_queue(s, env):
+    """(the card's queue, None); (None, None) when the server is not up, so there is no queue; (None, why) when it cannot
+    be read. server-up first, and server-card status only while it says up, as conduct status --server asks them."""
+    tools, settings = s["SERVER_TOOLS"], s["SERVER_SETTINGS"]
+    up, why = server.ask_up(tools, settings, env)
+    if why is not None:
+        return None, why
+    if up["state"] != "up":
+        return None, None
+    printed, why = server.ask(tools, "server-card", ["status", "--json"], settings, env, subprocess.run,
+                              server.QUEUE_SECONDS, (0,))
+    if why is not None:
+        return None, why
+    try:
+        return stuck.read_queue(printed), None
+    except ValueError:
+        return None, "server-card status --json did not print the expected JSON"
+
+
+def watch(a, s, env, today, out, err, sleep, clock=None):
+    """conduct watch (PLAN.md, "`conduct watch`", Settled 200): look every WATCH_EVERY seconds at the named projects'
+    sessions, bernstein's new mail, the duties and, with --card, the card, and return the moment something there needs
+    attention that was not said before; 0 then, 5 at --timeout. It reads only, and writes nothing but WATCH_STATE. clock
+    gives the time now; without one, it is today and the seconds slept since."""
+    if a.timeout < 0:
+        raise Stop(2, "--timeout is a number of seconds, 0 for none (conduct --help shows the form)")
+    if a.card and not (s["SERVER_TOOLS"] and s["SERVER_SETTINGS"]):
+        raise Stop(2, "--card needs SERVER_TOOLS and SERVER_SETTINGS in the settings, as conduct status --server does")
+    names = list(dict.fromkeys(a.projects))
+    projects = {}
+    for name in names:
+        try:
+            projects[name] = find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"])
+        except ProjectRefused as why:
+            raise Stop(3, f"{why}: nothing was watched")
+    for name, project in projects.items():
+        if project.session == "cowork":
+            err.write(f"conduct watch: {name} runs in Claude Cowork: its session cannot be seen from the Mac, so only its "
+                      + ("mail and the card are" if a.card else "mail is") + " watched\n")
+    path = s["WATCH_STATE"]
+    said, why = stuck.load(path)
+    if why:
+        err.write(f"conduct watch: {why}: it is taken as empty, so what an earlier watch said may be said again\n")
+    slept = [0]
+    now_of = clock or (lambda: today + datetime.timedelta(seconds=slept[0]))
+    started = now_of()
+    every, wait = int(s["WATCH_EVERY"]), int(s["CARD_WAIT"])
+    card_every = datetime.timedelta(minutes=int(s["WATCH_CARD_EVERY"]))
+    named = names + (["card"] if a.card else [])
+    unread_before, missing_said, card_looked, unwritable = {}, set(), None, False
+    while True:
+        now = now_of()
+        events, unread, carried = [], {}, set()
+        try:
+            boxes = listing(s, env, sleep)
+        except Stop as stopped:
+            boxes, unread["duty"] = {}, first_line(stopped)
+        alive, why = live.read(s["CLAUDE"], env)
+        if alive is None:
+            unread["live"] = why
+        messages, why = bernstein_mail(s, env)
+        if why is None:
+            try:
+                events += stuck.mail_events(names, messages)
+            except ValueError:
+                why = NOT_JSON_MAIL
+        if why is not None:
+            unread["mail"] = why
+        for name, project in projects.items():
+            if project.session == "cowork" or alive is None:
+                continue
+            there = live.there(alive, project.folder)
+            found, missing = stuck.session_events(
+                name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now)
+            events += found
+            for session in missing:
+                if (name, session.get("id")) not in missing_said:
+                    missing_said.add((name, session.get("id")))
+                    err.write(f"conduct watch: {name}: the transcript of {stuck.called(session)} cannot be found: whether "
+                              "it asked a question is not known\n")
+            entry = boxes.get(name)
+            if entry is not None and there and state_of(entry) == "stale":
+                events.append(stuck.stale_event(name, entry["duty"].get("last_beat")))
+        if a.card and (card_looked is None or now - card_looked >= card_every):
+            card_looked = now
+            queue, why = card_queue(s, env)
+            if why is not None:
+                unread["card"] = why
+            elif queue is not None:
+                events += stuck.card_events(names, queue, now, wait)
+        elif a.card:
+            carried.add("card")         # not asked at this look: what it said stands, and so does its being unread
+            if "card" in unread_before:
+                unread["card"] = unread_before["card"]
+        for source, why in unread.items():
+            if source not in unread_before:
+                err.write(f"conduct watch: {SOURCES[source]} cannot be read ({why}): going on with the rest\n")
+        unread_before = unread
+        new, after = stuck.merge(said, events, named, set(unread) | carried)
+        if after != said:
+            try:
+                stuck.save(path, after)
+            except OSError as why:
+                if not unwritable:
+                    err.write(f"conduct watch: {path} cannot be written ({why.strerror}): what was said may be said "
+                              "again\n")
+                unwritable = True
+            said = after
+        elapsed = (now - started).total_seconds()
+        timed_out = not new and a.timeout and elapsed >= a.timeout
+        if new or timed_out:
+            if a.json:
+                out.write(json.dumps({"events": [{k: e[k] for k in ("project", "kind", "what", "since")} for e in new],
+                                      "unread": [{"source": SOURCES[k], "why": v} for k, v in unread.items()],
+                                      "timed_out": bool(timed_out)}, indent=1, ensure_ascii=False) + "\n")
+            else:
+                out.write("".join(stuck.line(e) + "\n" for e in new))
+                if timed_out:
+                    err.write(f"conduct watch: nothing needed attention in {a.timeout} seconds ({', '.join(names)})\n")
+            return 5 if timed_out else 0
+        step = every if not a.timeout else max(0, min(every, a.timeout - elapsed))
+        sleep(step)
+        slept[0] += step
+
+
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")
 
 
-def main(argv, env, today, out, err, sleep):
-    """Run conduct; return its exit code. today is a datetime in UTC (a dream needs the time of day)."""
+def main(argv, env, today, out, err, sleep, clock=None):
+    """Run conduct; return its exit code. today is a datetime in UTC (a dream needs the time of day); clock, when given,
+    gives the time now, for conduct watch."""
     if argv[:1] in (["-h"], ["--help"]) or (len(argv) == 2 and argv[1] in ("-h", "--help")):
         out.write(parser().format_help())
         return 0
@@ -2402,6 +2563,8 @@ def main(argv, env, today, out, err, sleep):
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")
+        if a.verb == "watch":
+            return watch(a, s, env, today, out, err, sleep, clock)
         verbs[a.verb](a, s, env, today, out, err, sleep)
     except Stop as stopped:
         err.write(f"conduct: {stopped.message}\n")

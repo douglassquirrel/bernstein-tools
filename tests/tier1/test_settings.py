@@ -31,6 +31,10 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "SERVER_SETTINGS": "",
         "SERVER_EVERY": "15",
         "SERVER_IDLE_WARN": "60",
+        "WATCH_STATE": "/home/sq/.bernstein/watch-state.json",
+        "WATCH_EVERY": "10",
+        "WATCH_CARD_EVERY": "2",
+        "CARD_WAIT": "10",
     }
 
 

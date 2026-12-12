@@ -657,6 +657,7 @@ conduct dream   <project> | --all  [--minutes N] [--then dormant|stop] [--no-rin
 conduct status  [--json [--server]]
 conduct waiting [--json]
 conduct ring    <project> [<project> ...] | --all  [--dry-run]
+conduct watch   <project> [<project> ...] [--card] [--timeout SECONDS] [--json]
 ```
 
 `conduct` talks to a lobster project's session by mail, as `bernstein`; each project's guidance
@@ -1230,6 +1231,46 @@ Passed over: stews-tools: nothing from bernstein waits unread for it.
 Exit 0; 2 for no project and no `--all`, both, or a project named twice; 3 for a project with no mailbox, before anything
 is rung; 6 when a ring failed (not signed in, the one-shot failed or did something else) or the listing of live sessions
 could not be read, said at the end, the others rung all the same.
+
+### conduct watch: return the moment a task's path needs attention
+
+`conduct watch <project> [<project> ...] [--card] [--timeout SECONDS] [--json]` is for running as a background command
+while a task is under way across several projects: it looks every `WATCH_EVERY` seconds (default 10) and returns the
+moment something on that path needs attention, so that the session that runs it is woken only then. It reads only. For
+each project named, these are the events, each said in one line, `PROJECT: what (since TIME)`:
+
+- **waiting**: a session alive in its folder is listed by `claude agents --json` as waiting for Squirrel, at a question,
+  a plan to accept or an approval (the transcript says which, and since when).
+- **asked**: a session alive there is idle, and its last reply ends with a question mark. None of its words are printed.
+- **mail**: a message from it waits in bernstein's new mail (read with `lobster-mail check --as bernstein --json`,
+  which reads only).
+- **stale**: its duty is stale (not at the relaxed pace, where that is normal, nor dormant) while a session is alive in
+  its folder.
+- with **`--card`**, asked every `WATCH_CARD_EVERY` minutes (default 2), only while `server-up` says the server is up: a
+  job of the project waiting more than `CARD_WAIT` minutes (default 10), and, as `card:`, nothing running while jobs
+  wait for more than `CARD_WAIT` minutes.
+
+```
+$ ./conduct watch soups-tools --timeout 3
+conduct watch: nothing needed attention in 3 seconds (soups-tools)
+$ ./conduct watch soups-tools --timeout 3
+soups-tools: mail to bernstein: "Re: Request 1: done" (since 2026-12-12T09:28:25Z)
+```
+
+Each event is said once. What has been said is kept in `WATCH_STATE` (default `~/.bernstein/watch-state.json`), the one
+file it writes, so a watch run again after an event says only what is new, and a state that goes and comes back (a
+question answered, then another asked) is said again. A state already true when a watch starts is said at once, unless an
+earlier watch said it. `--json` prints `{"events": [{"project", "kind", "what", "since"}], "unread": [{"source", "why"}],
+"timed_out"}` in place of the lines.
+
+A source that cannot be read (the duty listing, the listing of live sessions, bernstein's new mail, the card) is said on
+standard error once, "conduct watch: SOURCE cannot be read (WHY): going on with the rest", and the watch goes on. A
+project whose session runs in Claude Cowork is said at the start: only its mail (and the card) can be watched from the
+Mac. It never sends, rings, sets a status or pace, takes a duty, or stops or requeues a job; it has no dry run.
+
+Exit 0 when something needs attention; 5 when `--timeout` (default 2700 seconds, 0 for never) ran out first; 2 for no
+project, a negative timeout, or `--card` without `SERVER_TOOLS` and `SERVER_SETTINGS`; 3 for a project it cannot find,
+before anything is read.
 
 ## podium: a page showing every session, with buttons
 
@@ -1890,6 +1931,11 @@ never tried by whoever builds the command.
 for real, and read the claw's `lobster.conf`, its `_to_delete/`, `git status` there, the ganglion's files and log,
 `conform <ganglion> <claw>` and `conduct start --dry-run <claw>`.
 
+`conduct watch` is tried (Tier 3) only on scratch folders and a scratch mail root: an invented lone claw rendered with
+`--render-into`, a mailbox for it and for bernstein, a watch with nothing to find, a message from the claw to bernstein,
+the same watch again, `--json`, and a check that nothing but `WATCH_STATE` was written. The Mac's own `claude agents
+--json` is read, and shows no session in a scratch folder.
+
 `./new-lobster --check-template` only reads the template, so it is run on the real one as it is, with
 scratch settings for everything else; `--show` likewise.
 
@@ -1953,6 +1999,12 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
 
 ## Notes for users
 
+- 12 December 2026: **new verb `conduct watch <project> … [--card] [--timeout SECONDS] [--json]`** ("conduct watch"):
+  run as a background command, it returns (exit 0) the moment a named project's session waits for Squirrel or is idle
+  on a question, mails bernstein, or has a stale duty while alive, or, with `--card`, a job of it waits too long or the
+  card is stuck; exit 5 at the timeout. It reads only, and keeps what it said in `WATCH_STATE`. New settings:
+  `WATCH_STATE`, `WATCH_EVERY`, `WATCH_CARD_EVERY`, `CARD_WAIT`. The `conduct` command file now also passes the clock.
+  Nothing else changes.
 - 10 December 2026 (night): **new `new-lobster --for-claw CLAW <name>`** ("A ganglion for a claw that exists"): makes
   a ganglion for a lone claw that exists and sets the claw's `SISTER` to it, as `set-conf` would, last; `--facts-to`
   for the notice the claw is owed. The `new-lobster` command file now passes the time in UTC, which names that kept
