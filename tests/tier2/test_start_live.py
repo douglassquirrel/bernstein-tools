@@ -100,3 +100,80 @@ def test_a_listing_that_cannot_be_read_is_said_and_the_start_goes_on(world, brok
     assert out.startswith(f"The listing of live sessions could not be read ({why}): whether a session is alive in its "
                           "folder is not known.\n")
     assert world.conduct("start", "soups-tools", "--dry-run")[1].startswith("The listing of live sessions could not")
+
+
+# Request 77 (Settled 208): a session that has just handed over is waited for, up to RESTART_GONE_WAIT, never opened beside
+
+
+def handed_over(world, when="2026-10-18T09:35:00Z", sender="soups-tools", subject="Handover 2026-10-18 09:35Z"):
+    """soups-tools with nobody on duty, one session alive in its folder, and a handover waiting in its mailbox."""
+    folder = claw(world, ("soups · é", "idle", None))
+    world.listing([entry("soups-tools", None, handover=True)])
+    world.waiting([(sender, when, subject)])
+    return folder
+
+
+def leaving(world, after):
+    """A sleep after whose call number `after` no session is alive any more."""
+    calls = []
+
+    def sleep(seconds):
+        calls.append(seconds)
+        if len(calls) == after:
+            world.live([])
+    sleep.calls = calls
+    return sleep
+
+
+WAITS = "A session is alive in its folder and soups-tools handed over at 09:35Z: waiting up to {} seconds for it to go."
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_that_has_just_handed_over_is_waited_for_and_the_start_goes_on_once_it_has_gone(world):
+    handed_over(world)
+    sleep = leaving(world, 2)
+    code, out, err = world.conduct("start", "soups-tools", sleep=sleep)
+    assert (code, err) == (0, "") and sleep.calls == [10, 10]
+    assert len(sent(world)) == len(ran(world, "open")) == 1
+    lines = out.splitlines()
+    assert lines[:2] == [WAITS.format(120), "It has gone, after 20 seconds."]
+    assert lines.index("It has gone, after 20 seconds.") < lines.index("Sent the Start message to soups-tools.")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_that_has_just_handed_over_and_stays_past_the_limit_is_refused_as_before(world):
+    handed_over(world)
+    world.write_conf("RESTART_GONE_WAIT=30\n")
+    sleep = leaving(world, 99)
+    code, out, err = world.conduct("start", "soups-tools", sleep=sleep)
+    assert (code, out, err) == (3, WAITS.format(30) + "\n", f"conduct: {ONE.format('idle')}\n")
+    assert sleep.calls == [10, 10, 10]
+    assert sent(world) == ran(world, "open") == []
+
+
+@pytest.mark.parametrize("when, sender, subject, extra", [
+    ("2026-10-18T09:25:00Z", "soups-tools", "Handover 2026-10-18 09:25Z", ()),       # fifteen minutes old: not just now
+    ("2026-10-18T09:35:00Z", "bernstein", "Handover 2026-10-18 09:35Z", ()),          # not the project's own
+    ("2026-10-18T09:35:00Z", "soups-tools", "Notes for later", ()),                    # not a handover
+    ("2026-10-18T09:35:00Z", "soups-tools", "Handover 2026-10-18 09:35Z", ("--background",)),  # opens no link: as before
+])
+def test_without_a_handover_of_its_own_just_now_a_live_session_is_refused_at_once_as_before(world, when, sender, subject,
+                                                                                            extra):
+    handed_over(world, when, sender, subject)
+    sleep = leaving(world, 1)
+    code, out, err = world.conduct("start", "soups-tools", *extra, sleep=sleep)
+    said = ONE.format("idle").replace("opened", "started" if extra else "opened")
+    assert (code, out, err) == (3, "", f"conduct: {said}\n")
+    assert sleep.calls == [] and sent(world) == ran(world, "open") == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_says_it_would_wait_for_a_session_that_has_just_handed_over(world):
+    handed_over(world)
+    sleep = leaving(world, 1)
+    code, out, err = world.conduct("start", "soups-tools", "--dry-run", sleep=sleep)
+    assert (code, err) == (0, "") and sleep.calls == []
+    assert out.startswith("A session is alive in its folder and soups-tools handed over at 09:35Z: would wait up to 120 "
+                          "seconds for it to go, and refuse if it had not.\n")
+    assert "Would send to soups-tools, as bernstein, subject \"Start: soups-tools\"" in out
+    assert sent(world) == ran(world, "open") == []

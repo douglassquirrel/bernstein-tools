@@ -5,6 +5,7 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -40,6 +41,8 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "MAIL_UNREAD_WARN": "10",
         "PROBLEM_CONTEXT": "80",
         "QUESTION_WAIT": "60",
+        "RESTART_GONE_WAIT": "120",
+        "RESTART_REOPEN_WAIT": "60",
     }
 
 
@@ -247,3 +250,16 @@ def test_a_server_time_that_is_not_a_whole_number_in_its_range_is_refused(line, 
     with pytest.raises(SettingsRefused) as refused:
         read_settings(line + "\n", HOME)
     assert str(refused.value) == why
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("line, why", [
+    ("RESTART_GONE_WAIT=0", "line 1: RESTART_GONE_WAIT must be a whole number from 1 to 3600"),
+    ("RESTART_GONE_WAIT=3601", "line 1: RESTART_GONE_WAIT must be a whole number from 1 to 3600"),
+    ("RESTART_REOPEN_WAIT=0", "line 1: RESTART_REOPEN_WAIT must be a whole number from 1 to 3600"),
+    ("RESTART_REOPEN_WAIT=a minute", "line 1: RESTART_REOPEN_WAIT must be a whole number from 1 to 3600")])
+def test_the_restart_waits_must_be_whole_numbers_of_seconds_up_to_an_hour(line, why):   # Settled 208
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(line + "\n", HOME)
+    assert str(refused.value) == why
+    assert read_settings("RESTART_GONE_WAIT=3600\nRESTART_REOPEN_WAIT=1\n", HOME)["RESTART_GONE_WAIT"] == "3600"
