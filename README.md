@@ -669,7 +669,12 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
 
 - **`start`** refuses if a session is already on duty for the project, or if one is alive in its folder (`claude agents
   --json`; a Claude Code session on the Mac only), since a second is never started there: exit 3. Where the listing
-  cannot be read, it says so and goes on. It also refuses while a Start
+  cannot be read, it says so and goes on. One exception (Settled 208): when nobody is on duty and the project's own
+  handover in its mailbox is less than ten minutes old, the session alive there is probably still closing, so `start`
+  first waits up to `RESTART_GONE_WAIT` seconds (default 120), every 10, for it to go (`A session is alive in its folder
+  and PROJECT handed over at HH:MMZ: waiting up to N seconds for it to go.`, then `It has gone, after N seconds.`), and
+  refuses as above if it is still there; `--dry-run` says it would wait, and a `--background` start refuses at once as
+  before. It also refuses while a Start
   it sent less than ten minutes ago still waits unread in the project's mailbox, since that session is
   probably still opening and a second Start would only open a second one: the message gives the time
   the first was sent and when the ten minutes end, and `--dry-run` refuses the same way. If no session
@@ -1244,11 +1249,20 @@ is high or it has got stuck, in three steps, each with a line and the time:
    for Squirrel to send), with a brief that begins "Written by bernstein's conduct restart at Squirrel's word." and "This
    session follows a restart. Carry on from your handover: do its next step without waiting to be told, unless it needs
    Squirrel's word, and ask him if it does.", then the text of `--brief FILE`, if given. The old session, which has handed
-   over and may still be open waiting for its archive card, does not stop the start.
+   over and may still be open waiting for its archive card, does not stop the start; but since the app may not show the
+   new form while it closes a session in the same folder, the restart first waits up to `RESTART_GONE_WAIT` seconds
+   (default 120), every 10, for the old session to leave the folder (`Waiting up to N seconds for its old session to leave
+   its folder before opening the link.`, then `Its old session has left its folder, after N seconds.`). Still alive at
+   the limit: `Its old session is still alive after N seconds: opening the link anyway.`; the listing unreadable: a line
+   saying so, and it goes on. An old session gone with its handover is not waited for or mentioned (Settled 208).
 3. **Wait for Squirrel to open it**: up to `RESTART_OPEN_WAIT` seconds (default 900), every 10, for a session that was not
    alive before the Start: in the project's folder, `Started, in the right folder: "NAME".` and exit 0; in another folder,
-   a line saying so, and the wait goes on. None: exit 8, with the link to open it again. A project that runs in Claude
-   Cowork ends at step 2: its new session cannot be seen from the Mac.
+   a line saying so, and the wait goes on. If no new session is alive anywhere `RESTART_REOPEN_WAIT` seconds (default 60)
+   after the link was opened, it opens the same link once more, only once and never with a second Start: `No new session
+   is alive N seconds after the link was opened: opened the same link once more (no second Start).` (not where the
+   listing cannot be read, nor after a session has appeared in another folder). None: exit 8, with the link to open it
+   again, `RESTART_OPEN_WAIT` counted from the first opening. A project that runs in Claude Cowork ends at step 2: its new
+   session cannot be seen from the Mac.
 
 It refuses (exit 3, nothing sent) a conductor, a feeler (finished with `conduct finish`, not restarted), a dormant session
 (speak to it first), and a project with nobody on duty and no session alive in its folder (that is a plain `conduct
@@ -2084,6 +2098,14 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
   until the setting says otherwise. Nothing is known of a Claude Cowork session's window.
 
 ## Notes for users
+
+- 13 December 2026: **`conduct restart` waits for the old session to leave its folder before opening the link** (up to
+  `RESTART_GONE_WAIT`, 120 seconds, then opens anyway), and **opens the same link once more** if no new session is alive
+  `RESTART_REOPEN_WAIT` (60) seconds after the first opening, never with a second Start; the dry run says both. **`conduct
+  start` waits the same** for a session still alive just after its project's handover (under ten minutes old), and
+  refuses as before if it stays. **`conduct` no longer takes a flag from its first letters:** `--wai`, `--dry` and the
+  like are refused with exit 2 (`unrecognized arguments`); write each flag in full. New settings `RESTART_GONE_WAIT` and
+  `RESTART_REOPEN_WAIT`. Exit codes unchanged.
 
 - 12 December 2026 (late evening): **`conduct watch --problems`** says only what is wrong: unread mail, not-watching, the
   card (with `--card`, now also a job still running past its limit), context from `PROBLEM_CONTEXT` (80), and a question

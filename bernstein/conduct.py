@@ -665,6 +665,10 @@ def code_line(project, name):
 
 
 class Parser(argparse.ArgumentParser):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("allow_abbrev", False)        # no flag is taken from its first letters (Settled 208)
+        super().__init__(*args, **kwargs)
+
     def error(self, message):
         raise SettingsRefused(message)
 
@@ -832,17 +836,45 @@ def sent_at(message):
 def waiting_start(s, env, project, now):
     """When the newest Start from bernstein still unread in a project's mailbox was sent, if that is less
     than START_WAIT ago; None when there is none so young."""
+    return young_message(s, env, project, now, lambda m: m["from"] == "bernstein" and m["subject"] == f"Start: {project}")
+
+
+def just_handed_over(s, env, project, now):
+    """When the project's own newest handover still unread in its mailbox was sent, if that is less than START_WAIT
+    ago; None when there is none so young (Settled 208)."""
+    return young_message(s, env, project, now, lambda m: m["from"] == project and m["subject"].startswith("Handover"))
+
+
+def young_message(s, env, project, now, wanted):
+    """When the newest unread message in a project's mailbox that is wanted was sent, if less than START_WAIT ago."""
     text = run([s["LOBSTER_MAIL"], "check", "--as", project, "--json", "--root", s["MAIL_ROOT"]],
                env, f"lobster-mail check for {project}")
     try:
         listed = json.loads(text)
         if not isinstance(listed, list):
             raise TypeError
-        sent = [sent_at(m) for m in listed if m["from"] == "bernstein" and m["subject"] == f"Start: {project}"]
-    except (ValueError, KeyError, TypeError):
+        sent = [sent_at(m) for m in listed if wanted(m)]
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {project}")
     young = [when for when in sent if when is not None and now - when < START_WAIT]
     return max(young) if young else None
+
+
+def wait_to_go(s, env, folder, ids, limit, sleep):
+    """Every WAIT_STEP seconds up to limit, read the live listing until none of the sessions alive in folder (only those
+    whose ids are given, when ids is not None) is there. ("gone", seconds waited), ("alive", seconds waited) at the
+    limit, or ("unread", why) when the listing cannot be read (Settled 208)."""
+    waited = 0
+    while waited < limit:
+        step = min(WAIT_STEP, limit - waited)
+        sleep(step)
+        waited += step
+        found, why = live.read(s["CLAUDE"], env)
+        if found is None:
+            return "unread", why
+        if not [x for x in live.there(found, folder) if ids is None or x["id"] in ids]:
+            return "gone", waited
+    return "alive", waited
 
 
 def conduct_mail(s, env, project, box):
@@ -1191,6 +1223,29 @@ def folder_free(project, s, env, undone, allowed=()):
     return None
 
 
+def gone_since_handover(a, project, s, env, today, out, sleep):
+    """conduct start, nobody on duty (Settled 208): where a session is still alive in the folder and the project's own
+    handover is under START_WAIT old, wait up to RESTART_GONE_WAIT for it to go; folder_free then refuses as ever if it has
+    not. The dry run only says so, and gives the ids folder_free is to let by so that it goes on."""
+    just = just_handed_over(s, env, a.project, today)
+    if just is None:
+        return set()
+    found, _ = live.read(s["CLAUDE"], env)
+    there = live.there(found, project.folder) if found is not None else []
+    if not there:
+        return set()
+    limit = int(s["RESTART_GONE_WAIT"])
+    said = f"A session is alive in its folder and {a.project} handed over at {just:%H:%M}Z: "
+    if a.dry_run:
+        out.write(said + f"would wait up to {limit} seconds for it to go, and refuse if it had not.\n")
+        return {x["id"] for x in there}
+    out.write(said + f"waiting up to {limit} seconds for it to go.\n")
+    how, waited = wait_to_go(s, env, project.folder, None, limit, sleep)
+    if how == "gone":
+        out.write(f"It has gone, after {waited} seconds.\n")
+    return set()
+
+
 def background_ready(project, s, env):
     """Stop unless a session can be started in the background in this project's folder: the listing read, nobody alive
     there (with a duty or without), and claude signed in. It only reads."""
@@ -1326,7 +1381,11 @@ def start(a, s, env, today, out, err, sleep):
         isolation = a.isolation or s["BACKGROUND_ISOLATION"]
         bg = background.command(s["CLAUDE"], name, project.model, project.effort, mode, code_line(project, name), isolation)
     elif project.session == "code":
-        why = folder_free(project, s, env, "opened", restarting or ())
+        allowed = set(restarting or ())
+        entry = boxes[a.project]
+        if restarting is None and entry.get("duty") is None and entry.get("handover_waiting"):
+            allowed |= gone_since_handover(a, project, s, env, today, out, sleep)
+        why = folder_free(project, s, env, "opened", allowed)
         if why:
             out.write(f"The listing of live sessions could not be read ({why}): whether a session is alive in its folder "
                       "is not known.\n")
@@ -2659,15 +2718,22 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                       "restart; start it with conduct start: nothing was sent")
     brief = CARRY_ON + ("\n" + extra if extra else "")
     opening = int(s["RESTART_OPEN_WAIT"])
-    stopping = SimpleNamespace(project=a.project, all=False, wait=a.wait, dry_run=a.dry_run, keep=False, no_ring=False)
+    gone = int(s["RESTART_GONE_WAIT"])
+    reopen = int(s["RESTART_REOPEN_WAIT"])
+    stopping =SimpleNamespace(project=a.project, all=False, wait=a.wait, dry_run=a.dry_run, keep=False, no_ring=False)
     starting = SimpleNamespace(project=a.project, brief=None, brief_text=brief, pace=None, name=None, again=True,
                                background=False, isolation=None, permission_mode=None, dry_run=a.dry_run, facts_to=None,
                                restarting=old)
     if a.dry_run:
         stop(stopping, s, env, today, out, err, napping)
         out.write(f"Would wait up to {a.wait} seconds for its handover, then start the next session.\n")
+        if old:
+            out.write(f"Would wait up to {gone} seconds for its old session to leave its folder before opening the link.\n")
         start(starting, s, env, today, out, err, napping)
         out.write(f"Would wait up to {opening} seconds for Squirrel to open it.\n")
+        if on_the_mac:
+            out.write(f"Would open the same link once more if no new session is alive {reopen} seconds after it was "
+                      "opened (never a second Start).\n")
         out.write("Dry run: nothing was sent or opened.\n")
         return 0
     say(f"Restart of {a.project}, step 1 of 3: stop its session and wait up to {a.wait} seconds for its handover.")
@@ -2677,6 +2743,18 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         raise Stop(stopped.code, f"{stopped.message}\nconduct: the Stop was sent and the handover has not come: nothing "
                                  "was started")
     say("Step 2 of 3: start the next session.")
+    if old:
+        found, unread = live.read(s["CLAUDE"], env)
+        how, said = ("unread", unread) if found is None else (None, None)
+        if found is not None and [x for x in live.there(found, project.folder) if x["id"] in old]:
+            say(f"Waiting up to {gone} seconds for its old session to leave its folder before opening the link.")
+            how, said = wait_to_go(s, env, project.folder, old, gone, napping)
+        if how == "gone":
+            say(f"Its old session has left its folder, after {said} seconds.")
+        elif how == "alive":
+            say(f"Its old session is still alive after {said} seconds: opening the link anyway.")
+        elif how == "unread":
+            say(f"The listing of live sessions could not be read ({said}): opening the link without waiting.")
     found, unread = live.read(s["CLAUDE"], env) if on_the_mac else (None, None)
     before = {x["id"] for there in (found or {}).values() for x in there}
     start(starting, s, env, today, out, err, napping)
@@ -2684,7 +2762,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         say(f"{a.project} runs in Claude Cowork: whether its new session was opened cannot be seen from the Mac.")
         return 0
     say(f"Step 3 of 3: wait up to {opening} seconds for Squirrel to open it.")
-    folder, told, waited = os.path.realpath(project.folder), set(), 0
+    folder, told, waited, reopened = os.path.realpath(project.folder), set(), 0, False
+    link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(a.project, today, None))
     while True:
         found, unread = live.read(s["CLAUDE"], env)
         for there_folder, there in (found or {}).items():
@@ -2698,11 +2777,15 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                 told.add(x["id"])
                 say(f"A new session, {named}, is alive in {there_folder}, not in {a.project}'s folder ({project.folder}): "
                     "if it is the restarted one, it was opened in the wrong folder.")
+        if reopen <= waited < opening and not reopened and not told and found is not None:
+            run(["open", link], env, "open")       # the same link once more; never a second Start (Settled 208)
+            reopened = True
+            say(f"No new session is alive {reopen} seconds after the link was opened: opened the same link once more "
+                "(no second Start).")
         if waited >= opening:
             break
         napping(WAIT_STEP)
         waited += WAIT_STEP
-    link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(a.project, today, None))
     unseen = f" (the listing of live sessions could not be read: {unread})" if found is None else ""
     raise Stop(NOT_OPENED, f"no new session was opened in {project.folder} in {opening} seconds{unseen}: the Start waits in "
                            f"its mailbox; open it with this link, or tell Squirrel:\n  {link}")

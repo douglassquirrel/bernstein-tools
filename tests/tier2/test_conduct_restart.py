@@ -132,7 +132,6 @@ def test_the_old_session_still_open_after_its_handover_does_not_stop_the_start(w
 # Request 77 (Settled 208): wait for the old session to go before opening the link, and open it once more
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_link_is_opened_only_after_the_old_session_has_left_its_folder(world):
     folder = soups(world)
     sleep = handing_over(world, folder, old_for=3, after=4)
@@ -157,7 +156,6 @@ def test_an_old_session_gone_with_its_handover_is_not_waited_for_or_mentioned(wo
     assert "old session" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_wait_for_the_old_session_is_a_setting(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\n")
@@ -169,7 +167,6 @@ def test_the_wait_for_the_old_session_is_a_setting(world):
     assert "Would wait up to 10 seconds for its old session" in world.conduct("restart", "soups-tools", "--dry-run")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_anyway(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=30\n")
@@ -182,7 +179,6 @@ def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_any
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_listing_that_cannot_be_read_while_waiting_for_the_old_one_is_said_and_the_link_opened(world):
     soups(world)
     calls = []
@@ -199,7 +195,6 @@ def test_a_listing_that_cannot_be_read_while_waiting_for_the_old_one_is_said_and
     assert calls[1:2] == [10] and len(opened(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_new_session_after_the_reopen_wait_opens_the_same_link_once_more_and_sends_one_start(world):
     folder = soups(world)
     world.write_conf("RESTART_OPEN_WAIT=200\n")
@@ -216,7 +211,6 @@ def test_no_new_session_after_the_reopen_wait_opens_the_same_link_once_more_and_
     assert "in 200 seconds" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_reopen_wait_is_a_setting(world):
     folder = soups(world)
     world.write_conf("RESTART_OPEN_WAIT=60\nRESTART_REOPEN_WAIT=20\n")
@@ -229,7 +223,6 @@ def test_the_reopen_wait_is_a_setting(world):
         "restart", "soups-tools", "--dry-run")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_session_that_comes_after_the_second_opening_ends_the_wait_as_before(world):
     folder = soups(world)
     sleep = handing_over(world, folder, after=7)
@@ -246,7 +239,6 @@ def test_a_new_session_in_the_wrong_folder_means_the_link_was_opened_and_it_is_n
     assert code == 8 and len(opened(world)) == 1 and "once more" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_dry_run_says_both_waits(world):
     soups(world)
     code, out, _ = world.conduct("restart", "soups-tools", "--dry-run")
@@ -347,3 +339,47 @@ def test_a_project_with_no_mailbox_is_refused_and_nothing_is_sent(world):
     code, _, err = world.conduct("restart", "soups-tools")
     assert (code, err) == (3, f"conduct: there is no mailbox soups-tools in {world.mail}: nothing was sent\n")
     assert sent(world) == []
+
+
+def test_a_listing_that_cannot_be_read_part_way_through_the_wait_for_the_old_one_is_said_once(world):
+    soups(world)
+    calls = []
+
+    def sleep(seconds):
+        calls.append(seconds)
+        if len(calls) == 1:
+            world.listing([entry("soups-tools", None, handover=True)])
+        if len(calls) == 2:
+            world.live("not json")
+    code, out, _ = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert code == 8
+    lines = out.splitlines()
+    waits = "09:40Z Waiting up to 120 seconds for its old session to leave its folder before opening the link."
+    said = [line for line in lines if "opening the link without waiting" in line]
+    assert len(said) == 1 and lines.index(waits) < lines.index(said[0])
+    assert said[0].startswith("09:40Z The listing of live sessions could not be read (") and len(opened(world)) == 1
+
+
+def test_the_dry_run_of_a_cowork_project_says_neither_wait(world):
+    world.project("recipes", "non-code")
+    world.project("recipes-tools", "code")
+    world.listing([entry("recipes", "fresh")])
+    code, out, _ = world.conduct("restart", "recipes", "--dry-run")
+    assert code == 0 and "old session" not in out and "once more" not in out
+    assert "Would wait up to 900 seconds for Squirrel to open it." in out
+
+
+def test_a_wait_for_the_old_session_that_is_not_a_multiple_of_ten_seconds_ends_at_its_limit(world):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=15\n")
+    sleep = handing_over(world, folder, old_for=None, after=3)
+    code, out, _ = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert code == 0 and sleep.calls == [10, 10, 5, 10]
+    assert "09:40Z Its old session is still alive after 15 seconds: opening the link anyway." in out
+
+
+def test_the_link_is_not_opened_again_when_the_reopen_wait_is_the_whole_wait(world):
+    folder = soups(world)
+    world.write_conf("RESTART_OPEN_WAIT=60\n")
+    code, out, _ = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder, then_new=False))
+    assert code == 8 and len(opened(world)) == 1 and "once more" not in out

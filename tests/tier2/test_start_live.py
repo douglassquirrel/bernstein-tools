@@ -128,7 +128,6 @@ def leaving(world, after):
 WAITS = "A session is alive in its folder and soups-tools handed over at 09:35Z: waiting up to {} seconds for it to go."
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_has_just_handed_over_is_waited_for_and_the_start_goes_on_once_it_has_gone(world):
     handed_over(world)
     sleep = leaving(world, 2)
@@ -140,7 +139,6 @@ def test_a_session_that_has_just_handed_over_is_waited_for_and_the_start_goes_on
     assert lines.index("It has gone, after 20 seconds.") < lines.index("Sent the Start message to soups-tools.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_has_just_handed_over_and_stays_past_the_limit_is_refused_as_before(world):
     handed_over(world)
     world.write_conf("RESTART_GONE_WAIT=30\n")
@@ -167,7 +165,6 @@ def test_without_a_handover_of_its_own_just_now_a_live_session_is_refused_at_onc
     assert sleep.calls == [] and sent(world) == ran(world, "open") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_it_would_wait_for_a_session_that_has_just_handed_over(world):
     handed_over(world)
     sleep = leaving(world, 1)
@@ -177,3 +174,21 @@ def test_the_dry_run_says_it_would_wait_for_a_session_that_has_just_handed_over(
                           "seconds for it to go, and refuse if it had not.\n")
     assert "Would send to soups-tools, as bernstein, subject \"Start: soups-tools\"" in out
     assert sent(world) == ran(world, "open") == []
+
+
+def test_a_handover_just_now_with_no_session_alive_starts_at_once(world):
+    claw(world)
+    world.listing([entry("soups-tools", None, handover=True)])
+    world.waiting([("soups-tools", "2026-10-18T09:35:00Z", "Handover 2026-10-18 09:35Z")])
+    sleep = leaving(world, 1)
+    code, out, err = world.conduct("start", "soups-tools", sleep=sleep)
+    assert (code, err) == (0, "") and sleep.calls == [] and "waiting up to" not in out
+    assert len(sent(world)) == len(ran(world, "open")) == 1
+
+
+def test_with_no_handover_listed_the_mailbox_is_not_read_for_one(world):
+    claw(world, ("soups · é", "idle", None))
+    world.waiting([("soups-tools", "2026-10-18T09:35:00Z", "Handover 2026-10-18 09:35Z")])
+    code, _, _ = world.conduct("start", "soups-tools", "--again")
+    assert code == 3
+    assert [c["args"][0] for c in ran(world, "lobster-mail") if c["args"][0] == "check"] == []

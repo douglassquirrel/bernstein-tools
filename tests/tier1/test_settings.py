@@ -5,7 +5,6 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -252,7 +251,6 @@ def test_a_server_time_that_is_not_a_whole_number_in_its_range_is_refused(line, 
     assert str(refused.value) == why
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("line, why", [
     ("RESTART_GONE_WAIT=0", "line 1: RESTART_GONE_WAIT must be a whole number from 1 to 3600"),
     ("RESTART_GONE_WAIT=3601", "line 1: RESTART_GONE_WAIT must be a whole number from 1 to 3600"),

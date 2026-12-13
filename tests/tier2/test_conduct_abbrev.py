@@ -4,7 +4,6 @@ put right with Request 77, Settled 208): a shortened flag is refused with exit 2
 import pytest
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv", [("restart", "soups-tools", "--wai", "30"), ("start", "soups-tools", "--dry"),
                                   ("start", "soups-tools", "--back"), ("stop", "--al"), ("status", "--js"),
                                   ("watch", "soups-tools", "--time", "5"), ("restart", "soups-tools", "--brie", "x.md")])
