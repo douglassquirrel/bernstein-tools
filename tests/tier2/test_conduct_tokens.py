@@ -77,7 +77,6 @@ LINE = ("soups-tools: 4 replies in 2 sessions and 1 helper agent; input 1,800,00
         "200,000, 1h 100,000, output 106,000{}; earliest reply 2026-10-18T08:00Z")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_s_tokens_and_dollars_over_a_period(world):
     soups(world)
     path = prices(world)
@@ -87,7 +86,6 @@ def test_a_project_s_tokens_and_dollars_over_a_period(world):
                    f"2026-12-01 in {path}:\n" + LINE.format("; about $12.78") + "\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_without_a_prices_file_it_gives_tokens_only_and_says_why(world):
     soups(world)
     code, out, _ = world.conduct("tokens", "soups-tools", "--from", "2026-10-18T09:00Z", "--to", "2026-10-18T10:00Z")
@@ -97,7 +95,6 @@ def test_without_a_prices_file_it_gives_tokens_only_and_says_why(world):
                    "(TOKEN_PRICES).\n" + LINE.format("") + "\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_model_with_no_price_is_named_and_left_out_of_the_dollars(world):
     soups(world)
     prices(world, PRICES.replace(HAIKU, "claude-other-1"))
@@ -105,7 +102,6 @@ def test_a_model_with_no_price_is_named_and_left_out_of_the_dollars(world):
     assert f"; about $12.25, not counting {HAIKU}, which has no price;" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_json_gives_the_same_figures_per_project_per_model_and_in_total(world):
     folder = soups(world)
     prices(world)
@@ -125,7 +121,6 @@ def test_the_json_gives_the_same_figures_per_project_per_model_and_in_total(worl
     assert got["total"]["replies"] == 4 and got["total"]["dollars"] == pytest.approx(12.78)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_several_projects_get_a_total_and_one_it_cannot_count_is_said(world):
     soups(world)
     stews = world.project("stews-tools", "code", sister="")
@@ -147,7 +142,6 @@ def test_several_projects_get_a_total_and_one_it_cannot_count_is_said(world):
     assert len(lines) == 6
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_all_is_every_mailbox_with_a_project_and_a_conductor_is_counted_too(world):
     soups(world)
     conductor = world.conductor("bernstein")
@@ -162,14 +156,12 @@ def test_all_is_every_mailbox_with_a_project_and_a_conductor_is_counted_too(worl
     assert lines[4].startswith("all: 5 replies in 3 sessions and 1 helper agent; ")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_period_with_no_replies_says_so_with_the_earliest_reply_found(world):
     soups(world)
     out = world.conduct("tokens", "soups-tools", "--from", "2026-10-18T09:35Z")[1]
     assert out.splitlines()[1] == "soups-tools: no replies in the period; earliest reply 2026-10-18T08:00Z"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_lines_it_cannot_read_and_replies_not_the_shape_expected_are_said_and_not_added_in(world):
     folder = world.project("soups-tools", "code", sister="")
     transcript(world, folder, "s1", reply("m1", "2026-10-18T09:10:00Z", input=4), "{half a line",
@@ -181,7 +173,6 @@ def test_lines_it_cannot_read_and_replies_not_the_shape_expected_are_said_and_no
     assert lines[2] == "soups-tools: 1 line could not be read and 2 replies were not the shape expected: not counted."
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv, why", [
     (("soups-tools", "--from", "yesterday"), "--from yesterday is not a time: give YYYY-MM-DDTHH:MMZ or YYYY-MM-DD (UTC)"),
     (("soups-tools", "--to", "2026-10-18 10:00"),
@@ -196,7 +187,6 @@ def test_a_bad_argument_is_exit_2_and_nothing_is_read(world, argv, why):
     assert world.calls() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_prices_file_that_is_wrong_is_exit_2_naming_it_and_the_line(world):
     soups(world)
     path = prices(world, "DATE=2026-12-01\nclaude-x input=1\n")
@@ -206,13 +196,11 @@ def test_a_prices_file_that_is_wrong_is_exit_2_naming_it_and_the_line(world):
                    "cache_write_1h\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_unknown_project_is_exit_3(world):
     code, _, err = world.conduct("tokens", "nobody-tools")
     assert code == 3 and err.startswith("conduct: no project nobody-tools")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_transcripts_that_cannot_be_read_are_exit_4(world):
     world.project("soups-tools", "code", sister="")
     os.makedirs(os.path.dirname(store(world)), exist_ok=True)
@@ -223,7 +211,6 @@ def test_transcripts_that_cannot_be_read_are_exit_4(world):
     assert err.startswith(f"conduct: the transcripts in {store(world)} cannot be read (")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_writes_nothing_and_runs_nothing_for_named_projects(world):
     soups(world)
     prices(world)
@@ -232,7 +219,6 @@ def test_it_writes_nothing_and_runs_nothing_for_named_projects(world):
     assert tree(world.home) == before and world.calls() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_prices_file_is_a_setting(world, tmp_path):
     soups(world)
     elsewhere = tmp_path / "my prices.conf"
@@ -241,13 +227,11 @@ def test_the_prices_file_is_a_setting(world, tmp_path):
     assert f"at the prices of 2026-11-30 in {elsewhere}:" in world.conduct("tokens", "soups-tools")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_help_names_tokens(world):
     code, out, _ = world.conduct("--help")
     assert code == 0 and "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_command_runs_as_a_program(world):
     soups(world)
     here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -257,3 +241,22 @@ def test_the_command_runs_as_a_program(world):
                                             "BERNSTEIN_CONF": world.conf})
     assert done.returncode == 0, done.stderr
     assert done.stdout.splitlines()[1] == LINE.format("")
+
+
+def test_a_prices_file_that_cannot_be_read_is_exit_2(world):
+    soups(world)
+    path = prices(world)
+    with open(path, "wb") as f:
+        f.write(b"DATE=2026-12-01\n\xff\xfe not text\n")
+    code, out, err = world.conduct("tokens", "soups-tools")
+    assert (code, out) == (2, "")
+    assert err.startswith(f"conduct: the prices file {path} cannot be read (")
+
+
+def test_a_prices_file_that_is_a_folder_is_exit_2_not_taken_as_no_prices(world):
+    soups(world)
+    path = os.path.join(world.home, ".bernstein", "token-prices.conf")
+    os.makedirs(path)
+    code, out, err = world.conduct("tokens", "soups-tools")
+    assert (code, out) == (2, "")
+    assert err.startswith(f"conduct: the prices file {path} cannot be read (")

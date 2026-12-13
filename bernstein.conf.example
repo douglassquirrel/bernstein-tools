@@ -69,6 +69,9 @@
 # just after a handover), and the seconds after which it opens the same link once more when no new session is alive.
 #RESTART_GONE_WAIT=120
 #RESTART_REOPEN_WAIT=60
+# conduct tokens: the prices file, a line DATE=YYYY-MM-DD and one line a model in dollars per million tokens,
+# MODEL input=N output=N cache_read=N cache_write_5m=N cache_write_1h=N. Without it, tokens only.
+#TOKEN_PRICES=~/.bernstein/token-prices.conf
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or

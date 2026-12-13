@@ -1,5 +1,25 @@
 """conduct tokens (PLAN.md, "`conduct tokens`", Settled 209): a project's token use and its estimated cost over a period,
-from its transcripts. Only the names so far: waiting for the code."""
+from its transcripts.
+
+Everything here only reads: Claude Code's transcripts (APP_TRANSCRIPTS) and a prices file. A reply is written to a
+transcript as one line for each of its parts, every line repeating its `usage`, and a resumed session may copy earlier
+replies into a new transcript: so a reply is counted once, by its message id, across every transcript of a project.
+"""
+
+import datetime
+import glob
+import json
+import math
+import os
+import re
+from types import SimpleNamespace
+
+UTC = datetime.timezone.utc
+KINDS = ("input", "cache_read", "cache_write_5m", "cache_write_1h", "output")       # the order they are said in
+PRICE_KINDS = ("input", "output", "cache_read", "cache_write_5m", "cache_write_1h")  # the order a prices line gives
+USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
+NOT_A_LETTER_OR_DIGIT = re.compile(r"[^A-Za-z0-9]")
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class PricesRefused(ValueError):
@@ -7,24 +27,218 @@ class PricesRefused(ValueError):
 
 
 def parse_time(text):
-    raise NotImplementedError
+    """A time given as YYYY-MM-DDTHH:MMZ, YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DD (midnight), in UTC; ValueError otherwise."""
+    for form in ("%Y-%m-%dT%H:%MZ", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d"):
+        try:
+            return datetime.datetime.strptime(text, form).replace(tzinfo=UTC)
+        except (ValueError, TypeError):
+            continue
+    raise ValueError(f"not a time: {text!r}")
+
+
+def transcript_time(text):
+    """A transcript's timestamp as a time in UTC, or None when it is not one."""
+    if not isinstance(text, str):
+        return None
+    for form in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            return datetime.datetime.strptime(text, form).replace(tzinfo=UTC)
+        except ValueError:
+            continue
+    return None
 
 
 def folder_name(path):
-    raise NotImplementedError
+    """The name Claude Code gives the folder of transcripts of sessions started in path."""
+    return NOT_A_LETTER_OR_DIGIT.sub("-", path)
+
+
+def first_cwd(path):
+    """The first working folder a transcript records, or None."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and isinstance(row.get("cwd"), str):
+                    return row["cwd"]
+    except OSError:
+        return None
+    return None
+
+
+def inside(path, folder):
+    """Whether path is folder or a folder inside it, each as the file system has it."""
+    path, folder = os.path.realpath(path), os.path.realpath(folder)
+    return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
 
 
 def transcripts_of(store, folder):
-    raise NotImplementedError
+    """(sessions, helpers): the transcripts of the sessions started in folder or a folder inside it, and those of their
+    helper agents, each sorted. OSError when the store cannot be read."""
+    names = os.listdir(store)
+    prefixes = {folder_name(folder), folder_name(os.path.realpath(folder))}
+    sessions, helpers = [], []
+    for name in names:
+        if not any(name.startswith(prefix) for prefix in prefixes):
+            continue
+        for path in sorted(glob.glob(os.path.join(glob.escape(os.path.join(store, name)), "*.jsonl"))):
+            cwd = first_cwd(path)
+            if cwd is None or not inside(cwd, folder):
+                continue
+            sessions.append(path)
+            helpers.extend(glob.glob(os.path.join(glob.escape(path[:-len(".jsonl")]), "subagents", "*.jsonl")))
+    return sorted(sessions), sorted(helpers)
+
+
+def figures_of(usage):
+    """{kind: tokens} from a reply's usage, or None when it is not the shape expected."""
+    if not isinstance(usage, dict):
+        return None
+    counts = [usage.get(key) for key in USAGE]
+    if any(isinstance(n, bool) or not isinstance(n, int) or n < 0 for n in counts):
+        return None
+    given, read, written, output = counts
+    split = usage.get("cache_creation")
+    hour = split.get("ephemeral_1h_input_tokens") if isinstance(split, dict) else None
+    five = split.get("ephemeral_5m_input_tokens") if isinstance(split, dict) else None
+    if (isinstance(hour, int) and isinstance(five, int) and not isinstance(hour, bool) and not isinstance(five, bool)
+            and hour >= 0 and five >= 0 and hour + five == written):
+        five_minute, one_hour = five, hour
+    else:
+        five_minute, one_hour = written, 0
+    return {"input": given, "cache_read": read, "cache_write_5m": five_minute, "cache_write_1h": one_hour,
+            "output": output}
+
+
+def nothing():
+    return dict.fromkeys(KINDS, 0)
+
+
+def lines_of(path):
+    """(number, row) for each line of a transcript: row is the line's JSON, or None for a line that is not JSON. A file
+    that cannot be opened gives one None."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for number, line in enumerate(f, start=1):
+                if line.strip():
+                    try:
+                        yield number, json.loads(line)
+                    except ValueError:
+                        yield number, None
+    except OSError:
+        yield 0, None
+
+
+def reply_of(row):
+    """(model, time, figures) of a reply line; None for a line that is not a reply or is a synthetic one; "odd" for a
+    reply not the shape expected, with its time or None."""
+    if not isinstance(row, dict) or row.get("type") != "assistant":
+        return None
+    message, when = row.get("message"), transcript_time(row.get("timestamp"))
+    model = message.get("model") if isinstance(message, dict) else None
+    if model == "<synthetic>":
+        return None
+    figures = figures_of(message.get("usage")) if isinstance(message, dict) else None
+    if figures is None or when is None or not isinstance(model, str):
+        return "odd", when
+    return model, when, figures
 
 
 def count(sessions, helpers, start, end):
-    raise NotImplementedError
+    """What the replies in [start, end) of these transcripts add up to (start or end None: open on that side)."""
+    replies, unread, odd, earliest = {}, 0, 0, None
+
+    def in_period(when):
+        return (start is None or when >= start) and (end is None or when < end)
+
+    for which, paths in (("session", sessions), ("helper", helpers)):
+        for path in paths:
+            for number, row in lines_of(path):
+                if row is None:
+                    unread += 1
+                    continue
+                found = reply_of(row)
+                if found is None:
+                    continue
+                if found[0] == "odd":
+                    odd += found[1] is None or in_period(found[1])
+                    continue
+                model, when, figures = found
+                message = row["message"]
+                replies[message.get("id") or row.get("requestId") or (path, number)] = (model, when, figures, (which, path))
+                first = when.replace(microsecond=0)
+                earliest = first if earliest is None or first < earliest else earliest
+    total, by_model, counted = nothing(), {}, set()
+    for model, when, figures, source in replies.values():
+        if not in_period(when):
+            continue
+        counted.add(source)
+        mine = by_model.setdefault(model, {"replies": 0, "tokens": nothing()})
+        mine["replies"] += 1
+        for kind in KINDS:
+            mine["tokens"][kind] += figures[kind]
+            total[kind] += figures[kind]
+    return SimpleNamespace(replies=sum(m["replies"] for m in by_model.values()), tokens=total, by_model=by_model,
+                           sessions=sum(1 for which, _ in counted if which == "session"),
+                           helpers=sum(1 for which, _ in counted if which == "helper"),
+                           earliest=earliest, unread_lines=unread, odd_replies=odd)
 
 
 def read_prices(text):
-    raise NotImplementedError
+    """The prices a prices file gives: .date (YYYY-MM-DD) and .models {model: {kind: dollars per million tokens}}."""
+    date, models = None, {}
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("DATE="):
+            value = line[len("DATE="):].strip()
+            try:
+                if not DATE.fullmatch(value):
+                    raise ValueError
+                datetime.date.fromisoformat(value)
+            except ValueError:
+                raise PricesRefused(f"line {number}: DATE must be YYYY-MM-DD")
+            date = value
+            continue
+        model, *parts = line.split()
+        if model in models:
+            raise PricesRefused(f"line {number}: {model} is priced twice")
+        price = {}
+        for part in parts:
+            kind, equals, value = part.partition("=")
+            if not equals:
+                raise PricesRefused(f"line {number}: {part} is not KIND=PRICE")
+            if kind not in PRICE_KINDS:
+                raise PricesRefused(f"line {number}: {kind} is not a kind of token ({', '.join(PRICE_KINDS)})")
+            try:
+                dollars_per_million = float(value)
+                if not math.isfinite(dollars_per_million) or dollars_per_million < 0:
+                    raise ValueError
+            except ValueError:
+                raise PricesRefused(f"line {number}: {part} is not a price in dollars per million tokens")
+            price[kind] = dollars_per_million
+        if set(price) != set(PRICE_KINDS):
+            raise PricesRefused(f"line {number}: {model} needs {', '.join(PRICE_KINDS[:-1])} and {PRICE_KINDS[-1]}")
+        models[model] = price
+    if date is None:
+        raise PricesRefused("no DATE= line")
+    return SimpleNamespace(date=date, models=models)
+
+
+def priced(tokens, price):
+    return sum(tokens[kind] * price[kind] for kind in KINDS) / 1_000_000
 
 
 def dollars(by_model, prices):
-    raise NotImplementedError
+    """(dollars for the models that have a price, [the models that have none])."""
+    total, unpriced = 0.0, []
+    for model, mine in by_model.items():
+        if model in prices.models:
+            total += priced(mine["tokens"], prices.models[model])
+        else:
+            unpriced.append(model)
+    return total, sorted(unpriced)

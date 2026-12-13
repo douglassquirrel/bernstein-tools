@@ -30,6 +30,7 @@ from bernstein import (
     server,
     serverwaits,
     stuck,
+    tokens,
     waiting,
     watches,
 )
@@ -687,7 +688,8 @@ def parser():
                       "conduct status [--json]\n"
                       "conduct waiting [--json]\n"
                       "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
-                      "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]",
+                      "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]\n"
+                      "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]",
                formatter_class=argparse.RawDescriptionHelpFormatter)
     verbs = p.add_subparsers(dest="verb", parser_class=Parser)
     s = verbs.add_parser("start", help="send a Start message and open the project's session")
@@ -770,6 +772,14 @@ def parser():
     q.add_argument("--wait", type=int, default=RESTART_WAIT, metavar="SECONDS", help="how long to wait for the handover "
                    f"(default {RESTART_WAIT})")
     q.add_argument("--dry-run", action="store_true", help="say what each step would do; send and open nothing")
+    k = verbs.add_parser("tokens", help="add up the tokens of a project's sessions over a period, with their cost "
+                         "estimated in dollars; reads only")
+    k.add_argument("projects", nargs="*", metavar="PROJECT")
+    k.add_argument("--all", action="store_true", help="every mailbox's project, a conductor too")
+    k.add_argument("--from", dest="start", metavar="TIME", help="from this time on (YYYY-MM-DDTHH:MMZ or YYYY-MM-DD, "
+                   "UTC; default: from the first reply)")
+    k.add_argument("--to", dest="end", metavar="TIME", help="up to, not including, this time (default: now)")
+    k.add_argument("--json", action="store_true", help="print the figures as JSON, per model too")
     h = verbs.add_parser("watch", help="return the moment a named project needs attention: its session waiting for "
                          "Squirrel or idle on a question, its mail to bernstein, its duty stale while it is alive, and with "
                          "--card a job of it waiting too long or the card stuck; it reads only")
@@ -2791,6 +2801,149 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                            f"its mailbox; open it with this link, or tell Squirrel:\n  {link}")
 
 
+TIME_FORM = "give YYYY-MM-DDTHH:MMZ or YYYY-MM-DD (UTC)"
+
+
+def minute(when):
+    """A time as the command says it: to the minute, or to the second when it has seconds."""
+    return f"{when:%Y-%m-%dT%H:%MZ}" if when.second == 0 else f"{when:%Y-%m-%dT%H:%M:%SZ}"
+
+
+def iso(when):
+    return None if when is None else f"{when:%Y-%m-%dT%H:%M:%SZ}"
+
+
+def plural(n, one, many):
+    return f"{n:,} {one if n == 1 else many}"
+
+
+def tokens_place(name, s, env, listed):
+    """(folder, "code" or "cowork") for a project or a conductor; (None, None) for a listed mailbox with neither."""
+    try:
+        project = find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"])
+    except ProjectRefused as why:
+        folder = conductor_folder(name, s["CODE_DIR"])
+        if folder:
+            return folder, "code"
+        if listed:
+            return None, None
+        raise Stop(3, str(why))
+    return project.folder, "cowork" if project.session == "cowork" else "code"
+
+
+def tokens_row(name, folder, runs_in, store, start, end, prices):
+    """One project's figures, as --json gives them."""
+    row = {"project": name, "folder": folder, "counted": False, "note": None, "replies": 0, "sessions": 0, "helpers": 0,
+           "tokens": tokens.nothing(), "dollars": None, "unpriced": [], "by_model": {}, "earliest": None,
+           "unread_lines": 0, "odd_replies": 0}
+    if folder is None:
+        row["note"] = "no project folder for this mailbox: not counted."
+        return row
+    if runs_in == "cowork":
+        row["note"] = "runs in Claude Cowork, whose files hold no token figures: not counted."
+        return row
+    try:
+        sessions, helpers = tokens.transcripts_of(store, folder)
+    except OSError as why:
+        raise Stop(4, f"the transcripts in {store} cannot be read ({why.strerror or why})")
+    if not sessions:
+        row["note"] = f"no transcripts for its folder in {store}."
+        return row
+    c = tokens.count(sessions, helpers, start, end)
+    row.update(counted=True, replies=c.replies, sessions=c.sessions, helpers=c.helpers, tokens=c.tokens,
+               earliest=iso(c.earliest), unread_lines=c.unread_lines, odd_replies=c.odd_replies)
+    for model, mine in c.by_model.items():
+        price = prices.models.get(model) if prices else None
+        row["by_model"][model] = {"replies": mine["replies"], "tokens": mine["tokens"],
+                                  "dollars": None if price is None else tokens.priced(mine["tokens"], price)}
+    if prices:
+        row["dollars"], row["unpriced"] = tokens.dollars(c.by_model, prices)
+    return row
+
+
+def tokens_figures(row):
+    t = row["tokens"]
+    return (f"{plural(row['replies'], 'reply', 'replies')} in {plural(row['sessions'], 'session', 'sessions')}"
+            + (f" and {plural(row['helpers'], 'helper agent', 'helper agents')}" if row["helpers"] else "")
+            + f"; input {t['input']:,}, cache read {t['cache_read']:,}, cache write 5m {t['cache_write_5m']:,}, 1h "
+            f"{t['cache_write_1h']:,}, output {t['output']:,}"
+            + ("" if row["dollars"] is None else f"; about ${row['dollars']:,.2f}"
+               + (f", not counting {', '.join(row['unpriced'])}, which "
+                  f"{'has' if len(row['unpriced']) == 1 else 'have'} no price" if row["unpriced"] else "")))
+
+
+def tokens_lines(row):
+    """What the command says of one project: its line, and a second for what it could not count."""
+    name = row["project"]
+    if not row["counted"]:
+        return [f"{name}: {row['note']}"]
+    earliest = f"; earliest reply {minute(tokens.transcript_time(row['earliest']))}" if row["earliest"] else ""
+    lines = [f"{name}: no replies in the period{earliest}" if not row["replies"] else
+             f"{name}: {tokens_figures(row)}{earliest}"]
+    apart = ([plural(row["unread_lines"], "line", "lines") + " could not be read"] if row["unread_lines"] else []) + (
+        [f"{plural(row['odd_replies'], 'reply was', 'replies were')} not the shape expected"] if row["odd_replies"] else [])
+    if apart:
+        lines.append(f"{name}: {' and '.join(apart)}: not counted.")
+    return lines
+
+
+def tokens_report(a, s, env, now, out, err, sleep):
+    """conduct tokens (PLAN.md, "`conduct tokens`", Settled 209): what the replies of each project's sessions, and their
+    helper agents, add up to over a period, by kind of token, with an estimate in dollars at the prices TOKEN_PRICES
+    names. It reads only: the transcripts, the prices file, and (for --all) the duty listing."""
+    if a.projects and a.all:
+        raise Stop(2, "name projects or give --all, not both")
+    if not a.projects and not a.all:
+        raise Stop(2, "name a project, or give --all")
+    bounds = []
+    for flag, text in (("--from", a.start), ("--to", a.end)):
+        try:
+            bounds.append(None if text is None else tokens.parse_time(text))
+        except ValueError:
+            raise Stop(2, f"{flag} {text} is not a time: {TIME_FORM}")
+    start, end = bounds
+    if start is not None and end is not None and start >= end:
+        raise Stop(2, "--from must be before --to")
+    file, prices = s["TOKEN_PRICES"], None
+    try:
+        with open(file, encoding="utf-8") as f:
+            text = f.read()
+    except FileNotFoundError:
+        text = None
+    except (OSError, UnicodeDecodeError) as why:
+        raise Stop(2, f"the prices file {file} cannot be read ({getattr(why, 'strerror', None) or why})")
+    if text is not None:
+        try:
+            prices = tokens.read_prices(text)
+        except tokens.PricesRefused as why:
+            raise Stop(2, f"the prices file {file}: {why}")
+    names = list(listing(s, env, sleep)) if a.all else a.projects
+    places = [(name,) + tokens_place(name, s, env, a.all) for name in names]
+    rows = [tokens_row(name, folder, runs_in, s["APP_TRANSCRIPTS"], start, end, prices) for name, folder, runs_in in places]
+    counted = [row for row in rows if row["counted"]]
+    total = {"replies": sum(r["replies"] for r in counted), "sessions": sum(r["sessions"] for r in counted),
+             "helpers": sum(r["helpers"] for r in counted), "tokens": tokens.nothing(),
+             "dollars": None if prices is None else sum(r["dollars"] for r in counted),
+             "unpriced": sorted({m for r in counted for m in r["unpriced"]})}
+    for row in counted:
+        for kind in tokens.KINDS:
+            total["tokens"][kind] += row["tokens"][kind]
+    if a.json:
+        out.write(json.dumps({"from": iso(start), "to": iso(end), "now": iso(now),
+                              "prices": {"file": file, "date": prices.date if prices else None},
+                              "projects": rows, "total": total}, indent=1, ensure_ascii=False) + "\n")
+        return
+    period = (("from the first reply" if start is None else f"from {minute(start)}") + " "
+              + (f"up to now ({minute(now)})" if end is None else f"up to {minute(end)}"))
+    priced = (f"dollars estimated at the prices of {prices.date} in {file}:" if prices
+              else f"no dollars: there is no prices file {file} (TOKEN_PRICES).")
+    out.write(f"Tokens {period}; {priced}\n")
+    for row in rows:
+        out.write("".join(line + "\n" for line in tokens_lines(row)))
+    if len(counted) > 1:
+        out.write(f"all: {tokens_figures(total)}\n")
+
+
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream", "restart")
 
 
@@ -2818,7 +2971,8 @@ def main(argv, env, today, out, err, sleep, clock=None):
             raise Stop(2, "say start, stop, finish, reset, dormant, wake, dream, status or waiting (conduct --help shows "
                           "the form)")
         verbs = {"start": start, "stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
-                 "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb}
+                 "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb,
+                 "tokens": tokens_report}
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")

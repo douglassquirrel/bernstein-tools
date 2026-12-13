@@ -43,7 +43,6 @@ def write(path, *lines):
 
 # --- times ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("text, when", [("2026-12-10T14:30Z", "2026-12-10T14:30:00Z"),
                                         ("2026-12-10T14:30:15Z", "2026-12-10T14:30:15Z"),
                                         ("2026-12-10", "2026-12-10T00:00:00Z")])
@@ -51,7 +50,6 @@ def test_a_time_is_a_utc_minute_or_second_or_a_date_at_midnight(text, when):
     assert tokens.parse_time(text) == at(when)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("text", ["2026-12-10 14:30", "2026-12-10T14:30", "10/12/2026", "2026-13-01", "yesterday", "",
                                   "2026-12-10T14:30+01:00", "2026-12-10T25:00Z"])
 def test_anything_else_is_not_a_time(text):
@@ -61,12 +59,10 @@ def test_anything_else_is_not_a_time(text):
 
 # --- where a folder's transcripts are ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_folder_is_named_as_claude_code_names_it_every_other_character_a_dash():
     assert tokens.folder_name("/Users/sq/projects/code/soups-tools.v2/a b·é") == "-Users-sq-projects-code-soups-tools-v2-a-b--"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_transcripts_of_a_folder_are_those_whose_first_cwd_is_it_or_inside_it_with_their_helpers(tmp_path):
     store = tmp_path / "store"
     folder = str(tmp_path / "code" / "soups")
@@ -83,7 +79,6 @@ def test_the_transcripts_of_a_folder_are_those_whose_first_cwd_is_it_or_inside_i
     assert helpers == [helper]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_transcript_with_no_cwd_or_a_broken_first_line_is_looked_through_for_one(tmp_path):
     store = tmp_path / "store"
     folder = str(tmp_path / "soups")
@@ -93,7 +88,6 @@ def test_a_transcript_with_no_cwd_or_a_broken_first_line_is_looked_through_for_o
     assert tokens.transcripts_of(str(store), folder) == ([path], [])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_folder_of_transcripts_is_none_found_and_a_store_that_cannot_be_read_is_an_oserror(tmp_path):
     (tmp_path / "store").mkdir()
     assert tokens.transcripts_of(str(tmp_path / "store"), "/w/soups") == ([], [])
@@ -110,7 +104,6 @@ def kinds(*numbers):
     return dict(zip(KINDS, numbers))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reply_written_as_several_lines_is_counted_once_from_its_last_line(tmp_path):
     path = write(tmp_path / "s.jsonl",
                  reply("m1", "2026-10-18T09:00:00Z", input=3, read=100, write=20, output=1),
@@ -121,7 +114,6 @@ def test_a_reply_written_as_several_lines_is_counted_once_from_its_last_line(tmp
     assert c.tokens == kinds(3, 100, 20, 0, 7)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reply_copied_into_a_second_transcript_is_counted_once(tmp_path):
     one = write(tmp_path / "a.jsonl", reply("m1", "2026-10-18T09:00:00Z", input=5))
     two = write(tmp_path / "b.jsonl", reply("m1", "2026-10-18T09:00:00Z", input=5),
@@ -130,7 +122,6 @@ def test_a_reply_copied_into_a_second_transcript_is_counted_once(tmp_path):
     assert (c.replies, c.tokens["input"]) == (2, 12)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_without_a_message_id_a_reply_is_counted_by_its_request_id_and_without_either_line_by_line(tmp_path):
     path = write(tmp_path / "s.jsonl",
                  reply(None, "2026-10-18T09:00:00Z", input=2, rid="r1"),
@@ -141,7 +132,6 @@ def test_without_a_message_id_a_reply_is_counted_by_its_request_id_and_without_e
     assert (c.replies, c.tokens["input"]) == (3, 10)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_period_takes_replies_from_its_start_up_to_but_not_at_its_end(tmp_path):
     path = write(tmp_path / "s.jsonl",
                  reply("m1", "2026-10-18T08:59:59.999Z", input=1),
@@ -156,14 +146,12 @@ def test_the_period_takes_replies_from_its_start_up_to_but_not_at_its_end(tmp_pa
     assert (c.replies, c.sessions, c.earliest) == (0, 0, at("2026-10-18T08:59:59Z"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_cache_writes_are_split_five_minute_and_one_hour_and_a_write_with_no_split_is_five_minute(tmp_path):
     path = write(tmp_path / "s.jsonl", reply("m1", "2026-10-18T09:00:00Z", write=30, w1h=20),
                  reply("m2", "2026-10-18T09:01:00Z", write=4))
     assert tokens.count([path], [], None, None).tokens == kinds(2, 0, 14, 20, 2)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_figures_are_kept_by_model_and_a_synthetic_reply_is_left_out(tmp_path):
     path = write(tmp_path / "s.jsonl", reply("m1", "2026-10-18T09:00:00Z", model="claude-opus-5-5", output=10),
                  reply("m2", "2026-10-18T09:01:00Z", model="claude-haiku-5-5", output=20),
@@ -174,7 +162,6 @@ def test_figures_are_kept_by_model_and_a_synthetic_reply_is_left_out(tmp_path):
         "claude-opus-5-5": (1, 10), "claude-haiku-5-5": (1, 20)}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_helper_agents_count_in_and_are_counted_apart_from_sessions(tmp_path):
     session = write(tmp_path / "s.jsonl", reply("m1", "2026-10-18T09:00:00Z", output=1))
     quiet = write(tmp_path / "t.jsonl", asked("2026-10-18T09:00:00Z"))
@@ -183,7 +170,6 @@ def test_helper_agents_count_in_and_are_counted_apart_from_sessions(tmp_path):
     assert (c.replies, c.sessions, c.helpers, c.tokens["output"]) == (2, 1, 1, 6)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_broken_lines_and_replies_not_the_shape_expected_are_counted_apart_never_added_in(tmp_path):
     bad = [json.dumps({"type": "assistant", "timestamp": "2026-10-18T09:00:00Z", "message": {"id": "b1", "model": "x"}}),
            json.dumps({"type": "assistant", "timestamp": "2026-10-18T09:00:00Z",
@@ -200,7 +186,6 @@ def test_broken_lines_and_replies_not_the_shape_expected_are_counted_apart_never
     assert (c.replies, c.tokens["input"], c.unread_lines, c.odd_replies) == (1, 4, 1, 5)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nothing_at_all_counts_nothing(tmp_path):
     c = tokens.count([], [], None, None)
     assert (c.replies, c.sessions, c.helpers, c.tokens, c.by_model, c.earliest) == (0, 0, 0, kinds(0, 0, 0, 0, 0), {},
@@ -217,7 +202,6 @@ claude-haiku-5-5  input=1 output=5 cache_read=0.1 cache_write_5m=1.25 cache_writ
 """
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_prices_are_read_with_their_date():
     p = tokens.read_prices(PRICES)
     assert p.date == "2026-12-01"
@@ -225,7 +209,6 @@ def test_prices_are_read_with_their_date():
                                             "cache_write_1h": 2.0}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("text, why", [
     ("claude-x input=1 output=1 cache_read=1 cache_write_5m=1 cache_write_1h=1\n", "no DATE= line"),
     ("DATE=1 December\n", "line 1: DATE must be YYYY-MM-DD"),
@@ -250,7 +233,6 @@ def test_a_prices_file_that_is_wrong_is_refused_naming_the_line(text, why):
     assert str(refused.value) == why
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_dollars_are_the_tokens_of_each_model_at_its_prices_and_a_model_with_none_is_named_and_left_out(tmp_path):
     path = write(tmp_path / "s.jsonl",
                  reply("m1", "2026-10-18T09:00:00Z", model="claude-opus-5-5", input=1_000_000, read=2_000_000,
@@ -263,3 +245,18 @@ def test_dollars_are_the_tokens_of_each_model_at_its_prices_and_a_model_with_non
     assert dollars == pytest.approx(39.0)
     assert unpriced == ["claude-new-6"]
     assert tokens.dollars({}, tokens.read_prices(PRICES)) == (0.0, [])
+
+
+def test_a_transcript_that_cannot_be_opened_is_passed_over_when_looking_and_counted_apart_when_counting(tmp_path):
+    store = tmp_path / "store"
+    folder = str(tmp_path / "soups")
+    (store / tokens.folder_name(folder) / "odd.jsonl").mkdir(parents=True)          # a folder with a transcript's name
+    assert tokens.transcripts_of(str(store), folder) == ([], [])
+    c = tokens.count([str(store / tokens.folder_name(folder) / "odd.jsonl")], [], None, None)
+    assert (c.replies, c.unread_lines) == (0, 1)
+
+
+def test_blank_lines_in_a_transcript_are_not_counted_as_anything(tmp_path):
+    path = write(tmp_path / "s.jsonl", "", reply("m1", "2026-10-18T09:00:00Z", input=2), "   ")
+    c = tokens.count([path], [], None, None)
+    assert (c.replies, c.unread_lines, c.odd_replies) == (1, 0, 0)

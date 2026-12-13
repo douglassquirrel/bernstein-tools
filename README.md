@@ -1269,6 +1269,39 @@ It refuses (exit 3, nothing sent) a conductor, a feeler (finished with `conduct 
 start`); exit 2 for a `--wait` under 1 or a brief that cannot be read. `--dry-run` says what each step would do, sends
 nothing and opens nothing.
 
+### conduct tokens: a project's token use and estimated cost over a period
+
+`conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]` adds up what the replies of a project's
+Claude Code sessions used over a period, from their transcripts in `APP_TRANSCRIPTS`, by kind of token, with an estimate in
+dollars. It reads only: the transcripts, the prices file and, for `--all`, the duty listing. It writes and sends nothing,
+so it has no dry run. Whoever asks works out the period (when a piece of work began, say); the command does not.
+
+- **The period** is from `--from` up to, not including, `--to`: each a time in UTC, `YYYY-MM-DDTHH:MMZ` (seconds allowed)
+  or `YYYY-MM-DD` (midnight). No `--from`: from the first reply; no `--to`: up to now.
+- **Which transcripts:** every session started in the project's folder or a folder inside it (its checkout, say),
+  restarts and background sessions included, and their helper agents (`<session>/subagents/`). A session is matched by
+  the working folder its transcript records, so `soups` never takes `soups-tools`' sessions.
+- **Each reply is counted once:** Claude Code writes a reply as one line for each of its parts, each repeating its figures,
+  and a resumed session may copy earlier replies; so a reply is counted by its message id, across all the project's
+  transcripts.
+- **What it says:** a first line with the period and the prices; then for each project `PROJECT: N replies in N sessions
+  and N helper agents; input N, cache read N, cache write 5m N, 1h N, output N; about $N; earliest reply TIME` (the
+  earliest reply found at all, so a period that reaches back past what Claude Code has kept shows); `all: …` for several.
+  `--json` gives the same figures, and per model.
+- **Dollars, estimated:** from the file `TOKEN_PRICES` names (default `~/.bernstein/token-prices.conf`): a line
+  `DATE=YYYY-MM-DD` (when the prices were read) and one line a model, in dollars per million tokens:
+
+      DATE=2026-12-13
+      claude-opus-5-5 input=5 output=25 cache_read=0.5 cache_write_5m=6.25 cache_write_1h=10
+
+  (example figures only). A model with no line is named and left out of the dollars, never guessed. No file: tokens
+  only, and the first line says so. What a plan is billed is not this estimate.
+- **Said, not hidden:** a project that runs in Claude Cowork (its files hold no token figures), one with no transcripts,
+  a mailbox with no project (`--all`), and lines that could not be read or replies not the shape expected (not added in).
+
+Exit 0; 2 for a bad argument or a prices file that cannot be read or is wrong (the line is named); 3 for an unknown
+project; 4 when `APP_TRANSCRIPTS` cannot be read.
+
 ### conduct watch: return the moment a task's path needs attention
 
 `conduct watch <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]` is for running as a background command
@@ -2098,6 +2131,11 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
   until the setting says otherwise. Nothing is known of a Claude Cowork session's window.
 
 ## Notes for users
+
+- 13 December 2026 (midday): **new verb `conduct tokens PROJECT ... | --all [--from TIME] [--to TIME] [--json]`**: a
+  project's token use by kind, and its cost estimated in dollars, over a period, from its transcripts and its helper
+  agents', each reply counted once. Reads only. Prices come from the file the new setting `TOKEN_PRICES` names (default
+  `~/.bernstein/token-prices.conf`), which you keep; without it, tokens only.
 
 - 13 December 2026: **`conduct restart` waits for the old session to leave its folder before opening the link** (up to
   `RESTART_GONE_WAIT`, 120 seconds, then opens anyway), and **opens the same link once more** if no new session is alive
