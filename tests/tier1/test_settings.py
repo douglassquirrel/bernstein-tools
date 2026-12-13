@@ -5,6 +5,7 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -42,6 +43,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "QUESTION_WAIT": "60",
         "RESTART_GONE_WAIT": "120",
         "RESTART_REOPEN_WAIT": "60",
+        "TOKEN_PRICES": "/home/sq/.bernstein/token-prices.conf",
     }
 
 
