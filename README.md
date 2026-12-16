@@ -1566,11 +1566,20 @@ It runs only while this command runs: stop it with Ctrl-C.
 conform <non-code> <home claw>
 conform <lone claw>
 conform <conductor> <its claw>
-conform --all [--json]
+conform --all [--json] [--sizes]
+conform <non-code> <home claw> --sizes
 ```
 
 `conform` reads an existing pair and lists, half by half, what it lacks against the template; it
-changes nothing. With one name it checks a lone claw alone, as a code half with an empty SISTER,
+changes nothing.
+**What a session loads at its start** is noted for every checked project, in bytes and never a word of content: its
+`CLAUDE.md`, the shared rules it loads (`LOBSTER-RULES.md` and `START-HERE.txt`) and its Claude Code auto-memory (every
+file under `APP_TRANSCRIPTS/<the folder's path, each character that is not a letter or a digit as ->/memory/`; absent
+is 0). A `CLAUDE.md` over `CLAUDE_MD_WARN` bytes (default 40,000) or a memory over `MEMORY_WARN` (default 20,000) is flagged
+under the project with `  large: CLAUDE.md is 41,000 bytes, over the 40,000 of CLAUDE_MD_WARN`: a note, never a gap,
+so it changes no exit code. `--sizes` adds under each project `  start-up: CLAUDE.md N, rules N, memory N, total N bytes`,
+and with `--all` a table of every project, largest total first, before the last line; `--json` gives each half a
+`large` list (when there is something to flag) and, with `--sizes`, a `startup` object with the four figures. With one name it checks a lone claw alone, as a code half with an empty SISTER,
 and ends "The claw is in line." In a pair's check, a home claw whose `lobster.conf` has an empty
 SISTER is a lone claw serving this project among others, and is checked as one. A conductor and its
 claw are checked as "A conductor and its claw" above says; either of the two named alone is exit 2,
@@ -2151,6 +2160,14 @@ real ones.
   until the setting says otherwise. Nothing is known of a Claude Cowork session's window.
 
 ## Notes for users
+
+- 16 December 2026: **`conform` notes what a session loads at its start** (Request 83): flags a project whose `CLAUDE.md` is over
+  the new setting `CLAUDE_MD_WARN` (default 40000 bytes) or whose auto-memory is over `MEMORY_WARN` (default 20000), and with the new
+  `--sizes` gives each project's bytes (CLAUDE.md, `LOBSTER-RULES.md` and `START-HERE.txt`, the memory folder, the total) and, with
+  `--all`, a table largest first. **The flags are always shown and are not gaps (the exit code is unchanged); the figures and
+  the table are behind `--sizes`**, so that what you already read from `conform` is as it was: say if you want them always.
+  The memory folder is found by the folder's path with every character that is not a letter or a digit as a dash, under
+  `APP_TRANSCRIPTS`: check one against `ls ~/.claude/projects`.
 
 - 16 December 2026: **`conduct start` adds a global file a project lacks** (Request 84), so the template can gain a new
   global file. Before, a project that lacked any of the template's global files was left exactly as it was ("does not keep

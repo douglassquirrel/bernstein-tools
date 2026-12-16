@@ -74,6 +74,10 @@
 #TOKEN_PRICES=~/.bernstein/token-prices.conf
 # lobster-tools' session-check, run for each live session's context figure (conduct status --json, podium, conduct watch).
 #SESSION_CHECK=~/projects/code/lobster-tools-code/lobster-tools/session-check
+# conform: a project whose CLAUDE.md is over CLAUDE_MD_WARN bytes, or whose Claude Code auto-memory is over MEMORY_WARN
+# bytes, is flagged (whole numbers, 1 to 1000000000).
+#CLAUDE_MD_WARN=40000
+#MEMORY_WARN=20000
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or
