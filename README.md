@@ -6,7 +6,7 @@ as a tested command. `new-lobster` makes such a pair in one step: both folders f
 git, a mailbox each, the first commits, and a Backlog issue tracker if you ask for one. `conduct` starts a project's
 session and asks a running one to hand over, and `podium` shows every session on a page in your
 browser, with buttons for what `conduct` does. `set-conf` changes one setting in a project's
-`lobster.conf`, keeping the file as it was, and `rename-lobster` renames a claw or a ganglion. `manifest` records every file of some projects before a
+`lobster.conf`, keeping the file as it was, `rename-lobster` renames a claw or a ganglion, and `promote-lobster` turns a feeler into a ganglion with a sister claw. `manifest` records every file of some projects before a
 command runs and says afterwards exactly what changed. `local-history` gives the private folder around a public
 checkout a git history of its own, with no remote. They are for one person's Mac and their own
 projects; the projects talk by `lobster-mail`, from the
@@ -1821,6 +1821,60 @@ name it will not rename, NEW taken (on the Mac or on GitHub), or a session on du
 sessions could not be read, or a step failed part way (it says what was done and what is left); 5 a program failed
 (lobster-mail, git, curl) or GitHub would not rename it.
 
+## promote-lobster: turn a feeler into a ganglion with a sister claw
+
+```
+promote-lobster [--public] [--facts-to FILE] [--dry-run] FEELER NEW-NAME
+```
+
+It turns any feeler that runs in a Claude Code session on the Mac (`SESSION=code`) into a ganglion (a non-code project) whose home claw
+is a new tools project `NEW-NAME-tools`, **in place**: the feeler's folder, git history, files and results stay where they are. It
+refuses anything but a feeler, a Cowork feeler, a feeler with uncommitted changes in git (commit first) or no mailbox, a name taken
+as a folder, a mailbox, a project or Claude Code history (for NEW-NAME and for NEW-NAME-tools), nobody-on-duty and no-session-alive
+failures (for the feeler and for any project whose `lobster.conf` would change), and a claw its `CLAWS` names that is not there. Every
+check comes first, and nothing is changed if any fails. Then, in order:
+
+1. **the claw** `NEW-NAME-tools`, as `new-lobster` makes the claw half of a pair: its folder (`CODE_DIR/NEW-NAME-tools`, or with
+   `--public` `NEW-NAME-tools-code/` with the checkout inside), the template's code half with `SISTER=NEW-NAME`, `git init`, its
+   mailbox, a first commit and its `.venv`;
+2. **the folder**, renamed beside where it was (`NEW-NAME`); 3. **the mailbox**, moved whole;
+4. **Claude Code's history** for the folder (its transcripts and auto-memory, under `APP_TRANSCRIPTS`), moved, never copied, to the
+   new path's name, so a session there still has its memory and can be resumed;
+5. **its `lobster.conf`**: `SELF`, `KIND=non-code` and `SISTER=NEW-NAME-tools`; every other line (SESSION, CLAWS, FOLDERS, MODEL,
+   EFFORT) as it was; the old file kept in its `_to_delete/before-promote-<time>/`;
+6. **every other project's `CLAWS` and `FOLDERS` line** that names the feeler, each file kept the same way.
+
+Never touched: its CLAUDE.md, DIARY.md, `.gitignore`, `answered-questions.md`, its work and its results (carried with the folder,
+never listed or read). **Its global files and hooks are brought by its next `conduct start`**, which adds `inbox/README.md`, brings
+START-HERE.txt and LOBSTER-RULES.md to the ganglion's and puts the script guard in `.claude/settings.json`: the dry run says which
+files, and `conduct start NEW-NAME --dry-run` shows it. The dry run also says what is left for its own session: the sections its
+CLAUDE.md lacks as a ganglion's, the template's `.gitignore` lines it lacks, the files that name the feeler, and that Claude Code
+will ask to trust the folder again. Nothing is committed or sent. **No `--github`** (the request names it): give the ganglion and
+its claw their repositories afterwards with `new-lobster --github-only NEW-NAME` (private).
+
+```
+$ ./promote-lobster --dry-run driftwood qiang
+Make the claw qiang-tools: …/code/qiang-tools
+Then: git init -b main; lobster-mail init qiang-tools in …/mail; a first commit; the .venv.
+Would rename the folder: …/non-code/driftwood -> …/non-code/qiang
+Would move the mailbox: …/mail/driftwood -> …/mail/qiang
+Would move Claude Code's history: …/.claude/projects/-…-driftwood -> …/.claude/projects/-…-qiang
+Would change qiang: SELF=driftwood -> SELF=qiang in …/non-code/qiang/lobster.conf
+Would change qiang: KIND=feeler -> KIND=non-code in …/non-code/qiang/lobster.conf
+Would change qiang: SISTER= -> SISTER=qiang-tools in …/non-code/qiang/lobster.conf
+Would keep the file as it is now in …/non-code/qiang/_to_delete/before-promote-2026-12-16-0236/lobster.conf
+Left for qiang's own session:
+  its next conduct start (dry run it first) will: add inbox/README.md; bring LOBSTER-RULES.md, START-HERE.txt up to date; put in …
+  .gitignore lacks, for its own session to add: inbox/*, dreams/, …
+  …/non-code/qiang/CLAUDE.md names driftwood on 1 line
+  Claude Code keeps the trust of a folder by its path: it will ask again at the first session
+Dry run: nothing was changed.
+```
+
+Exit 0 done; 2 a bad name, flag or settings line (a shortened flag is refused); 3 a project, kind or state it will not promote, a name
+taken, uncommitted changes, a session on duty or alive; 4 the template cannot be used, the listing of live sessions could not be read,
+or a step failed part way (it says what was done and what is left); 5 a program failed (git, lobster-mail, the duty listing).
+
 ## notice: one notice to several projects, each with its own facts
 
 ```
@@ -2160,6 +2214,13 @@ real ones.
   until the setting says otherwise. Nothing is known of a Claude Cowork session's window.
 
 ## Notes for users
+
+- 16 December 2026: **new command `promote-lobster [--public] [--facts-to FILE] [--dry-run] FEELER NEW-NAME`** (Request 81): turns a
+  feeler on the Mac into a ganglion with a sister claw NEW-NAME-tools, in place (see "promote-lobster" above). Run its dry run first
+  and then `conduct start NEW-NAME --dry-run`. **Two things differ from the request:** there is no `--github` (use `new-lobster
+  --github-only NEW-NAME` afterwards), and the ganglion's global files and hooks are left to its next `conduct start`, which now adds
+  and brings them up to date (Request 84). **`rename-lobster` does not yet move Claude Code's history for a renamed folder**; that
+  is a step of its own to come. `promote-lobster` refuses a shortened flag; `rename-lobster` does not yet.
 
 - 16 December 2026: **`conform` notes what a session loads at its start** (Request 83): flags a project whose `CLAUDE.md` is over
   the new setting `CLAUDE_MD_WARN` (default 40000 bytes) or whose auto-memory is over `MEMORY_WARN` (default 20000), and with the new

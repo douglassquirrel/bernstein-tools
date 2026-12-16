@@ -266,6 +266,8 @@ def gaps_of(name, kind, sister, found, s, conductor=None):
                                    datetime.date.today(), conductor=bool(conductor), session=session,
                                    claw_paths={claw: tools_folders(claw, s["CODE_DIR"])[1] for claw in claws})
     gaps += global_gaps(rendered, folder)
+    if "inbox/README.md" in rendered and "inbox/README.md" in gaps:     # the global file's own gap says it, and that a start adds it
+        gaps.remove("inbox/README.md")
     if kind == "code" or session == "code":
         template_settings = globalfiles.renders(
             s, kind, name, sister, folder, checkout, other, claws, s["HOME"], datetime.date.today(),
