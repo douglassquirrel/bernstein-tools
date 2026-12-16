@@ -1364,3 +1364,12 @@ def test_start_that_cannot_write_a_global_file_is_exit_4_and_sends_nothing(world
     assert err.startswith(f"conduct: a global file in {folder} could not be written (")
     assert err.endswith("): nothing was sent or opened\n")
     assert sent(world) == [] and opened(world) == []
+
+
+def test_start_dry_run_offers_the_facts_for_a_notice_when_it_would_only_add_a_file(world, tmp_path):
+    rolled_out(world, own={"RULES.md": "Rules v2 for recipes-tools.\n" + MARK})
+    facts = str(tmp_path / "facts.json")
+    code, out, err = world.conduct("start", "--dry-run", "--facts-to", facts, "recipes-tools")
+    assert code == 0, err
+    assert "Would bring up to date" not in out
+    assert f"Would write the facts for a notice to {facts}.\n" in out and not os.path.exists(facts)

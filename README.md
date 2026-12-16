@@ -697,14 +697,18 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   not a full path, is not a folder on this Mac, or has the same last name as another connected folder,
   since a session sees each as `~/mnt/<name>`; and for a tools project that names any, because a Claude
   Code session opens in one folder. `conduct status` then says the project cannot start, and why.
-  **Global files.** If the template names global files and the project has them all, `start`
-  replaces each one that no longer equals the template's render, whole, before it sends anything:
-  the old copy goes to the project's `_to_delete/before-global-update-<date>-<time>/`, the Start
-  message tells the session which files changed and asks it to commit them, and `--dry-run` prints
-  "Would bring up to date in …" and writes nothing. No other file is touched, and a start that is
-  refused touches none. A project that lacks one of the global files does not keep them apart yet:
-  it is left exactly as it is, and `start` says so. If an old copy cannot be kept, nothing is
-  replaced, sent or opened (exit 4).
+  **Global files.** For each global file the template names for the project's kind, `start`, before it
+  sends anything: **adds** one the project lacks (making its folder, such as `inbox/`), "Added in …";
+  **replaces**, whole, one that no longer equals the template's render, the old copy going to the project's
+  `_to_delete/before-global-update-<date>-<time>/` (made only when a file is replaced), "Brought up to
+  date in …"; and **leaves** one it must not write over, "Left as it is in …", and says why: a file of the
+  project's own (the template's render names the template in its first lines and the file does not), or
+  something that is not a file in the way. The Start message tells the session which files were added,
+  replaced and left, asks it to commit the first two and to tell Squirrel of the third. `--dry-run`
+  prints "Would add in …", "Would bring up to date in …" and "Would leave as it is in …" and writes
+  nothing. No other file is touched, and a start that is refused touches none. If a file cannot be
+  written, or an old copy cannot be kept, nothing is sent or opened (exit 4). `--facts-to` records KEPT
+  (empty when nothing was replaced), FILES, WHEN and, when a file was added, ADDED.
   **The session's name** is the project and the day ("recipes-tools · 18 October"), or `--name TEXT`
   (one line, at most 60 characters; an empty, two-line or longer name is exit 2). A program cannot
   rename a session in the app, so the name travels two ways. The prefilled first line begins
@@ -1584,8 +1588,11 @@ against the files rendered for that kind of session), a git repository, the mail
 project, none of the outer files (CLAUDE.md, PLAN.md, DIARY.md, START-HERE.txt, `lobster.conf`,
 `inbox/`, `.claude/`, and the template's global files) inside the checkout. When the template names
 global files, each must be in the project's folder and equal the template's render for that project:
-one that is absent is `missing: <file>, one of the template's global files`, and one in other words
-is `missing: the template's current <file> (a global file: conduct start brings it up to date)`. The
+one that is absent is `<file>, a global file the project lacks (conduct start adds it)`, one in other
+words is `the template's current <file> (a global file: conduct start brings it up to date)`, a file of
+the project's own where the template has a global file (the render names the template and the file
+does not) is `<file>, a file of the project's own …` and something that is not a file in its way is
+`<file>, where something that is not a file is in the way …`. The
 render uses the ticket prefix in the project's own `backlog/config.yml` when it has one. A
 template whose global file would read differently on another day is exit 4. For example, for a
 pair brought into line:
@@ -1615,11 +1622,10 @@ empty, otherwise as the tools half of the pair its `SISTER` names. A half checke
 
 Each gap is one of two kinds, and the last line counts them apart:
 
-- **`a start mends:`** a global file that is behind the template, in a project that keeps every global
-  file: the project's next `conduct start` replaces it, so nobody need act.
-- **`missing:`** everything else, which nothing mends by itself. That includes a global file that is
-  behind in a project that lacks another global file, since `conduct start` leaves such a project's
-  files as they are.
+- **`a start mends:`** a global file that is missing or behind the template, in any project: the
+  project's next `conduct start` adds or replaces it, so nobody need act.
+- **`missing:`** everything else, which nothing mends by itself. That includes a global file that is a
+  file of the project's own, or has something else in its way: `conduct start` leaves it as it is.
 
 ```
 $ ./conform --all
@@ -1634,14 +1640,14 @@ recipes-tools (code): /Users/me/projects/code/eat/recipes-tools-code
   a start mends: the template's current RULES.md (a global file: conduct start brings it up to date)
 
 word-tools (code): /Users/me/projects/code/word-tools
-  missing: START-HERE.txt
+  a start mends: START-HERE.txt, a global file the project lacks (conduct start adds it)
   missing: the mailbox word-tools in /Users/me/projects/mail
 
 odd: cannot be checked
   /Users/me/projects/non-code/odd/lobster.conf is not plain UTF-8 text: save it again as UTF-8
 
 bernstein: a mailbox in /Users/me/projects/mail with no lobster project
-6 projects: 2 things to bring into line, 2 more that a conduct start mends, 1 project that could not be checked.
+6 projects: 1 thing to bring into line, 3 more that a conduct start mends, 1 project that could not be checked.
 ```
 
 A project that cannot be checked is listed with the reason and the run goes on: a name in two places,
@@ -2145,6 +2151,18 @@ real ones.
   until the setting says otherwise. Nothing is known of a Claude Cowork session's window.
 
 ## Notes for users
+
+- 16 December 2026: **`conduct start` adds a global file a project lacks** (Request 84), so the template can gain a new
+  global file. Before, a project that lacked any of the template's global files was left exactly as it was ("does not keep
+  the template's global files apart yet"); now every project is given the files it lacks (the folder too, for `inbox/`),
+  has the ones that are behind replaced as before, and has any file it must not write over left and said: a file of the
+  project's own that does not name the template where the template's render does ("lobster-project template" in its
+  first five lines), or something that is not a file in the way. Where the render does not name the template (a small
+  invented one) a differing file is replaced, as always. The dry run says "Would add in …" and "Would leave as it is
+  in …"; the Start message names the files added and left; `--facts-to` has an empty KEPT when only files were added and
+  a new fact ADDED. **`conform`** now counts a missing global file among the gaps a start mends (`a start mends:` in
+  `--all`, `missing:` as ever in the pair's own listing), so `conform --all` exits 0 for projects whose only gaps are those.
+  A project that lacks a global file is now given it at its next start: run `conduct start --dry-run` first.
 
 - 16 December 2026: **the context figure comes from lobster-tools' `session-check context`** (the new setting
   `SESSION_CHECK`, default `~/projects/code/lobster-tools-code/lobster-tools/session-check`), run for each live session
