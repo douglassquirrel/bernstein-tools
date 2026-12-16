@@ -1365,6 +1365,7 @@ def test_start_writes_the_facts_for_a_notice_when_it_added_a_file(world, tmp_pat
 @WAITING
 def test_start_with_only_an_addition_keeps_no_old_copies_and_its_facts_have_an_empty_place_for_them(world, tmp_path):
     import json
+
     from conftest import tree
     folder = rolled_out(world, own={"RULES.md": "Rules v2 for recipes-tools.\n" + MARK})
     facts = str(tmp_path / "facts.json")
@@ -1381,7 +1382,7 @@ def test_start_that_cannot_write_a_global_file_is_exit_4_and_sends_nothing(world
     folder = rolled_out(world, own={"RULES.md": "Rules v2 for recipes-tools.\n" + MARK})
     os.chmod(folder, 0o500)
     try:
-        code, out, err = world.conduct("start", "recipes-tools")
+        code, _out, err = world.conduct("start", "recipes-tools")
     finally:
         os.chmod(folder, 0o700)
     assert code == 4

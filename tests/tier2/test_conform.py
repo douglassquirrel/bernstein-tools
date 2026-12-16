@@ -576,7 +576,7 @@ def test_a_feelers_further_folder_must_be_there_too(world):
 
 @pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_global_file_the_project_made_itself_or_that_is_blocked_is_a_gap_nothing_mends_by_itself(world):
-    nc, outer, _checkout = split_pair(world)
+    _nc, outer, _checkout = split_pair(world)
     write(world.template, {"common/global-files": "RULES.md\ninbox/README.md\nREFERENCE.md\nNOTES.md\n",
                            "code/REFERENCE.md": "# Reference\n*From bernstein's lobster-project template.*\n",
                            "code/NOTES.md": "# Notes\n*From bernstein's lobster-project template.*\n"})

@@ -177,7 +177,7 @@ def test_adding_what_is_missing_writes_each_file_makes_its_folder_and_touches_no
     folder = held(tmp_path, {"RULES.md": "mine\n", "CLAUDE.md": "own\n"})
     rendered = {"RULES.md": "new\n", "REFERENCE.md": "Reference é\n", "inbox/README.md": "Inbox\n"}
     assert globalfiles.add_missing(rendered, str(folder)) == ["REFERENCE.md", "inbox/README.md"]
-    assert (folder / "REFERENCE.md").read_bytes() == "Reference é\n".encode("utf-8")
+    assert (folder / "REFERENCE.md").read_bytes() == "Reference é\n".encode()
     assert (folder / "inbox" / "README.md").read_text(encoding="utf-8") == "Inbox\n"
     assert (folder / "RULES.md").read_text(encoding="utf-8") == "mine\n"
     assert sorted(os.listdir(folder)) == ["CLAUDE.md", "REFERENCE.md", "RULES.md", "inbox"]
