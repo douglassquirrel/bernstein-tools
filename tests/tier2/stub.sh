@@ -109,5 +109,15 @@ ps)
 server-up|server-card)
     if [ -f "$here/$name.json" ]; then /bin/cat "$here/$name.json"; fi
     if [ -f "$here/$name-exit" ]; then exit "$(/bin/cat "$here/$name-exit")"; fi ;;
+session-check)
+    id=; at=
+    for a in "$@"; do [ "$at" = --transcript ] && id=$a; at=$a; done
+    if [ "${1-}" = context ] && [ -f "$here/context-$id.json" ]; then
+        /bin/cat "$here/context-$id.json"; echo
+        exit "$(/bin/cat "$here/context-$id-exit")"
+    fi
+    echo null
+    echo "Cannot tell: no transcript named $id was found." >&2
+    exit 3 ;;
 esac
 exit 0

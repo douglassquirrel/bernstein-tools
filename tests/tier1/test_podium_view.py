@@ -805,3 +805,16 @@ def test_who_uses_a_claw_wraps_under_its_name_rather_than_being_cut_off():
     page = podium.page("")
     rule = page[page.index(".kind {"):]
     assert rule[:rule.index("}")] == ".kind { color: var(--muted); font-style: italic; font-size: 15px; "
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_row_with_a_figure_but_no_app_session_as_a_background_session_has_gets_its_bar():
+    figure = {"tokens": 297588, "window": 1000000, "percent": 30, "as_of": "2026-10-18T09:30:07Z", "warn": False}
+    background = dict(row("lone-tools", "running", duty="mac"), session=None, context=figure)
+    html = podium.view([background], NOW)
+    assert bar(30) in html and "context not known" not in html
+    assert bar(30) in podium.view([dict(background, context=dict(figure, warn=True))], NOW).replace(
+        'class="context warn"', 'class="context"')
+    # no session and no figure: still nothing said, and a session with no figure: still "not known"
+    assert "context" not in podium.view([dict(background, context=None)], NOW)
+    assert "context not known" in podium.view([dict(with_session(row("lone-tools")), context=None)], NOW)
