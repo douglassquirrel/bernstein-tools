@@ -393,7 +393,7 @@ def test_its_own_file_that_cannot_be_changed_is_exit_4(world):
         code, _, err = world.rename("voice-tools", "cast-tools")
     finally:
         os.chmod(os.path.join(world.code, "cast-tools", "_to_delete"), 0o755)
-    assert code == 4 and "Left: Claude Code's history, SELF in its lobster.conf" in err
+    assert code == 4 and "Left: SELF in its lobster.conf" in err
 
 
 def test_a_kept_copy_already_there_is_never_written_over(world):
