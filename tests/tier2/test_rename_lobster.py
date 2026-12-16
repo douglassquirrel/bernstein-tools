@@ -414,3 +414,53 @@ def test_a_project_whose_lobster_conf_is_not_text_is_passed_over(world):
     assert world.rename("voice-tools", "cast-tools")[0] == 0
     with open(os.path.join(odd, "lobster.conf"), "rb") as f:
         assert b"CLAWS=voice-tools" in f.read()
+
+
+# --- Claude Code's history for the folder moves with it (Settled 211) ---
+
+def claude_history(world, folder, files=None):
+    import re
+    base = os.path.join(world.home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", folder))
+    write_tree(base, files or {"abc.jsonl": '{"invented": true}\n', "memory/MEMORY.md": "- a note\n"})
+    return base
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_claude_codes_history_for_the_folder_moves_with_it_and_is_never_copied(world):
+    import re
+    folder = voice(world)
+    old = claude_history(world, folder)
+    before = tree(old)
+    code, out, err = world.rename("voice-tools", "cast-tools")
+    assert (code, err) == (0, "")
+    new = os.path.join(world.home, ".claude", "projects",
+                       re.sub(r"[^A-Za-z0-9]", "-", os.path.join(world.code, "cast-tools")))
+    assert not os.path.exists(old) and tree(new) == before
+    assert f"Moved Claude Code's history: {old} -> {new}\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_dry_run_says_it_would_move_the_history_and_moves_nothing(world):
+    folder = voice(world)
+    old = claude_history(world, folder)
+    before = tree(world.home)
+    code, out, err = world.rename("--dry-run", "voice-tools", "cast-tools")
+    assert (code, err) == (0, "") and f"Would move Claude Code's history: {old} -> " in out
+    assert tree(world.home) == before
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_history_already_there_for_the_new_name_is_refused_and_nothing_is_changed(world):
+    folder = voice(world)
+    claude_history(world, folder)
+    claude_history(world, os.path.join(world.code, "cast-tools"))
+    before = tree(world.home)
+    code, out, err = world.rename("voice-tools", "cast-tools")
+    assert (code, out) == (3, "") and "(Claude Code's history for a folder of that name)" in err
+    assert err.endswith("nothing was changed\n") and tree(world.home) == before
+
+
+def test_a_folder_with_no_claude_code_history_is_renamed_as_before_and_says_nothing_of_it(world):
+    voice(world)
+    code, out, _err = world.rename("voice-tools", "cast-tools")
+    assert code == 0 and "history" not in out
