@@ -9,8 +9,6 @@ from conftest import tree, write_tree
 from test_conduct_status import entry
 from test_rename_lobster import mailbox
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 STAMP = "2026-10-18-0940"
 SENTINEL = "PRIVATE-SENTINEL-é-never-read-or-listed\n"
 TEMPLATE_CONF = "KIND={{KIND}}\nSELF={{SELF}}\nSISTER={{SISTER}}\nMODEL={{MODEL_SETTING}}\nEFFORT={{EFFORT}}\n"
@@ -28,7 +26,7 @@ def template(world):
         "non-code/CLAUDE.md": "# {{NAME}}\n\n## The pair: {{NAME}} and {{TOOLS}}\n\n{{to fill: purpose}}\n"})
 
 
-def a_feeler(world, name="trial", claws=("lobster-tools",), session="code", changed=(), extra=None):
+def a_feeler(world, name="trial", claws=("lobster-tools",), session="code", changed=(), extra=None, absent=()):
     """A feeler as new-lobster --feeler makes it, with a mailbox, a clean git repository and its claws."""
     template(world)
     folder = os.path.join(world.non_code, name)
@@ -36,7 +34,8 @@ def a_feeler(world, name="trial", claws=("lobster-tools",), session="code", chan
                                         f"EFFORT=high\nSESSION={session}\n", **OWN, **(extra or {})})
     world.repo(folder, remote="", changed=changed)
     for claw in claws:
-        world.project(claw, "code", sister="")
+        if claw not in absent:
+            world.project(claw, "code", sister="")
     mailbox(world, name)
     mailbox(world, "bernstein", ("new/x.md",))
     world.listing([entry(name, None), entry("bernstein", None)] + [entry(c, None) for c in claws])
@@ -145,10 +144,13 @@ def test_a_dry_run_says_every_step_and_changes_nothing_anywhere(world):
     folder = a_feeler(world)
     old = history_of(world, folder)
     film = world.project("film", "non-code", claws=("trial",))
-    before = (tree(world.home), calls(world, "git"))
+    def changes():                       # reading git's status is the check, not a change
+        return [a for a in calls(world, "git") if a != ["status", "--porcelain"]]
+
+    before = (tree(world.home), changes())
     code, out, err = world.promote("--dry-run", "trial", NEW)
     assert (code, err) == (0, "")
-    assert (tree(world.home), calls(world, "git")) == before
+    assert (tree(world.home), changes()) == before
     claw = os.path.join(world.code, "qiang-tools")
     new = os.path.join(world.non_code, NEW)
     for line in (f"Make the claw qiang-tools: {claw}\n",
@@ -172,18 +174,23 @@ def test_every_path_the_real_run_changes_is_named_by_the_dry_run(world):
     world.project("film", "non-code", claws=("trial",))
     world.listing([entry("trial", None), entry("film", None), entry("bernstein", None), entry("lobster-tools", None)])
     dry = world.promote("--dry-run", "trial", NEW)[1]
-    before = set(tree(world.home))
+    before = tree(world.home)
     code, out, err = world.promote("trial", NEW)
     assert (code, err) == (0, ""), out
-    made = sorted(set(tree(world.home)) - before)
-    for rel in made:
-        top = rel.split("/")[0]
-        if rel.startswith(("projects/code/qiang-tools/", "projects/non-code/qiang/_to_delete/", ".claude/projects/")):
-            continue                    # inside what the dry run names as a whole: the claw's files, a kept copy, the history
-        if rel.startswith("projects/non-code/film/_to_delete/"):
-            continue
-        assert top in dry or rel in dry, rel
-    assert "Would make" not in out
+    after = tree(world.home)
+    changed = [p for p in after if before.get(p) != after[p]]
+    moved = {p.replace("projects/non-code/trial/", "projects/non-code/qiang/", 1) for p in before}
+    changed = [p for p in changed if p not in moved or before.get(p) != after[p]]
+    assert changed
+    for rel in changed:
+        path = os.path.join(world.home, rel)
+        while path != world.home:
+            if re.search(r"(?<![\w/.-])" + re.escape(path) + r"(?![\w./-])", dry):
+                break
+            path = os.path.dirname(path)
+        else:
+            pytest.fail(f"{rel} is changed by the real run and no line of the dry run names it or a folder above it")
+    assert "Would " not in out
 
 
 def test_the_notice_facts_say_what_was_done_for_the_ganglion_and_each_project_changed(world, tmp_path):
@@ -212,7 +219,7 @@ def test_what_is_left_for_the_ganglions_own_session_and_its_next_start_is_said(w
     left = out.split("Left for qiang's own session:\n")[1]
     assert ("  its next conduct start (dry run it first) will: add RULES.md, inbox/README.md; bring START-HERE.txt up to "
             "date; put in .claude/settings.json the hooks a ganglion on the Mac has\n") in left
-    assert '  as a ganglion its CLAUDE.md lacks the section "The pair: qiang and qiang-tools" in CLAUDE.md\n' in left
+    assert '  as a ganglion its CLAUDE.md lacks the section "## The pair: qiang and qiang-tools" in CLAUDE.md\n' in left
     assert "  .gitignore lacks, for its own session to add: inbox/*\n" in left
     assert f"  {new}/notes.md names trial on 2 lines\n" in left and f"  {new}/CLAUDE.md names trial on 2 lines\n" in left
     assert "  Claude Code keeps the trust of a folder by its path: it will ask again at the first session\n" in left
@@ -240,7 +247,9 @@ def nothing(world, folder, before, code, out, err, want, message):
 def test_only_a_feeler_is_promoted(world):
     a_feeler(world)
     for name, kind, said in (("chef", "non-code", "is a non-code project"), ("soups-tools", "code", "is a tools project")):
-        world.project(name, kind, sister="x-tools" if kind == "non-code" else "")
+        world.project(name, kind, sister="" if kind == "code" else None)
+        if kind == "non-code":
+            world.project(name + "-tools", "code")
         world.listing([entry(name, None), entry("bernstein", None)])
         code, out, err = world.promote(name, "zzz")
         assert (code, out) == (3, "") and f"{name} {said}" in err and "only a feeler is promoted" in err
@@ -350,7 +359,7 @@ def test_a_bad_name_or_form_is_exit_2_and_nothing_happens(world, argv, said):
 
 
 def test_a_claw_the_feeler_names_that_is_not_there_is_refused(world):
-    folder = a_feeler(world, claws=("lobster-tools", "ghost-tools"))
+    folder = a_feeler(world, claws=("lobster-tools", "ghost-tools"), absent=("ghost-tools",))
     before = tree(folder)
     code, out, err = world.promote("trial", NEW)
     nothing(world, folder, before, code, out, err, 3, "the claw ghost-tools is not in")
@@ -394,3 +403,103 @@ def test_arguments_are_data_never_code(world):
     tricky = "x$(id)`y"
     code, _out, err = world.promote("trial", tricky)
     assert code == 2 and "cannot be a name" in err and not os.path.exists(os.path.join(world.code, tricky))
+
+
+# --- failures after the claw is begun, and odd folders (added after the code, for its branches: the diary says so) ---
+
+ROOT = pytest.mark.skipif(os.geteuid() == 0, reason="root writes anywhere")
+
+
+def test_facts_to_a_folder_that_is_not_there_is_exit_2_before_anything_is_done(world, tmp_path):
+    folder = a_feeler(world)
+    before = tree(folder)
+    code, out, err = world.promote("--facts-to", str(tmp_path / "nowhere" / "f.json"), "trial", NEW)
+    assert (code, out) == (2, "") and err.startswith("promote-lobster: ") and err.endswith("nothing was changed\n")
+    assert tree(folder) == before and not os.path.exists(os.path.join(world.code, "qiang-tools"))
+
+
+def test_git_that_cannot_say_what_is_uncommitted_is_exit_5(world):
+    folder = a_feeler(world)
+    world.fail("git:status")
+    before = tree(folder)
+    code, out, err = world.promote("trial", NEW)
+    nothing(world, folder, before, code, out, err, 5, "git status failed (exit 1)")
+
+
+def test_a_feeler_with_no_gitignore_and_odd_files_is_described_without_a_fault(world):
+    folder = a_feeler(world)
+    os.remove(os.path.join(folder, ".gitignore"))
+    with open(os.path.join(folder, "binary.md"), "wb") as f:
+        f.write(b"\xff\xfe not utf-8 trial\n")
+    os.makedirs(os.path.join(folder, "folder.md"))
+    code, out, _err = world.promote("--dry-run", "trial", NEW)
+    assert code == 0
+    assert "  .gitignore lacks, for its own session to add: inbox/*\n" in out
+    assert "binary.md" not in out and "folder.md" not in out
+
+
+@ROOT
+def test_a_folder_that_cannot_be_renamed_says_what_was_done_and_what_is_left(world):
+    folder = a_feeler(world)
+    os.chmod(world.non_code, 0o500)
+    try:
+        code, _out, err = world.promote("trial", NEW)
+    finally:
+        os.chmod(world.non_code, 0o700)
+    assert code == 4 and f"the folder {folder} could not be renamed to {world.non_code}/qiang (Permission denied)" in err
+    assert "Done: the claw qiang-tools made." in err and "Left: the folder, the mailbox, " in err
+    assert os.path.isdir(folder) and os.path.isdir(os.path.join(world.code, "qiang-tools"))
+
+
+@ROOT
+def test_a_mailbox_that_cannot_be_moved_says_the_folder_was_renamed(world):
+    a_feeler(world)
+    os.chmod(world.mail, 0o500)
+    try:
+        code, _out, err = world.promote("trial", NEW)
+    finally:
+        os.chmod(world.mail, 0o700)
+    assert code == 4 and "could not be moved to" in err
+    assert f"Done: the claw qiang-tools made. the folder renamed to {world.non_code}/qiang." in err
+
+
+@ROOT
+def test_claude_codes_history_that_cannot_be_moved_says_so(world):
+    folder = a_feeler(world)
+    base = history_of(world, folder)
+    os.chmod(os.path.dirname(base), 0o500)
+    try:
+        code, _out, err = world.promote("trial", NEW)
+    finally:
+        os.chmod(os.path.dirname(base), 0o700)
+    assert code == 4 and "could not be moved to" in err and "Claude Code's history" in err and "the mailbox moved to" in err
+
+
+def test_a_lobster_conf_that_cannot_be_kept_first_says_the_folder_and_mailbox_were_moved(world):
+    a_feeler(world, extra={"_to_delete": "a file where the folder for kept copies goes\n"})
+    code, _out, err = world.promote("trial", NEW)
+    assert code == 4 and err.startswith("promote-lobster: ")
+    assert "Done: the claw qiang-tools made. the folder renamed to" in err and "its lobster.conf made a ganglion's" not in err
+    assert conf(os.path.join(world.non_code, NEW)).startswith("KIND=feeler\n")           # the file was not touched
+
+
+def test_another_projects_lobster_conf_that_cannot_be_kept_first_says_what_was_done(world):
+    a_feeler(world)
+    film = world.project("film", "non-code", claws=("trial",))
+    write_tree(film, {"_to_delete": "a file\n"})
+    world.listing([entry("trial", None), entry("film", None), entry("bernstein", None), entry("lobster-tools", None)])
+    code, _out, err = world.promote("trial", NEW)
+    assert code == 4 and "its lobster.conf made a ganglion's." in err and "Left: the lines in other projects" in err
+
+
+@ROOT
+def test_facts_that_cannot_be_written_after_the_promotion_are_exit_4_saying_it_was_made(world, tmp_path):
+    a_feeler(world)
+    shut = tmp_path / "shut"
+    shut.mkdir()
+    os.chmod(shut, 0o555)
+    try:
+        code, _out, err = world.promote("--facts-to", str(shut / "f.json"), "trial", NEW)
+    finally:
+        os.chmod(shut, 0o755)
+    assert code == 4 and "could not be written" in err and os.path.isdir(os.path.join(world.non_code, NEW))

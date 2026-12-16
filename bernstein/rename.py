@@ -66,8 +66,8 @@ def moved(path, old, new):
     return None
 
 
-def kept_place(folder, stamp):
-    base = os.path.join(folder, "_to_delete", f"before-rename-{stamp}")
+def kept_place(folder, stamp, what="rename"):
+    base = os.path.join(folder, "_to_delete", f"before-{what}-{stamp}")
     kept, n = base, 1
     while os.path.lexists(kept):
         n += 1
@@ -130,6 +130,32 @@ def git_origin(checkout, env):
 
 def names_old(url, old):
     return url is not None and (url.endswith((f"/{old}.git", f":{OWNER}/{old}.git", f"/{old}")))
+
+
+def others_naming(old, new, folder, new_folder, s, boxes, home):
+    """The other projects whose lobster.conf names old, with the lines that would change; exit 3 when one is on duty."""
+    others = []
+    for name, places in sorted(conduct.discovered(s).items()):
+        for other_folder, _placed in places:
+            if os.path.realpath(other_folder) == os.path.realpath(folder):
+                continue
+            conf = os.path.join(other_folder, "lobster.conf")
+            try:
+                data, mode = read_text(conf)
+                text = data.decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            values = lines_naming(text, old, new, folder, new_folder, home)
+            if not values:
+                continue
+            held = (boxes.get(name) or {}).get("duty")
+            if held is not None:
+                raise Stop(3, f"{held['holder']} is on duty for {name}, whose lobster.conf would change: stop it first; "
+                              f"{NOTHING}")
+            now_text, said = line_changes(text, values)
+            others.append(SimpleNamespace(name=name, folder=other_folder, conf=conf, was=data, mode=mode,
+                                          now=now_text.encode("utf-8"), said=said))
+    return others
 
 
 def plan(a, s, env):
@@ -196,27 +222,7 @@ def plan(a, s, env):
         there = live.there(alive, folder) + (live.there(alive, checkout) if checkout != folder else [])
         if there:
             raise Stop(3, f"{conduct.sessions_alive(there)}: stop it first (conduct stop {old}); {NOTHING}")
-    others = []
-    for name, places in sorted(conduct.discovered(s).items()):
-        for other_folder, _placed in places:
-            if os.path.realpath(other_folder) == os.path.realpath(folder):
-                continue
-            conf = os.path.join(other_folder, "lobster.conf")
-            try:
-                data, mode = read_text(conf)
-                text = data.decode("utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
-            values = lines_naming(text, old, new, folder, new_folder, home)
-            if not values:
-                continue
-            held = (boxes.get(name) or {}).get("duty")
-            if held is not None:
-                raise Stop(3, f"{held['holder']} is on duty for {name}, whose lobster.conf would change: stop it first; "
-                              f"{NOTHING}")
-            now_text, said = line_changes(text, values)
-            others.append(SimpleNamespace(name=name, folder=other_folder, conf=conf, was=data, mode=mode,
-                                          now=now_text.encode("utf-8"), said=said))
+    others = others_naming(old, new, folder, new_folder, s, boxes, home)
     origin = git_origin(checkout, env)
     hub = None
     if a.github:
