@@ -326,6 +326,14 @@ class World:
         code = rename.main(list(argv), env=env, today=NOW, out=out, err=err, sleep=lambda seconds: None)
         return code, out.getvalue(), err.getvalue()
 
+    def promote(self, *argv):
+        """Run promote-lobster's main."""
+        from bernstein import promote
+        out, err = io.StringIO(), io.StringIO()
+        env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
+        code = promote.main(list(argv), env=env, today=NOW, out=out, err=err, sleep=lambda seconds: None)
+        return code, out.getvalue(), err.getvalue()
+
     def conform(self, *argv):
         from bernstein import conform
         out, err = io.StringIO(), io.StringIO()
