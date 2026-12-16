@@ -322,6 +322,7 @@ def test_a_name_that_is_taken_anywhere_is_refused(world, make, said):
     before = tree(folder)
     if make == "folder":
         os.makedirs(os.path.join(world.non_code, NEW))
+        said = f"{os.path.join(world.non_code, NEW)} is there already"
     if make == "claw folder":
         os.makedirs(os.path.join(world.code, "qiang-tools"))
     if make == "mailbox":

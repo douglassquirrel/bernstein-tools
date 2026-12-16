@@ -1,6 +1,8 @@
 import os
 import shlex
 
+import pytest
+
 SECTIONS = {
     "common/sections/rule.md": "## Mail\n\nMail for {{SELF}}.\n",
     "common/sections/repo-private.md": "## Inbox\n\n{{TOOLS}} is private.\n",
@@ -586,3 +588,15 @@ def test_a_global_file_the_project_made_itself_or_that_is_blocked_is_a_gap_nothi
         "leaves it as it is)\n"
         "  missing: NOTES.md, where something that is not a file is in the way of one of the template's global files\n"
         "2 things to bring into line.\n"), out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_inbox_readme_the_template_names_as_a_global_file_is_asked_for_once_and_a_start_mends_it(world):
+    _nc, outer, _checkout = split_pair(world)
+    os.remove(os.path.join(outer, "inbox", "README.md"))
+    code, out, _err = world.conform("recipes", "recipes-tools")
+    assert code == 1
+    assert out == (f"recipes (non-code): {_nc}\n  in line\n"
+                   f"recipes-tools (code): {outer}\n"
+                   "  missing: inbox/README.md, a global file the project lacks (conduct start adds it)\n"
+                   "1 thing to bring into line.\n")
