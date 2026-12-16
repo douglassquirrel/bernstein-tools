@@ -1,6 +1,8 @@
 import os
 import shlex
 
+import pytest
+
 SECTIONS = {
     "common/sections/rule.md": "## Mail\n\nMail for {{SELF}}.\n",
     "common/sections/repo-private.md": "## Inbox\n\n{{TOOLS}} is private.\n",
@@ -395,6 +397,7 @@ def test_a_pair_whose_global_files_equal_the_templates_render_for_its_own_names_
     assert out.endswith("Both halves are in line.\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_global_file_that_is_missing_or_in_other_words_is_listed_for_its_half(world):
     nc, outer, _checkout = split_pair(world)
     os.remove(os.path.join(nc, "RULES.md"))
@@ -402,7 +405,7 @@ def test_a_global_file_that_is_missing_or_in_other_words_is_listed_for_its_half(
     code, out, _err = world.conform("recipes", "recipes-tools")
     assert code == 1
     assert out == (f"recipes (non-code): {nc}\n"
-                   "  missing: RULES.md, one of the template's global files\n"
+                   "  a start mends: adds RULES.md (a global file the project lacks: conduct start adds it)\n"
                    f"recipes-tools (code): {outer}\n"
                    "  missing: the template's current inbox/README.md (a global file: conduct start brings it up to date)\n"
                    "2 things to bring into line.\n")
@@ -569,3 +572,21 @@ def test_a_feelers_further_folder_must_be_there_too(world):
     assert code == 1 and out == (f"agents (feeler): {folder}\n"
                                  f"  missing: the folder {world.home}/models/kokoro, named in FOLDERS in lobster.conf\n"
                                  "1 thing to bring into line.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_global_file_the_project_made_itself_or_that_is_blocked_is_a_gap_nothing_mends_by_itself(world):
+    nc, outer, _checkout = split_pair(world)
+    write(world.template, {"common/global-files": "RULES.md\ninbox/README.md\nREFERENCE.md\nNOTES.md\n",
+                           "code/REFERENCE.md": "# Reference\n*From bernstein's lobster-project template.*\n",
+                           "code/NOTES.md": "# Notes\n*From bernstein's lobster-project template.*\n"})
+    write(outer, {"REFERENCE.md": "# my own reference\n"})
+    os.makedirs(os.path.join(outer, "NOTES.md"))
+    code, out, _err = world.conform("recipes", "recipes-tools")
+    assert code == 1
+    assert out.endswith(
+        f"recipes-tools (code): {outer}\n"
+        "  missing: REFERENCE.md, a file of the project's own where the template has a global file (conduct start "
+        "leaves it as it is)\n"
+        "  missing: NOTES.md, where something that is not a file is in the way of one of the template's global files\n"
+        "2 things to bring into line.\n"), out

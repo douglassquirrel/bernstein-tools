@@ -210,7 +210,8 @@ def test_all_takes_no_project_and_json_goes_only_with_all(world):
     assert code == 0 and "--all" in out and "--json" in out and "conduct start mends" in out
 
 
-def test_a_file_that_is_behind_is_mended_by_a_start_only_where_the_project_keeps_every_global_file(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_start_adds_a_missing_global_file_and_brings_a_behind_one_up_to_date_in_any_project(world):
     write_tree(world.template, dict(TEMPLATE, **{"common/global-files": "RULES.md\nMORE.md\n",
                                                  "code/MORE.md": "More for {{TOOLS}}.\n"}))
     whole = lay(world, "whole-tools", "code")
@@ -220,17 +221,17 @@ def test_a_file_that_is_behind_is_mended_by_a_start_only_where_the_project_keeps
     code, out, err = world.conform("--all")
     assert (code, err) == (1, "")
     assert out == (
-        f"part-tools (code): {part}\n"
-        "  missing: the template's current RULES.md (a global file: conduct start brings it up to date)\n"
-        "  missing: MORE.md, one of the template's global files\n"
+        f"part-tools (code): {part}\n{BEHIND}"
+        "  a start mends: adds MORE.md (a global file the project lacks: conduct start adds it)\n"
         "\n"
         f"whole-tools (code): {whole}\n{BEHIND}{BEHIND.replace('RULES.md', 'MORE.md')}"
         "\n"
-        "2 projects: 2 things to bring into line, 2 more that a conduct start mends.\n")
+        "2 projects: nothing to bring into line, 4 that a conduct start mends.\n")
     world.duty({"whole-tools": None, "part-tools": None})                      # and conduct start does as conform said
     assert world.conduct("start", "whole-tools")[0] == 0 and world.conduct("start", "part-tools")[0] == 0
     assert tree(whole)["RULES.md"] == b"Rules for whole-tools, serving Squirrel's lobster projects.\n"
-    assert tree(part)["RULES.md"] == b"old\n"
+    assert tree(part)["RULES.md"] == b"Rules for part-tools, serving Squirrel's lobster projects.\n"
+    assert tree(part)["MORE.md"] == b"More for part-tools.\n"
     code, out, _err = world.conform("whole-tools")                              # a project named alone prints as ever
     assert (code, out) == (0, f"whole-tools (code): {whole}\n  in line\nThe claw is in line.\n")
     code, out, _err = world.conform("part-tools")

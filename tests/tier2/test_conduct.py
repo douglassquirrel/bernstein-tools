@@ -1221,3 +1221,170 @@ def test_stop_all_never_names_bernstein_s_own_session_or_a_conductor_s_among_tho
                    held("maestro", "device", stale=True, reported=DORMANT), held("video-tools", "mac")])
     code, out, err = world.conduct("stop", "--all")
     assert (code, err, out) == (0, "", "Sent the Stop message to video-tools.\n")
+
+
+# Request 84: a start adds a global file the project lacks; a file the project made itself is never written over.
+
+WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
+MARK = "*From bernstein's lobster-project template, version 3.*\n"
+
+
+def rolled_out(world, own=None, template=None):
+    """A claw with the three global files, one of them behind, and a template that now names a fourth."""
+    from conftest import write_tree
+    folder = world.project("recipes-tools", "code")
+    write_tree(world.template, {"common/global-files": "RULES.md\nSTART-HERE.txt\ninbox/README.md\nREFERENCE.md\n",
+                                "code/RULES.md": "Rules v2 for {{TOOLS}}.\n" + MARK,
+                                "code/REFERENCE.md": "Reference for {{TOOLS}}.\n" + MARK, **(template or {})})
+    write_tree(folder, {"RULES.md": "Rules v1 for recipes-tools.\n" + MARK, "CLAUDE.md": "The project's own.\n",
+                        "inbox/README.md": "Inbox of recipes-tools.\n", **(own or {})})
+    world.duty({"recipes-tools": None})
+    return folder
+
+
+@WAITING
+def test_start_adds_the_global_file_a_project_lacks_and_brings_the_others_up_to_date(world):
+    from conftest import tree
+    folder = rolled_out(world)
+    code, out, err = world.conduct("start", "recipes-tools")
+    assert code == 0, err
+    files = tree(folder)
+    assert files["REFERENCE.md"] == ("Reference for recipes-tools.\n" + MARK).encode()
+    assert files["RULES.md"] == ("Rules v2 for recipes-tools.\n" + MARK).encode()
+    assert files["_to_delete/before-global-update-2026-10-18-0940/RULES.md"] == (
+        "Rules v1 for recipes-tools.\n" + MARK).encode()
+    assert files["CLAUDE.md"] == b"The project's own.\n" and files["inbox/README.md"] == b"Inbox of recipes-tools.\n"
+    assert sorted(files) == ["CLAUDE.md", "REFERENCE.md", "RULES.md", "START-HERE.txt",
+                             "_to_delete/before-global-update-2026-10-18-0940/RULES.md", "inbox/README.md",
+                             "lobster.conf"]
+    assert f"Added in {folder}: REFERENCE.md\n" in out
+    assert f"Brought up to date in {folder}: RULES.md (the old copies are in " in out
+    body = sent(world)[0]["stdin"]
+    assert ("bernstein added the template's global files that this project lacked, just before this session started:\n"
+            "REFERENCE.md. They are the template's and are never edited here. Read them as they are now, say so in\n"
+            "the diary, and commit them with your next commit.\n\n") in body
+    assert "does not keep the template's global files apart" not in out
+
+
+@WAITING
+def test_start_dry_run_says_what_it_would_add_and_writes_nothing(world):
+    from conftest import tree
+    folder = rolled_out(world)
+    before = tree(folder)
+    code, out, _err = world.conduct("start", "--dry-run", "recipes-tools")
+    assert code == 0
+    assert f"Would add in {folder}: REFERENCE.md\n" in out and f"Would bring up to date in {folder}: RULES.md\n" in out
+    assert tree(folder) == before and sent(world) == [] and opened(world) == []
+
+
+@WAITING
+def test_start_makes_the_folder_of_a_global_file_that_does_not_exist_yet(world):
+    from conftest import tree
+    folder = rolled_out(world)
+    os.remove(os.path.join(folder, "inbox", "README.md"))
+    os.rmdir(os.path.join(folder, "inbox"))
+    assert world.conduct("start", "recipes-tools")[0] == 0
+    assert tree(folder)["inbox/README.md"] == b"Inbox of recipes-tools.\n"
+
+
+@WAITING
+def test_start_never_writes_over_a_file_the_project_made_itself_and_the_others_go_on(world):
+    from conftest import tree
+    folder = rolled_out(world, own={"REFERENCE.md": "# my own reference\n"})
+    code, out, err = world.conduct("start", "recipes-tools")
+    assert code == 0, err
+    files = tree(folder)
+    assert files["REFERENCE.md"] == b"# my own reference\n"
+    assert files["RULES.md"] == ("Rules v2 for recipes-tools.\n" + MARK).encode()
+    assert sorted(f for f in files if f.startswith("_to_delete")) == [
+        "_to_delete/before-global-update-2026-10-18-0940/RULES.md"]
+    assert f"Left as it is in {folder}: REFERENCE.md (a file of the project's own is there, not a copy of the template's)\n" in out
+    assert ("bernstein left REFERENCE.md as it is: the template names it as a global file, but a file of the project's "
+            "own is there under that name.\nSay so in the diary and tell Squirrel, who decides what to do with it.\n\n"
+            ) in sent(world)[0]["stdin"]
+    code, out, _err = world.conduct("start", "--dry-run", "recipes-tools")
+    assert f"Would leave as it is in {folder}: REFERENCE.md (a file of the project's own is there, not a copy of the template's)\n" in out
+
+
+@WAITING
+def test_start_leaves_a_global_file_whose_place_has_something_else_in_it_and_says_so(world):
+    from conftest import tree
+    folder = rolled_out(world)
+    os.mkdir(os.path.join(folder, "REFERENCE.md"))
+    code, out, err = world.conduct("start", "recipes-tools")
+    assert code == 0, err
+    assert os.path.isdir(os.path.join(folder, "REFERENCE.md"))
+    assert f"Left as it is in {folder}: REFERENCE.md (something that is not a file is in the way)\n" in out
+    assert tree(folder)["RULES.md"] == ("Rules v2 for recipes-tools.\n" + MARK).encode()
+
+
+@WAITING
+def test_start_gives_a_project_only_the_global_files_the_template_has_for_its_kind(world):
+    from conftest import tree
+    nc = world.project("recipes", "non-code")
+    tools = world.project("recipes-tools", "code")
+    from conftest import write_tree
+    write_tree(world.template, {"common/global-files": "REFERENCE.md\n",
+                                "code/REFERENCE.md": "Reference for {{TOOLS}}.\n"})
+    world.duty({"recipes": None, "recipes-tools": None})
+    assert world.conduct("start", "recipes")[0] == 0
+    assert "REFERENCE.md" not in tree(nc)
+    assert world.conduct("start", "recipes-tools")[0] == 0
+    assert tree(tools)["REFERENCE.md"] == b"Reference for recipes-tools.\n"
+
+
+@WAITING
+def test_start_gives_a_project_that_lacked_the_global_files_all_of_them_where_it_used_to_leave_it_alone(world):
+    from conftest import tree, write_tree
+    folder = world.project("recipes-tools", "code")
+    write_tree(world.template, {"common/global-files": "RULES.md\nSTART-HERE.txt\n", "code/RULES.md": "Rules v2.\n"})
+    world.duty({"recipes-tools": None})
+    code, out, err = world.conduct("start", "recipes-tools")
+    assert code == 0, err
+    assert tree(folder)["RULES.md"] == b"Rules v2.\n"
+    assert f"Added in {folder}: RULES.md\n" in out and "apart" not in out
+    assert not any(name.startswith("_to_delete") for name in tree(folder))
+
+
+@WAITING
+def test_start_writes_the_facts_for_a_notice_when_it_added_a_file(world, tmp_path):
+    import json
+    folder = rolled_out(world)
+    facts = str(tmp_path / "facts.json")
+    code, out, err = world.conduct("start", "--dry-run", "--facts-to", facts, "recipes-tools")
+    assert code == 0, err
+    assert f"Would write the facts for a notice to {facts}.\n" in out and not os.path.exists(facts)
+    code, out, err = world.conduct("start", "--facts-to", facts, "recipes-tools")
+    assert code == 0, err
+    with open(facts, encoding="utf-8") as f:
+        block = json.load(f)["recipes-tools"]
+    assert block == {"KEPT": f"{folder}/_to_delete/before-global-update-2026-10-18-0940", "FILES": "REFERENCE.md, RULES.md",
+                     "ADDED": "REFERENCE.md", "WHEN": "18 October 2026, 09:40Z"}
+
+
+@WAITING
+def test_start_with_only_an_addition_keeps_no_old_copies_and_its_facts_have_an_empty_place_for_them(world, tmp_path):
+    import json
+    from conftest import tree
+    folder = rolled_out(world, own={"RULES.md": "Rules v2 for recipes-tools.\n" + MARK})
+    facts = str(tmp_path / "facts.json")
+    assert world.conduct("start", "--facts-to", facts, "recipes-tools")[0] == 0
+    assert not any(name.startswith("_to_delete") for name in tree(folder))
+    with open(facts, encoding="utf-8") as f:
+        assert json.load(f)["recipes-tools"] == {"KEPT": "", "FILES": "REFERENCE.md", "ADDED": "REFERENCE.md",
+                                                 "WHEN": "18 October 2026, 09:40Z"}
+    assert "up to date just before" not in sent(world)[0]["stdin"]
+
+
+@WAITING
+def test_start_that_cannot_write_a_global_file_is_exit_4_and_sends_nothing(world):
+    folder = rolled_out(world, own={"RULES.md": "Rules v2 for recipes-tools.\n" + MARK})
+    os.chmod(folder, 0o500)
+    try:
+        code, out, err = world.conduct("start", "recipes-tools")
+    finally:
+        os.chmod(folder, 0o700)
+    assert code == 4
+    assert err.startswith(f"conduct: a global file in {folder} could not be written (")
+    assert err.endswith("): nothing was sent or opened\n")
+    assert sent(world) == [] and opened(world) == []
