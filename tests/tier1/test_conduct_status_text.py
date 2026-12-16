@@ -193,8 +193,8 @@ def test_a_row_s_context_is_what_is_said_of_its_session_and_a_row_with_no_sessio
     cowork = {"id": "session_x", "app": "cowork"}
     asked = []
 
-    def context(session):
-        asked.append(session)
+    def context(session, live_row):
+        asked.append((session, live_row))
         return {"tokens": 7} if session is code else None
 
     boxes = {name: box(name=name) for name in ("recipes", "recipes-tools", "video-tools")}
@@ -207,7 +207,26 @@ def test_a_row_s_context_is_what_is_said_of_its_session_and_a_row_with_no_sessio
     assert rows["recipes-tools"]["context"] == {"tokens": 7}
     assert rows["recipes"]["session"] == cowork and rows["recipes"]["context"] is None
     assert rows["video-tools"]["session"] is None and rows["video-tools"]["context"] is None
-    assert asked == [cowork, code]
+    assert asked == [(cowork, None), (code, None)]
+
+
+def test_a_row_with_a_session_alive_in_its_folder_and_no_app_record_is_asked_about_with_what_is_alive():
+    alive = {"/p/video-tools": [{"name": "a background one", "status": "idle", "kind": "background", "pid": 7,
+                                 "started": "2026-10-18T09:00:00Z", "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                                 "short": "abcd1234"}]}
+    asked = []
+
+    def context(session, live_row):
+        asked.append((session, live_row["id"]))
+        return {"tokens": 9}
+
+    rows = {r["mailbox"]: r for r in conduct.status_rows(
+        {"video-tools": box(name="video-tools"), "recipes-tools": box(name="recipes-tools")},
+        lookup_in({"video-tools": project("video-tools", "code"), "recipes-tools": project("recipes-tools", "code")}),
+        context=context, alive=alive)}
+    assert rows["video-tools"]["session"] is None and rows["video-tools"]["context"] == {"tokens": 9}
+    assert rows["recipes-tools"]["context"] is None
+    assert asked == [(None, "dddddddd-dddd-4ddd-8ddd-dddddddddddd")]
 
 
 ALIVE = {"name": "recipes-tools · 18 October", "status": "idle", "kind": "interactive", "pid": 4242,

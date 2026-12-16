@@ -445,7 +445,7 @@ def test_it_writes_nothing_but_its_state_and_runs_only_what_reads(world):
     assert {k: v for k, v in after.items() if k in before} == before
     assert sorted({(c["prog"], c["args"][0]) for c in world.calls()}) == [
         ("claude", "agents"), ("lobster-mail", "check"), ("lobster-mail", "duty"), ("server-card", "status"),
-        ("server-up", "--json")]
+        ("server-up", "--json"), ("session-check", "context")]
     assert folder
 
 
@@ -516,14 +516,9 @@ def test_a_state_file_that_cannot_be_written_twice_in_one_watch_is_said_once(wor
 # --- the context window (Request 66, Settled 202) ---
 
 def at_percent(world, percent, when="2026-10-18T09:12:00.000Z", sid=SID):
-    folder = os.path.join(world.home, ".claude", "projects", "-invented-folder")
-    os.makedirs(folder, exist_ok=True)
-    row = {"type": "assistant", "isSidechain": False, "timestamp": when,
-           "message": {"content": [{"type": "text", "text": "Working."}],
-                       "usage": {"input_tokens": 0, "cache_creation_input_tokens": 0,
-                                 "cache_read_input_tokens": percent * 10000}}}
-    with open(os.path.join(folder, sid + ".jsonl"), "w", encoding="utf-8") as f:
-        f.write(json.dumps(row) + "\n")
+    """The session-check stand-in says the window of that session's transcript is this full (nothing is written: reading
+    a transcript is session-check's, and is tried in lobster-tools' tests)."""
+    world.figure(sid, percent=percent, as_of=when.replace(".000Z", "Z"))
 
 
 def context_line(percent, since="2026-10-18T09:12:00Z", name=NAME):
@@ -558,7 +553,7 @@ def test_a_new_session_in_the_folder_starts_afresh(world):
 def test_the_levels_follow_context_warn_and_context_window(world):
     folder = soups(world)
     alive(world, folder, "busy")
-    at_percent(world, 26)                                   # 260,000 tokens: 52% of a window of 500,000
+    at_percent(world, 52)                                   # the window the stand-in is given is 500,000; it says 52%
     world.write_conf("CONTEXT_WARN=50\nCONTEXT_WINDOW=500000\n")
     assert watch(world, "soups-tools")[:2] == (0, context_line(52))
     assert json.loads(state_file_text(world))["said"] == {

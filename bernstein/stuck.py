@@ -11,7 +11,7 @@ import glob
 import json
 import os
 
-from bernstein.context import BLOCK, TRANSCRIPT_ID, figures_of, newest_reply, percent, stamp
+from bernstein.context import BLOCK, TRANSCRIPT_ID, newest_reply, stamp
 
 WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
 NOTHING_KNOWN = {"found": False, "text": None, "tool": None, "when": None}
@@ -81,29 +81,10 @@ def session_events(project, sessions, ends, now):
     return events, missing
 
 
-def context_figure(transcripts, transcript_id, window, block=BLOCK):
-    """How full a session's context window is, from the newest reply in the transcript of that name, as `conduct status`'s
-    context reads it: {percent, when}, or None when there is no such transcript or its newest reply has no figures."""
-    if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
-        return None
-    paths = glob.glob(os.path.join(glob.escape(transcripts), "*", transcript_id + ".jsonl"))
-    if len(paths) != 1:
-        return None
-    try:
-        row = newest_reply(paths[0], block)
-    except OSError:
-        return None
-    found = figures_of(row) if row is not None else None
-    if found is None:
-        return None
-    tokens, when = found
-    return {"percent": percent(tokens, window), "when": when}
-
-
 def context_events(project, sessions, figure_of, warn):
     """The context events of the sessions alive in a project's folder (Settled 202): one for each session whose figure
-    has reached warn, at the highest of warn and each 10 more below 100 it has reached. figure_of gives context_figure
-    for a session's id."""
+    has reached warn, at the highest of warn and each 10 more below 100 it has reached. figure_of gives {percent, when}
+    for a session's id, or None."""
     events = []
     for session in sessions:
         sid = session.get("id")

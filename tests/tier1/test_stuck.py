@@ -401,30 +401,6 @@ def test_a_card_time_that_is_not_a_time_is_none(value):
 
 # --- the context window (Request 66, Settled 202) ---
 
-def used(tokens, when="2026-10-18T09:12:00.000Z"):
-    return {"type": "assistant", "isSidechain": False, "timestamp": when,
-            "message": {"content": [text("x")], "usage": {"input_tokens": 10, "cache_creation_input_tokens": 0,
-                                                          "cache_read_input_tokens": tokens - 10}}}
-
-
-def test_the_context_figure_is_the_newest_reply_s_tokens_as_a_percent_of_the_window(tmp_path):
-    root = write_transcript(tmp_path, [used(100000, "2026-10-18T09:00:00.000Z"), used(605000)])
-    assert stuck().context_figure(root, SID, 1000000) == {"percent": 61, "when": "2026-10-18T09:12:00Z"}
-
-
-@pytest.mark.parametrize("rows", [[said([text("no figures")])], [{"type": "user", "message": {"content": "x"}}]])
-def test_a_reply_with_no_figures_or_no_reply_has_no_figure(tmp_path, rows):
-    assert stuck().context_figure(write_transcript(tmp_path, rows), SID, 1000000) is None
-
-
-def test_no_transcript_of_that_name_or_one_that_cannot_be_opened_has_no_figure(tmp_path):
-    s = stuck()
-    assert s.context_figure(str(tmp_path), SID, 1000000) is None
-    assert s.context_figure(str(tmp_path), "not-an-id", 1000000) is None
-    os.makedirs(tmp_path / "-invented-folder" / (SID + ".jsonl"))
-    assert s.context_figure(str(tmp_path), SID, 1000000) is None
-
-
 def figures(**by_sid):
     return lambda sid: by_sid.get(sid)
 

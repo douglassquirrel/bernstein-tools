@@ -1107,7 +1107,8 @@ until you next talk to it.
   - `tokens`: what the session's newest reply took in, from the session's transcript: the sum of
     `input_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens` in that reply's `usage`.
     A sub-agent's reply is not counted. It is the newest reply's figure, not the largest: after the app
-    compacts a session the figure falls.
+    compacts a session the figure falls. Since 16 December 2026 lobster-tools' `session-check context` works
+    this out, and `conduct` runs it (the setting `SESSION_CHECK`) and passes its answer on.
   - `window`: the size of the window, which the app's files do not say. It is the setting
     `CONTEXT_WINDOW`, 1000000 unless set (a whole number from 1000 to 100000000).
   - `percent`: `tokens` as a whole percentage of `window`, a half rounded up.
@@ -1115,12 +1116,18 @@ until you next talk to it.
   - `warn`: `true` when `percent` is at or over the setting `CONTEXT_WARN`, 60 unless set (a whole
     number from 1 to 100).
 
-  Only a Claude Code session has one. The session's file in `APP_SESSIONS` names its transcript, which
-  is looked for in the folders of the setting `APP_TRANSCRIPTS` (`~/.claude/projects` unless set).
-  `context` is `null`, and never a guess, for a project with no session, a Claude Cowork session, a
-  session whose transcript is not there (or is there twice), one with no reply yet, and a newest reply
-  that is not the shape expected. `conduct` reads the end of the transcript and nothing else of it, and
-  never writes it; no word of a conversation is printed. The text form does not show `context`.
+  Only a Claude Code session has one, and only `--json` asks for it (the text form does not show `context`).
+  The session's transcript is named by the id of the session alive in the project's folder, as `claude agents
+  --json` gives it, whether the session was opened in the desktop app or started in the background, so a
+  background session has a figure too; failing that, by the record in `APP_SESSIONS` of a desktop session that
+  is not alive. For each such session `conduct` runs, as a program with each argument given apart, never through
+  a shell, `SESSION_CHECK context --json --transcript ID --window CONTEXT_WINDOW --warn CONTEXT_WARN`, and takes the
+  answer (exit 0 and exit 1 are both an answer) after checking its shape. `context` is `null`, and never a
+  guess, for a project with no session, a Claude Cowork session, a transcript `session-check` cannot find or
+  read or one with no reply yet (exit 3, nothing said), and an answer that is not the shape expected. Where
+  `SESSION_CHECK` is missing, fails otherwise (an exit other than 0, 1 and 3, or no answer in 10 seconds) or
+  prints something else, every `context` is `null` and one line on standard error says why: `conduct status: the
+  context figures are not known (WHY)`. Nothing of a conversation is read here for it, and nothing is written.
 
   **Whether a session is alive.** A duty's heartbeat comes from the session's mail watch, so a fresh duty
   says that a watch is running, not that the session is alive. `conduct status` therefore also runs
@@ -1319,8 +1326,9 @@ each project named, these are the events, each said in one line, `PROJECT: what 
 - **unread**: a message has waited unread in its own mailbox (`lobster-mail check --as PROJECT --json`, which only
   reads) for more than `MAIL_UNREAD_WARN` minutes (default 10) by its Date, at the normal pace; half that at eager; never
   at relaxed: `mail waits unread for N minutes: "SUBJECT" from SENDER`. Once for each message.
-- **context**: a session alive there has reached a level of its context window, read from its transcript as `conduct
-  status` reads it: `its session "NAME" is at N% of its context window`, once at `CONTEXT_WARN` (60) and once at each 10
+- **context**: a session alive there has reached a level of its context window, from `session-check context` as `conduct
+  status` gets it (one program run for each live session at each look; if it cannot be run, one line says so, once, and
+  nothing is said of the figure): `its session "NAME" is at N% of its context window`, once at `CONTEXT_WARN` (60) and once at each 10
   more below 100 (70, 80, 90), at the highest level reached. A new session starts afresh; after a compaction the levels
   are said again as it climbs. `--json` gives `percent` too.
 - with **`--card`**, asked every `WATCH_CARD_EVERY` minutes (default 2), only while `server-up` says the server is up,
@@ -1442,15 +1450,15 @@ Claude Cowork project's line is exactly as it was. When `conduct` could not read
 sessions, a project on the Mac says "live state not known", so that a blank is never read as "not alive";
 with a `conduct` from before 19 November 2026 the page is the page of before.
 
-A line whose project has a session in the desktop app also shows how full that session's context window
-is, last among its facts: a small bar that fills with the percentage, and the percentage beside it
+A line whose project has a session in the desktop app, or a figure for a session started in the background, also shows how
+full that session's context window is, last among its facts: a small bar that fills with the percentage, and the percentage beside it
 ("14%"). Hover over it for the detail: "14% of context: 135,719 tokens in use at 09:30 UTC, of a window of
 1,000,000 (the setting CONTEXT_WINDOW)". At or over the warning level (60% unless `CONTEXT_WARN` says
 otherwise) the bar is red, and, so that it is not marked by colour alone, the bar and its figure sit
 inside a gold border with the figure in heavier letters. Over 100% (a window set too small) the bar is
 full and the figure says the real percentage. When `conduct status` could not tell (a Claude Cowork
 session, or a session with no transcript) the line says "context not known" and has no bar, so it is
-never taken for an empty one; a line with no session says nothing. A screen reader is told "14% of
+never taken for an empty one; a line with no session in the app and no figure says nothing. A screen reader is told "14% of
 context" once, as the bar's label. The figures are `conduct status --json`'s `context`, described above: the size of the window is
 the setting `CONTEXT_WINDOW`, not something read from the app.
 
@@ -2023,8 +2031,11 @@ Python placed on `PATH`, `local-history` against the stubs of `git` and `lobster
 handling as a plain function; a few tests fetch the page from a real socket on `127.0.0.1`, which is this
 machine and not the network), and `conform` against invented pairs, with no network. Coverage is 99%: the two uncovered lines handle a folder
 that appears while `new-lobster` is running, a race the tests cannot stage.
-How full a context window is, is tested on invented transcripts only (`tests/tier1/test_context.py`): nothing
-from a real conversation is in a fixture.
+How full a context window is, is worked out by lobster-tools' `session-check context`, which tests its own reading; here a
+stand-in `session-check` gives each answer and failure (`tests/tier1/test_session_check.py`,
+`tests/tier2/test_conduct_context.py`). The reading of a transcript's newest reply, which stays here (a session's model,
+effort and whether it ends in a question), is tested on invented transcripts only (`tests/tier1/test_newest_reply.py`,
+`tests/tier1/test_context.py`): nothing from a real conversation is in a fixture.
 
 The stubs are one shell script, `tests/tier2/stub.sh`, which acts by the name it is called as; each test
 links to it under each program's name in a folder of its own and never writes to it (a test that needs a
@@ -2110,8 +2121,10 @@ seconds, with the pace as it was.
 How full a context window is (`context` in `./conduct status --json`) is checked against the app itself:
 in a Claude Code session, ask the app's usage tool for that session's tokens used, then run `./conduct
 status --json` and compare `tokens` for that project (they were within about 1% of each other on 16
-November 2026, the transcript's figure the smaller); whoever builds it does this with scratch settings
-whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which are only read.
+November 2026, the transcript's figure the smaller; since Request 80 `session-check` gives it, and bernstein's dry
+check is that the same session gives the same `tokens`, `percent` and `as_of` as before); whoever builds it does the
+trial on invented transcripts in a scratch home folder (`kept-scripts/2026-12-16-try-context-figure.sh`), never on the
+real ones.
 
 ## Known limitations and non-goals
 
@@ -2124,13 +2137,22 @@ whose `APP_SESSIONS` and `APP_TRANSCRIPTS` are left at the real places, which ar
   --timeout 0`). It has been tried for seconds, not for a night, and not across the Mac's sleep. If it
   ends, the session is as a dormant session was before: it wakes when you type to it, and its duty goes
   stale, which `conduct status` and `podium` show.
-- How full a context window is comes from the desktop app's own files, which are undocumented. The
+- How full a context window is comes from lobster-tools' `session-check context`, which reads the transcripts the app
+  keeps, which are undocumented (and which Claude Code keeps for 30 days unless told otherwise). The
   tokens in use were within about 1% of the app's own figure when compared, not proved to be the same
   count. The size of the window is not in those files: it is one setting for every session
   (`CONTEXT_WINDOW`), so a session on a model with a smaller window shows a percentage that is too low
   until the setting says otherwise. Nothing is known of a Claude Cowork session's window.
 
 ## Notes for users
+
+- 16 December 2026: **the context figure comes from lobster-tools' `session-check context`** (the new setting
+  `SESSION_CHECK`, default `~/projects/code/lobster-tools-code/lobster-tools/session-check`), run for each live session
+  by `conduct status --json` (and so podium) and by `conduct watch`, as a program with each argument apart. **A session
+  started in the background now has a `context`** (it was `null`), and podium draws its bar. The figure's shape and its
+  figures are as before. Where `session-check` cannot be run, `context` is `null` for every session and one line on
+  standard error says why. The text form of `conduct status` runs nothing for it. `conduct status --json` now starts one
+  short program for each live session (about 0.05 to 0.1 seconds each).
 
 - 13 December 2026 (midday): **new verb `conduct tokens PROJECT ... | --all [--from TIME] [--to TIME] [--json]`**: a
   project's token use by kind, and its cost estimated in dollars, over a period, from its transcripts and its helper

@@ -25,8 +25,8 @@
 #APP_SESSIONS=~/Library/Application Support/Claude/claude-code-sessions
 # Where the app keeps its list of Claude (cowork) sessions: read, never written, for the same link.
 #APP_COWORK_SESSIONS=~/Library/Application Support/Claude/local-agent-mode-sessions
-# Where Claude Code keeps each session's transcript: read, never written, for how full a session's
-# context window is (conduct status --json, and podium).
+# Where Claude Code keeps each session's transcript: read, never written, for the model, effort and last reply of a
+# session (conduct status --json), whether it is at a question (conduct watch), and conduct tokens.
 #APP_TRANSCRIPTS=~/.claude/projects
 # The size of a session's context window, in tokens. The app's files do not say it, so it is set here:
 # one figure for every session.
@@ -72,6 +72,8 @@
 # conduct tokens: the prices file, a line DATE=YYYY-MM-DD and one line a model in dollars per million tokens,
 # MODEL input=N output=N cache_read=N cache_write_5m=N cache_write_1h=N. Without it, tokens only.
 #TOKEN_PRICES=~/.bernstein/token-prices.conf
+# lobster-tools' session-check, run for each live session's context figure (conduct status --json, podium, conduct watch).
+#SESSION_CHECK=~/projects/code/lobster-tools-code/lobster-tools/session-check
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or

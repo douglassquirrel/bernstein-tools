@@ -260,12 +260,11 @@ def test_status_gives_a_non_code_project_the_link_to_its_newest_cowork_session(w
 
 
 CLI = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-PRIVATE = "private words that must never leave the transcript"
 
-
-def transcript(world, sid, cli, figures, when="2026-10-18T09:30:07.123Z", root=None, folder=None):
-    """Name a session's transcript in its store entry, and write it (invented) where the settings say
-    transcripts are: one thing said, and one reply with the three figures."""
+def transcript(world, sid, cli, tokens=None):
+    """Name a session's transcript in its store entry (the app's record), and, with tokens, have the session-check
+    stand-in say a window of 1,000,000 that full for that transcript's id. No transcript is written: reading it is
+    session-check's, and lobster-tools' tests are where its reading is tried."""
     store = os.path.join(world.home, "Library", "Application Support", "Claude", "claude-code-sessions")
     entry_path = os.path.join(store, "acct", "org", sid + ".json")
     with open(entry_path, encoding="utf-8") as f:
@@ -273,24 +272,16 @@ def transcript(world, sid, cli, figures, when="2026-10-18T09:30:07.123Z", root=N
     data["cliSessionId"] = cli
     with open(entry_path, "w", encoding="utf-8") as f:
         json.dump(data, f)
-    root = root or os.path.join(world.home, ".claude", "projects")
-    os.makedirs(os.path.join(root, folder or "-invented-folder"), exist_ok=True)
-    usage = dict(zip(("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"), figures))
-    lines = [{"type": "user", "message": {"role": "user", "content": PRIVATE}},
-             {"type": "assistant", "isSidechain": False, "timestamp": when,
-              "message": {"content": [{"type": "text", "text": PRIVATE}], "usage": usage}},
-             {"type": "last-prompt", "lastPrompt": PRIVATE}]
-    with open(os.path.join(root, folder or "-invented-folder", cli + ".jsonl"), "w", encoding="utf-8") as f:
-        f.write("".join(json.dumps(line) + "\n" for line in lines))
-    return root
+    if tokens is not None:
+        world.figure(cli, tokens=tokens, as_of="2026-10-18T09:30:07Z")
 
 
 def test_status_json_says_how_full_the_context_window_of_each_claude_code_session_is(world):
     _nc, tools, video = a_pair(world)
     store = app_store(world, [(SID, tools, 1794401892175, False), (OLD, video, 1794300000000, False)])
-    root = transcript(world, SID, CLI, (10, 5709, 130000))
+    transcript(world, SID, CLI, tokens=135719)
     world.listing([entry("recipes", "fresh"), entry("recipes-tools"), entry("video-tools")])
-    before = tree(store), tree(root)
+    before = tree(store)
     code, out, err = world.conduct("status", "--json")
     rows = {r["mailbox"]: r for r in json.loads(out)["mailboxes"]}
     assert (code, err) == (0, "")
@@ -299,40 +290,10 @@ def test_status_json_says_how_full_the_context_window_of_each_claude_code_sessio
     assert rows["video-tools"]["session"]["id"] == OLD and rows["video-tools"]["context"] is None   # no transcript
     assert rows["recipes"]["session"] is None and rows["recipes"]["context"] is None                # no session
     assert list(rows["recipes-tools"])[-6:] == ["session", "context", "live", "live_note", "runs_in", "server_waits"]
-    assert PRIVATE not in out
-    assert (tree(store), tree(root)) == before                  # the app's files are only read
-    assert [(c["prog"], c["args"][:2]) for c in world.calls()] == [("lobster-mail", ["duty", "status"]),
-                                                                   ("claude", ["agents", "--json"]),
-                                                                   ("ps", ["-axo", "pid=,ppid=,etime=,command="])]
-
-
-def test_the_window_s_size_the_warning_level_and_where_transcripts_are_come_from_the_settings(world, tmp_path):
-    _nc, tools, _video = a_pair(world)
-    app_store(world, [(SID, tools, 1794401892175, False)])
-    transcript(world, SID, CLI, (0, 0, 119000), root=str(tmp_path / "my transcripts"), folder="it's [1] *")
-    world.listing([entry("recipes-tools")])
-    world.write_conf(f"APP_TRANSCRIPTS={tmp_path / 'my transcripts'}\nCONTEXT_WINDOW=200000\n")
-    code, out, _err = world.conduct("status", "--json")
-    assert code == 0 and json.loads(out)["mailboxes"][0]["context"] == {
-        "tokens": 119000, "window": 200000, "percent": 60, "as_of": "2026-10-18T09:30:07Z", "warn": True}
-    world.write_conf(f"APP_TRANSCRIPTS={tmp_path / 'my transcripts'}\nCONTEXT_WINDOW=200000\nCONTEXT_WARN=61\n")
-    code, out, _err = world.conduct("status", "--json")
-    assert code == 0 and json.loads(out)["mailboxes"][0]["context"]["warn"] is False
-    world.write_conf("CONTEXT_WINDOW=200000\n")             # transcripts back where none is: not known
-    code, out, err = world.conduct("status", "--json")
-    assert (code, err) == (0, "") and json.loads(out)["mailboxes"][0]["context"] is None
-
-
-def test_status_marks_a_session_at_or_over_60_of_a_million_when_the_settings_say_nothing(world):
-    _nc, tools, video = a_pair(world)
-    other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-    app_store(world, [(SID, tools, 1794401892175, False), (OLD, video, 1794300000000, False)])
-    transcript(world, SID, CLI, (0, 0, 594999))
-    transcript(world, OLD, other, (0, 0, 595000))
-    world.listing([entry("recipes-tools"), entry("video-tools")])
-    rows = {r["mailbox"]: r["context"] for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]}
-    assert (rows["recipes-tools"]["percent"], rows["recipes-tools"]["warn"]) == (59, False)
-    assert (rows["video-tools"]["percent"], rows["video-tools"]["warn"]) == (60, True)
+    assert tree(store) == before                                # the app's files are only read
+    assert [(c["prog"], c["args"][:2]) for c in world.calls()] == [
+        ("lobster-mail", ["duty", "status"]), ("claude", ["agents", "--json"]),
+        ("session-check", ["context", "--json"]), ("ps", ["-axo", "pid=,ppid=,etime=,command="])]
 
 
 def test_a_cowork_session_s_context_is_not_known(world):
@@ -347,25 +308,13 @@ def test_a_cowork_session_s_context_is_not_known(world):
     assert (code, err) == (0, "") and row["session"]["app"] == "cowork" and row["context"] is None
 
 
-def test_a_transcript_that_is_not_the_shape_expected_is_not_known_and_is_no_error(world):
-    _nc, tools, _video = a_pair(world)
-    app_store(world, [(SID, tools, 1794401892175, False)])
-    root = transcript(world, SID, CLI, (0, 0, "many"))
-    world.listing([entry("recipes-tools")])
-    code, out, err = world.conduct("status", "--json")
-    assert (code, err) == (0, "") and json.loads(out)["mailboxes"][0]["context"] is None
-    with open(os.path.join(root, "-invented-folder", CLI + ".jsonl"), "wb") as f:
-        f.write(b"\xff\xfe not a transcript at all")
-    code, out, err = world.conduct("status", "--json")
-    assert (code, err) == (0, "") and json.loads(out)["mailboxes"][0]["context"] is None
-
 
 def test_the_text_form_of_status_says_nothing_of_the_context_window(world):
     _nc, tools, _video = a_pair(world)
     world.listing([entry("recipes-tools")])
     plain = world.conduct("status")
     app_store(world, [(SID, tools, 1794401892175, False)])
-    transcript(world, SID, CLI, (0, 0, 990000))
+    transcript(world, SID, CLI, tokens=990000)
     assert world.conduct("status") == plain == (
         0, "recipes-tools  off  code      nobody on duty  new 0  open 0  pace normal  no session alive\n", "")
 

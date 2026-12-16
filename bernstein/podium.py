@@ -264,15 +264,15 @@ def count(value):
 def context_item(row, now):
     """How full the context window of the row's session is, as one of the row's facts: a small bar that
     fills with the percentage and the bare figure beside it, with the detail in the title. Nothing for a
-    row with no session; "context not known", and no bar, when conduct could not tell or when what it says
+    row with no session in the desktop app and no figure (a session started in the background has a figure
+    and no record there); "context not known", and no bar, when conduct could not tell or when what it says
     is not the shape it gives. The mark at the warning level is conduct's to give (warn), never worked out
     here. The bar is never longer than its outline; the figure says the real percentage."""
-    if not isinstance(row.get("session"), dict):
-        return ""
     found = row.get("context")
-    if not (isinstance(found, dict) and count(found.get("percent")) and count(found.get("tokens"))
-            and count(found.get("window")) and found["window"] > 0 and isinstance(found.get("warn"), bool)):
-        return '<li class="context unknown">context not known</li>'
+    shaped = (isinstance(found, dict) and count(found.get("percent")) and count(found.get("tokens"))
+              and count(found.get("window")) and found["window"] > 0 and isinstance(found.get("warn"), bool))
+    if not shaped:
+        return '<li class="context unknown">context not known</li>' if isinstance(row.get("session"), dict) else ""
     when = stamp(found.get("as_of"))
     said = f"{found['percent']}% of context"
     title = (f"{said}: {found['tokens']:,} tokens in use" + (f" at {clock(when, now)}" if when else "")

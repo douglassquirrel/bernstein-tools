@@ -34,7 +34,7 @@ from bernstein import (
     waiting,
     watches,
 )
-from bernstein.context import context_of, reply_of
+from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings
 
@@ -994,8 +994,9 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
     then gives the folder alone, if there is one. sessions is what app_sessions found, by folder, and
     cowork what cowork_sessions found: a non-code project gets its cowork session if it has one (its Claude
     Code session, if its lobster.conf says SESSION=code), any other row its Claude Code session, and each
-    falls back to the other kind. context(session) says how full that session's context window is, or
-    None when that cannot be told. alive is what live.read found, the sessions alive on the Mac by folder
+    falls back to the other kind. context(session, live) says how full the context window of the session of the row is,
+    or None when that cannot be told: session is the app's record of it (or None), live what is alive in the folder (or
+    None). alive is what live.read found, the sessions alive on the Mac by folder
     (None: the listing was not read): a project that could be read and whose session is a Claude Code
     session on the Mac gets live and live_note from it, and its sessions are added to looked, by mailbox,
     when a dict is given. reply(id) gives the model, effort and time of a live session's newest reply.
@@ -1025,8 +1026,6 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             real = os.path.realpath(row["folder"])
             first, second = (cowork, sessions) if in_cowork else (sessions, cowork)
             row["session"] = (first or {}).get(real) or (second or {}).get(real)
-        if context and row["session"]:
-            row["context"] = context(row["session"])
         if alive is not None and read and not in_cowork:
             there = live.there(alive, row["folder"])
             row["live"] = live.of(alive, row["folder"])
@@ -1035,6 +1034,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             row["live_note"] = live.note(row["state"], row["duty"], row["handover_waiting"], len(there))
             if looked is not None:
                 looked[name] = there
+        if context and (row["session"] or row["live"]):
+            row["context"] = context(row["session"], row["live"])
         rows.append(row)
     for row in rows:
         row["serves"] = [r["mailbox"] for r in rows
@@ -2377,12 +2378,23 @@ def status(a, s, env, now, out, err, sleep):
             return None
         return found[0] if found else None
 
+    figures = Figures(s["SESSION_CHECK"], env, int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]))      # Settled 210
+
+    def context_of(session, live_row):
+        """The figure of a row's session: by the id of the session alive in its folder (a desktop one or a background
+        one), else by the transcript the app's record of a Claude Code session names (a Cowork session's id is not the
+        kind that record has, so it has none)."""
+        ident = (live_row or {}).get("id")
+        if not (isinstance(ident, str) and TRANSCRIPT_ID.fullmatch(ident)):
+            ident = cli_id_of(s["APP_SESSIONS"], session.get("id") if isinstance(session, dict) else None)
+        return figures.of(ident)
     rows = status_rows(boxes, lambda name: find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"]),
                        sessions=app_sessions(s["APP_SESSIONS"]), folder_of=folder_of,
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
-                       context=lambda session: context_of(s["APP_SESSIONS"], s["APP_TRANSCRIPTS"], session,
-                                                          int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"])),
+                       context=context_of if a.json else None,       # the text form says nothing of it
                        alive=alive, looked=looked, reply=lambda ident: reply_of(s["APP_TRANSCRIPTS"], ident))
+    if figures.why:
+        err.write(f"conduct status: the context figures are not known ({figures.why})\n")
     if why is not None:
         err.write(f"conduct status: the listing of live sessions could not be read ({why}): nothing is said of "
                   "which sessions are alive.\n")
@@ -2586,6 +2598,11 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     if a.problems:                                                  # Settled 207
         warn = int(s["PROBLEM_CONTEXT"])
     question_wait = int(s["QUESTION_WAIT"])
+    figures, figures_said = Figures(s["SESSION_CHECK"], env, window, warn), False      # Settled 210
+
+    def figure_of(sid):
+        figure = figures.of(sid)
+        return None if figure is None else {"percent": figure["percent"], "when": figure["as_of"]}
     card_every = datetime.timedelta(minutes=int(s["WATCH_CARD_EVERY"]))
     named = names + (["card"] if a.card else [])
     unread_before, missing_said, card_looked, unwritable, card_short_said = {}, set(), None, False, False
@@ -2625,8 +2642,10 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             if a.problems:
                 found = stuck.question_events(
                     name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now, question_wait)
-            events += found + stuck.context_events(
-                name, there, lambda sid: stuck.context_figure(s["APP_TRANSCRIPTS"], sid, window), warn)
+            events += found + stuck.context_events(name, there, figure_of, warn)
+            if figures.why and not figures_said:
+                figures_said = True
+                err.write(f"conduct watch: the context figures are not known ({figures.why})\n")
             for session in missing:
                 if (name, session.get("id")) not in missing_said:
                     missing_said.add((name, session.get("id")))

@@ -51,6 +51,7 @@ DEFAULTS = {
     "QUESTION_WAIT": "60",
     "RESTART_GONE_WAIT": "120",
     "RESTART_REOPEN_WAIT": "60",
+    "SESSION_CHECK": "~/projects/code/lobster-tools-code/lobster-tools/session-check",
     "TOKEN_PRICES": "~/.bernstein/token-prices.conf",
 }
 
@@ -64,7 +65,7 @@ WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WA
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",
-         "WATCH_STATE", "TOKEN_PRICES")
+         "WATCH_STATE", "TOKEN_PRICES", "SESSION_CHECK")
 
 
 def expand(value, home):

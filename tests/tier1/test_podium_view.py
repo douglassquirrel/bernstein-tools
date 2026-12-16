@@ -551,7 +551,7 @@ def test_a_row_with_a_session_whose_context_cannot_be_told_says_not_known_and_on
     assert known_not in podium.view([dict(with_session(row("lone-tools", "running", duty="mac")), context=None)], NOW)
     assert known_not in podium.view([with_session(row("lone-tools"))], NOW)       # an older conduct: no key at all
     for r in (row("lone-tools", "running", duty="mac"), dict(row("lone-tools"), session=None, context=None),
-              dict(row("lone-tools"), session=None, context={"tokens": 5, "window": 1000, "percent": 1,
+              dict(row("lone-tools"), session=None, context={"tokens": 5, "window": 1000, "percent": "1",
                                                              "as_of": None, "warn": False})):
         assert "context" not in podium.view([r], NOW) and "<svg" not in podium.view([r], NOW)
 
@@ -807,7 +807,6 @@ def test_who_uses_a_claw_wraps_under_its_name_rather_than_being_cut_off():
     assert rule[:rule.index("}")] == ".kind { color: var(--muted); font-style: italic; font-size: 15px; "
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_row_with_a_figure_but_no_app_session_as_a_background_session_has_gets_its_bar():
     figure = {"tokens": 297588, "window": 1000000, "percent": 30, "as_of": "2026-10-18T09:30:07Z", "warn": False}
     background = dict(row("lone-tools", "running", duty="mac"), session=None, context=figure)

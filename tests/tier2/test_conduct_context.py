@@ -14,7 +14,6 @@ CLI = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 LIVE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 BACKGROUND = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 FIGURE = {"tokens": 135719, "window": 1000000, "percent": 14, "as_of": "2026-10-18T09:12:00Z", "warn": False}
-WAITING = "waiting for the code"
 
 
 def use(world, extra=""):
@@ -53,7 +52,6 @@ def rows(world):
 
 # --- conduct status ---
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_desktop_session_not_alive_gets_the_figure_session_check_gives_for_the_transcript_its_record_names(world):
     _nc, tools, _video = a_pair(world)
     app_store(world, [(SID, tools, 1794401892175, False)])
@@ -67,7 +65,6 @@ def test_a_desktop_session_not_alive_gets_the_figure_session_check_gives_for_the
     assert checks(world) == [asked(CLI)]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_session_alive_in_the_folder_is_asked_about_by_its_live_id_before_the_app_s_record(world):
     _nc, tools, _video = a_pair(world)
     app_store(world, [(SID, tools, 1794401892175, False)])
@@ -83,7 +80,6 @@ def test_a_session_alive_in_the_folder_is_asked_about_by_its_live_id_before_the_
     assert checks(world) == [asked(LIVE)]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_background_session_with_no_app_record_gets_a_figure_too(world):
     _nc, tools, _video = a_pair(world)
     world.figure(BACKGROUND, tokens=297588)
@@ -98,7 +94,6 @@ def test_a_background_session_with_no_app_record_gets_a_figure_too(world):
     assert checks(world) == [asked(BACKGROUND)]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_the_listing_of_live_sessions_cannot_be_read_so_the_app_s_record_is_what_names_the_transcript(world):
     _nc, tools, _video = a_pair(world)
     app_store(world, [(SID, tools, 1794401892175, False)])
@@ -112,7 +107,6 @@ def test_the_listing_of_live_sessions_cannot_be_read_so_the_app_s_record_is_what
     assert checks(world) == [asked(CLI)]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_the_windows_size_and_the_warning_level_come_from_the_settings_and_are_given_as_arguments(world):
     _nc, tools, _video = a_pair(world)
     world.figure(LIVE, tokens=119000, window=200000, warn=True)
@@ -124,7 +118,6 @@ def test_the_windows_size_and_the_warning_level_come_from_the_settings_and_are_g
     assert checks(world) == [asked(LIVE, "200000", "61")]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_exit_3_is_not_known_with_nothing_said_and_the_other_sessions_still_have_theirs(world):
     _nc, tools, video = a_pair(world)
     world.figure(LIVE, percent=20)
@@ -137,7 +130,6 @@ def test_exit_3_is_not_known_with_nothing_said_and_the_other_sessions_still_have
     assert sorted(a[3] for a in checks(world)) == sorted([LIVE, BACKGROUND])
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 @pytest.mark.parametrize("how, why", [
     ("missing", "{path} was not found"),
     ("exit 2", "{path} context failed (exit 2)"),
@@ -168,7 +160,6 @@ def test_a_program_that_is_missing_or_fails_or_answers_oddly_is_not_known_and_sa
     assert err == f"conduct status: the context figures are not known ({why.format(path=path)})\n"
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_cowork_session_and_a_project_with_nothing_alive_are_not_asked_about(world):
     nc, _tools, _video = a_pair(world)
     desk = os.path.join(world.home, "Library", "Application Support", "Claude", "local-agent-mode-sessions")
@@ -183,7 +174,6 @@ def test_a_cowork_session_and_a_project_with_nothing_alive_are_not_asked_about(w
     assert by_mailbox["recipes"]["session"]["app"] == "cowork" and checks(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_the_text_form_of_status_asks_nothing_for_it_says_nothing_of_the_figure(world):
     _nc, tools, _video = a_pair(world)
     world.figure(LIVE, percent=70, warn=True)
@@ -193,7 +183,6 @@ def test_the_text_form_of_status_asks_nothing_for_it_says_nothing_of_the_figure(
     assert world.conduct("status")[0] == 0 and checks(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_an_id_that_is_not_a_transcript_s_name_is_never_given_to_the_program(world):
     _nc, tools, _video = a_pair(world)
     world.live([listed(tools, "bad id; touch /tmp/x")])
@@ -203,7 +192,6 @@ def test_an_id_that_is_not_a_transcript_s_name_is_never_given_to_the_program(wor
     assert (code, err) == (0, "") and by_mailbox["recipes-tools"]["context"] is None and checks(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_session_check_is_found_where_the_setting_says_and_runs_as_it_is_without_a_shell(world, tmp_path):
     _nc, tools, _video = a_pair(world)
     world.figure(LIVE, percent=33)
@@ -219,7 +207,6 @@ def test_session_check_is_found_where_the_setting_says_and_runs_as_it_is_without
 
 # --- conduct watch ---
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_watch_says_a_live_session_s_context_window_from_what_session_check_gives(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -231,7 +218,6 @@ def test_watch_says_a_live_session_s_context_window_from_what_session_check_give
     assert checks(world)[-1] == asked(WATCH_SID)
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_watch_takes_the_time_of_the_event_from_the_figure_and_gives_it_in_json(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -243,7 +229,6 @@ def test_watch_takes_the_time_of_the_event_from_the_figure_and_gives_it_in_json(
         "what": 'its session "soups-tools · 18 October" is at 91% of its context window'}]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_watch_asks_with_the_settings_window_and_warning_level(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -253,7 +238,6 @@ def test_watch_asks_with_the_settings_window_and_warning_level(world):
     assert checks(world) == [asked(WATCH_SID, "500000", "50")]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_watch_with_no_session_check_goes_on_and_says_so_once_however_many_times_it_looks(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -266,7 +250,6 @@ def test_watch_with_no_session_check_goes_on_and_says_so_once_however_many_times
                    + nothing_in(30))
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_watch_asks_about_a_session_only_while_it_is_alive_in_a_watched_folder(world):
     soups(world)
     use(world)

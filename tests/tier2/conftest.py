@@ -137,11 +137,13 @@ class World:
 
     def write_conf(self, extra):
         with open(self.conf, "w") as f:
-            # PS last, so that a test's own lines keep the numbers its words give them
-            f.write("TEMPLATE={}\nNON_CODE_DIR={}\nCODE_DIR={}\nMAIL_ROOT={}\nLOBSTER_MAIL={}\nPYTHON={}\n{}{}PS={}\n".format(
+            # PS and SESSION_CHECK last, so that a test's own lines keep the numbers its words give them; session-check
+            # is the stand-in unless a test names another, so that no test runs the real one
+            f.write("TEMPLATE={}\nNON_CODE_DIR={}\nCODE_DIR={}\nMAIL_ROOT={}\nLOBSTER_MAIL={}\nPYTHON={}\n{}{}PS={}\n{}".format(
                 self.template, self.non_code, self.code, self.mail, os.path.join(self.bin, "lobster-mail"),
                 os.path.join(self.bin, "python3"), extra, "\n" if extra and not extra.endswith("\n") else "",
-                os.path.join(self.bin, "ps")))
+                os.path.join(self.bin, "ps"),
+                "" if "SESSION_CHECK=" in extra else f"SESSION_CHECK={os.path.join(self.bin, 'session-check')}\n"))
 
     def fail(self, *progs):
         with open(os.path.join(self.bin, "fail"), "w") as f:

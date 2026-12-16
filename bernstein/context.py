@@ -1,9 +1,12 @@
-"""How full a Claude Code session's context window is, read from the desktop app's own files.
+"""How full a Claude Code session's context window is, and the newest reply of a session's transcript.
 
-PLAN.md ("How full a session's context window is") is the specification. Everything here only reads:
-the app's store of sessions, for the name of a session's transcript, and the end of that transcript, for
-the figures of its newest reply. The files are the app's, not ours: whatever is missing or not the
-shape expected gives None ("not known"), never an error and never a figure worked out some other way.
+PLAN.md ("The context figure from `session-check context`", Settled 210) is the specification. The figure is
+lobster-tools' to work out: `session-check context` reads the transcript and says it as one line of JSON, and
+`Figures` here runs it, as a program with its arguments as data, and passes its answer on. What is read here is the
+newest reply's content (`newest_reply`: the model, the effort, the time and the end of the reply, which that command does
+not give) and the id of a desktop session's transcript from the app's store of sessions. Everything only reads. The files
+are the app's, not ours: whatever is missing or not the shape expected gives None ("not known"), never an error and never
+a figure worked out some other way.
 """
 
 import datetime
@@ -11,17 +14,22 @@ import glob
 import json
 import os
 import re
+import subprocess
 
 BLOCK = 1 << 20     # a transcript can be many megabytes, and the newest reply is near its end
+LIMIT = 10          # seconds: session-check answers at once, so one that has not by then is not going to
 
 SESSION_ID = re.compile(r"local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 TRANSCRIPT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-FIGURES = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+WHOLE = ("tokens", "window", "percent")      # whole numbers in session-check's answer
+FIGURE = WHOLE + ("as_of", "warn")           # what is passed on of it, in this order
+NOT_THE_SHAPE = "did not print the expected JSON"
 
 
-def transcript_of(store, transcripts, session_id):
-    """The one transcript of a Claude Code session: the store's entry for the session names it. None
-    when the entry or the transcript is not there, is there twice, or the entry does not name one."""
+def cli_id_of(store, session_id):
+    """The id of the transcript of a Claude Code session on the desktop: the store's entry for the session names it. None
+    when the entry is not there, is there twice, or does not name one. Whether the transcript is there is for
+    `session-check context` to find."""
     if not isinstance(session_id, str) or not SESSION_ID.fullmatch(session_id):
         return None
     entries = glob.glob(os.path.join(glob.escape(store), "*", "*", session_id + ".json"))
@@ -32,10 +40,63 @@ def transcript_of(store, transcripts, session_id):
             name = json.load(f)["cliSessionId"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    if not isinstance(name, str) or not TRANSCRIPT_ID.fullmatch(name):
+    return name if isinstance(name, str) and TRANSCRIPT_ID.fullmatch(name) else None
+
+
+def whole(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def figure_from(code, text):
+    """(the figure, why not) from what `session-check context --json` exited with and printed. Exit 0 and 1 are both an
+    answer (1 is only "at or over --warn"); exit 3 is "cannot be told", quietly. The figure is the five things
+    conduct status --json gives, whatever else was printed with them; why not is None, or what is said when there is none."""
+    if code == 3:
+        return None, None
+    if code not in (0, 1):
+        return None, f"failed (exit {code})"
+    try:
+        found = json.loads(text)
+    except ValueError:
+        return None, NOT_THE_SHAPE
+    if (not isinstance(found, dict) or not all(whole(found.get(key)) for key in WHOLE) or found["window"] < 1
+            or not isinstance(found.get("as_of"), str) or not isinstance(found.get("warn"), bool)):
+        return None, NOT_THE_SHAPE
+    return {key: found[key] for key in FIGURE}, None
+
+
+class Figures:
+    """The context figures of sessions, each from one run of `session-check context` (the setting SESSION_CHECK), for a
+    window and a warning level. why is the first reason a run gave no answer at all (not the plain "cannot be told"),
+    for the caller to say once."""
+
+    def __init__(self, command, env, window, warn, run=subprocess.run):
+        self.command, self.env, self.window, self.warn, self.run = command, env, window, warn, run
+        self.why = None
+
+    def of(self, transcript_id):
+        """The figure of the session whose transcript has this id, or None when it cannot be told."""
+        if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
+            return None             # a name that is not an id is never given to a program
+        argv = [self.command, "context", "--json", "--transcript", transcript_id, "--window", str(self.window),
+                "--warn", str(self.warn)]
+        try:
+            done = self.run(argv, env=self.env, capture_output=True, text=True, check=False, timeout=LIMIT,
+                            stdin=subprocess.DEVNULL)
+        except FileNotFoundError:
+            reason = f"{self.command} was not found"
+        except OSError as error:
+            reason = f"{self.command} could not be run ({error.strerror})"
+        except subprocess.TimeoutExpired:
+            reason = f"{self.command} context gave no answer in {LIMIT} seconds"
+        else:
+            figure, why = figure_from(done.returncode, done.stdout)
+            if why is None:
+                return figure
+            reason = f"{self.command} context {why}"
+        if self.why is None:
+            self.why = reason
         return None
-    found = glob.glob(os.path.join(glob.escape(transcripts), "*", name + ".jsonl"))
-    return found[0] if len(found) == 1 else None      # a folder of that name fails to open: not known
 
 
 def lines_from_the_end(path, block=BLOCK):
@@ -78,45 +139,6 @@ def stamp(when):
         except ValueError:
             continue
     return None
-
-
-def figures_of(row):
-    """(tokens in use, the time they are true for) from a reply, or None when it is not the shape expected."""
-    try:
-        usage, when = row["message"]["usage"], row["timestamp"]
-        counts = [usage[key] for key in FIGURES]
-    except (KeyError, TypeError):
-        return None
-    if any(isinstance(n, bool) or not isinstance(n, int) or n < 0 for n in counts) or sum(counts) == 0:
-        return None
-    made = stamp(when)
-    return None if made is None else (sum(counts), made)
-
-
-def percent(tokens, window):
-    """tokens as a whole percentage of window, a half rounded up."""
-    return (200 * tokens + window) // (2 * window)
-
-
-def context_of(store, transcripts, session, window, warn, block=BLOCK):
-    """What conduct status --json says of a session's context window: tokens, window, percent, as_of and
-    warn, or None. session is the row's own (app_sessions' or cowork_sessions'); only a Claude Code one
-    has a transcript here. window and warn are the settings CONTEXT_WINDOW and CONTEXT_WARN, as numbers."""
-    if not isinstance(session, dict) or session.get("app") != "code":
-        return None
-    path = transcript_of(store, transcripts, session.get("id"))
-    if path is None:
-        return None
-    try:
-        row = newest_reply(path, block)
-    except OSError:
-        return None
-    found = figures_of(row) if row is not None else None
-    if found is None:
-        return None
-    tokens, as_of = found
-    share = percent(tokens, window)
-    return {"tokens": tokens, "window": window, "percent": share, "as_of": as_of, "warn": share >= warn}
 
 
 def reply_of(transcripts, transcript_id, block=BLOCK):
