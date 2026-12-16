@@ -9,7 +9,6 @@ carried with the folder; its global files and hooks are brought by its next cond
 
 import argparse
 import os
-import re
 import subprocess
 from types import SimpleNamespace
 
@@ -43,9 +42,7 @@ def parser():
     return p
 
 
-def history_folder(folder, s):
-    """Where Claude Code keeps the transcripts and memory of the sessions opened in a folder."""
-    return os.path.join(s["APP_TRANSCRIPTS"], re.sub(r"[^A-Za-z0-9]", "-", folder))
+history_folder = rename.history_folder
 
 
 def git_changes(folder, env):

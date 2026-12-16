@@ -1792,6 +1792,8 @@ alive in its folder. Then, in order:
    lobster-tools' `secrets run github --need GITHUB_TOKEN -- …`, so that nothing on the Mac moves if GitHub refuses;
 2. its folder (for `OLD-code/OLD`, both levels);
 3. its mailbox, moved whole, every message where it was;
+3b. Claude Code's history for its folder (its transcripts and auto-memory under `APP_TRANSCRIPTS`), moved, never copied, to the
+   new path's name when there is one (one already there for the new name is exit 3);
 4. `SELF=` in its `lobster.conf`, the file as it was kept in its `_to_delete/before-rename-<time>/`;
 5. every other project's `SISTER`, `CLAWS` and `FOLDERS` line that names it, each file kept the same way in that project;
 6. with `--github`, its checkout's `origin` set to `git@github.com:OWNER/NEW.git`. Without it the remote is left, and
@@ -2219,8 +2221,9 @@ real ones.
   feeler on the Mac into a ganglion with a sister claw NEW-NAME-tools, in place (see "promote-lobster" above). Run its dry run first
   and then `conduct start NEW-NAME --dry-run`. **Two things differ from the request:** there is no `--github` (use `new-lobster
   --github-only NEW-NAME` afterwards), and the ganglion's global files and hooks are left to its next `conduct start`, which now adds
-  and brings them up to date (Request 84). **`rename-lobster` does not yet move Claude Code's history for a renamed folder**; that
-  is a step of its own to come. `promote-lobster` refuses a shortened flag; `rename-lobster` does not yet.
+  and brings them up to date (Request 84). **`rename-lobster` now also moves Claude Code's history for the renamed folder**, as
+  `promote-lobster` does (a session there keeps its memory and can be resumed). `promote-lobster` refuses a shortened flag;
+  `rename-lobster` does not yet.
 
 - 16 December 2026: **`conform` notes what a session loads at its start** (Request 83): flags a project whose `CLAUDE.md` is over
   the new setting `CLAUDE_MD_WARN` (default 40000 bytes) or whose auto-memory is over `MEMORY_WARN` (default 20000), and with the new

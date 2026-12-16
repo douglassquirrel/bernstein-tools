@@ -425,7 +425,6 @@ def claude_history(world, folder, files=None):
     return base
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_claude_codes_history_for_the_folder_moves_with_it_and_is_never_copied(world):
     import re
     folder = voice(world)
@@ -439,7 +438,6 @@ def test_claude_codes_history_for_the_folder_moves_with_it_and_is_never_copied(w
     assert f"Moved Claude Code's history: {old} -> {new}\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_dry_run_says_it_would_move_the_history_and_moves_nothing(world):
     folder = voice(world)
     old = claude_history(world, folder)
@@ -449,7 +447,6 @@ def test_a_dry_run_says_it_would_move_the_history_and_moves_nothing(world):
     assert tree(world.home) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_history_already_there_for_the_new_name_is_refused_and_nothing_is_changed(world):
     folder = voice(world)
     claude_history(world, folder)
@@ -464,3 +461,16 @@ def test_a_folder_with_no_claude_code_history_is_renamed_as_before_and_says_noth
     voice(world)
     code, out, _err = world.rename("voice-tools", "cast-tools")
     assert code == 0 and "history" not in out
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes anywhere")
+def test_claude_codes_history_that_cannot_be_moved_says_what_was_done_and_what_is_left(world):
+    folder = voice(world)
+    base = claude_history(world, folder)
+    os.chmod(os.path.dirname(base), 0o500)
+    try:
+        code, _out, err = world.rename("voice-tools", "cast-tools")
+    finally:
+        os.chmod(os.path.dirname(base), 0o700)
+    assert code == 4 and "could not be moved to" in err and "Claude Code's history" in err
+    assert "Done: the folder renamed to" in err and "the mailbox moved to" in err and "Left: SELF in its lobster.conf" in err

@@ -9,6 +9,7 @@ its package, its .venv) is listed, not touched.
 
 import argparse
 import os
+import re
 import stat
 import subprocess
 from types import SimpleNamespace
@@ -49,6 +50,12 @@ def parser():
     p.add_argument("--facts-to", metavar="FILE", help=facts.HELP)
     p.add_argument("--dry-run", action="store_true", help="say every step it would take; change nothing")
     return p
+
+
+def history_folder(folder, s):
+    """Where Claude Code keeps the transcripts and memory of the sessions opened in a folder: APP_TRANSCRIPTS, then the
+    folder's path with every character that is not a letter or a digit written as a dash."""
+    return os.path.join(s["APP_TRANSCRIPTS"], re.sub(r"[^A-Za-z0-9]", "-", folder))
 
 
 def expand(path, home):
@@ -206,6 +213,10 @@ def plan(a, s, env):
         taken = None
     if taken is not None:
         raise Stop(3, f"a project {new} is there already ({taken[0]}); {NOTHING}")
+    old_history, new_history = history_folder(folder, s), history_folder(new_folder, s)
+    if os.path.isdir(old_history) and os.path.lexists(new_history):
+        raise Stop(3, f"{new_history} is there already (Claude Code's history for a folder of that name): move it "
+                      f"away first; {NOTHING}")
     try:
         boxes = conduct.listing(s, env, lambda seconds: None)
     except conduct.Stop as stopped:
@@ -254,7 +265,8 @@ def plan(a, s, env):
             raise Stop(stopped.code, f"{stopped.message}; {NOTHING}")
     return SimpleNamespace(project=project, folder=folder, checkout=checkout, new_folder=new_folder,
                            new_checkout=new_checkout, moves=moves, old_box=old_box, new_box=new_box, others=others,
-                           origin=origin, hub=hub)
+                           origin=origin, hub=hub, old_history=old_history if os.path.isdir(old_history) else None,
+                           new_history=new_history)
 
 
 def left_lines(r, old, new, home):
@@ -306,6 +318,8 @@ def run(a, s, env, today, out):
             out.write(f"Would rename on GitHub: {OWNER}/{old} -> {OWNER}/{new}\n")
         out.write(f"Would rename the folder: {r.folder} -> {r.new_folder}\n")
         out.write(f"Would move the mailbox: {r.old_box} -> {r.new_box}\n")
+        if r.old_history:
+            out.write(f"Would move Claude Code's history: {r.old_history} -> {r.new_history}\n")
         for key, was, now in self_said:
             out.write(f"Would change {new}: {was} -> {now} in {self_conf}\n")
         for other in r.others:
@@ -317,7 +331,8 @@ def run(a, s, env, today, out):
         out.write(f"Dry run: {NOTHING}.\n")
         return
     steps = (["the repository on GitHub"] if a.github else []) + [
-        "the folder", "the mailbox", "SELF in its lobster.conf", "the lines in other projects"] + (
+        "the folder", "the mailbox"] + (["Claude Code's history"] if r.old_history else []) + [
+        "SELF in its lobster.conf", "the lines in other projects"] + (
         ["the origin remote"] if a.github else [])
     done = []
 
@@ -348,6 +363,13 @@ def run(a, s, env, today, out):
         failed(4, f"the mailbox {r.old_box} could not be moved to {r.new_box} ({why.strerror})")
     out.write(f"Moved the mailbox: {r.old_box} -> {r.new_box}\n")
     done.append(f"the mailbox moved to {r.new_box}.")
+    if r.old_history:
+        try:
+            os.rename(r.old_history, r.new_history)
+        except OSError as why:
+            failed(4, f"Claude Code's history {r.old_history} could not be moved to {r.new_history} ({why.strerror})")
+        out.write(f"Moved Claude Code's history: {r.old_history} -> {r.new_history}\n")
+        done.append("Claude Code's history moved.")
     kept = kept_place(r.new_folder, stamp)
     try:
         setconf.write(self_conf, self_conf + ".rename-new", kept, data, self_text.encode("utf-8"), mode)
