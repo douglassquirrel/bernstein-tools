@@ -323,3 +323,16 @@ def test_a_template_whose_feeler_has_no_hook_is_a_fault_in_each_feeler_way_on_th
     assert len(mac) == 3 and all(said[said.index(line) + 1] == fault for line in mac)
     assert sum(1 for line in said if line.startswith("  fault: ")) == 3
     assert out.endswith("\n34 ways: 3 faults in 3 ways.\n")
+
+
+def test_a_fourth_global_file_is_listed_rendered_and_a_kind_without_it_is_a_note(world):
+    """Request 84: the template can gain a global file; the check already treats it like the other three."""
+    sound(world, **{"common/global-files": "RULES.md\nSTART-HERE.txt\ninbox/README.md\nREFERENCE.md\n",
+                    "code/REFERENCE.md": "Reference for {{TOOLS}}, template {{TEMPLATE_VERSION}}.\n"})
+    code, out, err = world.run("--check-template")
+    assert (code, err) == (0, "")
+    said = lines_of(out)
+    assert "Global files: RULES.md, START-HERE.txt, inbox/README.md, REFERENCE.md" in out
+    assert "code: 11 files, 0 to fill" in said
+    assert "non-code: 6 files, 1 to fill; does not get REFERENCE.md" in said
+    assert out.endswith("\n34 ways: all render clean.\n")

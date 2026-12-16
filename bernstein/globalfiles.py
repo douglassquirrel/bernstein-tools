@@ -57,21 +57,61 @@ def ticket_prefix(folder):
     return found.group(1).upper() if found else None
 
 
+NAMES_TEMPLATE = "lobster-project template"
+
+
+def names_template(text):
+    """Whether a file's first five lines name the template, as every global file the template renders does."""
+    return any(NAMES_TEMPLATE in line for line in text.splitlines()[:5])
+
+
+def blocked(rel, folder):
+    """Whether something that is not a folder is in the way of the path (a file where a folder goes), or something
+    that is not a file is where the file goes."""
+    here = folder
+    parts = rel.split("/")
+    for part in parts[:-1]:
+        here = os.path.join(here, part)
+        if not os.path.lexists(here):
+            return False
+        if not os.path.isdir(here):
+            return True
+    last = os.path.join(here, parts[-1])
+    return os.path.lexists(last) and not os.path.isfile(last)
+
+
 def state(rendered, folder):
-    """[(path, "missing" or "behind")] for each global file the folder lacks or holds in other words."""
+    """[(path, how)] for each global file the folder lacks or holds in other words: "missing" (nothing is there),
+    "behind" (a file is there and differs), "foreign" (a file the project made itself: the render names the template
+    and the file does not) or "blocked" (something else is in the way)."""
     found = []
     for rel, text in rendered.items():
         path = os.path.join(folder, rel)
-        if not os.path.isfile(path):
+        if blocked(rel, folder):
+            found.append((rel, "blocked"))
+        elif not os.path.isfile(path):
             found.append((rel, "missing"))
-        elif _read(path) != text:
-            found.append((rel, "behind"))
+        else:
+            held = _read(path)
+            if held != text:
+                foreign = names_template(text) and not names_template(held)
+                found.append((rel, "foreign" if foreign else "behind"))
     return found
 
 
-def is_split(rendered, folder):
-    """Whether the project keeps its global rules apart: it has every global file, current or not."""
-    return bool(rendered) and all(how != "missing" for _rel, how in state(rendered, folder))
+def add_missing(rendered, folder):
+    """Write each global file the folder lacks, making its folder; never write over anything. Returns the paths added."""
+    added = []
+    for rel, how in state(rendered, folder):
+        if how != "missing":
+            continue
+        path = os.path.join(folder, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".bernstein-new", "w", encoding="utf-8", newline="") as f:
+            f.write(rendered[rel])
+        os.replace(path + ".bernstein-new", path)
+        added.append(rel)
+    return added
 
 
 def bring_up_to_date(rendered, folder, stamp):

@@ -654,20 +654,6 @@ def test_start_dry_run_says_which_global_files_it_would_replace_and_writes_nothi
     assert tree(folder) == before and sent(world) == [] and opened(world) == []
 
 
-def test_start_leaves_a_project_that_is_not_split_exactly_as_it_is_and_says_so(world):
-    from conftest import tree, write_tree
-    folder = world.project("recipes-tools", "code")
-    write_tree(world.template, {"common/global-files": "RULES.md\nSTART-HERE.txt\n", "code/RULES.md": "Rules v2.\n"})
-    world.duty({"recipes-tools": None})
-    before = tree(folder)
-    code, out, err = world.conduct("start", "recipes-tools")
-    assert code == 0, err
-    assert tree(folder) == before
-    assert "global files" not in sent(world)[0]["stdin"]
-    assert ("recipes-tools does not keep the template's global files apart yet: its files are left as they are.\n"
-            in out)
-
-
 def test_start_changes_nothing_when_the_global_files_are_current_or_the_template_has_none(world):
     from conftest import tree, write_tree
     folder = split_claw(world, rules="Rules v2 for recipes-tools, serving `recipes`.\n")
@@ -1225,7 +1211,6 @@ def test_stop_all_never_names_bernstein_s_own_session_or_a_conductor_s_among_tho
 
 # Request 84: a start adds a global file the project lacks; a file the project made itself is never written over.
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 MARK = "*From bernstein's lobster-project template, version 3.*\n"
 
 
@@ -1242,7 +1227,6 @@ def rolled_out(world, own=None, template=None):
     return folder
 
 
-@WAITING
 def test_start_adds_the_global_file_a_project_lacks_and_brings_the_others_up_to_date(world):
     from conftest import tree
     folder = rolled_out(world)
@@ -1266,7 +1250,6 @@ def test_start_adds_the_global_file_a_project_lacks_and_brings_the_others_up_to_
     assert "does not keep the template's global files apart" not in out
 
 
-@WAITING
 def test_start_dry_run_says_what_it_would_add_and_writes_nothing(world):
     from conftest import tree
     folder = rolled_out(world)
@@ -1277,7 +1260,6 @@ def test_start_dry_run_says_what_it_would_add_and_writes_nothing(world):
     assert tree(folder) == before and sent(world) == [] and opened(world) == []
 
 
-@WAITING
 def test_start_makes_the_folder_of_a_global_file_that_does_not_exist_yet(world):
     from conftest import tree
     folder = rolled_out(world)
@@ -1287,7 +1269,6 @@ def test_start_makes_the_folder_of_a_global_file_that_does_not_exist_yet(world):
     assert tree(folder)["inbox/README.md"] == b"Inbox of recipes-tools.\n"
 
 
-@WAITING
 def test_start_never_writes_over_a_file_the_project_made_itself_and_the_others_go_on(world):
     from conftest import tree
     folder = rolled_out(world, own={"REFERENCE.md": "# my own reference\n"})
@@ -1306,7 +1287,6 @@ def test_start_never_writes_over_a_file_the_project_made_itself_and_the_others_g
     assert f"Would leave as it is in {folder}: REFERENCE.md (a file of the project's own is there, not a copy of the template's)\n" in out
 
 
-@WAITING
 def test_start_leaves_a_global_file_whose_place_has_something_else_in_it_and_says_so(world):
     from conftest import tree
     folder = rolled_out(world)
@@ -1318,7 +1298,6 @@ def test_start_leaves_a_global_file_whose_place_has_something_else_in_it_and_say
     assert tree(folder)["RULES.md"] == ("Rules v2 for recipes-tools.\n" + MARK).encode()
 
 
-@WAITING
 def test_start_gives_a_project_only_the_global_files_the_template_has_for_its_kind(world):
     from conftest import tree
     nc = world.project("recipes", "non-code")
@@ -1333,7 +1312,6 @@ def test_start_gives_a_project_only_the_global_files_the_template_has_for_its_ki
     assert tree(tools)["REFERENCE.md"] == b"Reference for recipes-tools.\n"
 
 
-@WAITING
 def test_start_gives_a_project_that_lacked_the_global_files_all_of_them_where_it_used_to_leave_it_alone(world):
     from conftest import tree, write_tree
     folder = world.project("recipes-tools", "code")
@@ -1346,7 +1324,6 @@ def test_start_gives_a_project_that_lacked_the_global_files_all_of_them_where_it
     assert not any(name.startswith("_to_delete") for name in tree(folder))
 
 
-@WAITING
 def test_start_writes_the_facts_for_a_notice_when_it_added_a_file(world, tmp_path):
     import json
     folder = rolled_out(world)
@@ -1362,7 +1339,6 @@ def test_start_writes_the_facts_for_a_notice_when_it_added_a_file(world, tmp_pat
                      "ADDED": "REFERENCE.md", "WHEN": "18 October 2026, 09:40Z"}
 
 
-@WAITING
 def test_start_with_only_an_addition_keeps_no_old_copies_and_its_facts_have_an_empty_place_for_them(world, tmp_path):
     import json
 
@@ -1377,7 +1353,6 @@ def test_start_with_only_an_addition_keeps_no_old_copies_and_its_facts_have_an_e
     assert "up to date just before" not in sent(world)[0]["stdin"]
 
 
-@WAITING
 def test_start_that_cannot_write_a_global_file_is_exit_4_and_sends_nothing(world):
     folder = rolled_out(world, own={"RULES.md": "Rules v2 for recipes-tools.\n" + MARK})
     os.chmod(folder, 0o500)

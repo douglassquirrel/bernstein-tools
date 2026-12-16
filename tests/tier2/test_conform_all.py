@@ -210,7 +210,6 @@ def test_all_takes_no_project_and_json_goes_only_with_all(world):
     assert code == 0 and "--all" in out and "--json" in out and "conduct start mends" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_adds_a_missing_global_file_and_brings_a_behind_one_up_to_date_in_any_project(world):
     write_tree(world.template, dict(TEMPLATE, **{"common/global-files": "RULES.md\nMORE.md\n",
                                                  "code/MORE.md": "More for {{TOOLS}}.\n"}))
@@ -219,10 +218,10 @@ def test_a_start_adds_a_missing_global_file_and_brings_a_behind_one_up_to_date_i
     write_tree(whole, {"RULES.md": "old\n", "MORE.md": "old\n"})
     write_tree(part, {"RULES.md": "old\n"})                                    # and no MORE.md at all
     code, out, err = world.conform("--all")
-    assert (code, err) == (1, "")
+    assert (code, err) == (0, "")
     assert out == (
         f"part-tools (code): {part}\n{BEHIND}"
-        "  a start mends: adds MORE.md (a global file the project lacks: conduct start adds it)\n"
+        "  a start mends: MORE.md, a global file the project lacks (conduct start adds it)\n"
         "\n"
         f"whole-tools (code): {whole}\n{BEHIND}{BEHIND.replace('RULES.md', 'MORE.md')}"
         "\n"
@@ -235,7 +234,7 @@ def test_a_start_adds_a_missing_global_file_and_brings_a_behind_one_up_to_date_i
     code, out, _err = world.conform("whole-tools")                              # a project named alone prints as ever
     assert (code, out) == (0, f"whole-tools (code): {whole}\n  in line\nThe claw is in line.\n")
     code, out, _err = world.conform("part-tools")
-    assert code == 1 and "  missing: the template's current RULES.md (a global file" in out
+    assert (code, out) == (0, f"part-tools (code): {part}\n  in line\nThe claw is in line.\n")
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")

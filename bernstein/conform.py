@@ -165,17 +165,19 @@ class StartMends(str):
 
 
 def global_gaps(rendered, folder):
-    """What a project's global files lack. One that is behind is mended by a start only where the project
-    keeps every global file: conduct start leaves the files of a project that lacks one as they are."""
-    found = globalfiles.state(rendered, folder)
-    whole = all(how != "missing" for _rel, how in found)
+    """What a project's global files lack. A start adds one that is missing and brings one that is behind up to date;
+    it leaves a file the project made itself, and one with something else in the way."""
     gaps = []
-    for rel, how in found:
+    for rel, how in globalfiles.state(rendered, folder):
         if how == "missing":
-            gaps.append(f"{rel}, one of the template's global files")
+            gaps.append(StartMends(f"{rel}, a global file the project lacks (conduct start adds it)"))
+        elif how == "behind":
+            gaps.append(StartMends(f"the template's current {rel} (a global file: conduct start brings it up to date)"))
+        elif how == "foreign":
+            gaps.append(f"{rel}, a file of the project's own where the template has a global file (conduct start "
+                        "leaves it as it is)")
         else:
-            behind = f"the template's current {rel} (a global file: conduct start brings it up to date)"
-            gaps.append(StartMends(behind) if whole else behind)
+            gaps.append(f"{rel}, where something that is not a file is in the way of one of the template's global files")
     return gaps
 
 

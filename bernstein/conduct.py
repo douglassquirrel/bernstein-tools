@@ -84,8 +84,12 @@ def name_refusal(text):
     return None
 
 
+LEFT_WHY = {"foreign": "a file of the project's own is there, not a copy of the template's",
+            "blocked": "something that is not a file is in the way"}
+
+
 def start_message(brief, today, name, updated=(), kept=None, can_rename=True, hook_kept=False, guard=None,
-                  compact=None):
+                  compact=None, added=(), left=()):
     """The body of the Start message: follow START-HERE.txt, name the session (a Claude Code session can
     give itself its name; a Claude Cowork session cannot), say which global files bernstein has just
     replaced, and whether it has just put the mail hook in .claude/settings.json (hook_kept: None when
@@ -105,6 +109,15 @@ def start_message(brief, today, name, updated=(), kept=None, can_rename=True, ho
         text += (f"This session's name is \"{name}\": the first line Squirrel sent begins with it, so\n"
                  "that the app titles the session from it. A Claude Cowork session has no tool for naming a session,\n"
                  "so there is nothing to do or to report about the name.\n\n")
+    if added:
+        text += ("bernstein added the template's global files that this project lacked, just before this session "
+                 f"started:\n{', '.join(added)}. They are the template's and are never edited here. Read them as they "
+                 "are now, say so in\nthe diary, and commit them with your next commit.\n\n")
+    for rel, why in left:
+        own = ("a file of the project's own is there under that name" if why == LEFT_WHY["foreign"]
+               else "something that is not a file is in the way of it")
+        text += (f"bernstein left {rel} as it is: the template names it as a global file, but {own}.\n"
+                 "Say so in the diary and tell Squirrel, who decides what to do with it.\n\n")
     if updated:
         text += ("bernstein brought this project's global files up to date just before this session started:\n"
                  f"{', '.join(updated)}. They are the template's and are never edited here; the copies they "
@@ -1372,8 +1385,10 @@ def start(a, s, env, today, out, err, sleep):
         raise Stop(3, str(why))
     except (TemplateRefused, OSError) as why:
         raise Stop(4, f"the template cannot be read: {why}")
-    split = globalfiles.is_split(rendered, project.folder)
-    behind = [rel for rel, how in globalfiles.state(rendered, project.folder) if how == "behind"] if split else []
+    states = globalfiles.state(rendered, project.folder)
+    add = [rel for rel, how in states if how == "missing"]
+    behind = [rel for rel, how in states if how == "behind"]
+    left = [(rel, LEFT_WHY[how]) for rel, how in states if how in LEFT_WHY]
     link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), name)
     on_the_mac = project.kind in ("non-code", "feeler") and project.session == "code"
     hook_found, hook_text, hook_kept = mail_hook(project, s, env, today) if on_the_mac else ("right", None, None)
@@ -1403,10 +1418,14 @@ def start(a, s, env, today, out, err, sleep):
     if a.dry_run:
         body = start_message(brief, today, name, can_rename=project.session == "code")
         out.write(f"Would send to {a.project}, as bernstein, subject \"Start: {a.project}\":\n\n{body}\n")
+        if add:
+            out.write(f"Would add in {project.folder}: {', '.join(add)}\n")
         if behind:
             out.write(f"Would bring up to date in {project.folder}: {', '.join(behind)}\n")
-            if a.facts_to:
-                out.write(f"Would write the facts for a notice to {a.facts_to}.\n")
+        if (add or behind) and a.facts_to:
+            out.write(f"Would write the facts for a notice to {a.facts_to}.\n")
+        for rel, why in left:
+            out.write(f"Would leave as it is in {project.folder}: {rel} ({why})\n")
         if hook_found == "missing":
             out.write(f"Would put the lobster-mail start hook in {hook_path}, which is not there.\n")
         elif hook_found == "wrong":
@@ -1448,7 +1467,14 @@ def start(a, s, env, today, out, err, sleep):
         out.write(f"Would name the session: {name}\n")
         out.write(f"Dry run: nothing was sent or {'started' if a.background else 'opened'}.\n")
         return
-    updated, kept = [], None
+    updated, kept, added = [], None, []
+    if add:
+        try:
+            added = globalfiles.add_missing(rendered, project.folder)
+        except OSError as why:
+            raise Stop(4, f"a global file in {project.folder} could not be written ({why.strerror}): "
+                          "nothing was sent or opened")
+        out.write(f"Added in {project.folder}: {', '.join(added)}\n")
     if behind:
         try:
             updated, kept = globalfiles.bring_up_to_date(rendered, project.folder, f"{today:%Y-%m-%d-%H%M}")
@@ -1456,15 +1482,16 @@ def start(a, s, env, today, out, err, sleep):
             raise Stop(4, f"a global file in {project.folder} could not be replaced ({why.strerror}): "
                           "nothing was sent or opened")
         out.write(f"Brought up to date in {project.folder}: {', '.join(updated)} (the old copies are in {kept})\n")
-        if a.facts_to:
-            why = facts.unwritten(a.facts_to, a.project, {"KEPT": kept, "FILES": ", ".join(updated),
-                                                          "WHEN": facts.when(today)})
-            if why:
-                raise Stop(4, f"{why}; nothing was sent or opened")
-            out.write(f"The facts for a notice are in {a.facts_to}.\n")
-    elif rendered and not split:
-        out.write(f"{a.project} does not keep the template's global files apart yet: its files are left as "
-                  "they are.\n")
+    for rel, why in left:
+        out.write(f"Left as it is in {project.folder}: {rel} ({why})\n")
+    if (added or updated) and a.facts_to:
+        block = {"KEPT": kept or "", "FILES": ", ".join(added + updated), "WHEN": facts.when(today)}
+        if added:
+            block["ADDED"] = ", ".join(added)
+        why = facts.unwritten(a.facts_to, a.project, block)
+        if why:
+            raise Stop(4, f"{why}; nothing was sent or opened")
+        out.write(f"The facts for a notice are in {a.facts_to}.\n")
     if hook_found != "right":
         try:
             hook.put(project.folder, hook_text, hook_kept)
@@ -1519,6 +1546,7 @@ def start(a, s, env, today, out, err, sleep):
 
     said = False if hook_found == "right" else hook_kept and os.path.relpath(hook_kept, project.folder)
     body = start_message(brief, today, name, updated, kept, can_rename=project.session == "code", hook_kept=said,
+                         added=added, left=left,
                          guard=said_of(guard_found, guard_text, guard_kept),
                          compact=said_of(compact_found, compact_text, compact_kept))
     if a.pace:

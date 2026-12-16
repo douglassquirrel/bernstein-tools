@@ -54,10 +54,6 @@ def test_what_a_folder_lacks_of_the_global_files_is_missing_or_behind(tmp_path):
     (folder / "inbox" / "README.md").write_text("same é\n", encoding="utf-8")
     rendered = {"RULES.md": "new\n", "START-HERE.txt": "start\n", "inbox/README.md": "same é\n"}
     assert globalfiles.state(rendered, str(folder)) == [("RULES.md", "behind"), ("START-HERE.txt", "missing")]
-    assert globalfiles.is_split(rendered, str(folder)) is False
-    (folder / "START-HERE.txt").write_text("anything\n", encoding="utf-8")
-    assert globalfiles.is_split(rendered, str(folder)) is True
-    assert globalfiles.is_split({}, str(folder)) is False
 
 
 def test_bringing_up_to_date_replaces_only_what_is_behind_and_keeps_each_old_copy(tmp_path):
@@ -136,7 +132,6 @@ def test_a_folder_with_no_backlog_settings_or_ones_that_are_not_text_has_no_tick
 # Request 84: a global file a project lacks is added, and a file the project made itself is never written over.
 
 MARK = "*From bernstein's lobster-project template, version 3.*\n"
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def held(tmp_path, files):
@@ -148,7 +143,6 @@ def held(tmp_path, files):
     return folder
 
 
-@WAITING
 def test_a_file_that_does_not_name_the_template_where_the_render_does_is_foreign_and_one_that_does_is_behind(tmp_path):
     folder = held(tmp_path, {"REFERENCE.md": "# my own notes\n", "RULES.md": "*From bernstein's lobster-project template, version 1.*\n",
                              "inbox/README.md": "Notes in the middle.\n" + "x\n" * 5 + MARK})
@@ -162,7 +156,6 @@ def test_a_render_that_does_not_name_the_template_judges_nothing_foreign(tmp_pat
     assert globalfiles.state({"REFERENCE.md": "# Reference\n"}, str(folder)) == [("REFERENCE.md", "behind")]
 
 
-@WAITING
 def test_something_that_is_not_a_file_in_the_way_is_blocked_and_so_is_a_file_where_a_folder_should_be(tmp_path):
     folder = held(tmp_path, {"inbox": "a file where the folder goes\n"})
     (folder / "REFERENCE.md").mkdir()
@@ -172,7 +165,6 @@ def test_something_that_is_not_a_file_in_the_way_is_blocked_and_so_is_a_file_whe
         ("REFERENCE.md", "blocked"), ("inbox/README.md", "blocked"), ("notes/README.md", "missing")]
 
 
-@WAITING
 def test_adding_what_is_missing_writes_each_file_makes_its_folder_and_touches_nothing_else(tmp_path):
     folder = held(tmp_path, {"RULES.md": "mine\n", "CLAUDE.md": "own\n"})
     rendered = {"RULES.md": "new\n", "REFERENCE.md": "Reference é\n", "inbox/README.md": "Inbox\n"}
@@ -185,7 +177,6 @@ def test_adding_what_is_missing_writes_each_file_makes_its_folder_and_touches_no
     assert globalfiles.add_missing(rendered, str(folder)) == []
 
 
-@WAITING
 def test_adding_never_writes_over_a_file_or_into_the_way_of_a_blocked_one(tmp_path):
     folder = held(tmp_path, {"inbox": "a file\n"})
     (folder / "REFERENCE.md").mkdir()
@@ -193,7 +184,6 @@ def test_adding_never_writes_over_a_file_or_into_the_way_of_a_blocked_one(tmp_pa
     assert (folder / "inbox").read_text(encoding="utf-8") == "a file\n" and (folder / "REFERENCE.md").is_dir()
 
 
-@WAITING
 def test_bringing_up_to_date_leaves_a_foreign_file_exactly_as_it_is_and_keeps_nothing_of_it(tmp_path):
     folder = held(tmp_path, {"REFERENCE.md": "# my own notes\n", "RULES.md": "*From bernstein's lobster-project template, version 1.*\n"})
     rendered = {"REFERENCE.md": "# Reference\n" + MARK, "RULES.md": "# Rules\n" + MARK}
