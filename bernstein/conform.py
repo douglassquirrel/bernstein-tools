@@ -8,6 +8,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import shlex
 
 from bernstein import globalfiles, hook
@@ -389,6 +390,9 @@ def parser():
     p.add_argument("--all", action="store_true", help="every lobster project the settings can find, each checked "
                    "once in the form that fits it; gaps that a conduct start mends are counted apart")
     p.add_argument("--json", action="store_true", help="with --all: print what was found as JSON")
+    p.add_argument("--sizes", action="store_true", help="also give each project's start-up size (CLAUDE.md, the rules it "
+                   "loads, its auto-memory) and, with --all, a table of them, largest first; what is over "
+                   "CLAUDE_MD_WARN or MEMORY_WARN is always flagged")
     return p
 
 
@@ -409,6 +413,67 @@ def lone_or(non_code, tools, s):
     except (UnicodeDecodeError, OSError):
         return non_code
     return "" if "SISTER" in settings and not settings["SISTER"] else non_code
+
+
+LOADED = ("LOBSTER-RULES.md", "START-HERE.txt")        # the shared files a session loads at its start (Request 83)
+
+
+def memory_folder(folder, s):
+    """Where Claude Code keeps the auto-memory of the sessions opened in a folder: the folder's path with every
+    character that is not a letter or a digit written as a dash."""
+    return os.path.join(s["APP_TRANSCRIPTS"], re.sub(r"[^A-Za-z0-9]", "-", folder), "memory")
+
+
+def file_bytes(path):
+    """A file's size; nothing for what is not a file."""
+    return os.path.getsize(path) if os.path.isfile(path) else 0
+
+
+def startup_of(folder, s):
+    """What a session opened in a folder loads at its start, in bytes: CLAUDE.md, the shared rules it loads, every file
+    of its auto-memory, their total, and what is over its limit. Sizes only: nothing is read."""
+    claude = file_bytes(os.path.join(folder, "CLAUDE.md"))
+    rules = sum(file_bytes(os.path.join(folder, name)) for name in LOADED)
+    memory = sum(file_bytes(os.path.join(here, name))
+                 for here, _dirs, names in os.walk(memory_folder(folder, s)) for name in names)
+    large = []
+    if claude > int(s["CLAUDE_MD_WARN"]):
+        large.append(f"CLAUDE.md is {claude:,} bytes, over the {int(s['CLAUDE_MD_WARN']):,} of CLAUDE_MD_WARN")
+    if memory > int(s["MEMORY_WARN"]):
+        large.append(f"memory is {memory:,} bytes, over the {int(s['MEMORY_WARN']):,} of MEMORY_WARN")
+    return {"claude_md": claude, "rules": rules, "memory": memory, "total": claude + rules + memory, "large": large}
+
+
+def sized(h, s, sizes):
+    """A checked half with its start-up note: the flags always (none when there is nothing to flag), the figures with
+    --sizes."""
+    if h["state"] == "checked" and h["folder"]:
+        found = startup_of(h["folder"], s)
+        if found["large"]:
+            h["large"] = found["large"]
+        if sizes:
+            h["startup"] = {k: found[k] for k in ("claude_md", "rules", "memory", "total")}
+    return h
+
+
+def figures(startup):
+    return (f"CLAUDE.md {startup['claude_md']:,}, rules {startup['rules']:,}, memory {startup['memory']:,}, "
+            f"total {startup['total']:,}")
+
+
+def startup_lines(h):
+    """The lines a half's start-up note makes: what is large, then the figures if they were asked for."""
+    return "".join(f"  large: {flag}\n" for flag in h.get("large", ())) + (
+        f"  start-up: {figures(h['startup'])} bytes\n" if "startup" in h else "")
+
+
+def size_table(halves):
+    """The table that ends conform --all --sizes: every checked project, largest total first."""
+    rows = sorted((h for h in halves if "startup" in h), key=lambda h: (-h["startup"]["total"], h["name"]))
+    if not rows:
+        return ""
+    return "Start-up size in bytes, largest first:\n" + "".join(
+        f"  {h['name']}: {figures(h['startup'])}{' (large)' if h.get('large') else ''}\n" for h in rows)
 
 
 def half(name, kind, folder=None, state="checked", why=None, gaps=()):
@@ -476,7 +541,7 @@ def text_of(h):
     head = f"{h['name']} ({h['kind']}): {h['folder']}\n"
     if h["state"] == "unfinished":
         return head
-    return head + ("".join(f"  missing: {g}\n" for g in h["gaps"]) or "  in line\n")
+    return head + ("".join(f"  missing: {g}\n" for g in h["gaps"]) or "  in line\n") + startup_lines(h)
 
 
 def report(a, s, out):
@@ -484,7 +549,7 @@ def report(a, s, out):
     total = 0
     try:
         for h in halves_of(a.project, a.tools, s):
-            out.write(text_of(h))
+            out.write(text_of(sized(h, s, a.sizes)))
             total += 1 if h["state"] == "not found" else len(h["gaps"])
             a.feeler = h["kind"] == "feeler"
     except globalfiles.ProjectUnreadable as why:
@@ -526,7 +591,7 @@ def sorted_out(found):
     return known, cannot
 
 
-def survey(s):
+def survey(s, sizes=False):
     """Everything conform --all says, as data: each project checked once, in the form that fits it."""
     found = discovered(s)
     known, cannot = sorted_out(found)
@@ -553,7 +618,7 @@ def survey(s):
     for block in blocks:
         for h in block:
             h["gaps"] = [{"missing": str(g), "start_mends": isinstance(g, StartMends)} for g in h["gaps"]]
-    halves = [h for block in blocks for h in block]
+    halves = [sized(h, s, sizes) for block in blocks for h in block]
     gaps = [g for h in halves for g in h["gaps"]]
     return {
         "blocks": blocks,
@@ -589,10 +654,11 @@ def survey_text(data, s):
             else:
                 lines.append(f"{h['name']} ({h['kind']}): {h['folder']}\n" + ("".join(
                     f"  {'a start mends' if g['start_mends'] else 'missing'}: {g['missing']}\n" for g in h["gaps"])
-                    or "  in line\n"))
+                    or "  in line\n") + startup_lines(h))
         lines.append("\n")
     lines += [f"{box}: a mailbox in {s['MAIL_ROOT']} with no lobster project\n"
               for box in data["mailboxes_without_a_project"]]
+    lines.append(size_table([h for block in data["blocks"] for h in block]))
     nothing, mends, cannot = totals["nothing_mends"], totals["a_start_mends"], totals["cannot_be_checked"]
     if not (nothing or mends or cannot):
         said = ["all in line"]
@@ -627,7 +693,7 @@ def main(argv, env, out, err):
         if a.json and not a.all:
             raise Stop(2, "--json goes with --all (conform --help shows the form)")
         if a.all:
-            data = survey(s)
+            data = survey(s, a.sizes)
             out.write(json.dumps(data, indent=1, ensure_ascii=False) + "\n" if a.json else survey_text(data, s))
             return 1 if data["totals"]["nothing_mends"] or data["totals"]["cannot_be_checked"] else 0
         if not a.project:

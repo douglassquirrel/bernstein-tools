@@ -7,20 +7,16 @@ import pytest
 
 from bernstein import conform
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
-
-@WAITING
 @pytest.mark.parametrize("path, name", [
     ("/Users/sq/projects/non-code/local-llm-trial", "-Users-sq-projects-non-code-local-llm-trial"),
     ("/Users/sq/home sq/projects/code/x_y.z", "-Users-sq-home-sq-projects-code-x-y-z"),
-    ("/Users/sq/é/ü", "-Users-sq---"),
+    ("/Users/sq/é/ü", "-Users-sq----"),
 ])
 def test_the_memory_folder_is_named_after_the_path_with_every_other_character_a_dash(path, name):
     assert conform.memory_folder(path, {"APP_TRANSCRIPTS": "/t"}) == os.path.join("/t", name, "memory")
 
 
-@WAITING
 def test_the_start_up_figures_count_bytes_of_claude_md_the_rules_it_loads_and_every_memory_file(tmp_path):
     folder = tmp_path / "p q"
     memory = tmp_path / "t" / re.sub(r"[^A-Za-z0-9]", "-", str(folder)) / "memory"
@@ -36,13 +32,11 @@ def test_the_start_up_figures_count_bytes_of_claude_md_the_rules_it_loads_and_ev
     assert conform.startup_of(str(folder), s) == {"claude_md": 10, "rules": 10, "memory": 15, "total": 35, "large": []}
 
 
-@WAITING
 def test_nothing_there_counts_nothing_and_is_not_a_fault(tmp_path):
     s = {"APP_TRANSCRIPTS": str(tmp_path / "none"), "CLAUDE_MD_WARN": "40000", "MEMORY_WARN": "20000"}
     assert conform.startup_of(str(tmp_path / "gone"), s) == {"claude_md": 0, "rules": 0, "memory": 0, "total": 0, "large": []}
 
 
-@WAITING
 def test_a_claude_md_or_a_memory_folder_over_its_limit_is_flagged_and_one_at_the_limit_is_not(tmp_path):
     folder = tmp_path / "p"
     folder.mkdir()

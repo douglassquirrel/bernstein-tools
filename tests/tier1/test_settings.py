@@ -5,7 +5,6 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -268,7 +267,6 @@ def test_the_restart_waits_must_be_whole_numbers_of_seconds_up_to_an_hour(line, 
     assert read_settings("RESTART_GONE_WAIT=3600\nRESTART_REOPEN_WAIT=1\n", HOME)["RESTART_GONE_WAIT"] == "3600"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name", ["CLAUDE_MD_WARN", "MEMORY_WARN"])
 @pytest.mark.parametrize("value", ["0", "-1", "1000000001", "40k", "40,000", "", "4.5"])
 def test_the_start_up_size_warnings_are_whole_numbers_from_1_to_a_thousand_million(name, value):
@@ -277,7 +275,6 @@ def test_the_start_up_size_warnings_are_whole_numbers_from_1_to_a_thousand_milli
     assert str(refused.value) == f"line 1: {name} must be a whole number from 1 to 1000000000"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_start_up_size_warnings_can_be_set():
     got = read_settings("CLAUDE_MD_WARN=30000\nMEMORY_WARN='5000'\n", HOME)
     assert (got["CLAUDE_MD_WARN"], got["MEMORY_WARN"]) == ("30000", "5000")

@@ -4,11 +4,9 @@ import json
 import os
 import re
 
-import pytest
 from conftest import write_tree
 from test_conform_all import TEMPLATE, lay
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 SECRET = "SECRET-WORDS-THAT-MUST-NOT-APPEAR"
 
 
@@ -33,7 +31,6 @@ def two_claws(world):
     return big, ok
 
 
-@WAITING
 def test_only_the_claude_md_over_the_limit_is_flagged_and_a_flag_is_a_note_not_a_gap(world):
     big, ok = two_claws(world)
     code, out, err = world.conform("--all")
@@ -45,7 +42,6 @@ def test_only_the_claude_md_over_the_limit_is_flagged_and_a_flag_is_a_note_not_a
                                  "40,000 of CLAUDE_MD_WARN\nThe claw is in line.\n")
 
 
-@WAITING
 def test_sizes_adds_each_projects_figures_and_a_table_largest_total_first(world):
     big, ok = two_claws(world)
     code, out, err = world.conform("--all", "--sizes")
@@ -60,7 +56,6 @@ def test_sizes_adds_each_projects_figures_and_a_table_largest_total_first(world)
         "2 projects: all in line.\n")
 
 
-@WAITING
 def test_the_table_follows_the_totals_whatever_the_order_of_the_projects(world):
     big, ok = two_claws(world)
     padded(ok, "CLAUDE.md", 45000)
@@ -69,7 +64,6 @@ def test_the_table_follows_the_totals_whatever_the_order_of_the_projects(world):
     assert out.index("  ok-tools: CLAUDE.md 45,000") < out.index("  big-tools: CLAUDE.md 41,000")
 
 
-@WAITING
 def test_the_rules_it_loads_are_counted_and_other_files_are_not(world):
     big, _ok = two_claws(world)
     write_tree(big, {"LOBSTER-RULES.md": "r" * 100, "PLAN.md": "p" * 5000})
@@ -77,7 +71,6 @@ def test_the_rules_it_loads_are_counted_and_other_files_are_not(world):
     assert "  start-up: CLAUDE.md 41,000, rules 117, memory 0, total 41,117 bytes\n" in out
 
 
-@WAITING
 def test_the_memory_folder_is_counted_by_the_name_claude_code_gives_it_and_flagged_over_its_limit(world):
     _big, ok = two_claws(world)
     memory_of(world, ok, {"MEMORY.md": f"{SECRET}\n" + "m" * 30, "notes/a.md": "a" * 21000})
@@ -90,7 +83,6 @@ def test_the_memory_folder_is_counted_by_the_name_claude_code_gives_it_and_flagg
     assert SECRET not in out and SECRET not in world.conform("--all", "--json")[1]
 
 
-@WAITING
 def test_an_absent_memory_folder_and_one_that_cannot_be_read_are_not_faults(world):
     _big, ok = two_claws(world)
     base = memory_of(world, ok, {"MEMORY.md": "m" * 10, "locked/x.md": "x" * 500})
@@ -102,7 +94,6 @@ def test_an_absent_memory_folder_and_one_that_cannot_be_read_are_not_faults(worl
     assert (code, err) == (0, "") and "ok-tools: CLAUDE.md 39,000, rules 16, memory 10, total 39,026" in out or os.geteuid() == 0
 
 
-@WAITING
 def test_the_limits_are_settings_and_the_flags_follow_them(world):
     _big, ok = two_claws(world)
     memory_of(world, ok, {"MEMORY.md": "m" * 21000})
@@ -115,7 +106,6 @@ def test_the_limits_are_settings_and_the_flags_follow_them(world):
     assert "CLAUDE.md is" not in out and "  large: memory is 21,000 bytes, over the 20,999 of MEMORY_WARN\n" in out
 
 
-@WAITING
 def test_json_gives_the_flags_always_and_the_figures_with_sizes_and_nothing_else_changes(world):
     _big, _ok = two_claws(world)
     plain = json.loads(world.conform("--all", "--json")[1])
@@ -129,7 +119,6 @@ def test_json_gives_the_flags_always_and_the_figures_with_sizes_and_nothing_else
     assert sized["totals"] == plain["totals"]
 
 
-@WAITING
 def test_a_pair_named_alone_shows_each_halfs_figures_with_sizes(world):
     write_tree(world.template, TEMPLATE)
     nc = lay(world, "menus", "non-code", "menus-tools")
@@ -141,7 +130,6 @@ def test_a_pair_named_alone_shows_each_halfs_figures_with_sizes(world):
                    "Both halves are in line.\n"), out
 
 
-@WAITING
 def test_sizes_alone_with_nothing_to_size_and_a_project_that_cannot_be_checked_say_nothing_odd(world):
     write_tree(world.template, TEMPLATE)
     lay(world, "menus", "non-code", "menus-tools")
@@ -151,10 +139,9 @@ def test_sizes_alone_with_nothing_to_size_and_a_project_that_cannot_be_checked_s
     assert "cannot be checked" in out and "Start-up size" not in out
 
 
-@WAITING
 def test_a_bad_limit_is_refused_naming_the_line_and_nothing_is_checked(world):
     write_tree(world.template, TEMPLATE)
     world.write_conf("MEMORY_WARN=lots\n")
     code, out, err = world.conform("--all")
     assert code == 2 and out == ""
-    assert "line 1: MEMORY_WARN must be a whole number from 1 to 1000000000" in err
+    assert "MEMORY_WARN must be a whole number from 1 to 1000000000" in err

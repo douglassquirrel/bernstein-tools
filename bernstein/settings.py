@@ -53,6 +53,8 @@ DEFAULTS = {
     "RESTART_REOPEN_WAIT": "60",
     "SESSION_CHECK": "~/projects/code/lobster-tools-code/lobster-tools/session-check",
     "TOKEN_PRICES": "~/.bernstein/token-prices.conf",
+    "CLAUDE_MD_WARN": "40000",
+    "MEMORY_WARN": "20000",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -61,7 +63,7 @@ WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WA
          "WATCH_CARD_EVERY": (1, 1440), "CARD_WAIT": (1, 1440), "CARD_SHORT": (1, 1440),
          "RESTART_OPEN_WAIT": (1, 86400), "MAIL_UNREAD_WARN": (1, 1440),
          "PROBLEM_CONTEXT": (1, 100), "QUESTION_WAIT": (1, 1440), "RESTART_GONE_WAIT": (1, 3600),
-         "RESTART_REOPEN_WAIT": (1, 3600)}
+         "RESTART_REOPEN_WAIT": (1, 3600), "CLAUDE_MD_WARN": (1, 1000000000), "MEMORY_WARN": (1, 1000000000)}
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",
