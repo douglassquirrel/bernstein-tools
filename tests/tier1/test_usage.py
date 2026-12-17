@@ -280,7 +280,7 @@ def test_a_damaged_line_is_in_the_report():
 
 
 def test_the_text_of_the_whole_week():
-    assert usage.lines(made()) == [
+    assert usage.lines(made())[:11] == [
         ("Newest reading: weekly 96%, resets 2026-10-20T02:00Z (in 1 d 16 h); taken 2026-10-18T08:40Z, 1 h 0 min ago; "
          "recorded by bernstein by hand."),
         "Extra usage (GBP): spent 12.50, monthly cap 100.00, credits bought 50.00.",
@@ -294,7 +294,7 @@ def test_the_text_of_the_whole_week():
          "2026-10-19T22:20Z; about $4.89 of credits needed to the reset (3.68 GBP)."),
         ("At the last 24 h rate ($3.50 an hour): within the line, but the allowance runs out before the reset: out about "
          "2026-10-18T23:38Z; about $92.28 of credits needed to the reset (69.38 GBP)."),
-        "Pace: within the line, but the allowance runs out before the reset."]
+        "Pace: within the line, but the allowance runs out before the reset."]       # the credits lines come after: tests/tier1/test_usage_credits.py
 
 
 def test_the_text_without_a_reading_or_without_enough_of_them_or_without_figures():
@@ -304,7 +304,7 @@ def test_the_text_without_a_reading_or_without_enough_of_them_or_without_figures
     one = usage.lines(made([R3]))
     assert ("Dollars per allowance point: not enough readings yet (it takes two readings at least 2 points apart in one "
             "week).") in "\n".join(one)
-    assert one[-1] == "Budget line, estimate and projection: not yet (they need dollars per allowance point)."
+    assert "Budget line, estimate and projection: not yet (they need dollars per allowance point)." in one
     none = usage.lines(made(figures=False))
     assert "Last 1 h: no figures (no prices file, or no transcripts to count)." in none
 

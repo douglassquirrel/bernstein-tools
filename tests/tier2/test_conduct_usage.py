@@ -310,3 +310,48 @@ def test_the_command_runs_as_a_program(world):
                           env={"HOME": world.home, "PATH": world.bin + ":/usr/bin:/bin", "BERNSTEIN_CONF": world.conf})
     assert done.returncode == 0, done.stderr
     assert json.loads(read(readings_path(world)))["weekly"] == 7
+
+
+# Request 88: the credits week of tests/tier1/test_usage_credits.py, in files: spent 10, 25 and 40 pounds, credits 100, cap 150, and
+# $20, $25 and $4 of replies (opus is $25 a million tokens of output).
+CWEEK = [(when, 100, {"spent": spent, "credits": 100.0, "cap": 150.0, "currency": "GBP"})
+         for when, spent in (("2026-10-18T02:00:00Z", 10.0), ("2026-10-18T05:00:00Z", 25.0), ("2026-10-18T08:40:00Z", 40.0))]
+CHAND = [(datetime.datetime(2026, 10, 18, h, 0, tzinfo=UTC), "opus", dollars) for h, dollars in ((3, 20.0), (6, 25.0), (9, 4.0))]
+
+
+def credits_week(world):
+    folder = world.project("soups-tools", "code", sister="")
+    transcript(world, folder, "s1", reply("a", "2026-10-18T03:00:00Z", output=800_000),
+               reply("b", "2026-10-18T06:00:00Z", output=1_000_000), reply("c", "2026-10-18T09:00:00Z", output=160_000))
+    prices(world)
+    readings(world, week=CWEEK)
+    world.listing([entry("soups-tools")])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_credits_are_said_in_the_words_the_sums_give_them_and_the_json_has_them(world):
+    credits_week(world)
+    code, out, err = world.conduct("usage")
+    assert (code, err) == (0, "")
+    found, bad = usage.read_readings(read(readings_path(world)))
+    assert out.splitlines() == usage.lines(usage.report(found, bad, CHAND, NOW))
+    assert out.splitlines()[-1] == "Credits: credits run out before the reset (about 1 d 3 h short)."
+    got = json.loads(world.conduct("usage", "--json")[1])
+    assert got["credits_why"] is None and got["credits"]["per_dollar"]["median"] == pytest.approx(2 / 3)
+    assert got["credits"]["projection"]["words"] == "credits run out before the reset (about 1 d 3 h short)"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_readings_with_no_spent_say_no_credits_figure_and_the_json_has_it_too(world):
+    week(world)
+    readings(world, week=[WEEK[0], WEEK[1], (WEEK[2][0], WEEK[2][1], {})])
+    assert world.conduct("usage")[1].splitlines()[-1] == "Credits: no credits figure in the readings."
+    got = json.loads(world.conduct("usage", "--json")[1])
+    assert got["credits"] is None and got["credits_why"] == "no credits figure in the readings"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_credits_follow_the_pound_rate_setting_in_dollars(world):
+    credits_week(world)
+    world.write_conf("USD_PER_GBP=2\n")
+    assert "the credits would stop sessions first (60.00 GBP, about $120.00)." in world.conduct("usage")[1]
