@@ -163,3 +163,32 @@ def test_credits_that_will_run_out_within_six_hours_say_so():
 def test_credits_are_worked_out_in_any_state_of_the_weekly_percent():
     c = made([dict(r, weekly=70) for r in CREADINGS])["credits"]
     assert c["left"]["credits"] == 60.0
+
+
+def test_readings_less_than_thirty_minutes_apart_make_no_pair_even_with_dollars_between_them():
+    close = credit("2026-10-18T08:50:00Z", 41.0)
+    c = made([C3, close], CTIMELINE + [(t("2026-10-18T08:45Z"), "opus", 1.0)])["credits"]
+    assert c["per_dollar"] is None and c["rates"]["last_pair"] is None
+
+
+def test_pairs_and_rates_are_made_only_within_a_run_whatever_the_spend_afterwards():
+    again = [C1, C2, credit("2026-10-18T06:00:00Z", 2.0), credit("2026-10-18T08:40:00Z", 30.0)]
+    c = made(again)["credits"]
+    assert c["went_down"] == ["2026-10-18T06:00:00Z"] and c["per_dollar"]["pairs"] == 2
+    assert c["rates"]["last_pair"]["hours"] == pytest.approx(8 / 3) and c["rates"]["longer"] is None
+
+
+def test_the_longer_rate_is_only_given_when_it_is_from_another_reading_than_the_last_pairs_and_within_a_day():
+    assert made([C2, C3])["credits"]["rates"]["longer"] is None
+    old = credit("2026-10-17T02:00:00Z", 5.0)                      # 30 hours before the newest: too far back for the longer rate
+    assert made([old, C2, C3])["credits"]["rates"]["longer"] is None
+
+
+def test_the_error_of_an_estimate_is_not_worked_across_a_fall_in_spent():
+    assert made([C1, C2, credit("2026-10-18T08:40:00Z", 5.0)])["credits"]["estimate_error"] is None
+
+
+def test_with_the_cap_alone_it_is_the_cap_that_is_said_to_stop_sessions():
+    got = usage.lines(made([dict(r, credits=None) for r in CREADINGS]))
+    assert ("Credits (GBP): spent 40.00; room under the monthly cap 110.00 of 150.00; the cap would stop sessions first "
+            "(110.00 GBP, about $146.30).") in got

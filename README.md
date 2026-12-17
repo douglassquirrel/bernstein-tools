@@ -1347,6 +1347,18 @@ conduct usage [--json]
   at every refresh; a new reading shows within that time) and kept between; a failure of `conduct usage` is said on the strip and
   is not kept; the rest of the page goes on. With no reading it says "no usage reading yet: bernstein records one when it reads
   the usage tool". It never records a reading and has no button that does.
+- **Credits** (17 December 2026, Request 88; nothing new to type): when the newest reading has `--spent` and `--credits` or `--cap`,
+  in GBP or USD, `conduct usage` (and `--json`, under `credits`, and the strip) also says: the credits left (`credits - spent`) and
+  the room under the cap, the smaller being the one that stops sessions first; the **spend an hour** between the newest reading and the
+  one at least 30 minutes before it, and the earliest of its week within 24 hours; the **spend per API-priced dollar** of each pair
+  (spend divided by the dollars `conduct tokens` counts between the two readings), as a range and a median; an **estimate of now**
+  (the newest `spent` plus the dollars since, times the median; never over the cap; called an estimate); and **when the credits
+  would run out** at each of those rates and at the last 3 hours' dollars times the median, in words ("credits last to the reset",
+  "credits run out before the reset (about N short)", "credits run out within 6 hours"). A `spent` that fell is said and not used
+  (taken as a new month or credits added: the cap is assumed monthly and the credits counted from purchase). It says, never guesses,
+  when there is no `spent`, neither `--credits` nor `--cap`, another currency, a week that has ended, or fewer than two readings. At 100%
+  weekly the strip puts the credits first. The pounds per dollar comes from the readings, never a setting: other use of the credits
+  shows as a drift in it.
 - **Settings** (all optional, `bernstein.conf.example`): `USAGE_READINGS`, `USAGE_STALE` (hours, 1 to 168, default 6), `USD_PER_GBP`
   (a number over 0, default 1.33), `USAGE_CACHE` (minutes, 0 to 60, default 5).
 
@@ -2258,6 +2270,10 @@ real ones.
 
 ## Notes for users
 
+- 17 December 2026 (evening): **`conduct usage` and podium's strip gain a credits section** (Request 88): from the readings' `--spent`
+  and `--credits` or `--cap` (GBP or USD), the credits left, the spend an hour, the spend per API-priced dollar, an estimate of now and
+  when the credits would run out; the strip puts it first at 100% weekly. No new flag or setting; `--json` gains `credits` and
+  `credits_why`. The lines `conduct usage` printed before are unchanged, and the credits lines come after them. Restart podium to get it.
 - 17 December 2026: **new verb `conduct usage` and `conduct usage record`, and a usage strip on podium** (Request 87): `conduct usage
   record --weekly N --resets TIME [--fable N] [--spent X] [--cap X] [--credits X] [--currency GBP] [--source TEXT] [--dry-run]` appends
   a reading of the weekly allowance (from the app's usage tool, handed over by a session) to `USAGE_READINGS`; `conduct usage [--json]`
