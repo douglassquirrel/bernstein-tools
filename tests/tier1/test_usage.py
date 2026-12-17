@@ -47,19 +47,16 @@ def made(readings=READINGS, timeline=TIMELINE, now=NOW, **more):
 @pytest.mark.parametrize("model, word", [("claude-opus-5-5", "opus"), ("claude-haiku-5-5", "haiku"),
                                          ("claude-sonnet-5-5", "sonnet"), ("claude-fable-5-2", "fable"),
                                          ("Claude-OPUS-4", "opus"), ("gpt-9", "other"), ("", "other")])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_model_belongs_to_the_family_whose_word_is_in_its_id(model, word):
     assert usage.family(model) == word
 
 
 @pytest.mark.parametrize("hours, said", [(0.25, "15 min"), (0, "0 min"), (1, "1 h 0 min"), (2.5, "2 h 30 min"),
                                          (23.99, "23 h 59 min"), (40.3333, "1 d 16 h"), (48, "2 d 0 h")])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_span_is_said_in_minutes_hours_or_days(hours, said):
     assert usage.span(hours) == said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_reading_has_the_time_from_the_clock_and_every_field():
     got = usage.new_reading(NOW, "99", "2026-10-20T02:00Z", fable="40", spent="12.5", cap="100", credits="50",
                             currency="gbp", source="bernstein by hand")
@@ -70,7 +67,6 @@ def test_a_new_reading_has_the_time_from_the_clock_and_every_field():
         '"cap": 100.0, "credits": 50.0, "currency": "GBP", "source": "bernstein by hand"}')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_with_only_what_is_needed_has_the_rest_null():
     got = usage.new_reading(NOW, "0", "2026-10-18T09:41Z")
     assert usage.line_of(got) == (
@@ -78,7 +74,6 @@ def test_a_reading_with_only_what_is_needed_has_the_rest_null():
         '"cap": null, "credits": null, "currency": null, "source": null}')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_source_with_quotes_backslashes_and_non_ascii_letters_is_kept_whole():
     word = 'bernstein "by hand" \\ $HOME </script> modèle'
     assert json.loads(usage.line_of(usage.new_reading(NOW, "5", "2026-10-20T02:00Z", source=word)))["source"] == word
@@ -105,7 +100,6 @@ def test_a_source_with_quotes_backslashes_and_non_ascii_letters_is_kept_whole():
     ({"source": "x" * 81}, "--source must be one line of at most 80 characters"),
     ({"source": "two\nlines"}, "--source must be one line of at most 80 characters"),
 ])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_that_is_not_right_is_refused_saying_which_flag(kwargs, why):
     given = {"weekly": "99", "resets": "2026-10-20T02:00Z"}
     given.update(kwargs)
@@ -114,7 +108,6 @@ def test_a_reading_that_is_not_right_is_refused_saying_which_flag(kwargs, why):
     assert str(refused.value) == why
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_readings_are_read_in_time_order_and_a_line_that_cannot_be_read_is_named_and_left_out():
     text = "\n".join([
         usage.line_of(R3), "this is not json", "", usage.line_of(R1), "[1, 2]",
@@ -126,7 +119,6 @@ def test_readings_are_read_in_time_order_and_a_line_that_cannot_be_read_is_named
                    (7, "time is not a time"), (8, "resets is not a time"), (9, "spent is not a number")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_dollars_between_two_times_are_summed_from_the_first_up_to_not_including_the_second_by_family_if_asked():
     assert usage.dollars_between(TIMELINE, t("2026-10-17T09:00Z"), t("2026-10-18T03:00Z")) == pytest.approx(60.0)
     assert usage.dollars_between(TIMELINE, t("2026-10-17T12:00Z"), t("2026-10-17T20:00Z")) == pytest.approx(40.0)
@@ -134,13 +126,11 @@ def test_dollars_between_two_times_are_summed_from_the_first_up_to_not_including
     assert usage.dollars_between([], t("2026-10-17T09:00Z"), t("2026-10-18T03:00Z")) == 0.0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_dollars_per_point_come_from_each_pair_of_readings_at_least_two_points_apart_in_one_week():
     got = usage.per_point(READINGS, TIMELINE)
     assert sorted(got.values) == pytest.approx([10.0, 40 / 3, 15.0]) and got.skipped == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_pair_less_than_two_points_apart_going_down_or_with_no_dollars_between_is_no_pair():
     flat = [reading("2026-10-17T09:00:00Z", 10), reading("2026-10-17T12:30:00Z", 11), reading("2026-10-18T03:00:00Z", 10)]
     got = usage.per_point(flat, TIMELINE)
@@ -149,20 +139,17 @@ def test_a_pair_less_than_two_points_apart_going_down_or_with_no_dollars_between
     assert empty.values == [] and empty.skipped == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_pair_across_a_reset_is_skipped_and_counted():
     old = reading("2026-10-10T09:00:00Z", 80, resets="2026-10-13T02:00:00Z")
     got = usage.per_point([old, R2, R3], TIMELINE)
     assert got.values == pytest.approx([10.0]) and got.skipped == 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reset_time_that_differs_by_less_than_an_hour_is_the_same_week():
     got = usage.per_point([R1, dict(R3, resets="2026-10-20T02:00:40Z")], TIMELINE)
     assert got.values == pytest.approx([80 / 6]) and got.skipped == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_only_the_newest_twenty_readings_make_pairs():
     daily = [(t(f"2026-10-{day:02d}T12:00Z"), "opus", 10.0) for day in range(1, 22)]
     many = [reading(f"2026-10-{day:02d}T09:00:00Z", 3 * day) for day in range(1, 22)]
@@ -170,7 +157,6 @@ def test_only_the_newest_twenty_readings_make_pairs():
     assert len(got.values) == 190 and got.values == pytest.approx([10 / 3] * 190)      # 20 * 19 / 2; the first is dropped
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_whole_week_worked_out_by_hand():
     rep = made()
     assert (rep["now"], rep["readings"], rep["bad_lines"]) == ("2026-10-18T09:40:00Z", 3, [])
@@ -191,7 +177,6 @@ def test_the_whole_week_worked_out_by_hand():
     assert rep["estimate_error"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_projection_is_worked_out_at_the_last_three_hours_rate_and_the_last_twenty_four():
     p = made()["projection"]
     left = 11 / 3 * 40 / 3            # the points left at the middle of the estimate (96.33), at the median dollars a point
@@ -206,7 +191,6 @@ def test_the_projection_is_worked_out_at_the_last_three_hours_rate_and_the_last_
     assert made()["pace"] == "within the line, but the allowance runs out before the reset"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_pounds_follow_the_setting_and_a_reading_in_another_currency_is_shown_in_dollars_only():
     got = made(usd_per_gbp=2.0)["projection"]["24h"]
     assert got["credits_currency"] == pytest.approx(got["credits_usd"] / 2.0)
@@ -216,7 +200,6 @@ def test_the_pounds_follow_the_setting_and_a_reading_in_another_currency_is_show
     assert none["credits_currency"] is None and none["currency"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_rate_over_the_line_that_runs_out_before_the_reset_is_said_so():
     busy = TIMELINE + [(t("2026-10-18T09:30Z"), "opus", 40.0)]          # 44 dollars in the last 3 hours
     got = made(timeline=busy)["projection"]["3h"]
@@ -229,7 +212,6 @@ A, B = reading("2026-10-17T09:00:00Z", 10), reading("2026-10-18T08:40:00Z", 40)
 BUSY_DAY = [(t("2026-10-17T12:00Z"), "opus", 300.0), (t("2026-10-18T09:00Z"), "opus", 9.0)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_rate_that_lasts_to_the_reset_has_no_run_out_and_no_credits_and_is_within_or_over_the_line():
     p = usage.report([A, B], [], BUSY_DAY, NOW)["projection"]
     assert p["3h"]["rate"] == pytest.approx(3.0) and p["3h"]["pace"] == "within the line"
@@ -238,12 +220,10 @@ def test_a_rate_that_lasts_to_the_reset_has_no_run_out_and_no_credits_and_is_wit
     assert p["24h"]["runs_out"] is None and p["24h"]["credits_usd"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_pace_of_the_whole_is_the_worse_of_the_two():
     assert usage.report([A, B], [], BUSY_DAY, NOW)["pace"] == "over the line"      # the 3 hour rate is within it
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_reading_says_so_and_the_dollar_rates_are_still_given():
     rep = usage.report([], [], TIMELINE, NOW)
     assert rep["readings"] == 0 and rep["newest"] is None and rep["per_point"] is None and rep["budget_line"] is None
@@ -251,7 +231,6 @@ def test_no_reading_says_so_and_the_dollar_rates_are_still_given():
     assert rep["rates"]["24h"]["total"] == pytest.approx(3.5)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_reading_gives_the_rates_but_no_dollars_per_point_no_estimate_and_no_projection():
     rep = made([R3])
     assert rep["newest"]["weekly"] == 96 and rep["rates"]["3h"]["total"] == pytest.approx(4 / 3)
@@ -259,20 +238,17 @@ def test_one_reading_gives_the_rates_but_no_dollars_per_point_no_estimate_and_no
     assert rep["projection"] is None and rep["pace"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_two_readings_less_than_two_points_apart_are_not_enough_either():
     rep = made([dict(R2, weekly=95), R3])
     assert rep["per_point"] is None and rep["projection"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_older_than_the_setting_is_marked_old():
     old = reading("2026-10-18T02:00:00Z", 96)
     assert made([R1, R2, old])["newest"]["stale"] is True
     assert made([R1, R2, old], stale_hours=8)["newest"]["stale"] is False
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_estimate_is_never_over_a_hundred_and_never_below_the_reading():
     big = TIMELINE + [(t("2026-10-18T09:00Z"), "opus", 500.0)]
     got = made(timeline=big)["estimate"]
@@ -280,7 +256,6 @@ def test_the_estimate_is_never_over_a_hundred_and_never_below_the_reading():
     assert made(timeline=TIMELINE[:3])["estimate"] == pytest.approx({"low": 96, "high": 96, "age_hours": 1.0})
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_far_from_what_the_ones_before_it_estimated_says_by_how_much_the_estimate_was_out():
     far = reading("2026-10-18T08:40:00Z", 99)
     assert made([R1, R2, far])["estimate_error"] == pytest.approx(99 - (94 + 20 / 15))
@@ -288,26 +263,22 @@ def test_a_reading_far_from_what_the_ones_before_it_estimated_says_by_how_much_t
     assert made([R1, R2, near])["estimate_error"] is None            # 96 - 95.33 is under 2 points
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_whose_week_has_ended_gets_no_projection_and_says_why():
     ended = reading("2026-10-18T08:40:00Z", 96, resets="2026-10-18T09:00:00Z")
     rep = made([dict(R1, resets="2026-10-18T09:00:00Z"), dict(R2, resets="2026-10-18T09:00:00Z"), ended])
     assert rep["projection"] is None and rep["projection_why"] == "the newest reading's week has ended"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_without_figures_the_rates_are_none_and_never_zero():
     rep = made(figures=False)
     assert rep["rates"] is None and rep["per_point"] is None and rep["estimate"] is None and rep["projection"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_damaged_line_is_in_the_report():
     rep = usage.report(READINGS, [(4, "not JSON")], TIMELINE, NOW)
     assert rep["bad_lines"] == [{"line": 4, "why": "not JSON"}]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_text_of_the_whole_week():
     assert usage.lines(made()) == [
         ("Newest reading: weekly 96%, resets 2026-10-20T02:00Z (in 1 d 16 h); taken 2026-10-18T08:40Z, 1 h 0 min ago; "
@@ -326,7 +297,6 @@ def test_the_text_of_the_whole_week():
         "Pace: within the line, but the allowance runs out before the reset."]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_text_without_a_reading_or_without_enough_of_them_or_without_figures():
     assert usage.lines(usage.report([], [], TIMELINE, NOW))[0] == (
         "No usage reading yet: bernstein records one when it reads the usage tool (conduct usage record --weekly N "
@@ -339,7 +309,6 @@ def test_the_text_without_a_reading_or_without_enough_of_them_or_without_figures
     assert "Last 1 h: no figures (no prices file, or no transcripts to count)." in none
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_text_marks_an_old_reading_a_damaged_line_a_skipped_pair_and_an_estimate_that_was_out():
     old = reading("2026-10-18T02:00:00Z", 96)
     assert "(OLD: more than 6 h)" in usage.lines(made([R1, R2, old]))[0]
@@ -352,3 +321,18 @@ def test_the_text_marks_an_old_reading_a_damaged_line_a_skipped_pair_and_an_esti
     assert "2 pairs spanned a reset and were left out." in "\n".join(usage.lines(two))
     one = made([dict(R1, resets="2026-10-13T02:00:00Z"), R2])
     assert "1 pair spanned a reset and was left out." in "\n".join(usage.lines(one))
+
+
+def test_a_line_whose_fable_currency_or_source_is_wrong_is_named():
+    text = "\n".join([json.dumps(dict(R2, fable=101)), json.dumps(dict(R2, currency=5)),
+                      json.dumps(dict(R2, source=["x"]))]) + "\n"
+    assert usage.read_readings(text) == ([], [(1, "fable is not a whole number from 0 to 100"),
+                                              (2, "currency is not text"), (3, "source is not text")])
+
+
+def test_the_text_of_a_rate_that_lasts_to_the_reset_and_of_a_week_that_has_ended():
+    lasts = usage.lines(usage.report([A, B], [], BUSY_DAY, NOW))
+    assert "At the last 3 h rate ($3.00 an hour): within the line: the allowance lasts to the reset." in lasts
+    assert "At the last 24 h rate ($12.88 an hour): over the line: the allowance lasts to the reset." in lasts
+    ended = usage.report([dict(r, resets="2026-10-18T09:00:00Z") for r in READINGS], [], TIMELINE, NOW)
+    assert usage.lines(ended)[-1] == "No projection: the newest reading's week has ended; a new reading is needed."

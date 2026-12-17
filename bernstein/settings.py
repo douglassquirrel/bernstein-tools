@@ -55,6 +55,10 @@ DEFAULTS = {
     "TOKEN_PRICES": "~/.bernstein/token-prices.conf",
     "CLAUDE_MD_WARN": "40000",
     "MEMORY_WARN": "20000",
+    "USAGE_READINGS": "~/.bernstein/usage-readings.jsonl",
+    "USAGE_STALE": "6",
+    "USD_PER_GBP": "1.33",
+    "USAGE_CACHE": "5",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -63,11 +67,12 @@ WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WA
          "WATCH_CARD_EVERY": (1, 1440), "CARD_WAIT": (1, 1440), "CARD_SHORT": (1, 1440),
          "RESTART_OPEN_WAIT": (1, 86400), "MAIL_UNREAD_WARN": (1, 1440),
          "PROBLEM_CONTEXT": (1, 100), "QUESTION_WAIT": (1, 1440), "RESTART_GONE_WAIT": (1, 3600),
-         "RESTART_REOPEN_WAIT": (1, 3600), "CLAUDE_MD_WARN": (1, 1000000000), "MEMORY_WARN": (1, 1000000000)}
+         "RESTART_REOPEN_WAIT": (1, 3600), "CLAUDE_MD_WARN": (1, 1000000000), "MEMORY_WARN": (1, 1000000000),
+         "USAGE_STALE": (1, 168), "USAGE_CACHE": (0, 60)}
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",
-         "WATCH_STATE", "TOKEN_PRICES", "SESSION_CHECK")
+         "WATCH_STATE", "TOKEN_PRICES", "SESSION_CHECK", "USAGE_READINGS")
 
 
 def expand(value, home):
@@ -122,6 +127,12 @@ def check_whole(value, where, low, high):
         raise SettingsRefused(f"{where} must be a whole number from {low} to {high}")
 
 
+def check_rate(value, where):
+    """A plain decimal number over 0, as text (an exchange rate): no sign, no exponent, no comma."""
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)?", value) or float(value) <= 0:
+        raise SettingsRefused(f"{where} must be a number over 0, such as 1.33")
+
+
 def read_settings(text, home):
     """The settings from a ~/.bernstein.conf text, over the defaults, with ~ filled in."""
     found = dict(DEFAULTS)
@@ -145,6 +156,8 @@ def read_settings(text, home):
             check_mode(value, f"line {number}: BACKGROUND_MODE")
         if key == "BACKGROUND_ISOLATION":
             check_isolation(value, f"line {number}: BACKGROUND_ISOLATION")
+        if key == "USD_PER_GBP":
+            check_rate(value, f"line {number}: USD_PER_GBP")
         if key in WHOLE:
             check_whole(value, f"line {number}: {key}", *WHOLE[key])
         found[key] = value

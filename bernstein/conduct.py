@@ -31,6 +31,7 @@ from bernstein import (
     serverwaits,
     stuck,
     tokens,
+    usage,
     waiting,
     watches,
 )
@@ -702,7 +703,11 @@ def parser():
                       "conduct waiting [--json]\n"
                       "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
                       "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]\n"
-                      "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]",
+                      "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
+                      "conduct usage [--json]\n"
+                      "conduct usage record --weekly PERCENT --resets TIME [--fable PERCENT] [--spent X] [--cap X] "
+                      "[--credits X]\n"
+                      "                     [--currency GBP] [--source TEXT] [--dry-run]",
                formatter_class=argparse.RawDescriptionHelpFormatter)
     verbs = p.add_subparsers(dest="verb", parser_class=Parser)
     s = verbs.add_parser("start", help="send a Start message and open the project's session")
@@ -793,6 +798,20 @@ def parser():
                    "UTC; default: from the first reply)")
     k.add_argument("--to", dest="end", metavar="TIME", help="up to, not including, this time (default: now)")
     k.add_argument("--json", action="store_true", help="print the figures as JSON, per model too")
+    u = verbs.add_parser("usage", help="the weekly allowance: the newest reading, the dollars an hour, the budget line, "
+                         "an estimate of now and when the allowance would run out; reads only. With record: append a "
+                         "reading the app's usage tool gave")
+    u.add_argument("action", nargs="?", choices=("record",), help="record: append one reading to USAGE_READINGS")
+    u.add_argument("--json", action="store_true", help="print the figures as JSON")
+    u.add_argument("--weekly", metavar="PERCENT", help="record: the weekly allowance used, a whole number from 0 to 100")
+    u.add_argument("--resets", metavar="TIME", help="record: when it resets (YYYY-MM-DDTHH:MMZ, UTC), after now")
+    u.add_argument("--fable", metavar="PERCENT", help="record: the weekly percent for Fable, if the tool gives one")
+    u.add_argument("--spent", metavar="AMOUNT", help="record: extra usage spent so far this month")
+    u.add_argument("--cap", metavar="AMOUNT", help="record: the monthly limit of extra usage")
+    u.add_argument("--credits", metavar="AMOUNT", help="record: credits bought, if known")
+    u.add_argument("--currency", metavar="CODE", help="record: the currency of the amounts, three letters (GBP)")
+    u.add_argument("--source", metavar="TEXT", help="record: who recorded it, one line of at most 80 characters")
+    u.add_argument("--dry-run", action="store_true", help="record: say the line that would be appended; write nothing")
     h = verbs.add_parser("watch", help="return the moment a named project needs attention: its session waiting for "
                          "Squirrel or idle on a question, its mail to bernstein, its duty stale while it is alive, and with "
                          "--card a job of it waiting too long or the card stuck; it reads only")
@@ -2934,6 +2953,22 @@ def tokens_lines(row):
     return lines
 
 
+def load_prices(s):
+    """The prices TOKEN_PRICES names, or None when there is no such file; Stop(2) for one that cannot be read or is wrong."""
+    file = s["TOKEN_PRICES"]
+    try:
+        with open(file, encoding="utf-8") as f:
+            text = f.read()
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError) as why:
+        raise Stop(2, f"the prices file {file} cannot be read ({getattr(why, 'strerror', None) or why})")
+    try:
+        return tokens.read_prices(text)
+    except tokens.PricesRefused as why:
+        raise Stop(2, f"the prices file {file}: {why}")
+
+
 def tokens_report(a, s, env, now, out, err, sleep):
     """conduct tokens (PLAN.md, "`conduct tokens`", Settled 209): what the replies of each project's sessions, and their
     helper agents, add up to over a period, by kind of token, with an estimate in dollars at the prices TOKEN_PRICES
@@ -2951,19 +2986,7 @@ def tokens_report(a, s, env, now, out, err, sleep):
     start, end = bounds
     if start is not None and end is not None and start >= end:
         raise Stop(2, "--from must be before --to")
-    file, prices = s["TOKEN_PRICES"], None
-    try:
-        with open(file, encoding="utf-8") as f:
-            text = f.read()
-    except FileNotFoundError:
-        text = None
-    except (OSError, UnicodeDecodeError) as why:
-        raise Stop(2, f"the prices file {file} cannot be read ({getattr(why, 'strerror', None) or why})")
-    if text is not None:
-        try:
-            prices = tokens.read_prices(text)
-        except tokens.PricesRefused as why:
-            raise Stop(2, f"the prices file {file}: {why}")
+    file, prices = s["TOKEN_PRICES"], load_prices(s)
     names = list(listing(s, env, sleep)) if a.all else a.projects
     places = [(name,) + tokens_place(name, s, env, a.all) for name in names]
     rows = [tokens_row(name, folder, runs_in, s["APP_TRANSCRIPTS"], start, end, prices) for name, folder, runs_in in places]
@@ -2989,6 +3012,105 @@ def tokens_report(a, s, env, now, out, err, sleep):
         out.write("".join(line + "\n" for line in tokens_lines(row)))
     if len(counted) > 1:
         out.write(f"all: {tokens_figures(total)}\n")
+
+
+RECORD_FLAGS = ("weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source")
+
+
+def usage_record(a, s, now, out):
+    """conduct usage record (PLAN.md, "`conduct usage`", Settled 214): one reading appended to the readings file, the
+    time from the clock. The file is only ever appended to, never rewritten, and the line is refused if the file's last
+    one has no line break (appending would join two readings)."""
+    try:
+        reading = usage.new_reading(now, a.weekly, a.resets, a.fable, a.spent, a.cap, a.credits, a.currency, a.source)
+    except usage.ReadingRefused as why:
+        raise Stop(2, str(why))
+    path, line = s["USAGE_READINGS"], usage.line_of(reading)
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell() and (f.seek(-1, os.SEEK_END), f.read(1))[1] != b"\n":
+                raise Stop(4, f"{path}: its last line has no line break, so appending would join it to the new reading; "
+                              "nothing was written")
+    except FileNotFoundError:
+        pass
+    except OSError as why:
+        raise Stop(4, f"the readings file {path} cannot be read ({why.strerror or why})")
+    if a.dry_run:
+        out.write(f"Dry run: would append to {path}:\n{line}\n")
+        return
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError as why:
+        raise Stop(4, f"the readings file {path} cannot be written ({why.strerror or why})")
+    out.write(f"Recorded a reading: weekly {reading['weekly']}% (resets "
+              f"{usage.minute(tokens.parse_time(reading['resets']))}), in {path}.\n")
+
+
+def usage_timeline(s, env, since, prices, sleep):
+    """(the dollars of every reply since a time as [(time, family, dollars)], whether any project had transcripts, the
+    models that have no price): every mailbox's project, a conductor too, as conduct tokens --all counts them."""
+    timeline, counted, unpriced = [], False, set()
+    for name in list(listing(s, env, sleep)):
+        folder, runs_in = tokens_place(name, s, env, True)
+        if folder is None or runs_in == "cowork":
+            continue
+        try:
+            sessions, helpers = tokens.transcripts_of(s["APP_TRANSCRIPTS"], folder)
+        except OSError as why:
+            raise Stop(4, f"the transcripts in {s['APP_TRANSCRIPTS']} cannot be read ({why.strerror or why})")
+        counted = counted or bool(sessions)
+        for when, model, figures in tokens.timeline(sessions, helpers, since):
+            price = prices.models.get(model) if prices else None
+            if price is None:
+                unpriced.add(model)
+            else:
+                timeline.append((when, usage.family(model), tokens.priced(figures, price)))
+    return timeline, counted, sorted(unpriced)
+
+
+def usage_report(a, s, env, now, out, sleep):
+    """conduct usage (PLAN.md, "`conduct usage`", Settled 214): the newest reading, the dollars an hour, dollars per
+    allowance point, the budget line, an estimate of now and what the rates do to what is left. It reads only."""
+    path = s["USAGE_READINGS"]
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except FileNotFoundError:
+        text = ""
+    except OSError as why:
+        raise Stop(4, f"the readings file {path} cannot be read ({why.strerror or why})")
+    readings, bad = usage.read_readings(text)
+    since = now - datetime.timedelta(hours=24)
+    if readings[-usage.NEWEST:]:
+        since = min(since, tokens.parse_time(readings[-usage.NEWEST:][0]["time"]))
+    prices = load_prices(s)
+    timeline, counted, unpriced = usage_timeline(s, env, since, prices, sleep)
+    rep = usage.report(readings, bad, timeline, now, stale_hours=int(s["USAGE_STALE"]),
+                       usd_per_gbp=float(s["USD_PER_GBP"]), figures=prices is not None and counted)
+    if a.json:
+        rep.update(file=path, prices={"file": s["TOKEN_PRICES"], "date": prices.date if prices else None},
+                   unpriced=unpriced)
+        out.write(json.dumps(rep, indent=1, ensure_ascii=False) + "\n")
+        return
+    out.write("".join(line + "\n" for line in usage.lines(rep)))
+    if unpriced:
+        out.write(f"Not counted, no price in {s['TOKEN_PRICES']}: {', '.join(unpriced)}.\n")
+
+
+def usage_verb(a, s, env, now, out, err, sleep):
+    if a.action == "record":
+        if a.json:
+            raise Stop(2, "--json is for conduct usage")
+        if a.weekly is None or a.resets is None:
+            raise Stop(2, "conduct usage record needs --weekly and --resets")
+        return usage_record(a, s, now, out)
+    for flag in RECORD_FLAGS + ("dry_run",):
+        if getattr(a, flag):
+            raise Stop(2, f"--{flag.replace('_', '-')} is for conduct usage record")
+    return usage_report(a, s, env, now, out, sleep)
 
 
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream", "restart")
@@ -3019,7 +3141,7 @@ def main(argv, env, today, out, err, sleep, clock=None):
                           "the form)")
         verbs = {"start": start, "stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
                  "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb,
-                 "tokens": tokens_report}
+                 "tokens": tokens_report, "usage": usage_verb}
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")

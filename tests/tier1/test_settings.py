@@ -5,7 +5,6 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -298,14 +297,12 @@ def test_the_start_up_size_warnings_can_be_set():
     ("USD_PER_GBP", "inf", "line 1: USD_PER_GBP must be a number over 0, such as 1.33"),
     ("USD_PER_GBP", "1,33", "line 1: USD_PER_GBP must be a number over 0, such as 1.33"),
 ])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_usage_settings_are_refused_when_not_in_range_naming_the_line(name, value, why):
     with pytest.raises(SettingsRefused) as refused:
         read_settings(f"{name}={value}\n", HOME)
     assert str(refused.value) == why
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_usage_settings_can_be_set_and_the_readings_file_is_a_path_with_home_filled_in():
     got = read_settings("USAGE_STALE=12\nUSAGE_CACHE=0\nUSD_PER_GBP='1.27'\nUSAGE_READINGS=~/mine/readings.jsonl\n", HOME)
     assert (got["USAGE_STALE"], got["USAGE_CACHE"], got["USD_PER_GBP"]) == ("12", "0", "1.27")

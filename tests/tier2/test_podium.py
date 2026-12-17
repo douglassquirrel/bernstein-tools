@@ -6,7 +6,6 @@ import threading
 import urllib.error
 import urllib.request
 
-import pytest
 from conftest import NOW, tree
 
 from bernstein import podium
@@ -183,7 +182,6 @@ def raw(port, request):
             chunks.append(chunk)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_over_a_real_loopback_socket_the_page_view_and_status_need_the_token(world):
     world.status(RAW)
     before = tree(os.path.join(world.home, "projects"))
@@ -395,7 +393,6 @@ def test_a_post_whose_length_is_not_a_number_is_read_as_empty_and_refused_403(wo
     assert world.calls() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_over_the_socket_the_page_shows_what_conduct_says_of_each_context_window_and_reads_no_file_of_the_app_s(world):
     sid = "local_11111111-1111-4111-8111-111111111111"
     session = {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "app": "code",
@@ -430,7 +427,6 @@ def test_over_the_socket_the_page_shows_what_conduct_says_of_each_context_window
     assert conducted(world) == [["status", "--json"], ["usage", "--json"], ["status", "--json"]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_over_the_socket_the_page_says_what_each_live_session_is_doing_by_podium_s_own_level(world):
     alive = {"name": "lone-tools · 18 October", "status": "idle", "kind": "interactive",
              "started": "2026-10-18T07:36:00Z", "pid": 4242, "count": 1, "id": "00000000-0000-4000-8000-000000000000",

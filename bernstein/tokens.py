@@ -245,4 +245,22 @@ def dollars(by_model, prices):
 
 
 def timeline(sessions, helpers, since):
-    raise NotImplementedError
+    """Every reply since a time, as (time, model, figures) in time order, each counted once as count counts it (by its
+    message id). A transcript last changed before `since` cannot hold a later reply, so it is not opened: what a week of
+    readings costs is the reading of the week's transcripts, not all of them."""
+    cutoff = since.timestamp()
+    replies = {}
+    for path in list(sessions) + list(helpers):
+        try:
+            if os.path.getmtime(path) < cutoff:
+                continue
+        except OSError:
+            continue
+        for number, row in lines_of(path):
+            found = None if row is None else reply_of(row)
+            if found is None or found[0] == "odd":
+                continue
+            model, when, figures = found
+            message = row["message"]
+            replies[message.get("id") or row.get("requestId") or (path, number)] = (when, model, figures)
+    return sorted((reply for reply in replies.values() if reply[0] >= since), key=lambda reply: reply[0])

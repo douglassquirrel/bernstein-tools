@@ -24,6 +24,7 @@ import urllib.parse
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.settings import EFFORTS, SettingsRefused, check_port, read_settings
+from bernstein.usage import span as length_said
 
 TONES = {"running": "ok", "dormant": "sleep", "quiet": "warn", "stale": "alert", "handed-over": "off", "off": "off"}
 
@@ -677,13 +678,88 @@ def activity(entries, checks=()):
     return '<h2>Activity</h2><section class="card log">' + "".join(runs) + "</section>"
 
 
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+PACE_CLASS = {"within the line": "within", "over the line": "over",
+              "within the line, but the allowance runs out before the reset": "out",
+              "over the line and the allowance runs out before the reset": "out"}
+
+
+def when_said(text):
+    """A time of conduct usage --json (YYYY-MM-DDTHH:MM:SSZ) as the strip says it: the day and the time, Mon 22:20Z."""
+    got = stamp(text)
+    return text if got is None else f"{DAYS[got.weekday()]} {got:%H:%M}Z"
+
+
+def per_hour(rate):
+    shown = ", ".join(f"{fam} ${x:.2f}" for fam, x in rate["by_family"].items())
+    return f"${rate['total']:.2f} an hour" + (f" ({shown})" if shown else "")
+
+
+def credits_said(projection):
+    """When the allowance would run out at each rate that runs it out before the reset, and the credits then needed."""
+    runs = [(label, projection[key]) for key, label in (("3h", "3 h"), ("24h", "24 h")) if projection[key]["runs_out"]]
+    if not runs:
+        return ""
+    outs = ", ".join(f"{when_said(got['runs_out'])} at the {label} rate" for label, got in runs)
+    dollars = sorted(got["credits_usd"] for _, got in runs)
+    said = f"allowance out {outs}; about ${dollars[0]:.2f}" + ("" if len(dollars) == 1 or dollars[0] == dollars[-1]
+                                                              else f" to ${dollars[-1]:.2f}") + " of credits needed to the reset"
+    pounds = sorted(got["credits_currency"] for _, got in runs if got["credits_currency"] is not None)
+    currency = runs[0][1]["currency"]
+    if pounds:
+        said += f" ({pounds[0]:.2f}" + ("" if len(pounds) == 1 or pounds[0] == pounds[-1] else f" to {pounds[-1]:.2f}") \
+            + f" {currency})"
+    elif currency:
+        said += f" (the reading is in {currency}, which is not converted)"
+    return said + "."
+
+
+def usage_strip(found, now):
+    """The line under the time (Settled 214): what conduct usage --json says, as a sentence or two, marked in words as well
+    as by its class; what it could not say, if it could not; and nothing when podium was not to ask (found is None).
+    It never records a reading, and has no button that does."""
+    if found is None:
+        return ""
+    if isinstance(found, str):
+        return f'<p class="usage error">usage: {e(" ".join(found.split()))}</p>'
+    newest = found.get("newest")
+    if not isinstance(newest, dict):
+        return ('<p class="usage none">no usage reading yet: bernstein records one when it reads the usage tool</p>')
+    estimate, rates, line, projection = (found.get(k) for k in ("estimate", "rates", "budget_line", "projection"))
+    ends = f"resets in {length_said(newest['resets_in_hours'])}" if newest["resets_in_hours"] > 0 else "its week has ended"
+    guess = ""
+    if estimate:
+        low, high = f"{estimate['low']:.1f}", f"{estimate['high']:.1f}"
+        guess = f" (estimated now {low if low == high else f'{low} to {high}'}%)"
+    said = [f"Weekly {newest['weekly']}%, {ends}{guess}."]
+    said.append(f"Last 3 h {per_hour(rates['3h'])}, last 24 h {per_hour(rates['24h'])}." if rates
+                else "no dollar figures (no prices file, or no transcripts to count).")
+    if line:
+        said.append(f"Budget line ${line['low']:.2f} to ${line['high']:.2f} an hour.")
+    if projection:
+        runs = credits_said(projection)
+        said.append(f"Pace: {found['pace']}" + (f"; {runs}" if runs else ".")) 
+    elif found.get("projection_why"):
+        said.append(f"{found['projection_why']}: a new reading is needed.")
+    else:
+        said.append("no projection yet (it needs two readings at least 2 points apart).")
+    if found.get("estimate_error") is not None:
+        said.append(f"The last estimate was out by {abs(found['estimate_error']):.1f} points.")
+    broken = len(found.get("bad_lines") or [])
+    if broken:
+        said.append(f"{broken} {'line' if broken == 1 else 'lines'} of the readings file could not be read.")
+    said.append(f"Reading {length_said(newest['age_hours'])} old" + (" (OLD)" if newest["stale"] else "") + ".")
+    return f'<p class="usage pace-{PACE_CLASS.get(found.get("pace"), "none")}">{e(" ".join(said))}</p>'
+
+
 def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None):
-    """The part of the page that is made again at every refresh: when, then the cards or the error, then
-    what podium has run. top is everything conduct status --json printed (for whether it read the listing
+    """The part of the page that is made again at every refresh: when, then the usage strip, then the cards or the
+    error, then what podium has run. top is everything conduct status --json printed (for whether it read the listing
     of live sessions, and the server's line); idle_warn, the minutes at which an idle session is marked;
     checks, what became of the Starts podium sent (start_checks); server_idle_warn, the minutes at which an
-    idle card is marked while the server is up."""
-    parts = [f'<p class="asof">As of {now:%H:%M:%S} UTC</p>']
+    idle card is marked while the server is up; usage, what conduct usage --json said (a dict), or why it could not
+    (text), or None when podium is not to say."""
+    parts = [f'<p class="asof">As of {now:%H:%M:%S} UTC</p>' + usage_strip(usage, now)]
     if error:
         return parts[0] + f'<p class="error">{e(error)}</p>' + activity(entries, checks)
     parts[0] += server_line(top.get("server") if isinstance(top, dict) else None, now, server_idle_warn)
@@ -766,6 +842,11 @@ h2, .asof { font-size: 13px; font-weight: 600; text-transform: uppercase; letter
 h2 { margin: 14px 0 5px; }
 .asof { margin: 8px 0 12px; font-variant-numeric: tabular-nums; }
 .asof::after { content: ""; display: block; width: 9rem; height: 3px; background: var(--accent); margin-top: 6px; }
+.usage { margin: 0 0 12px; padding: 6px 10px; font-size: 15px; background: var(--card); border: 1px solid var(--line);
+  border-left: 4px solid var(--muted); border-radius: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.usage.pace-over, .usage.pace-out { border-left-color: var(--mistake); font-weight: 600; }
+.usage.pace-within { border-left-color: var(--correct); }
+.usage.error { color: var(--mistake-text); border-left-color: var(--mistake); }
 button, a.open { font: inherit; font-size: 15px; color: var(--small-accent); background: var(--card);
   border: 1px solid var(--line); border-radius: 999px; padding: 1px 11px; cursor: pointer; white-space: nowrap; }
 a.open { text-decoration: none; color: var(--ink); }
@@ -1141,16 +1222,42 @@ def ask_conduct(conduct, env, run=subprocess.run, server=False):
     return rows, done.stdout, None
 
 
+USAGE_SECONDS = 120             # conduct usage reads the transcripts of a week
+
+
+def ask_usage(conduct, env, run=subprocess.run):
+    """conduct usage --json (Settled 214), as (what it said, None), or (None, why it could not say). Run as an argument
+    list, never through a shell."""
+    try:
+        done = run([conduct, "usage", "--json"], env=env, capture_output=True, text=True, check=False,
+                   timeout=USAGE_SECONDS)
+    except subprocess.TimeoutExpired:
+        return None, f"conduct usage did not answer within {USAGE_SECONDS} seconds"
+    except OSError as why:
+        return None, f"{conduct} could not be run ({why.strerror})"
+    if done.returncode != 0:
+        detail = (done.stderr or done.stdout).strip()
+        return None, f"conduct usage failed (exit {done.returncode})" + ("\n  " + detail if detail else "")
+    try:
+        found = json.loads(done.stdout)
+        if not isinstance(found, dict):
+            raise TypeError("not an object")
+    except (ValueError, TypeError):
+        return None, "conduct usage --json did not print the expected JSON"
+    return found, None
+
+
 NO_TOKEN = (403, "text/plain",
             "podium: this address needs the token: open the link podium printed when it started\n")
 BODY_LIMIT = 200000
 
 
 def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=None, server_idle_warn=60,
-            server_fallback=None):
+            server_fallback=None, usage=None):
     """(status, content type, body) for a request to look. Nothing is answered without the token; fetch,
     which asks conduct, is called only for an address that shows the listing. idle_warn is the minutes at
-    which the page marks an idle session; check(rows, top, now) says what became of the Starts podium sent."""
+    which the page marks an idle session; check(rows, top, now) says what became of the Starts podium sent;
+    usage(), when given, says (what conduct usage said, why it could not), for the strip on the page and the view."""
     parts = urllib.parse.urlsplit(target)
     given = urllib.parse.parse_qs(parts.query, keep_blank_values=True).get("t", [])
     if len(given) != 1 or not hmac.compare_digest(given[0].encode("utf-8"), token.encode("utf-8")):
@@ -1171,7 +1278,9 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     if isinstance(top, dict) and "server" not in top and server_fallback is not None:
         top = dict(top, server=server_fallback)                    # "not set up", on the page only
     checks = check(rows, top, now) if check and not error else ()
-    made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks, server_idle_warn=server_idle_warn)
+    told, why = usage() if usage else (None, None)
+    made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks, server_idle_warn=server_idle_warn,
+                usage=why or told)
     return 200, "text/html", page(made) if parts.path == "/" else made
 
 
@@ -1203,7 +1312,8 @@ def answer(method, target, body, token, panel, now):
         return respond(method, target, token, panel.listing, now, panel.entries,
                        idle_warn=getattr(panel, "idle_warn", 60), check=getattr(panel, "checks", None),
                        server_idle_warn=getattr(panel, "server_idle_warn", 60),
-                       server_fallback=getattr(panel, "server_fallback", None))
+                       server_fallback=getattr(panel, "server_fallback", None),
+                       usage=getattr(panel, "usage", None))
     except Exception as fault:  # noqa: BLE001 - the last line of defence for a page someone is looking at
         return 500, "text/plain", (f"podium: something went wrong inside podium ({type(fault).__name__}: {fault}); "
                                    "try Refresh\n")
@@ -1318,7 +1428,8 @@ def main(argv, env, out, err, conduct=None, token=None, serve=None, clock=None, 
         clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
         handler = handler_for(token, Panel(conduct, env, clock, s["PODIUM_LOG"], idle_warn=int(s["IDLE_WARN"]),
                                            server_every=int(s["SERVER_EVERY"]) if s["SERVER_TOOLS"] and s["SERVER_SETTINGS"]
-                                           else 0, server_idle_warn=int(s["SERVER_IDLE_WARN"])),
+                                           else 0, server_idle_warn=int(s["SERVER_IDLE_WARN"]),
+                                           usage_every=int(s["USAGE_CACHE"])),
                               clock)
         try:
             server, busy = listen(port, handler, make_server)
@@ -1472,6 +1583,9 @@ class Panel:
         self.server_every, self.server_idle_warn = server_every, server_idle_warn
         self.server_fallback = {"set_up": False} if server_every == 0 else None     # for the page alone, not /status
         self.server, self.server_seen, self.places = None, None, {}
+        # the usage strip (Settled 214): None, not asked; else the minutes between asks of conduct usage (USAGE_CACHE)
+        self.usage_every, self.usage_told, self.usage_at = usage_every, None, None
+        self.usage_lock = threading.Lock()
 
     def listing(self):
         """conduct status --json, remembering the mailboxes it names for the actions that follow. With the server set
@@ -1555,13 +1669,20 @@ class Panel:
         finally:
             self.lock.release()
 
-
-def usage_strip(found, now):
-    raise NotImplementedError
-
-
-def _panel_usage(self):
-    raise NotImplementedError
-
-
-Panel.usage = _panel_usage
+    def usage(self):
+        """(what conduct usage --json says, None), or (None, why it could not say), or (None, None) when podium is not to
+        ask (USAGE_CACHE not given). conduct is asked at most every usage_every minutes, and what it said is kept between
+        (reading every transcript of the week is not for every refresh of the page); a failure is not kept, so that the
+        next look asks again."""
+        if self.usage_every is None:
+            return None, None
+        with self.usage_lock:
+            now = self.clock()
+            if self.usage_told is not None and now - self.usage_at < datetime.timedelta(minutes=self.usage_every):
+                return self.usage_told, None
+            found, why = ask_usage(self.conduct, self.env, self.run)
+            if why:
+                self.usage_told = None
+                return None, why
+            self.usage_told, self.usage_at = found, now
+            return found, None

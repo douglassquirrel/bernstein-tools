@@ -86,3 +86,9 @@
 # Whether a session that conduct start --background starts is left to Claude Code's worktree isolation (worktree),
 # which refuses its edits to a shared git checkout, or may edit its folder directly (none).
 #BACKGROUND_ISOLATION=none
+
+# conduct usage and podium's usage strip (Request 87)
+#USAGE_READINGS=~/.bernstein/usage-readings.jsonl
+#USAGE_STALE=6          # hours after which the newest reading is marked old
+#USD_PER_GBP=1.33       # for the credits a rate would need, shown in pounds for a GBP reading
+#USAGE_CACHE=5          # minutes podium keeps what conduct usage said (0: asks at every refresh)
