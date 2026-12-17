@@ -1313,6 +1313,47 @@ so it has no dry run. Whoever asks works out the period (when a piece of work be
 Exit 0; 2 for a bad argument or a prices file that cannot be read or is wrong (the line is named); 3 for an unknown
 project; 4 when `APP_TRANSCRIPTS` cannot be read.
 
+### conduct usage: the weekly allowance, its burn rate, and the strip on podium
+
+The weekly allowance's percent and reset time exist only in the app's usage tool, which no program can call. So a session that
+has the tool hands each reading over, and everything between readings is worked out from dollars, which come from the transcripts
+on disk (as `conduct tokens` counts them) and cost nothing against the allowance.
+
+```
+conduct usage record --weekly PERCENT --resets TIME [--fable PERCENT] [--spent AMOUNT] [--cap AMOUNT] [--credits AMOUNT]
+                     [--currency GBP] [--source TEXT] [--dry-run]
+conduct usage [--json]
+```
+
+- **`record`** appends one line to `USAGE_READINGS` (default `~/.bernstein/usage-readings.jsonl`; the folder is made), with the time
+  from the clock. `--weekly` and `--fable` are whole numbers from 0 to 100; `--resets` is `YYYY-MM-DDTHH:MMZ` (or a date) and must
+  be after now; amounts are plain numbers of 0 or more; `--currency` is three letters; `--source` is free text, one line of at most 80
+  characters, saying who recorded it (kept with the reading, used in no sum). `--dry-run` says the line and writes nothing, not even
+  the folder. Refused with exit 2, naming the flag, and nothing is written. Exit 4: the file cannot be read or written, or its last
+  line has no line break (appending would join two readings). The file is only ever appended to, never rewritten.
+- **`conduct usage`** reads only: the newest reading and its age (marked "OLD" past `USAGE_STALE` hours); dollars an hour over the
+  last 1, 3 and 24 hours, by model family (the word in the model id: haiku, sonnet, opus, fable, else other); **dollars per allowance
+  point**, from each pair of the newest 20 readings in one week (reset times within an hour), the later at least 2 points above the
+  earlier and with dollars spent between them, as a range and its median ("not enough readings yet" with fewer; a pair across a
+  reset is counted and said, not used); the **weekly budget line** (100 points times dollars per point, over 168 hours); an
+  **estimate of now** (the newest reading plus the dollars since it, over dollars per point, as a range, never over 100, always
+  called an estimate, and how far the last estimate was out when over 2 points); and, at the last 3 h and 24 h rates, whether the
+  pace is "within the line", "over the line", "within the line, but the allowance runs out before the reset" or "over the line and
+  the allowance runs out before the reset", when it would run out, and the credits needed to the reset (in pounds too for a GBP
+  reading, at `USD_PER_GBP`). The pace of the whole is the worse of the two. A window with no figures (no prices file, no
+  transcripts) says "no figures", never zero. A line of the file that cannot be read is named and left alone. `--json` gives the
+  same as fields, with `file` and `prices`.
+- **The strip on podium** is a line under the time, from `conduct usage --json`, asked at most every `USAGE_CACHE` minutes (5; 0 asks
+  at every refresh; a new reading shows within that time) and kept between; a failure of `conduct usage` is said on the strip and
+  is not kept; the rest of the page goes on. With no reading it says "no usage reading yet: bernstein records one when it reads
+  the usage tool". It never records a reading and has no button that does.
+- **Settings** (all optional, `bernstein.conf.example`): `USAGE_READINGS`, `USAGE_STALE` (hours, 1 to 168, default 6), `USD_PER_GBP`
+  (a number over 0, default 1.33), `USAGE_CACHE` (minutes, 0 to 60, default 5).
+
+Exit 0; 2 for a bad argument, a reading not right, or a prices file wrong; 3 for an unknown project; 4 for transcripts, the duty
+listing or the readings file that cannot be read, or written. The percent only comes from the app's tool: until a session records it,
+the figures between readings are estimates, and a reading of a past week gets no projection.
+
 ### conduct watch: return the moment a task's path needs attention
 
 `conduct watch <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]` is for running as a background command
@@ -2217,6 +2258,13 @@ real ones.
 
 ## Notes for users
 
+- 17 December 2026: **new verb `conduct usage` and `conduct usage record`, and a usage strip on podium** (Request 87): `conduct usage
+  record --weekly N --resets TIME [--fable N] [--spent X] [--cap X] [--credits X] [--currency GBP] [--source TEXT] [--dry-run]` appends
+  a reading of the weekly allowance (from the app's usage tool, handed over by a session) to `USAGE_READINGS`; `conduct usage [--json]`
+  says the dollars an hour, dollars per allowance point, the budget line, an estimate of now and when the allowance would run out
+  (see "conduct usage" above). Reads and writes nothing else; run `record --dry-run` first. New settings `USAGE_READINGS`,
+  `USAGE_STALE`, `USD_PER_GBP`, `USAGE_CACHE`. podium asks `conduct usage --json` at most every `USAGE_CACHE` minutes for its strip; it
+  never records a reading. `conduct tokens` is unchanged.
 - 16 December 2026: **new command `promote-lobster [--public] [--facts-to FILE] [--dry-run] FEELER NEW-NAME`** (Request 81): turns a
   feeler on the Mac into a ganglion with a sister claw NEW-NAME-tools, in place (see "promote-lobster" above). Run its dry run first
   and then `conduct start NEW-NAME --dry-run`. **Two things differ from the request:** there is no `--github` (use `new-lobster

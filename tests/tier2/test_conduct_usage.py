@@ -130,6 +130,7 @@ def test_a_reading_that_is_not_right_is_exit_2_saying_which_flag_and_nothing_is_
     (("usage", "record", "--weekly", "5"), "conduct usage record needs --weekly and --resets"),
     (("usage", "--weekly", "5"), "--weekly is for conduct usage record"),
     (("usage", "--source", "me"), "--source is for conduct usage record"),
+    (("usage", "--dry-run"), "--dry-run is for conduct usage record"),
     (("usage", "record", "--json", "--weekly", "5", "--resets", "2026-10-20T02:00Z"), "--json is for conduct usage"),
 ])
 def test_record_needs_its_two_flags_and_its_flags_are_for_it_alone(world, argv, why):
@@ -248,6 +249,14 @@ def test_a_transcript_not_touched_since_before_the_dollars_are_wanted_is_not_ope
     os.utime(os.path.join(store(world), named, "s1.jsonl"), (1_000_000_000, 1_000_000_000))          # 2001
     got = json.loads(world.conduct("usage", "--json")[1])
     assert got["rates"]["24h"]["total"] == 0.0 and got["per_point"] is None
+
+
+def test_the_dollars_are_read_back_to_the_oldest_reading_even_when_it_is_more_than_a_day_old(world):
+    folder = week(world)
+    # $2 haiku at 09:10 on the 17th: after the first reading (09:00), 24 h 30 min before now, so before the last day's window
+    transcript(world, folder, "s2", reply("z", "2026-10-17T09:10:00Z", model=HAIKU, output=400_000))
+    got = json.loads(world.conduct("usage", "--json")[1])
+    assert got["per_point"]["high"] == pytest.approx(62 / 4)          # the first pair is $62 over 4 points, not $60
 
 
 def test_the_pound_rate_and_the_stale_hours_are_settings(world):

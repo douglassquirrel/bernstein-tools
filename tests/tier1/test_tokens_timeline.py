@@ -69,3 +69,8 @@ def test_the_kinds_of_cache_write_are_told_apart(tmp_path):
                                                              "ephemeral_1h_input_tokens": 100}))
     (_, _, figures), = tokens.timeline([path], [], when("2026-10-18T00:00Z"))
     assert (figures["cache_write_5m"], figures["cache_write_1h"]) == (200, 100)
+
+
+def test_replies_with_no_id_are_told_apart_by_their_place_in_their_transcript(tmp_path):
+    path = write(tmp_path / "t.jsonl", reply(None, "2026-10-18T08:00:00Z"), reply(None, "2026-10-18T08:01:00Z", output=7))
+    assert [f["output"] for _, _, f in tokens.timeline([path], [], when("2026-10-18T00:00Z"))] == [10, 7]
