@@ -21,6 +21,9 @@ TIME_FORM = "give YYYY-MM-DDTHH:MMZ or YYYY-MM-DD (UTC)"
 NEWEST = 20                    # the readings that make pairs: the newest this many
 SAME_WEEK = datetime.timedelta(hours=1)
 WEEK_HOURS = 168
+HOUR = datetime.timedelta(hours=1)
+DAY = datetime.timedelta(days=1)
+CREDIT_MISS = 2                # the pounds the estimate of the spend may be out before it is said so
 MISS = 2                       # the points an estimate may be out before it is said so
 WITHIN = "within the line"
 OVER = "over the line"
@@ -219,12 +222,141 @@ def projected(now, dollars_left, resets_in, rate, line, usd_per_gbp, currency):
     return out
 
 
+CURRENCIES = ("GBP", "USD")
+APART = datetime.timedelta(minutes=30)       # readings closer than this make no rate and no pair of credits
+SOON = 6                                     # hours: credits that run out within this are said to run out soon
+NO_RATE = "no rate yet (it takes two readings with spent at least 30 minutes apart)"
+
+
+def spent_runs(readings):
+    """The readings with `spent`, as [(time, reading, run)], and the times `spent` fell (a new month, or credits added), each
+    fall starting a new run: a pair is only made within a run."""
+    kept, fell, run, last = [], [], 0, None
+    for r in readings:
+        if r["spent"] is None:
+            continue
+        if last is not None and r["spent"] < last:
+            run += 1
+            fell.append(r["time"])
+        kept.append((tokens.parse_time(r["time"]), r, run))
+        last = r["spent"]
+    return kept, fell
+
+
+def pounds_per_dollar(kept, dollars):
+    """The spend divided by the dollars between each pair of readings, in one run, at least 30 minutes apart, with more spent."""
+    values = []
+    for i, (first, a, run) in enumerate(kept):
+        for later, b, later_run in kept[i + 1:]:
+            if later_run == run and later - first >= APART and b["spent"] > a["spent"]:
+                spent = dollars.between(first, later)
+                if spent > 0:
+                    values.append((b["spent"] - a["spent"]) / spent)
+    return values
+
+
+def credit_room(latest, spent):
+    """What is left under the credits and under the cap at a spend, and which stops sessions first."""
+    credits_left = None if latest["credits"] is None else latest["credits"] - spent
+    cap_room = None if latest["cap"] is None else latest["cap"] - spent
+    options = [(room, name) for room, name in ((credits_left, "credits"), (cap_room, "cap")) if room is not None]
+    amount, binding = min(options, key=lambda option: option[0])
+    return credits_left, cap_room, binding, max(0.0, amount)
+
+
+def credit_rate(label, rate, left, resets_in, currency):
+    """What a spend an hour does to the credits left: (rank, how soon, the entry); rank 2 runs out within 6 hours, 1 before the reset."""
+    entry = {"label": label, "rate": rate, "runs_out": None, "short_minutes": None, "left_at_reset": None}
+    if rate > 0 and left / rate < resets_in:
+        hours = left / rate
+        entry["short_minutes"] = (resets_in - hours) * 60
+        entry["words"] = ("credits run out within 6 hours" if hours < SOON
+                          else f"credits run out before the reset (about {span(entry['short_minutes'] / 60)} short)")
+        return (2 if hours < SOON else 1), hours, entry, hours
+    entry["left_at_reset"] = left - rate * resets_in
+    entry["words"] = f"credits last to the reset (about {entry['left_at_reset']:.2f} {currency} left at the reset)"
+    return 0, resets_in + 1, entry, None
+
+
+def credits(readings, dollars, now, usd_per_gbp, figures):
+    """(the credits section, None), or (None, why there is none): what is left of the credits bought and under the cap, the spend
+    an hour between readings, the spend per API-priced dollar, an estimate of now and when the credits would run out. Only from
+    readings with `spent`, and the newest has to have it, with `credits` or `cap`, in pounds or dollars."""
+    if not readings:
+        return None, None
+    latest = readings[-1]
+    if all(r["spent"] is None for r in readings):
+        return None, "no credits figure in the readings"
+    if latest["spent"] is None:
+        return None, "the newest reading has no --spent"
+    if latest["credits"] is None and latest["cap"] is None:
+        return None, "the newest reading has --spent but neither --credits nor --cap"
+    currency = latest["currency"]
+    if currency not in CURRENCIES:
+        return None, f"credits are worked out for GBP and USD only; the reading says {currency or 'no currency'}"
+    factor = usd_per_gbp if currency == "GBP" else 1.0
+    kept, fell = spent_runs(readings)
+    when, _, run = kept[-1]
+    credits_left, cap_room, binding, amount = credit_room(latest, latest["spent"])
+    out = {"currency": currency, "spent": latest["spent"], "credits": latest["credits"], "cap": latest["cap"],
+           "left": {"credits": credits_left, "cap_room": cap_room, "binding": binding, "amount": amount,
+                    "amount_usd": amount * factor},
+           "rates": {"last_pair": None, "longer": None}, "went_down": fell, "per_dollar": None, "estimate": None,
+           "estimate_error": None, "projection": None, "projection_why": None}
+    resets = tokens.parse_time(latest["resets"])
+    same = [(w, r) for w, r, n in kept[:-1] if n == run and when - w >= APART]
+    if same:
+        earlier = same[-1][0]
+        out["rates"]["last_pair"] = {"per_hour": (latest["spent"] - same[-1][1]["spent"]) / ((when - earlier) / HOUR),
+                                     "hours": (when - earlier) / HOUR}
+        week = [(w, r) for w, r in same if when - w <= DAY and abs(tokens.parse_time(r["resets"]) - resets) <= SAME_WEEK]
+        if week and week[0][0] != earlier:
+            out["rates"]["longer"] = {"per_hour": (latest["spent"] - week[0][1]["spent"]) / ((when - week[0][0]) / HOUR),
+                                      "hours": (when - week[0][0]) / HOUR}
+    values = pounds_per_dollar(kept[-NEWEST:], dollars) if figures else []
+    median = statistics.median(values) if values else None
+    if values:
+        out["per_dollar"] = {"low": min(values), "high": max(values), "median": median, "pairs": len(values)}
+        guess = latest["spent"] + dollars.between(when, now) * median
+        if latest["cap"] is not None:
+            guess = min(guess, latest["cap"])
+        out["estimate"] = {"spent": guess, "left": credit_room(latest, guess)[3], "age_hours": (now - when) / HOUR}
+    if len(kept) > 1 and kept[-2][2] == run:
+        before = pounds_per_dollar(kept[:-1][-NEWEST:], dollars)
+        if before:
+            guessed = kept[-2][1]["spent"] + dollars.between(kept[-2][0], when) * statistics.median(before)
+            if abs(latest["spent"] - guessed) > CREDIT_MISS:
+                out["estimate_error"] = latest["spent"] - guessed
+    resets_in = (resets - now) / HOUR
+    if resets_in <= 0:
+        out["projection_why"] = "the newest reading's week has ended"
+        return out, None
+    left = out["estimate"]["left"] if out["estimate"] else amount
+    rates = [(label, got["per_hour"]) for label, got in (("last pair", out["rates"]["last_pair"]),
+                                                          ("longer", out["rates"]["longer"])) if got]
+    if median is not None:
+        rates.append(("last 3 h", dollars.between(now - 3 * HOUR, now) / 3 * median))
+    if not rates:
+        out["projection_why"] = NO_RATE
+        return out, None
+    worked = [credit_rate(label, rate, left, resets_in, currency) for label, rate in rates]
+    worst = min(worked, key=lambda w: (-w[0], w[1]))
+    out["projection"] = {"left_now": left, "resets_in_hours": resets_in, "rates": [], "words": worst[2]["words"],
+                         "headline": worst[2]["label"]}
+    for _, _, entry, hours in worked:
+        if hours is not None:
+            entry["runs_out"] = iso(now + datetime.timedelta(minutes=round(hours * 60)))
+        out["projection"]["rates"].append(entry)
+    return out, None
+
+
 def report(readings, bad, timeline, now, stale_hours=6, usd_per_gbp=1.33, figures=True):
     """Everything `conduct usage` says, as fields (PLAN.md, "`conduct usage`"): readings in file form, oldest first; bad,
     [(line number, why)]; timeline, [(time, family, dollars)]; figures, whether there are dollars to go by at all."""
     rep = {"now": iso(now), "readings": len(readings), "bad_lines": [{"line": n, "why": why} for n, why in bad],
            "newest": None, "rates": None, "per_point": None, "skipped_pairs": 0, "budget_line": None, "estimate": None,
-           "estimate_error": None, "projection": None, "projection_why": None, "pace": None}
+           "estimate_error": None, "projection": None, "projection_why": None, "pace": None, "credits": None,
+           "credits_why": None}
     dollars = Dollars(timeline)
     hour = datetime.timedelta(hours=1)
     if figures:
@@ -241,6 +373,7 @@ def report(readings, bad, timeline, now, stale_hours=6, usd_per_gbp=1.33, figure
     age = (now - taken) / hour
     rep["newest"] = dict(latest, age_hours=age, stale=age > stale_hours, stale_after_hours=stale_hours,
                          resets_in_hours=(resets - now) / hour)
+    rep["credits"], rep["credits_why"] = credits(readings, dollars, now, usd_per_gbp, figures)
     if not figures:
         return rep
     got = per_point(readings, dollars)
@@ -314,7 +447,7 @@ def projection_line(label, got):
             f"needed to the reset{pounds}.")
 
 
-def lines(rep):
+def allowance_lines(rep):
     """What `conduct usage` prints, line by line, from a report."""
     out = [f"Readings file: line {bad['line']} could not be read ({bad['why']}): left as it is, not used."
            for bad in rep["bad_lines"]]
@@ -361,3 +494,47 @@ def lines(rep):
         out.append(projection_line(label.removeprefix("Last "), rep["projection"][key]))
     out.append(f"Pace: {rep['pace']}.")
     return out
+
+
+def credits_lines(rep):
+    """The credits part of what `conduct usage` prints (PLAN.md, "The credits section")."""
+    if rep["newest"] is None:
+        return []
+    c = rep["credits"]
+    if c is None:
+        return [f"Credits: {rep['credits_why']}."] if rep["credits_why"] else []
+    cur, left = c["currency"], c["left"]
+    first = f"Credits ({cur}): spent {c['spent']:.2f}"
+    if c["credits"] is not None:
+        first += f"; credits left {left['credits']:.2f} of {c['credits']:.2f}"
+    if c["cap"] is not None:
+        first += f"; room under the monthly cap {left['cap_room']:.2f} of {c['cap']:.2f}"
+    out = [first + f"; the {left['binding']} would stop sessions first ({left['amount']:.2f} {cur}, about "
+           f"${left['amount_usd']:.2f})."]
+    said = [f"{got['per_hour']:.2f} over the {span(got['hours'])} since {since}" for got, since in (
+        (c["rates"]["last_pair"], "the reading before"), (c["rates"]["longer"], "the earliest of the week")) if got]
+    out.append(f"Spend an hour ({cur}): " + (", ".join(said) if said else
+               "not enough readings yet (it takes two readings with --spent at least 30 minutes apart)") + ".")
+    out += [f"A spent that went down at {minute(tokens.parse_time(when))} (a new month, or credits added) was not used."
+            for when in c["went_down"]]
+    got = c["per_dollar"]
+    out.append(f"Per API-priced dollar ({cur}): " + ("not enough readings yet." if got is None else (
+        f"{got['low']:.2f} to {got['high']:.2f} (median {got['median']:.2f}), from {plural(got['pairs'], 'pair', 'pairs')} "
+        "of readings.")))
+    if c["estimate"]:
+        out.append(f"Credits estimated now (not a reading): spent {c['estimate']['spent']:.2f}, {c['estimate']['left']:.2f} "
+                   f"left, from the reading {span(c['estimate']['age_hours'])} old.")
+    if c["estimate_error"] is not None:
+        out.append(f"The newest reading's spend was {abs(c['estimate_error']):.2f} from what the readings before it "
+                   "estimated for its time.")
+    if c["projection"] is None:
+        return out + [f"Credits: {c['projection_why']}."]
+    for entry in c["projection"]["rates"]:
+        out.append(f"At the {entry['label']} rate ({entry['rate']:.2f} {cur} an hour): {entry['words']}"
+                   + (f": out about {minute(tokens.parse_time(entry['runs_out']))}" if entry["runs_out"] else "") + ".")
+    return out + [f"Credits: {c['projection']['words']}."]
+
+
+def lines(rep):
+    """What `conduct usage` prints, line by line, from a report: the allowance, then the credits."""
+    return allowance_lines(rep) + credits_lines(rep)

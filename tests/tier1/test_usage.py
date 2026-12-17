@@ -335,4 +335,4 @@ def test_the_text_of_a_rate_that_lasts_to_the_reset_and_of_a_week_that_has_ended
     assert "At the last 3 h rate ($3.00 an hour): within the line: the allowance lasts to the reset." in lasts
     assert "At the last 24 h rate ($12.88 an hour): over the line: the allowance lasts to the reset." in lasts
     ended = usage.report([dict(r, resets="2026-10-18T09:00:00Z") for r in READINGS], [], TIMELINE, NOW)
-    assert usage.lines(ended)[-1] == "No projection: the newest reading's week has ended; a new reading is needed."
+    assert "No projection: the newest reading's week has ended; a new reading is needed." in usage.lines(ended)

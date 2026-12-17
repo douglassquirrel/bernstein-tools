@@ -209,37 +209,32 @@ def credits_found(weekly=100, **more):
     return usage.report(rs, [], CTIMELINE, NOW)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_says_the_credits_and_puts_them_first_at_a_hundred_percent():
     html = podium.usage_strip(credits_found(), NOW)
     assert html.startswith('<p class="usage pace-out">')
     for said in ("Credits £60.00 left of £100.00, spent £40.00 (estimated £42.67 spent now).",
-                 "Spend an hour: last pair £4.09, longer £4.50, last 3 h £0.89.",
+                 "Spend an hour: last pair £4.09, longer £4.50, last 3 h £0.89;",
                  "credits run out before the reset (about 1 d 3 h short), out about Sun 22:24Z."):
         assert said in html, said
     assert html.index("Credits £60.00") < html.index("Weekly 100%")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_under_a_hundred_percent_the_credits_come_after_the_allowance_part():
     html = podium.usage_strip(credits_found(weekly=96), NOW)
     assert html.index("Weekly 96%") < html.index("Credits £60.00") and html.startswith('<p class="usage pace-none">')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_credits_that_last_to_the_reset_are_within_in_words_and_class():
     html = podium.usage_strip(credits_found(credits=1000.0, cap=2000.0), NOW)
     assert html.startswith('<p class="usage pace-within">') and "credits last to the reset (about " in html
     assert "out about" not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_credits_in_dollars_have_the_dollar_sign_and_the_cap_alone_says_the_room_under_it():
     assert "Credits $60.00 left of $100.00" in podium.usage_strip(credits_found(currency="USD"), NOW)
     assert "Room under the cap £110.00 of £150.00, spent £40.00" in podium.usage_strip(credits_found(credits=None), NOW)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_why_there_are_no_credits_is_said_and_escaped_and_a_week_that_ended_has_no_projection():
     assert "Credits: no credits figure in the readings." in podium.usage_strip(credits_found(spent=None), NOW)
     html = podium.usage_strip(credits_found(currency="<b>"), NOW)

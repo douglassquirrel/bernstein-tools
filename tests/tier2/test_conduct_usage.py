@@ -328,7 +328,6 @@ def credits_week(world):
     world.listing([entry("soups-tools")])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_credits_are_said_in_the_words_the_sums_give_them_and_the_json_has_them(world):
     credits_week(world)
     code, out, err = world.conduct("usage")
@@ -341,7 +340,6 @@ def test_the_credits_are_said_in_the_words_the_sums_give_them_and_the_json_has_t
     assert got["credits"]["projection"]["words"] == "credits run out before the reset (about 1 d 3 h short)"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_readings_with_no_spent_say_no_credits_figure_and_the_json_has_it_too(world):
     week(world)
     readings(world, week=[WEEK[0], WEEK[1], (WEEK[2][0], WEEK[2][1], {})])
@@ -350,7 +348,6 @@ def test_readings_with_no_spent_say_no_credits_figure_and_the_json_has_it_too(wo
     assert got["credits"] is None and got["credits_why"] == "no credits figure in the readings"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_credits_follow_the_pound_rate_setting_in_dollars(world):
     credits_week(world)
     world.write_conf("USD_PER_GBP=2\n")

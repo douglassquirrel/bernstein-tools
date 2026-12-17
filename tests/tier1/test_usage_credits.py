@@ -28,7 +28,6 @@ def made(readings=CREADINGS, timeline=CTIMELINE, **more):
     return usage.report(readings, [], timeline, NOW, **more)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_credits_week_worked_out_by_hand():
     rep = made()
     c = rep["credits"]
@@ -43,7 +42,6 @@ def test_the_credits_week_worked_out_by_hand():
     assert c["estimate_error"] == pytest.approx(40 - (25 + 25 * 0.75))             # the readings before it said 43.75
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_projection_at_each_rate_and_the_worst_as_the_headline():
     p = made()["credits"]["projection"]
     assert p["left_now"] == pytest.approx(LEFT) and p["resets_in_hours"] == pytest.approx(40 + 1 / 3)
@@ -60,7 +58,6 @@ def test_the_projection_at_each_rate_and_the_worst_as_the_headline():
     assert p["words"] == "credits run out before the reset (about 1 d 3 h short)"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_text_of_the_credits_week():
     got = usage.lines(made())
     assert got[-9:] == [
@@ -79,7 +76,6 @@ def test_the_text_of_the_credits_week():
         "Credits: credits run out before the reset (about 1 d 3 h short)."]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_reading_gives_what_is_left_and_says_there_is_no_rate_yet():
     rep = made([C3])
     c = rep["credits"]
@@ -93,7 +89,6 @@ def test_one_reading_gives_what_is_left_and_says_there_is_no_rate_yet():
     assert got[-1] == "Credits: no rate yet (it takes two readings with spent at least 30 minutes apart)."
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_spent_that_fell_ends_a_run_is_said_and_the_pairs_across_it_are_not_used():
     new_month = credit("2026-10-18T08:40:00Z", 5.0)
     rep = made([C1, C2, new_month])
@@ -105,14 +100,12 @@ def test_a_spent_that_fell_ends_a_run_is_said_and_the_pairs_across_it_are_not_us
             in usage.lines(rep))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_readings_less_than_thirty_minutes_apart_make_no_rate_and_no_pair():
     close = credit("2026-10-18T08:50:00Z", 41.0)
     c = made([C3, close])["credits"]
     assert c["rates"] == {"last_pair": None, "longer": None} and c["per_dollar"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_estimate_is_never_over_the_cap_and_the_room_is_never_below_nothing():
     capped = [dict(r, cap=45.0) for r in CREADINGS]
     c = made(capped, CTIMELINE + [(t("2026-10-18T09:10Z"), "opus", 100.0)])["credits"]
@@ -120,7 +113,6 @@ def test_the_estimate_is_never_over_the_cap_and_the_room_is_never_below_nothing(
     assert c["left"]["binding"] == "cap" and c["left"]["amount"] == 5.0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_credits_alone_or_the_cap_alone_is_enough_and_the_smaller_room_is_the_one_said():
     only_credits = made([dict(r, cap=None) for r in CREADINGS])["credits"]
     assert only_credits["left"]["cap_room"] is None and only_credits["left"]["binding"] == "credits"
@@ -129,7 +121,6 @@ def test_the_credits_alone_or_the_cap_alone_is_enough_and_the_smaller_room_is_th
     assert only_cap["left"]["amount"] == 110.0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_in_dollars_the_amounts_are_not_converted_and_another_currency_is_said_not_guessed():
     usd = made([dict(r, currency="USD") for r in CREADINGS])["credits"]
     assert usd["left"]["amount_usd"] == usd["left"]["amount"] == 60.0
@@ -140,7 +131,6 @@ def test_in_dollars_the_amounts_are_not_converted_and_another_currency_is_said_n
     assert none["credits_why"] == "credits are worked out for GBP and USD only; the reading says no currency"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_when_there_is_no_credits_figure_it_says_so():
     assert made([dict(r, spent=None) for r in CREADINGS])["credits_why"] == "no credits figure in the readings"
     assert made([C1, C2, dict(C3, spent=None)])["credits_why"] == "the newest reading has no --spent"
@@ -150,7 +140,6 @@ def test_when_there_is_no_credits_figure_it_says_so():
     assert usage.report([], [], [], NOW)["credits_why"] is None and usage.report([], [], [], NOW)["credits"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_week_that_has_ended_gets_no_credits_projection_and_says_why():
     ended = [dict(r, resets="2026-10-18T09:00:00Z") for r in CREADINGS]
     c = made(ended)["credits"]
@@ -158,7 +147,6 @@ def test_a_week_that_has_ended_gets_no_credits_projection_and_says_why():
     assert c["left"]["credits"] == 60.0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_without_dollar_figures_the_left_and_the_rates_from_the_readings_still_show():
     c = made(figures=False)["credits"]
     assert c["left"]["credits"] == 60.0 and c["rates"]["last_pair"]["per_hour"] == pytest.approx(15 / (11 / 3))
@@ -166,14 +154,12 @@ def test_without_dollar_figures_the_left_and_the_rates_from_the_readings_still_s
     assert [r["label"] for r in c["projection"]["rates"]] == ["last pair", "longer"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_credits_that_will_run_out_within_six_hours_say_so():
     low = [credit("2026-10-18T02:00:00Z", 90.0), credit("2026-10-18T05:00:00Z", 94.0), credit("2026-10-18T08:40:00Z", 98.0)]
     words = made(low)["credits"]["projection"]["rates"][0]["words"]
     assert words == "credits run out within 6 hours"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_credits_are_worked_out_in_any_state_of_the_weekly_percent():
     c = made([dict(r, weekly=70) for r in CREADINGS])["credits"]
     assert c["left"]["credits"] == 60.0

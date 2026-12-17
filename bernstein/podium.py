@@ -714,6 +714,29 @@ def credits_said(projection):
     return said + "."
 
 
+def spend_said(c, why):
+    """The credits sentence of the strip (Settled 215): what is left, what was spent, the spend an hour and what it does to the
+    credits, or why there is nothing to say."""
+    if c is None:
+        return f"Credits: {why}." if why else ""
+    sym = "£" if c["currency"] == "GBP" else "$"
+    left = c["left"]
+    head = (f"Credits {sym}{left['credits']:.2f} left of {sym}{c['credits']:.2f}" if left["binding"] == "credits"
+            else f"Room under the cap {sym}{left['cap_room']:.2f} of {sym}{c['cap']:.2f}")
+    head += f", spent {sym}{c['spent']:.2f}"
+    if c["estimate"]:
+        head += f" (estimated {sym}{c['estimate']['spent']:.2f} spent now)"
+    said, projection = [head + "."], c["projection"]
+    if projection:
+        headline = next(r for r in projection["rates"] if r["label"] == projection["headline"])
+        said.append("Spend an hour: " + ", ".join(f"{r['label']} {sym}{r['rate']:.2f}" for r in projection["rates"])
+                    + f"; {projection['words']}" + (f", out about {when_said(headline['runs_out'])}"
+                                                    if headline["runs_out"] else "") + ".")
+    else:
+        said.append(f"Credits: {c['projection_why']}.")
+    return " ".join(said)
+
+
 def usage_strip(found, now):
     """The line under the time (Settled 214): what conduct usage --json says, as a sentence or two, marked in words as well
     as by its class; what it could not say, if it could not; and nothing when podium was not to ask (found is None).
@@ -738,7 +761,7 @@ def usage_strip(found, now):
         said.append(f"Budget line ${line['low']:.2f} to ${line['high']:.2f} an hour.")
     if projection:
         runs = credits_said(projection)
-        said.append(f"Pace: {found['pace']}" + (f"; {runs}" if runs else ".")) 
+        said.append(f"Pace: {found['pace']}" + (f"; {runs}" if runs else "."))
     elif found.get("projection_why"):
         said.append(f"{found['projection_why']}: a new reading is needed.")
     else:
@@ -748,8 +771,16 @@ def usage_strip(found, now):
     broken = len(found.get("bad_lines") or [])
     if broken:
         said.append(f"{broken} {'line' if broken == 1 else 'lines'} of the readings file could not be read.")
+    spend = found.get("credits")
+    sentence = spend_said(spend, found.get("credits_why"))
+    first = bool(sentence) and newest["weekly"] == 100             # at 100% the allowance cannot move: the credits come first
+    if sentence:
+        said.insert(0, sentence) if first else said.append(sentence)
     said.append(f"Reading {length_said(newest['age_hours'])} old" + (" (OLD)" if newest["stale"] else "") + ".")
-    return f'<p class="usage pace-{PACE_CLASS.get(found.get("pace"), "none")}">{e(" ".join(said))}</p>'
+    kind = PACE_CLASS.get(found.get("pace"), "none")
+    if first and spend and spend.get("projection"):
+        kind = "within" if spend["projection"]["words"].startswith("credits last") else "out"
+    return f'<p class="usage pace-{kind}">{e(" ".join(said))}</p>'
 
 
 def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None):
