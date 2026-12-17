@@ -63,6 +63,8 @@ lobster-mail)
 conduct)
     if [ "${1-}" = status ]; then
         if [ -f "$here/status.json" ]; then /bin/cat "$here/status.json"; else printf '%s' "$none"; fi
+    elif [ "${1-}" = usage ]; then
+        if [ -f "$here/usage.json" ]; then /bin/cat "$here/usage.json"; else echo '{"readings": 0, "newest": null}'; fi
     elif [ $# -ge 2 ]; then echo "conduct stub: $1 $2"
     else echo "conduct stub: ${1-}"
     fi ;;

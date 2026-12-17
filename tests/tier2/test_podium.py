@@ -6,6 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 
+import pytest
 from conftest import NOW, tree
 
 from bernstein import podium
@@ -15,6 +16,7 @@ ROWS = [{"mailbox": "lone-tools", "state": "running", "kind": "code", "folder": 
          "duty": {"mailbox": "lone-tools", "holder": "mac", "since": "2026-10-18T09:00:00Z",
                   "last_beat": "2026-10-18T09:37:00Z", "stale": False, "minutes": 3},
          "pace": "normal", "new": 1, "open": 0, "handover_waiting": False, "reported": None}]
+NO_USAGE = {"readings": 0, "newest": None}           # what the conduct stand-in says of usage unless told
 RAW = json.dumps({"root": "/m", "mailboxes": ROWS, "skipped": []}, indent=1) + "\n"
 
 
@@ -181,6 +183,7 @@ def raw(port, request):
             chunks.append(chunk)
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_over_a_real_loopback_socket_the_page_view_and_status_need_the_token(world):
     world.status(RAW)
     before = tree(os.path.join(world.home, "projects"))
@@ -204,7 +207,7 @@ def test_over_a_real_loopback_socket_the_page_view_and_status_need_the_token(wor
 
     code, _out, err = world.podium("--port", "0", "--no-open", serve=serve)
     assert (code, err) == (0, "")
-    made = podium.view(ROWS, NOW, top={"server": {"set_up": False}})        # no server settings (Settled 194)
+    made = podium.view(ROWS, NOW, top={"server": {"set_up": False}}, usage=NO_USAGE)        # no server settings (Settled 194)
     assert got["page"][0] == 200 and got["page"][2] == podium.page(made)
     assert got["view"][0] == 200 and got["view"][2] == made and '<span class="name">lone-tools</span>' in made
     assert got["status"][0] == 200 and got["status"][2] == RAW
@@ -221,8 +224,8 @@ def test_over_a_real_loopback_socket_the_page_view_and_status_need_the_token(wor
                                                   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
     assert got["status"][1]["Content-Type"] == "application/json; charset=utf-8"
     assert got["no token"][1]["Content-Type"] == "text/plain; charset=utf-8"
-    assert conducted(world) == [["status", "--json"]] * 3       # the page, the view, the status: nothing else
-    assert [c["prog"] for c in world.calls()] == ["conduct"] * 3
+    assert conducted(world) == [["status", "--json"], ["usage", "--json"], ["status", "--json"], ["status", "--json"]]   # the page (and, once, the usage), the view, the status: nothing else
+    assert [c["prog"] for c in world.calls()] == ["conduct"] * 4
     assert tree(os.path.join(world.home, "projects")) == before
 
 
@@ -292,7 +295,7 @@ def serving(world, talk, *argv):
 
 
 def acted(world):
-    return [c["args"] for c in world.calls() if c["prog"] == "conduct" and c["args"][:1] != ["status"]]
+    return [c["args"] for c in world.calls() if c["prog"] == "conduct" and c["args"][:1] not in (["status"], ["usage"])]
 
 
 def test_an_action_is_sent_at_once_with_no_dry_run_and_logged(world):
@@ -392,6 +395,7 @@ def test_a_post_whose_length_is_not_a_number_is_read_as_empty_and_refused_403(wo
     assert world.calls() == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_over_the_socket_the_page_shows_what_conduct_says_of_each_context_window_and_reads_no_file_of_the_app_s(world):
     sid = "local_11111111-1111-4111-8111-111111111111"
     session = {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "app": "code",
@@ -413,7 +417,7 @@ def test_over_the_socket_the_page_shows_what_conduct_says_of_each_context_window
 
     assert serving(world, talk) == (0, "")
     view = got["view"][2]
-    assert got["view"][0] == 200 and view == podium.view(rows, NOW, top=dict(json.loads(told), server={"set_up": False}))
+    assert got["view"][0] == 200 and view == podium.view(rows, NOW, top=dict(json.loads(told), server={"set_up": False}), usage=NO_USAGE)
     assert ('<li class="context warn" title="61% of context: 612,000 tokens in use at 09:38 UTC, of a window of '
             '1,000,000 (the setting CONTEXT_WINDOW); at or over the warning level (the setting CONTEXT_WARN)">'
             '<svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="61% of context">'
@@ -423,9 +427,10 @@ def test_over_the_socket_the_page_shows_what_conduct_says_of_each_context_window
     assert view.count("<svg") == 2                              # none for the session whose figure is not known
     assert view.count('<li class="context unknown">context not known</li>') == 1
     assert got["status"] == (200, got["status"][1], told)       # passed through, byte for byte
-    assert conducted(world) == [["status", "--json"]] * 2
+    assert conducted(world) == [["status", "--json"], ["usage", "--json"], ["status", "--json"]]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_over_the_socket_the_page_says_what_each_live_session_is_doing_by_podium_s_own_level(world):
     alive = {"name": "lone-tools · 18 October", "status": "idle", "kind": "interactive",
              "started": "2026-10-18T07:36:00Z", "pid": 4242, "count": 1, "id": "00000000-0000-4000-8000-000000000000",
@@ -443,12 +448,13 @@ def test_over_the_socket_the_page_says_what_each_live_session_is_doing_by_podium
     world.status(json.dumps(read))
     assert serving(world, talk) == (0, "")
     unset = dict(read, server={"set_up": False})                           # no server settings (Settled 194)
-    assert got["view"] == podium.view(rows, NOW, top=unset) and "long idle" not in got["view"]
+    assert got["view"] == podium.view(rows, NOW, top=unset, usage=NO_USAGE) and "long idle" not in got["view"]
     assert '<li class="live">idle 30 min</li><li class="live">since 07:36 UTC</li>' in got["view"]
     assert "in use: claude-sonnet-5-5, high (lower than asked)" in got["view"] and got["view"] in got["page"]
+    assert got["view"].count('class="usage none"') == 1             # the strip: nothing recorded yet
     world.write_conf("IDLE_WARN=30\n")
     assert serving(world, talk) == (0, "")
-    assert got["view"] == podium.view(rows, NOW, top=unset, idle_warn=30) and "long idle: 30 min" in got["view"]
+    assert got["view"] == podium.view(rows, NOW, top=unset, idle_warn=30, usage=NO_USAGE) and "long idle: 30 min" in got["view"]
     assert "live state not known" not in got["view"]
     unread = dict(read, live_listing={"read": False, "why": "claude was not found"})
     world.status(json.dumps(unread))

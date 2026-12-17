@@ -677,7 +677,7 @@ def activity(entries, checks=()):
     return '<h2>Activity</h2><section class="card log">' + "".join(runs) + "</section>"
 
 
-def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60):
+def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None):
     """The part of the page that is made again at every refresh: when, then the cards or the error, then
     what podium has run. top is everything conduct status --json printed (for whether it read the listing
     of live sessions, and the server's line); idle_warn, the minutes at which an idle session is marked;
@@ -1462,7 +1462,7 @@ class Panel:
     file and the log."""
 
     def __init__(self, conduct, env, clock, log_path, run=subprocess.run, idle_warn=60, server_every=None,
-                 server_idle_warn=60):
+                 server_idle_warn=60, usage_every=None):
         self.conduct, self.env, self.clock, self.log_path, self.run = conduct, env, clock, log_path, run
         self.idle_warn = idle_warn      # the minutes at which the page marks an idle session (IDLE_WARN)
         self.starts = {}                # the Starts that worked, by project, for start_checks: in memory only
@@ -1554,3 +1554,14 @@ class Panel:
             return 200, entry
         finally:
             self.lock.release()
+
+
+def usage_strip(found, now):
+    raise NotImplementedError
+
+
+def _panel_usage(self):
+    raise NotImplementedError
+
+
+Panel.usage = _panel_usage

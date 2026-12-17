@@ -242,3 +242,7 @@ def dollars(by_model, prices):
         else:
             unpriced.append(model)
     return total, sorted(unpriced)
+
+
+def timeline(sessions, helpers, since):
+    raise NotImplementedError

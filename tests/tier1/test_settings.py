@@ -5,6 +5,7 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -46,6 +47,10 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "SESSION_CHECK": "/home/sq/projects/code/lobster-tools-code/lobster-tools/session-check",
         "CLAUDE_MD_WARN": "40000",
         "MEMORY_WARN": "20000",
+        "USAGE_READINGS": "/home/sq/.bernstein/usage-readings.jsonl",
+        "USAGE_STALE": "6",
+        "USD_PER_GBP": "1.33",
+        "USAGE_CACHE": "5",
     }
 
 
@@ -278,3 +283,30 @@ def test_the_start_up_size_warnings_are_whole_numbers_from_1_to_a_thousand_milli
 def test_the_start_up_size_warnings_can_be_set():
     got = read_settings("CLAUDE_MD_WARN=30000\nMEMORY_WARN='5000'\n", HOME)
     assert (got["CLAUDE_MD_WARN"], got["MEMORY_WARN"]) == ("30000", "5000")
+
+
+@pytest.mark.parametrize("name, value, why", [
+    ("USAGE_STALE", "0", "line 1: USAGE_STALE must be a whole number from 1 to 168"),
+    ("USAGE_STALE", "169", "line 1: USAGE_STALE must be a whole number from 1 to 168"),
+    ("USAGE_STALE", "6h", "line 1: USAGE_STALE must be a whole number from 1 to 168"),
+    ("USAGE_CACHE", "61", "line 1: USAGE_CACHE must be a whole number from 0 to 60"),
+    ("USAGE_CACHE", "-1", "line 1: USAGE_CACHE must be a whole number from 0 to 60"),
+    ("USD_PER_GBP", "0", "line 1: USD_PER_GBP must be a number over 0, such as 1.33"),
+    ("USD_PER_GBP", "-1.3", "line 1: USD_PER_GBP must be a number over 0, such as 1.33"),
+    ("USD_PER_GBP", "pounds", "line 1: USD_PER_GBP must be a number over 0, such as 1.33"),
+    ("USD_PER_GBP", "nan", "line 1: USD_PER_GBP must be a number over 0, such as 1.33"),
+    ("USD_PER_GBP", "inf", "line 1: USD_PER_GBP must be a number over 0, such as 1.33"),
+    ("USD_PER_GBP", "1,33", "line 1: USD_PER_GBP must be a number over 0, such as 1.33"),
+])
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_usage_settings_are_refused_when_not_in_range_naming_the_line(name, value, why):
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(f"{name}={value}\n", HOME)
+    assert str(refused.value) == why
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_usage_settings_can_be_set_and_the_readings_file_is_a_path_with_home_filled_in():
+    got = read_settings("USAGE_STALE=12\nUSAGE_CACHE=0\nUSD_PER_GBP='1.27'\nUSAGE_READINGS=~/mine/readings.jsonl\n", HOME)
+    assert (got["USAGE_STALE"], got["USAGE_CACHE"], got["USD_PER_GBP"]) == ("12", "0", "1.27")
+    assert got["USAGE_READINGS"] == "/home/sq/mine/readings.jsonl"
