@@ -436,8 +436,8 @@ def over_budget(folder, s):
     Only the budget's general lines count: conform cannot tell which way a project was made. A budget that is not
     there or cannot be read flags nothing; new-lobster --check-template is where it is reported."""
     try:
-        text = budget.read(s["TEMPLATE"])
-        names = globalfiles.declared(s["TEMPLATE"])
+        text = budget.read(s["TEMPLATE"]) if s.get("TEMPLATE") else None
+        names = globalfiles.declared(s["TEMPLATE"]) if text else []
     except (OSError, UnicodeDecodeError, TemplateRefused):
         return []
     lines = budget.parse(text, [])[0] if text else []
