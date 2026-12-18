@@ -21,6 +21,7 @@ import tempfile
 import threading
 import urllib.parse
 
+from bernstein import tokenbudget
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.settings import EFFORTS, SettingsRefused, check_port, read_settings
@@ -286,6 +287,32 @@ def context_item(row, now):
             f'preserveAspectRatio="none" role="img" aria-label="{e(said)}"><rect class="fill" '
             f'width="{min(found["percent"], 100)}" height="8"/></svg>'
             f'<span aria-hidden="true">{found["percent"]}%</span></li>')
+
+
+def tokens_item(row):
+    """What the row's session has read (Request 90, D), as one of the row's facts: its start-up and its latest request,
+    in tokens, and, in capitals, what is over its budget. The verdict is conduct's (the figure's `budget`), never worked
+    out here. Nothing when the figure has no measures, or they are not the shape conduct gives."""
+    found = row.get("context")
+    if not isinstance(found, dict) or "startup" not in found:
+        return ""
+    budget, growth = found.get("budget"), found.get("growth")
+    if not ((found["startup"] is None or count(found["startup"]))
+            and all(count(found.get(key)) for key in ("requests", "latest", "read"))
+            and (growth is None or (isinstance(growth, int) and not isinstance(growth, bool)))
+            and isinstance(budget, dict) and count(budget.get("startup")) and count(budget.get("request"))
+            and all(isinstance(budget.get(key), bool) for key in ("startup_over", "startup_over_by_20", "request_over"))):
+        return ""
+    over = []
+    if budget["startup_over"]:
+        over.append("START-UP OVER BUDGET" + (", OVER BY 20%" if budget["startup_over_by_20"] else ""))
+    if budget["request_over"]:
+        over.append("REQUEST OVER BUDGET")
+    start = "start-up not known yet" if found["startup"] is None else f"{found['startup']:,} start-up"
+    marks = tokenbudget.marks(found, budget)
+    title = tokenbudget.facts(found) + ("; " + "; ".join(marks) if marks else "")
+    return (f'<li class="{"tokens over" if over else "tokens"}" title="{e(title)}">'
+            + e(" · ".join([start, f"{found['latest']:,} latest"] + over)) + "</li>")
 
 
 def span(minutes):
@@ -637,6 +664,8 @@ def row_html(row, now, label=None, claw=False, anchor=False, unread=False, idle_
         facts.append(in_use_item(row))
     if context_item(row, now):
         facts.append(context_item(row, now))
+        if tokens_item(row):
+            facts.append(tokens_item(row))
     said = row.get("reported")
     if said and row["state"] != "running":
         facts.append("<li>reporting " + e('"' + str(said.get("status", "")) + '"') + "</li>")
@@ -917,6 +946,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .facts .context.warn .bar { border-color: var(--mistake-text); }
 .facts .context.warn .fill { fill: var(--mistake-text); }
 .facts .context.unknown, .facts .live.unknown { font-style: italic; }
+.facts .tokens.over { color: var(--mistake-text); font-weight: 600; border: 2px solid var(--mistake-text);
+  border-radius: 11px; padding: 0 7px; }
 .facts .wait { color: var(--ink); font-weight: 600; }
 .facts .live.long, .facts .live.several, .facts .live.lower { color: var(--ink); font-weight: 600;
   border: 2px solid var(--gold); border-radius: 11px; padding: 0 7px; }

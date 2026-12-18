@@ -835,14 +835,12 @@ def measured(r, budget=None, **change):
     return r
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_within_its_budgets_has_its_start_up_and_latest_request_beside_the_context_bar():
     html = podium.view([measured(row("lone-tools", "running", duty="mac"))], NOW)
     assert (f'</li><li class="tokens" title="{SAID}">60,000 start-up · 120,000 latest</li></ul>') in html
     assert 'class="tokens over"' not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_over_its_start_up_budget_is_marked_in_capitals_and_red_not_by_colour_alone():
     r = measured(row("lone-tools", "running", duty="mac"), {"startup_over": True}, startup=95000, growth=25000)
     html = podium.view([r], NOW)
@@ -853,7 +851,6 @@ def test_a_session_over_its_start_up_budget_is_marked_in_capitals_and_red_not_by
     assert ".facts .tokens.over { color: var(--mistake-text); font-weight: 600; border: 2px solid var(--mistake-text);" in page
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_over_by_20_percent_and_a_request_over_are_said_in_the_item_and_its_title():
     r = measured(row("lone-tools", "running", duty="mac"), {"startup_over": True, "startup_over_by_20": True,
                                                           "request_over": True}, startup=108000, latest=300000)
@@ -863,7 +860,6 @@ def test_over_by_20_percent_and_a_request_over_are_said_in_the_item_and_its_titl
             "tokens") in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_has_not_yet_ended_a_turn_says_so_and_the_title_says_what_is_not_known():
     r = measured(row("lone-tools", "running", duty="mac"), startup=None, growth=None, latest=100000)
     html = podium.view([r], NOW)
