@@ -356,13 +356,23 @@ feeler,mac: 5 files, 1 to fill; does not get inbox/README.md
   `feeler,mac` way with no `.claude/settings.json` holding the lobster-mail start hook for your mail root,
   because the template has no `feeler/.claude/settings.json`.
 - **A note, not a fault:** a global file that a way does not get ("does not get inbox/README.md").
+- **The size budget** (Request 90). A template may have a file `common/budget` (it is not copied into a project):
+  one line `[WAY] FILE MAX_BYTES`, `#` begins a comment, a line with a way (a name from the list above) beats the
+  general line for that way. The report then says `Budget: common/budget, N lines` under the global files (or `Budget:
+  none (the template has no common/budget)`), and under each way's line, for each budgeted file the way has,
+  `  LOBSTER-RULES.md: 31000 bytes, over budget (30000)` (`  LOBSTER-RULES.md: 29000 bytes (30000)` when under), then
+  `  always read: N bytes, about T tokens (an estimate, 4 bytes a token)` for `CLAUDE.md`, `LOBSTER-RULES.md` and
+  `START-HERE.txt` together. Bytes are those of the rendered UTF-8 text; a file exactly at its cap is not over. The
+  last line ends `; 2 files over budget` (distinct file names). A line that cannot be read (not two or three words, a
+  cap that is not a whole number above 0, a way that is not one of the 34, the same file and way twice) or a budget
+  that is not UTF-8 is a fault of the template, naming the line.
 - Each way's line gives its number of files and how many "to fill" gaps it leaves for the project's
   first session.
 - **`--show WAY FILE`** prints that one file as that way renders it, and nothing else: byte for byte
   what `new-lobster --render-into` writes for the same file with the name `example` and the matching
   flags. `./new-lobster --check-template --show conductor-claw LOBSTER-RULES.md` shows a passage as a
   conductor's claw will read it, which no other command can.
-- **Exit codes:** 0 every way renders clean (notes do not count); 4 any fault, or `--show` for a way
+- **Exit codes:** 0 every way renders clean (notes do not count); 6 no fault but a file over its size budget (new, 18 December 2026); 4 any fault, or `--show` for a way
   that cannot be rendered, or a template folder that is not there; 2 a project name or any other flag
   with `--check-template`, a `--show` whose way or file is not there (the message lists those that
   are), or a bad settings line.
@@ -1641,7 +1651,7 @@ changes nothing.
 file under `APP_TRANSCRIPTS/<the folder's path, each character that is not a letter or a digit as ->/memory/`; absent
 is 0). A `CLAUDE.md` over `CLAUDE_MD_WARN` bytes (default 40,000) or a memory over `MEMORY_WARN` (default 20,000) is flagged
 under the project with `  large: CLAUDE.md is 41,000 bytes, over the 40,000 of CLAUDE_MD_WARN`: a note, never a gap,
-so it changes no exit code. `--sizes` adds under each project `  start-up: CLAUDE.md N, rules N, memory N, total N bytes`,
+so it changes no exit code. A global file the template's `common/budget` caps (a file in its `common/global-files`; only the budget's general lines count) and that is over the cap is flagged the same way, `  large: LOBSTER-RULES.md is 31,000 bytes, over the 30,000 of the template's budget (common/budget)`. `--sizes` adds under each project `  start-up: CLAUDE.md N, rules N, memory N, total N bytes`,
 and with `--all` a table of every project, largest total first, before the last line; `--json` gives each half a
 `large` list (when there is something to flag) and, with `--sizes`, a `startup` object with the four figures. With one name it checks a lone claw alone, as a code half with an empty SISTER,
 and ends "The claw is in line." In a pair's check, a home claw whose `lobster.conf` has an empty
@@ -2660,6 +2670,12 @@ real ones.
 - 13 November 2026, later: the first line of a new session now begins "Session title: <name>.", and
   only a Claude Code session is asked to rename itself: a Claude Cowork session cannot (its first
   start under the new naming was titled "Literary agent folder setup" by the app).
+- 18 December 2026 (Request 90, parts A and B): `new-lobster --check-template` reads the template's optional `common/budget` (`[WAY] FILE MAX_BYTES`)
+  and shows each budgeted file's size, the always-read total and `over budget` ("The size budget" above). **New exit code: 6**, when
+  a file is over its budget and nothing else is wrong (a fault is still 4). **Changed for everyone:** the report has one more header line,
+  `Budget: none (the template has no common/budget)` until the template gets the file. `conform` flags a global file over the cap as a
+  `large:` note (no change to its exit code). The token budgets and `conduct watch`'s line (parts C and D) are not built yet.
+
 
 ## Contributing
 
