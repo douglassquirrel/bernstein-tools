@@ -1249,6 +1249,17 @@ Exit 0; 2 for no project and no `--all`, both, or a project named twice; 3 for a
 is rung; 6 when a ring failed (not signed in, the one-shot failed or did something else) or the listing of live sessions
 could not be read, said at the end, the others rung all the same.
 
+**The login the doorbell uses** (18 December 2026, Request 89). The one-shot `claude -p` uses the `claude` command's own login, apart
+from the desktop app's, and that login has a fixed end date (about four weeks after `claude auth login`). So:
+- **`conduct ring --check`** says whether `claude` is signed in and when its login ends, from `claude auth status` alone (no model is
+  called, no one is rung): `claude is signed in; its login ends 2027-01-15T06:56Z (in 27 d 3 h).` Exit 6, with the reason and the fix
+  (`claude auth login`), when it is not signed in; 2 if a project or `--all` is given with it.
+- A login that `claude auth status` says is not there (`loggedIn` false) now stops a ring even when the command exits 0, which it
+  does for a lapsed login; the message is the same as for a command that fails, with that reason. A relaxed-pace session is then not
+  rung and will not see the message until it is spoken to: the failure still says "Speak to that session in the app".
+- A login ending within **`LOGIN_WARN`** days (3; 1 to 60) is said once at the start of any run that rings (`stop`, `dormant`, `wake`,
+  `dream`, `restart`, `ring`), with the fix. A dry run asks nothing and says nothing of it.
+
 ### conduct restart: a fresh session that carries on
 
 `conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]` restarts a project's session, when its context window
@@ -2270,6 +2281,11 @@ real ones.
 
 ## Notes for users
 
+- 18 December 2026: **the doorbell's login** (Request 89, open question 138, "A with expiry warning"): `conduct ring --check` says whether
+  `claude` is signed in and when its login ends (exit 6 if not); a `claude auth status` that exits 0 but says `loggedIn` false now stops a
+  ring as a failed one does; a login ending within the new setting `LOGIN_WARN` days (3) is said once in any run that rings. No token
+  is read, kept or asked for; the choice of `claude setup-token` was not taken (see PLAN.md, open question 138). `bernstein.conf.example`
+  names `LOGIN_WARN`.
 - 17 December 2026 (evening): **`conduct usage` and podium's strip gain a credits section** (Request 88): from the readings' `--spent`
   and `--credits` or `--cap` (GBP or USD), the credits left, the spend an hour, the spend per API-priced dollar, an estimate of now and
   when the credits would run out; the strip puts it first at 100% weekly. No new flag or setting; `--json` gains `credits` and

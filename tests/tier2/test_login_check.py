@@ -98,3 +98,9 @@ def test_the_check_writes_nothing_and_sends_nothing(world):
 
 def test_help_names_the_check(world):
     assert "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check" in world.conduct("--help")[1]
+
+
+def test_the_check_says_already_past_for_a_login_whose_end_has_gone_by_though_it_is_signed_in(world):
+    auth(world, ends_in(-1))
+    code, out, _ = world.conduct("ring", "--check")
+    assert code == 0 and out.startswith("claude is signed in; its login ends ") and out.endswith(" (already past).\n")

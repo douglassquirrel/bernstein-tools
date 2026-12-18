@@ -92,3 +92,6 @@
 #USAGE_STALE=6          # hours after which the newest reading is marked old
 #USD_PER_GBP=1.33       # for the credits a rate would need, shown in pounds for a GBP reading
 #USAGE_CACHE=5          # minutes podium keeps what conduct usage said (0: asks at every refresh)
+
+# the doorbell: a claude login ending within this many days is said at the start of a run that rings (Request 89)
+#LOGIN_WARN=3
