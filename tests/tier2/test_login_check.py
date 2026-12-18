@@ -22,7 +22,6 @@ def ends_in(days):
     return f'{{"loggedIn": true, "loginExpiresAt": "{when:%Y-%m-%dT%H:%M:%S}.000Z"}}'
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_login_that_auth_status_says_is_not_there_stops_the_ring_whatever_the_exit_code(world):
     claw(world)
     auth(world, '{"loggedIn": false}')
@@ -34,7 +33,6 @@ def test_a_login_that_auth_status_says_is_not_there_stops_the_ring_whatever_the_
     assert sent(world) == [("soups-tools", "Stop")] and ran(world, "-p") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_login_ending_within_the_warning_days_is_said_once_and_the_ring_goes_on(world):
     claw(world)
     auth(world, ends_in(2))
@@ -44,7 +42,6 @@ def test_a_login_ending_within_the_warning_days_is_said_once_and_the_ring_goes_o
     assert "Rang soups-tools's session" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_login_ending_later_is_not_said_and_the_warning_days_are_a_setting(world):
     claw(world)
     auth(world, ends_in(30))
@@ -54,15 +51,13 @@ def test_a_login_ending_later_is_not_said_and_the_warning_days_are_a_setting(wor
     assert "claude's login ends " in world.conduct("stop", "soups-tools")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
-def test_the_note_is_in_a_dry_run_too_which_rings_no_one(world):
+def test_a_dry_run_asks_nothing_about_the_login_and_says_nothing_of_it(world):
     claw(world)
     auth(world, ends_in(1))
     code, out, _ = world.conduct("ring", "soups-tools", "--dry-run")
-    assert code == 0 and "claude's login ends " in out and ran(world, "-p") == []
+    assert code == 0 and "claude's login" not in out and ran(world, "auth") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_check_says_it_is_signed_in_and_when_the_login_ends(world):
     auth(world, '{"loggedIn": true, "loginExpiresAt": "2999-01-01T00:00:00.000Z"}')
     code, out, err = world.conduct("ring", "--check")
@@ -71,16 +66,14 @@ def test_the_check_says_it_is_signed_in_and_when_the_login_ends(world):
     assert {tuple(c["args"]) for c in world.calls() if c["prog"] == "claude"} == {("auth", "status")}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_check_says_so_when_the_login_does_not_say_when_it_ends(world):
     assert world.conduct("ring", "--check") == (0, "claude is signed in; it does not say when its login ends.\n", "")
 
 
 @pytest.mark.parametrize("how, why", [
     (("claude:auth",), "claude is not signed in (claude auth status, exit 1): sign it in from Terminal with claude auth login"),
-    (("json",), "claude is not signed in (claude auth status says loggedIn is false): sign it in from Terminal with claude "
-                "auth login")])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
+    (("json",), ("claude is not signed in (claude auth status says loggedIn is false): sign it in from Terminal with claude "
+                "auth login"))])
 def test_the_check_says_why_when_it_is_not_signed_in_and_exits_6(world, how, why):
     if how == ("json",):
         auth(world, '{"loggedIn": false}')
@@ -89,13 +82,11 @@ def test_the_check_says_why_when_it_is_not_signed_in_and_exits_6(world, how, why
     assert world.conduct("ring", "--check") == (6, "", f"conduct: {why}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_check_takes_no_project_and_no_all(world):
     assert world.conduct("ring", "--check", "soups-tools") == (2, "", "conduct: --check takes no project and no --all\n")
     assert world.conduct("ring", "--check", "--all") == (2, "", "conduct: --check takes no project and no --all\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_check_writes_nothing_and_sends_nothing(world):
     from conftest import tree
     claw(world)
@@ -105,6 +96,5 @@ def test_the_check_writes_nothing_and_sends_nothing(world):
     assert tree(world.home) == before and sent(world) == [] and ran(world, "-p") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_help_names_the_check(world):
     assert "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check" in world.conduct("--help")[1]

@@ -4,25 +4,61 @@ PLAN.md ("`conduct start --background`") is the specification; conduct's start d
 a list of arguments, never a shell's text.
 """
 
+import datetime
+import json
 import re
 import subprocess
+
+from bernstein.usage import minute, span
 
 LIMIT = 20          # seconds for each of claude's own short commands
 
 
-def not_signed_in(claude, env, run=subprocess.run, limit=LIMIT):
-    """Why `claude` cannot be used to start a session, or None: what `claude auth status` says by its exit code
-    (0 when it is signed in). What it prints is not looked at: it holds the account's own facts."""
+def auth_status(claude, env, run=subprocess.run, limit=LIMIT):
+    """(why `claude` cannot be used, or None; the time its login ends, or None), from `claude auth status`: by its exit
+    code (0 when it is signed in) and by the `loggedIn` of the JSON it prints, which is false for a login that has lapsed
+    though the exit code is 0 (open question 138). Of what else it prints, only `loginExpiresAt` is read, and nothing is
+    repeated: the rest holds the account's own facts."""
     try:
         done = run([claude, "auth", "status"], env=env, capture_output=True, text=True, check=False, timeout=limit,
                    stdin=subprocess.DEVNULL)
     except OSError as why:
-        return f"{claude} could not be run ({why.strerror})"
+        return f"{claude} could not be run ({why.strerror})", None
     except subprocess.TimeoutExpired:
-        return f"{claude} auth status gave no answer in {limit} seconds"
+        return f"{claude} auth status gave no answer in {limit} seconds", None
+    fix = f"sign it in from Terminal with {claude} auth login"
     if done.returncode != 0:
-        return (f"{claude} is not signed in ({claude} auth status, exit {done.returncode}): sign it in from Terminal "
-                f"with {claude} auth login")
+        return f"{claude} is not signed in ({claude} auth status, exit {done.returncode}): {fix}", None
+    try:
+        facts = json.loads(done.stdout)
+    except ValueError:
+        return None, None
+    if not isinstance(facts, dict):
+        return None, None
+    if facts.get("loggedIn") is False:
+        return f"{claude} is not signed in ({claude} auth status says loggedIn is false): {fix}", None
+    ends = facts.get("loginExpiresAt")
+    try:
+        return None, datetime.datetime.strptime(ends[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return None, None
+
+
+def not_signed_in(claude, env, run=subprocess.run, limit=LIMIT):
+    """Why `claude` cannot be used to start a session or ring one, or None."""
+    return auth_status(claude, env, run, limit)[0]
+
+
+def login_note(ends, now, warn_days):
+    """What to say of a login that ends within warn_days of now (or has ended): when, and how to sign in again; else None."""
+    if ends is None:
+        return None
+    fix = "sign it in again from Terminal with claude auth login"
+    if ends <= now:
+        return f"claude's login ended {minute(ends)}: {fix}, or the doorbell will not ring."
+    if ends - now <= datetime.timedelta(days=warn_days):
+        return (f"claude's login ends {minute(ends)} (in {span((ends - now).total_seconds() / 3600)}): {fix} before then, "
+                "or the doorbell will not ring.")
     return None
 
 

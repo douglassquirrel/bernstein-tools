@@ -90,13 +90,11 @@ FACTS = '{"loggedIn": true, "loginExpiresAt": "2027-01-15T06:56:18.307Z"}'
 ENDS = datetime.datetime(2027, 1, 15, 6, 56, 18, tzinfo=datetime.timezone.utc)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_login_that_auth_status_says_is_not_there_is_not_signed_in_even_when_it_exits_0():
     assert background.not_signed_in("claude", {}, run=answering(0, '{"loggedIn": false}')) == (
         "claude is not signed in (claude auth status says loggedIn is false): sign it in from Terminal with claude auth login")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_when_the_login_ends_is_read_from_auth_status_and_a_signed_in_login_has_no_reason():
     assert background.auth_status("claude", {}, run=answering(0, FACTS)) == (None, ENDS)
     assert background.not_signed_in("claude", {}, run=answering(0, FACTS)) is None
@@ -104,18 +102,15 @@ def test_when_the_login_ends_is_read_from_auth_status_and_a_signed_in_login_has_
 
 @pytest.mark.parametrize("out", ['{"loggedIn": true}', '{"loggedIn": true, "loginExpiresAt": "soon"}',
                                  '{"loggedIn": true, "loginExpiresAt": 5}', "[1, 2]", "not json at all", ""])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_login_end_that_cannot_be_read_is_none_and_the_login_is_taken_as_signed_in(out):
     assert background.auth_status("claude", {}, run=answering(0, out)) == (None, None)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_claude_that_cannot_be_asked_has_no_end_either():
     assert background.auth_status("claude", {}, run=raising(GONE)) == (
         "claude could not be run (No such file or directory)", None)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_note_names_the_end_and_the_fix_only_within_the_warning_days():
     day = datetime.timedelta(days=1)
     said = ("claude's login ends 2027-01-15T06:56Z (in 2 d 3 h): sign it in again from Terminal with claude auth login before "

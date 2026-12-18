@@ -38,6 +38,7 @@ from bernstein import (
 from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings
+from bernstein.usage import span
 
 PACES = ("eager", "normal", "relaxed")
 WAIT_STEP = 10
@@ -704,6 +705,7 @@ def parser():
                       "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
                       "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]\n"
                       "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
+                      "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check\n"
                       "conduct usage [--json]\n"
                       "conduct usage record --weekly PERCENT --resets TIME [--fable PERCENT] [--spent X] [--cap X] "
                       "[--credits X]\n"
@@ -779,6 +781,8 @@ def parser():
     r.add_argument("projects", nargs="*", metavar="PROJECT", help="a project's name, which is its mailbox's")
     r.add_argument("--all", action="store_true", help="every project but bernstein's own and a conductor's")
     r.add_argument("--dry-run", action="store_true", help="say whom it would ring, and ring no one")
+    r.add_argument("--check", action="store_true", help="say whether claude is signed in and when its login ends, from "
+                   "claude auth status alone: no model is called, no one is rung (exit 6 when it is not signed in)")
     g = verbs.add_parser("waiting", help="show what is waiting in every project: commits not pushed, files "
                          "uncommitted, and bernstein's mail not dealt with; it reads only")
     g.add_argument("--json", action="store_true", help="print everything as JSON, the projects with nothing "
@@ -1661,6 +1665,33 @@ def stale_words(name, entry, there, message, then):
 RING, SEVERAL, UNREAD, PLAIN = "ring", "several", "unread", "plain"
 
 
+def login_state(owner, out):
+    """Why claude cannot ring ("" when it can), asked once for the whole run (open question 138, Request 89); when it can,
+    and its login ends within LOGIN_WARN days, say so once, with the fix."""
+    if owner.signed_out is None:
+        why, ends = background.auth_status(owner.s["CLAUDE"], owner.env)
+        owner.signed_out = why or ""
+        note = None if why else background.login_note(ends, datetime.datetime.now(datetime.timezone.utc),
+                                                      int(owner.s["LOGIN_WARN"]))
+        if note:
+            out.write(note + "\n")
+    return owner.signed_out
+
+
+def login_check(s, env, out):
+    """conduct ring --check: whether claude is signed in and when its login ends, from `claude auth status` alone: no model is
+    called and no one is rung."""
+    why, ends = background.auth_status(s["CLAUDE"], env)
+    if why:
+        raise Stop(NOT_RUNG, why)
+    if ends is None:
+        out.write("claude is signed in; it does not say when its login ends.\n")
+        return
+    left = (ends - datetime.datetime.now(datetime.timezone.utc)).total_seconds() / 3600
+    out.write(f"claude is signed in; its login ends {minute(ends)} (" + (f"in {span(left)}" if left > 0 else "already past")
+              + ").\n")
+
+
 class Bells:
     """The doorbell for one run of stop, dormant, wake or dream (PLAN.md, "The doorbell"): which session of a mailbox
     is to be rung, the ringing once its message is sent, and the failures, said at the end."""
@@ -1741,8 +1772,7 @@ class Bells:
         if what != RING:
             return
         session = there[0]
-        if self.signed_out is None:
-            self.signed_out = background.not_signed_in(self.s["CLAUDE"], self.env) or ""
+        self.signed_out = login_state(self, out)
         done, why = ("not", self.signed_out) if self.signed_out else bell.ring(
             self.s["CLAUDE"], session, self.alive.every(), self.env)
         shown = live.shown(session)
@@ -1797,8 +1827,7 @@ class Ringer:
 
     def ring(self, name, session, out):
         """Ring one session with the doorbell's line, and say how it went; a failure is kept for the end."""
-        if self.signed_out is None:
-            self.signed_out = background.not_signed_in(self.s["CLAUDE"], self.env) or ""
+        self.signed_out = login_state(self, out)
         done, why = ("not", self.signed_out) if self.signed_out else bell.ring(
             self.s["CLAUDE"], session, self.alive.every(), self.env)
         shown = live.shown(session)
@@ -1830,6 +1859,10 @@ class Ringer:
 
 def ring_verb(a, s, env, today, out, err, sleep):
     """conduct ring: ring the named projects' sessions, or every project's with --all, after a message has been sent."""
+    if a.check:
+        if a.projects or a.all:
+            raise Stop(2, "--check takes no project and no --all")
+        return login_check(s, env, out)
     if not a.projects and not a.all:
         raise Stop(2, "name the projects to ring, or --all")
     if a.projects and a.all:
