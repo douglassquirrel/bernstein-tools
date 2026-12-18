@@ -1130,12 +1130,12 @@ until you next talk to it.
   - `warn`: `true` when `percent` is at or over the setting `CONTEXT_WARN`, 60 unless set (a whole
     number from 1 to 100).
 
-  Only a Claude Code session has one, and only `--json` asks for it (the text form does not show `context`).
+  Only a Claude Code session has one; since 18 December 2026 the text form asks for it too (it shows the measures, "Token budgets" below).
   The session's transcript is named by the id of the session alive in the project's folder, as `claude agents
   --json` gives it, whether the session was opened in the desktop app or started in the background, so a
   background session has a figure too; failing that, by the record in `APP_SESSIONS` of a desktop session that
   is not alive. For each such session `conduct` runs, as a program with each argument given apart, never through
-  a shell, `SESSION_CHECK context --json --transcript ID --window CONTEXT_WINDOW --warn CONTEXT_WARN`, and takes the
+  a shell, `SESSION_CHECK context --json --measures --transcript ID --window CONTEXT_WINDOW --warn CONTEXT_WARN`, and takes the
   answer (exit 0 and exit 1 are both an answer) after checking its shape. `context` is `null`, and never a
   guess, for a project with no session, a Claude Cowork session, a transcript `session-check` cannot find or
   read or one with no reply yet (exit 3, nothing said), and an answer that is not the shape expected. Where
@@ -1387,6 +1387,43 @@ Exit 0; 2 for a bad argument, a reading not right, or a prices file wrong; 3 for
 listing or the readings file that cannot be read, or written. The percent only comes from the app's tool: until a session records it,
 the figures between readings are estimates, and a reading of a past week gets no projection.
 
+### Token budgets: what a session reads (Request 90, parts C and D)
+
+What a session reads is the factory's main cost: its start-up reading, and every reply after it, which reads the whole
+conversation again. `conduct` asks lobster-tools' `session-check context --json --measures` for each session it looks at and
+passes on five more whole numbers in the figure (`conduct status --json`'s `context`), from the main conversation only:
+
+- `requests`: how many requests the session has made, each counted once.
+- `startup`: the size of the first request that ended its turn (input, cache creation and cache read tokens, the app's fixed
+  part included): the end of the start-up routine, or an early question. `null` until one has.
+- `latest`: the same total for the newest request. `growth`: `latest` less `startup`; negative after a compaction, shown as
+  it is; `null` when `startup` is. `read`: every request's total added up, the tokens the session has read in all.
+
+A session whose figure cannot be told, or has no measures, has none of this and is never marked.
+
+**The budgets** are two settings, `STARTUP_BUDGET` (90000 tokens) and `REQUEST_BUDGET` (250000), each a whole number from
+1,000 to 100,000,000. A start-up above `STARTUP_BUDGET` is *over*, and from a fifth more (108,000 at the default) *over by
+20%*; a latest request above `REQUEST_BUDGET` is over; exactly at a budget is not over. Nothing is stopped or sent to a project: it
+is said to bernstein, and by bernstein to Squirrel.
+
+- **`conduct status`** (text and `--json`; the text form now asks `session-check` too, once for each live session) adds to a
+  session's line `  tokens: start-up 143,727, latest 308,744, growth +165,017, read 30,706,507 in 141 requests` and, in capitals,
+  `  START-UP OVER BUDGET: 143,727 of 90,000 tokens, OVER BY 20%` and `  REQUEST OVER BUDGET: 308,744 of 250,000 tokens`.
+  `--json` gives the five measures in `context` and, with them, `budget`: `{"startup": 90000, "request": 250000,
+  "startup_over": true, "startup_over_by_20": true, "request_over": true}`.
+- **`conduct waiting`** reads `claude agents --json` and `session-check` too, and lists the sessions that are over first:
+  `Sessions over their token budget:` and a line for each project, then a blank line. `--json` has `over_budget`, a list (empty when
+  none) of `{project, session, startup, latest, marks}`. A listing of live sessions that cannot be read is said on standard error
+  and the rest of the report is whole.
+- **podium** shows, beside a session's context bar, `95,000 start-up · 120,000 latest`; a session over a budget is red, with a
+  border, and says `START-UP OVER BUDGET`, `OVER BY 20%` or `REQUEST OVER BUDGET` in capitals, so it is not marked by colour alone.
+- **`conduct watch`** (in `--problems` mode too) says, as a new line the first time, `its session "NAME": START-UP OVER BUDGET:
+  95,000 of 90,000 tokens`, again if the start-up goes over by 20% (`..., OVER BY 20%`), and `REQUEST OVER BUDGET: ...` for a
+  request, which is said again if a compaction brings it back within the budget and it goes over a second time. `--json` gives the
+  kind `budget`.
+
+`new-lobster --check-template` and `conform` hold the template's own files to a size budget: see "Checking the template".
+
 ### conduct watch: return the moment a task's path needs attention
 
 `conduct watch <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]` is for running as a background command
@@ -1409,6 +1446,10 @@ each project named, these are the events, each said in one line, `PROJECT: what 
   nothing is said of the figure): `its session "NAME" is at N% of its context window`, once at `CONTEXT_WARN` (60) and once at each 10
   more below 100 (70, 80, 90), at the highest level reached. A new session starts afresh; after a compaction the levels
   are said again as it climbs. `--json` gives `percent` too.
+- **budget** (Request 90): a session alive there is over `STARTUP_BUDGET` or `REQUEST_BUDGET` (from the same run of `session-check`, so
+  no further program is run): `its session "NAME": START-UP OVER BUDGET: 95,000 of 90,000 tokens` (with `, OVER BY 20%` when the start-up
+  is a fifth over, said once more when it gets there) or `REQUEST OVER BUDGET: 300,000 of 250,000 tokens`. Said in `--problems` mode too.
+  Nothing is said of a session whose measures are not known.
 - with **`--card`**, asked every `WATCH_CARD_EVERY` minutes (default 2), only while `server-up` says the server is up,
   only the waits that are obstacles: a short job of the project (short as the card says in its `status --json`; from an
   older card that does not say, its size at most `CARD_SHORT` minutes, default 30, said once on standard error; a
@@ -2670,11 +2711,17 @@ real ones.
 - 13 November 2026, later: the first line of a new session now begins "Session title: <name>.", and
   only a Claude Code session is asked to rename itself: a Claude Cowork session cannot (its first
   start under the new naming was titled "Literary agent folder setup" by the app).
-- 18 December 2026 (Request 90, parts A and B): `new-lobster --check-template` reads the template's optional `common/budget` (`[WAY] FILE MAX_BYTES`)
-  and shows each budgeted file's size, the always-read total and `over budget` ("The size budget" above). **New exit code: 6**, when
-  a file is over its budget and nothing else is wrong (a fault is still 4). **Changed for everyone:** the report has one more header line,
-  `Budget: none (the template has no common/budget)` until the template gets the file. `conform` flags a global file over the cap as a
-  `large:` note (no change to its exit code). The token budgets and `conduct watch`'s line (parts C and D) are not built yet.
+- 18 December 2026 (Request 90): **template budget.** `new-lobster --check-template` reads the template's optional `common/budget`
+  (`[WAY] FILE MAX_BYTES`) and shows each budgeted file's size, the always-read total and `over budget` ("The size budget" above).
+  **New exit code: 6**, when a file is over its budget and nothing else is wrong (a fault is still 4). **Changed for everyone:** the
+  report has one more header line, `Budget: none (the template has no common/budget)`, until the template gets the file. `conform`
+  flags a global file over the cap as a `large:` note (no change to its exit code). **Token budgets** ("Token budgets" above): new
+  settings `STARTUP_BUDGET` and `REQUEST_BUDGET`; `conduct status`, `conduct waiting`, podium and `conduct watch` show and mark a
+  session's start-up size, latest request and tokens read. **Changed for everyone:** the text form of `conduct status` now runs
+  `session-check context --measures` once for each live session (it ran nothing before); `conduct waiting` now runs `claude agents
+  --json` and `session-check` too, and its `--json` has a new top-level `over_budget`; `conduct` passes `--measures` to
+  `session-check`, which needs lobster-tools from 18 December 2026 (`351df07`) or later.
+
 
 
 ## Contributing

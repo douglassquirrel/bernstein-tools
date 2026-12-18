@@ -95,3 +95,7 @@
 
 # the doorbell: a claude login ending within this many days is said at the start of a run that rings (Request 89)
 #LOGIN_WARN=3
+
+# what a session reads, in tokens (Request 90): a session over either is marked and said once by conduct watch
+#STARTUP_BUDGET=90000   # its start-up reading: the first request that ended its turn (1000 to 100000000)
+#REQUEST_BUDGET=250000  # any one request: what it reads, the whole conversation again (1000 to 100000000)
