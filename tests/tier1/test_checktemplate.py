@@ -1,5 +1,7 @@
 """new-lobster --check-template's pure parts: the ways, what is left in a rendered file, and the report."""
 
+import pytest
+
 from bernstein import checktemplate
 
 
@@ -55,6 +57,7 @@ def test_any_other_double_brace_is_a_leftover_with_its_line_number_once_a_line()
         (4, "{{ }}"), (6, "{{indented}}")]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_report_lists_the_template_each_way_its_notes_and_faults_and_a_last_line():
     data = {"template": "/t/lobster", "version": "18 October 2026 (2)", "global_files": ["RULES.md", "inbox/README.md"],
             "faults": [],
@@ -64,7 +67,7 @@ def test_the_report_lists_the_template_each_way_its_notes_and_faults_and_a_last_
                      {"way": "feeler", "files": 5, "to_fill": 2, "notes": ["does not get inbox/README.md"],
                       "faults": ["CLAUDE.md: {{ left in line 3: See {{Name}}", "another"]}]}
     assert checktemplate.text(data) == (
-        "Template: /t/lobster\nVersion: 18 October 2026 (2)\nGlobal files: RULES.md, inbox/README.md\n\n"
+        "Template: /t/lobster\nVersion: 18 October 2026 (2)\nGlobal files: RULES.md, inbox/README.md\nBudget: none (the template has no common/budget)\n\n"
         "non-code: 6 files, 1 to fill\n"
         "code,public: cannot be rendered\n"
         "  fault: code/CLAUDE.md: the include sections/repo-public.md is not in common/\n"
@@ -74,12 +77,54 @@ def test_the_report_lists_the_template_each_way_its_notes_and_faults_and_a_last_
         "3 ways: 3 faults in 2 ways.\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_clean_report_says_so_and_names_what_the_template_lacks():
     data = {"template": "/t", "version": "", "global_files": [], "faults": ["common/global-files: ../x is not a path inside a project"],
             "ways": [{"way": "feeler", "files": 1, "to_fill": 0, "notes": [], "faults": []}]}
     assert checktemplate.text(data) == (
-        "Template: /t\nVersion: none (the template has no common/version)\nGlobal files: none\n"
+        "Template: /t\nVersion: none (the template has no common/version)\nGlobal files: none\nBudget: none (the template has no common/budget)\n"
         "  fault: common/global-files: ../x is not a path inside a project\n\n"
         "feeler: 1 file, 0 to fill\n\n1 way: 1 fault in the template itself.\n")
     data["faults"] = []
     assert checktemplate.text(data).endswith("feeler: 1 file, 0 to fill\n\n1 way: all render clean.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_report_gives_each_budgeted_file_s_size_the_always_read_total_and_the_files_over_budget():
+    way = {"way": "code", "files": 3, "to_fill": 0, "notes": [], "faults": [], "always_read": 35100,
+           "sizes": [{"file": "LOBSTER-RULES.md", "bytes": 31000, "cap": 30000, "over": True},
+                     {"file": "START-HERE.txt", "bytes": 4000, "cap": 5000, "over": False}]}
+    other = dict(way, way="claw")
+    data = {"template": "/t", "version": "", "global_files": [], "faults": [], "budget": 2, "ways": [way]}
+    assert checktemplate.text(data) == (
+        "Template: /t\nVersion: none (the template has no common/version)\nGlobal files: none\n"
+        "Budget: common/budget, 2 lines\n\n"
+        "code: 3 files, 0 to fill\n"
+        "  LOBSTER-RULES.md: 31000 bytes, over budget (30000)\n"
+        "  START-HERE.txt: 4000 bytes (5000)\n"
+        "  always read: 35100 bytes, about 8775 tokens (an estimate, 4 bytes a token)\n\n"
+        "1 way: all render clean; 1 file over budget.\n")
+    data["ways"] = [way, other]
+    assert checktemplate.text(data).endswith("\n2 ways: all render clean; 1 file over budget.\n")
+    other["sizes"] = [dict(other["sizes"][0], file="CLAUDE.md"), other["sizes"][1]]
+    assert checktemplate.text(data).endswith("\n2 ways: all render clean; 2 files over budget.\n")
+    data["faults"] = ["common/budget line 3: nope"]
+    assert checktemplate.text(data).endswith("\n2 ways: 1 fault in the template itself; 2 files over budget.\n")
+    way["sizes"] = [dict(way["sizes"][0], over=False)]
+    other["sizes"] = []
+    data["faults"] = []
+    data["budget"] = 1
+    assert "Budget: common/budget, 1 line\n" in checktemplate.text(data)
+    assert checktemplate.text(data).endswith("\n2 ways: all render clean.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_exit_code_is_6_when_a_file_is_over_budget_and_nothing_else_is_wrong_and_4_when_a_fault_is():
+    ways = [{"way": "code", "faults": [], "sizes": [{"over": True}]}]
+    assert checktemplate.exit_code({"faults": [], "ways": ways}) == 6
+    assert checktemplate.exit_code({"faults": ["x"], "ways": ways}) == 4
+    ways[0]["faults"] = ["y"]
+    assert checktemplate.exit_code({"faults": [], "ways": ways}) == 4
+    ways[0] = {"way": "code", "faults": [], "sizes": [{"over": False}]}
+    assert checktemplate.exit_code({"faults": [], "ways": ways}) == 0
+    assert checktemplate.exit_code({"faults": [], "ways": [{"way": "code", "faults": []}]}) == 0

@@ -51,9 +51,11 @@ def sound(world, **changes):
 
 def head(world):
     return (f"Template: {world.template}\nVersion: 18 October 2026 (2)\n"
-            "Global files: RULES.md, START-HERE.txt, inbox/README.md\n")
+            "Global files: RULES.md, START-HERE.txt, inbox/README.md\n"
+            "Budget: none (the template has no common/budget)\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_sound_template_lists_every_way_exits_0_and_writes_nothing(world):
     sound(world)
     before = (tree(world.home), tree(world.template))
@@ -155,17 +157,19 @@ def test_a_global_file_that_one_kind_does_not_get_is_a_note_and_the_exit_code_st
     assert out.endswith("\n34 ways: all render clean.\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_template_with_no_version_and_no_global_files_says_so_and_a_bad_list_is_a_fault_of_the_template(world):
     sound(world, **{"common/version": None, "common/global-files": None})
     code, out, err = world.run("--check-template")
     assert (code, err) == (0, "")
     assert out.startswith(f"Template: {world.template}\nVersion: none (the template has no common/version)\n"
-                          "Global files: none\n\nnon-code: 6 files, 1 to fill\n")
+                          "Global files: none\nBudget: none (the template has no common/budget)\n\nnon-code: 6 files, 1 to fill\n")
     assert "feeler: 6 files, 1 to fill\n" in out
     sound(world, **{"common/global-files": "RULES.md\n../CLAUDE.md\n"})
     code, out, err = world.run("--check-template")
     assert (code, err) == (4, "")
     assert out.startswith(f"Template: {world.template}\nVersion: 18 October 2026 (2)\nGlobal files: none\n"
+                          "Budget: none (the template has no common/budget)\n"
                           "  fault: common/global-files: ../CLAUDE.md is not a path inside a project\n\n")
     assert out.endswith("\n34 ways: 1 fault in the template itself.\n")
 
