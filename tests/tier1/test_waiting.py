@@ -129,7 +129,7 @@ def a_report():
 
 def test_the_report_counts_everything_once():
     data = a_report()
-    assert sorted(data) == ["other_repositories", "projects", "root", "totals"]
+    assert sorted(data) == ["other_repositories", "over_budget", "projects", "root", "totals"]
     assert data["root"] == "/p/mail"
     assert [p["name"] for p in data["projects"]] == ["pastry", "recipes", "recipes-tools", "salads", "soups",
                                                      "squirrel"]

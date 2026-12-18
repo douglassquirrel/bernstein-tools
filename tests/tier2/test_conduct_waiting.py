@@ -84,7 +84,7 @@ def test_waiting_json_gives_everything_as_data_the_projects_with_nothing_waiting
     code, out, err = world.conduct("waiting", "--json")
     assert (code, err) == (0, "")
     said = json.loads(out)
-    assert sorted(said) == ["other_repositories", "projects", "root", "totals"]
+    assert sorted(said) == ["other_repositories", "over_budget", "projects", "root", "totals"]
     assert said["root"] == world.mail
     by_name = {p["name"]: p for p in said["projects"]}
     assert list(by_name) == ["bernstein", "recipes", "recipes-tools", "salads", "squirrel", "video-tools"]
@@ -111,7 +111,6 @@ def test_waiting_json_gives_everything_as_data_the_projects_with_nothing_waiting
         "from_bernstein": 3, "to_bernstein": 3, "no_remote_nothing_uncommitted": 1}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_waiting_only_reads_three_git_verbs_and_two_of_lobster_mail_s_and_writes_nothing(world):
     w = a_world(world)
     before = tree(world.home)

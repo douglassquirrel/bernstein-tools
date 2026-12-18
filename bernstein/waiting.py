@@ -76,7 +76,7 @@ def project(name, folders, mailbox, repositories, from_bernstein=(), to_bernstei
             "waiting": bool(coming or going or any(r["waiting"] for r in repositories))}
 
 
-def report(root, projects, others):
+def report(root, projects, others, over_budget=()):
     """Everything conduct waiting says, as data."""
     projects, others = list(projects), list(others)
     repos = [r for p in projects for r in p["repositories"]] + others
@@ -84,6 +84,7 @@ def report(root, projects, others):
         "root": root,
         "projects": projects,
         "other_repositories": others,
+        "over_budget": list(over_budget),
         "totals": {
             "projects": len(projects),
             "projects_waiting": sum(1 for p in projects if p["waiting"]),
@@ -122,6 +123,9 @@ def text(data):
     """The report as conduct waiting prints it: a block for each project that waits, the other repositories
     that wait, one line of totals, then how many have nothing waiting."""
     lines, t = [], data["totals"]
+    if data.get("over_budget"):
+        lines += ["Sessions over their token budget:"] + [
+            f"  {found['project']}: " + "; ".join(found["marks"]) for found in data["over_budget"]] + [""]
     for p in data["projects"]:
         if p["waiting"]:
             lines += block(p) + [""]

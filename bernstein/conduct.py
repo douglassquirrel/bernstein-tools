@@ -2540,6 +2540,34 @@ def listed_mail(s, env, mailbox):
     return found
 
 
+def sessions_over_budget(s, env, found, err):
+    """The sessions alive in the projects' folders that are over STARTUP_BUDGET or REQUEST_BUDGET (Request 90, D), by
+    project name, each with its marks: [{project, session, startup, latest, marks}]. A listing that cannot be read, or a
+    session whose figures are not known, is said (once) and leaves nobody listed."""
+    alive, why = live.read(s["CLAUDE"], env)
+    if alive is None:
+        err.write(f"conduct waiting: the listing of live sessions could not be read ({why}): which sessions are over "
+                  "their token budgets is not known\n")
+        return []
+    figures = Figures(s["SESSION_CHECK"], env, int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]))
+    over, seen = [], set()
+    for name in sorted(found):
+        for folder, _placed in found[name]:
+            for session in live.there(alive, folder):
+                if session.get("id") in seen:
+                    continue
+                seen.add(session.get("id"))
+                figure = figures.of(session.get("id"))
+                said = tokenbudget.marks(figure, tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]),
+                                                                     int(s["REQUEST_BUDGET"])))
+                if said:
+                    over.append({"project": name, "session": session.get("name"), "startup": figure["startup"],
+                                 "latest": figure["latest"], "marks": said})
+    if figures.why:
+        err.write(f"conduct waiting: the context figures are not known ({figures.why})\n")
+    return over
+
+
 def waiting_report(a, s, env, now, out, err, sleep):
     """Print what is waiting across the projects: commits not pushed, files uncommitted, bernstein's mail not
     dealt with. It reads only: git remote, rev-list and status, and lobster-mail's duty listing and lists.
@@ -2562,7 +2590,8 @@ def waiting_report(a, s, env, now, out, err, sleep):
             name, folders, name in boxes,
             [git_facts(f, env) for f in folders + [f for f in inside if f and os.path.isdir(f)]],
             coming, going.get(name, [])))
-    data = waiting.report(s["MAIL_ROOT"], projects, [git_facts(f, env) for f in other_repositories(s)])
+    data = waiting.report(s["MAIL_ROOT"], projects, [git_facts(f, env) for f in other_repositories(s)],
+                          sessions_over_budget(s, env, found, err))
     out.write(json.dumps(data, indent=1) + "\n" if a.json else waiting.text(data))
 
 
