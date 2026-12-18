@@ -1,6 +1,7 @@
 """The claude commands behind conduct start --background, when they cannot be run or give no answer (PLAN.md,
 "`conduct start --background`", Settled 180). Nothing is run here: run is a stand-in."""
 
+import datetime
 import subprocess
 from types import SimpleNamespace
 
@@ -81,3 +82,48 @@ def test_ending_a_session_says_nothing_when_it_worked_and_why_when_it_did_not():
                                            ("a b", False), (None, False), ("a\nb", False)])
 def test_only_letters_digits_and_dashes_make_a_usable_id(ident, usable):
     assert background.usable(ident) is usable
+
+
+# Request 89 (open question 138, "A with expiry warning", Squirrel, 18 December 2026): the login's own facts, read only for
+# whether it is signed in and when it ends; and the words that warn of the end.
+FACTS = '{"loggedIn": true, "loginExpiresAt": "2027-01-15T06:56:18.307Z"}'
+ENDS = datetime.datetime(2027, 1, 15, 6, 56, 18, tzinfo=datetime.timezone.utc)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_login_that_auth_status_says_is_not_there_is_not_signed_in_even_when_it_exits_0():
+    assert background.not_signed_in("claude", {}, run=answering(0, '{"loggedIn": false}')) == (
+        "claude is not signed in (claude auth status says loggedIn is false): sign it in from Terminal with claude auth login")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_when_the_login_ends_is_read_from_auth_status_and_a_signed_in_login_has_no_reason():
+    assert background.auth_status("claude", {}, run=answering(0, FACTS)) == (None, ENDS)
+    assert background.not_signed_in("claude", {}, run=answering(0, FACTS)) is None
+
+
+@pytest.mark.parametrize("out", ['{"loggedIn": true}', '{"loggedIn": true, "loginExpiresAt": "soon"}',
+                                 '{"loggedIn": true, "loginExpiresAt": 5}', "[1, 2]", "not json at all", ""])
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_login_end_that_cannot_be_read_is_none_and_the_login_is_taken_as_signed_in(out):
+    assert background.auth_status("claude", {}, run=answering(0, out)) == (None, None)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_claude_that_cannot_be_asked_has_no_end_either():
+    assert background.auth_status("claude", {}, run=raising(GONE)) == (
+        "claude could not be run (No such file or directory)", None)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_note_names_the_end_and_the_fix_only_within_the_warning_days():
+    day = datetime.timedelta(days=1)
+    said = ("claude's login ends 2027-01-15T06:56Z (in 2 d 3 h): sign it in again from Terminal with claude auth login before "
+            "then, or the doorbell will not ring.")
+    assert background.login_note(ENDS, ENDS - 2 * day - datetime.timedelta(hours=3), 3) == said
+    assert background.login_note(ENDS, ENDS - 3 * day, 3) is not None
+    assert background.login_note(ENDS, ENDS - 3 * day - datetime.timedelta(minutes=1), 3) is None
+    assert background.login_note(None, ENDS, 3) is None
+    assert background.login_note(ENDS, ENDS + day, 3) == (
+        "claude's login ended 2027-01-15T06:56Z: sign it in again from Terminal with claude auth login, or the doorbell "
+        "will not ring.")

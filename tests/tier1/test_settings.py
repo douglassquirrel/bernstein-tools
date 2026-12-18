@@ -5,6 +5,7 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -50,6 +51,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "USAGE_STALE": "6",
         "USD_PER_GBP": "1.33",
         "USAGE_CACHE": "5",
+        "LOGIN_WARN": "3",
     }
 
 
@@ -307,3 +309,16 @@ def test_the_usage_settings_can_be_set_and_the_readings_file_is_a_path_with_home
     got = read_settings("USAGE_STALE=12\nUSAGE_CACHE=0\nUSD_PER_GBP='1.27'\nUSAGE_READINGS=~/mine/readings.jsonl\n", HOME)
     assert (got["USAGE_STALE"], got["USAGE_CACHE"], got["USD_PER_GBP"]) == ("12", "0", "1.27")
     assert got["USAGE_READINGS"] == "/home/sq/mine/readings.jsonl"
+
+
+@pytest.mark.parametrize("value", ["0", "61", "-1", "3d", "", "1.5"])
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_login_warning_days_are_a_whole_number_from_1_to_60(value):
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(f"LOGIN_WARN={value}\n", HOME)
+    assert str(refused.value) == "line 1: LOGIN_WARN must be a whole number from 1 to 60"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_login_warning_is_three_days_unless_set():
+    assert read_settings("", HOME)["LOGIN_WARN"] == "3" and read_settings("LOGIN_WARN=10\n", HOME)["LOGIN_WARN"] == "10"

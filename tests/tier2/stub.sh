@@ -81,6 +81,7 @@ curl)
     fi
     if [ -f "$asked" ]; then /bin/cat "$asked"; else printf '{"message": "Not Found"}\n404'; fi ;;
 claude)
+    if [ "${1-}" = auth ] && [ "${2-}" = status ] && [ -f "$here/auth.json" ]; then /bin/cat "$here/auth.json"; fi
     if [ "${1-}" = agents ] && [ "${2-}" = --json ]; then show live.json "[]"; fi
     if [ "${1-}" = --bg ]; then
         if [ -f "$here/bg.txt" ]; then /bin/cat "$here/bg.txt"; fi
