@@ -29,6 +29,8 @@ def test_comments_blank_lines_and_extra_spaces_are_ignored_and_numbers_count_eve
     ("LOBSTER-RULES.md 0", 'common/budget line 1: "LOBSTER-RULES.md 0": MAX_BYTES must be a whole number above 0'),
     ("LOBSTER-RULES.md -5", 'common/budget line 1: "LOBSTER-RULES.md -5": MAX_BYTES must be a whole number above 0'),
     ("LOBSTER-RULES.md 3.5", 'common/budget line 1: "LOBSTER-RULES.md 3.5": MAX_BYTES must be a whole number above 0'),
+    ("LOBSTER-RULES.md ²", 'common/budget line 1: "LOBSTER-RULES.md ²": MAX_BYTES must be a whole number above 0'),
+    ("LOBSTER-RULES.md ٣", 'common/budget line 1: "LOBSTER-RULES.md ٣": MAX_BYTES must be a whole number above 0'),
     ("nonesuch LOBSTER-RULES.md 100",
      'common/budget line 1: "nonesuch LOBSTER-RULES.md 100": there is no way called nonesuch'),
 ])
