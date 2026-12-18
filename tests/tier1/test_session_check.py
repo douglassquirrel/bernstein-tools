@@ -84,7 +84,6 @@ def figures(run, env=None, window=1000000, warn=60):
     return context.Figures(COMMAND, env if env is not None else {"HOME": "/h", "PATH": "/bin"}, window, warn, run=run)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_program_is_run_as_a_list_with_each_argument_apart_and_nothing_through_a_shell():
     run = Runs(said(0, line()))
     env = {"HOME": "/h", "PATH": "/bin", "ODD": "$(x) `y`"}
@@ -108,7 +107,7 @@ def test_each_transcript_is_asked_about_on_its_own():
     run = Runs(said(0, line(percent=14)), said(1, line(percent=61, warn=True)))
     f = figures(run)
     assert (f.of(CLI)["percent"], f.of(OTHER)["percent"]) == (14, 61)
-    assert [call[0][4] for call in run.calls] == [CLI, OTHER]
+    assert [call[0][5] for call in run.calls] == [CLI, OTHER]
 
 
 def test_a_session_with_nothing_to_tell_is_not_known_and_nothing_is_said_of_it():
@@ -211,20 +210,17 @@ MEASURES = {"requests": 141, "startup": 143727, "latest": 308744, "growth": 1650
 MEASURE_KEYS = ("requests", "startup", "latest", "growth", "read")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_five_measures_are_passed_on_with_the_figure_when_session_check_gives_them():
     found = context.figure_from(0, line(**MEASURES) + "\n")
     assert found == (dict(GOOD, **MEASURES), None)
     assert list(found[0])[-5:] == list(MEASURE_KEYS)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_before_its_first_end_of_turn_has_a_null_startup_and_growth_and_the_rest():
     said = dict(MEASURES, startup=None, growth=None)
     assert context.figure_from(0, line(**said)) == (dict(GOOD, **said), None)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_growth_may_be_negative_after_a_compaction_and_is_passed_on_as_it_is():
     said = dict(MEASURES, latest=90000, growth=-53727)
     assert context.figure_from(0, line(**said)) == (dict(GOOD, **said), None)
@@ -234,7 +230,6 @@ def test_a_figure_with_none_of_the_measures_is_the_figure_as_before():
     assert context.figure_from(0, line()) == (GOOD, None)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("change", [
     {"requests": "141"}, {"requests": -1}, {"requests": None}, {"requests": 1.5}, {"requests": True},
     {"startup": -1}, {"startup": "143727"}, {"startup": 1.5}, {"startup": True}, {"latest": None}, {"latest": -5},
@@ -244,14 +239,12 @@ def test_a_measure_of_the_wrong_kind_makes_the_whole_answer_not_the_shape_expect
     assert context.figure_from(0, line(**dict(MEASURES, **change))) == (None, context.NOT_THE_SHAPE)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("key", MEASURE_KEYS)
 def test_some_of_the_measures_and_not_all_is_not_the_shape_expected(key):
     said = {k: v for k, v in MEASURES.items() if k != key}
     assert context.figure_from(0, line(**said)) == (None, context.NOT_THE_SHAPE)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_figures_pass_the_measures_on_from_the_program_s_answer_and_nothing_else_it_printed():
     run = Runs(said(0, line(**MEASURES, secret="not passed on")))
     assert figures(run).of(CLI) == dict(GOOD, **MEASURES)

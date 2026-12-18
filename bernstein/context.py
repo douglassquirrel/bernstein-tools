@@ -23,6 +23,7 @@ SESSION_ID = re.compile(r"local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 TRANSCRIPT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 WHOLE = ("tokens", "window", "percent")      # whole numbers in session-check's answer
 FIGURE = WHOLE + ("as_of", "warn")           # what is passed on of it, in this order
+MEASURES = ("requests", "startup", "latest", "growth", "read")     # `--measures` (Request 90, C), after the figure
 NOT_THE_SHAPE = "did not print the expected JSON"
 
 
@@ -62,7 +63,22 @@ def figure_from(code, text):
     if (not isinstance(found, dict) or not all(whole(found.get(key)) for key in WHOLE) or found["window"] < 1
             or not isinstance(found.get("as_of"), str) or not isinstance(found.get("warn"), bool)):
         return None, NOT_THE_SHAPE
-    return {key: found[key] for key in FIGURE}, None
+    given = [key for key in MEASURES if key in found]
+    if given and (len(given) != len(MEASURES) or not measures_fit(found)):
+        return None, NOT_THE_SHAPE
+    return {key: found[key] for key in FIGURE + tuple(given)}, None
+
+
+def measures_fit(found):
+    """Whether the five measures are each of the kind `session-check context --measures` gives: the number of requests
+    and the tokens read whole numbers, the start-up and the latest request whole or null (nothing yet ended its turn),
+    and the growth, which is negative after a compaction, a whole number or null."""
+    def number(value):
+        return isinstance(value, int) and not isinstance(value, bool)
+
+    return (whole(found["requests"]) and whole(found["read"]) and whole(found["latest"])
+            and (found["startup"] is None or whole(found["startup"]))
+            and (found["growth"] is None or number(found["growth"])))
 
 
 class Figures:
@@ -78,7 +94,7 @@ class Figures:
         """The figure of the session whose transcript has this id, or None when it cannot be told."""
         if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
             return None             # a name that is not an id is never given to a program
-        argv = [self.command, "context", "--json", "--transcript", transcript_id, "--window", str(self.window),
+        argv = [self.command, "context", "--json", "--measures", "--transcript", transcript_id, "--window", str(self.window),
                 "--warn", str(self.warn)]
         try:
             done = self.run(argv, env=self.env, capture_output=True, text=True, check=False, timeout=LIMIT,
