@@ -2,6 +2,7 @@
 invented sizes: the size of each budgeted file in each way, the always-read total, over budget (exit 6), a line
 that cannot be read (exit 4, which beats 6), and that nothing is written and --show is the same."""
 
+import pytest
 from conftest import tree
 from test_check_template import lines_of, sound
 
@@ -112,3 +113,15 @@ def test_show_prints_the_same_file_with_a_budget_as_without(world):
     code, without, err = world.run("--check-template", "--show", "code", "LOBSTER-RULES.md")
     assert (code, err) == (0, "")
     assert with_budget == without == "r" * 999 + "\n"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_budget_that_is_not_utf8_text_is_a_fault_of_the_template_not_a_traceback(world):
+    budgeted(world, "LOBSTER-RULES.md 100\n")
+    with open(world.template + "/common/budget", "wb") as f:
+        f.write(b"LOBSTER-RULES.md 1\xff00\n")
+    code, out, err = world.run("--check-template")
+    assert (code, err) == (4, "")
+    assert "  fault: common/budget is not plain UTF-8 text\n" in out
+    assert "Budget: none" not in out
+    assert out.endswith("\n34 ways: 1 fault in the template itself.\n")
