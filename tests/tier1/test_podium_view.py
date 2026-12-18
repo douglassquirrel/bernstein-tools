@@ -817,3 +817,65 @@ def test_a_row_with_a_figure_but_no_app_session_as_a_background_session_has_gets
     # no session and no figure: still nothing said, and a session with no figure: still "not known"
     assert "context" not in podium.view([dict(background, context=None)], NOW)
     assert "context not known" in podium.view([dict(with_session(row("lone-tools")), context=None)], NOW)
+
+
+# --- the token measures and the budgets (Request 90, D) ---
+
+TOKEN_MEASURES = {"requests": 141, "startup": 60000, "latest": 120000, "growth": 60000, "read": 30706507}
+SAID = "start-up 60,000, latest 120,000, growth +60,000, read 30,706,507 in 141 requests"
+
+
+def measured(r, budget=None, **change):
+    """A row whose session's figure has the five measures and conduct's verdict on them."""
+    found = dict(TOKEN_MEASURES, **change)
+    base = {"startup": 90000, "request": 250000, "startup_over": False, "startup_over_by_20": False,
+            "request_over": False}
+    r = filling(r)
+    r["context"] = dict(r["context"], **found, budget=dict(base, **(budget or {})))
+    return r
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_within_its_budgets_has_its_start_up_and_latest_request_beside_the_context_bar():
+    html = podium.view([measured(row("lone-tools", "running", duty="mac"))], NOW)
+    assert (f'</li><li class="tokens" title="{SAID}">60,000 start-up · 120,000 latest</li></ul>') in html
+    assert 'class="tokens over"' not in html
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_over_its_start_up_budget_is_marked_in_capitals_and_red_not_by_colour_alone():
+    r = measured(row("lone-tools", "running", duty="mac"), {"startup_over": True}, startup=95000, growth=25000)
+    html = podium.view([r], NOW)
+    assert ('<li class="tokens over" title="start-up 95,000, latest 120,000, growth +25,000, read 30,706,507 in 141 '
+            'requests; START-UP OVER BUDGET: 95,000 of 90,000 tokens">95,000 start-up · 120,000 latest · '
+            'START-UP OVER BUDGET</li>') in html
+    page = podium.PAGE
+    assert ".facts .tokens.over { color: var(--mistake-text); font-weight: 600; border: 2px solid var(--mistake-text);" in page
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_over_by_20_percent_and_a_request_over_are_said_in_the_item_and_its_title():
+    r = measured(row("lone-tools", "running", duty="mac"), {"startup_over": True, "startup_over_by_20": True,
+                                                          "request_over": True}, startup=108000, latest=300000)
+    html = podium.view([r], NOW)
+    assert ('108,000 start-up · 300,000 latest · START-UP OVER BUDGET, OVER BY 20% · REQUEST OVER BUDGET</li>') in html
+    assert ("START-UP OVER BUDGET: 108,000 of 90,000 tokens, OVER BY 20%; REQUEST OVER BUDGET: 300,000 of 250,000 "
+            "tokens") in html
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_that_has_not_yet_ended_a_turn_says_so_and_the_title_says_what_is_not_known():
+    r = measured(row("lone-tools", "running", duty="mac"), startup=None, growth=None, latest=100000)
+    html = podium.view([r], NOW)
+    assert ('<li class="tokens" title="start-up not known yet, latest 100,000, growth not known, read 30,706,507 in '
+            '141 requests">start-up not known yet · 100,000 latest</li>') in html
+
+
+def test_a_figure_with_no_measures_or_measures_that_are_not_the_shape_has_no_token_item():
+    assert 'class="tokens' not in podium.view([filling(row("lone-tools", "running", duty="mac"))], NOW)
+    for bad in ({"startup": "95000"}, {"latest": None}, {"requests": -1}, {"read": 1.5}, {"growth": "up"}, {"budget": None},
+                {"budget": {"startup_over": 1}}):
+        r = measured(row("lone-tools", "running", duty="mac"))
+        r["context"] = dict(r["context"], **bad)
+        assert 'class="tokens' not in podium.view([r], NOW)
+        assert 'class="context' in podium.view([r], NOW)        # the context bar stays
