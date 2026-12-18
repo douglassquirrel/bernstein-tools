@@ -154,7 +154,12 @@ def check(template, s, home, today):
         names = declared(template)
     except TemplateRefused as why:
         names, faults = [], [str(why)]
-    lines, said = [], budget.read(template)
+    lines = []
+    try:
+        said = budget.read(template)
+    except UnicodeDecodeError:
+        said = ""
+        faults.append("common/budget is not plain UTF-8 text")
     if said is not None:
         lines, broken = budget.parse(said, [way.name for way in ways()])
         faults += broken
