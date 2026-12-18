@@ -111,6 +111,7 @@ def test_waiting_json_gives_everything_as_data_the_projects_with_nothing_waiting
         "from_bernstein": 3, "to_bernstein": 3, "no_remote_nothing_uncommitted": 1}
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_waiting_only_reads_three_git_verbs_and_two_of_lobster_mail_s_and_writes_nothing(world):
     w = a_world(world)
     before = tree(world.home)
@@ -134,7 +135,7 @@ def test_waiting_only_reads_three_git_verbs_and_two_of_lobster_mail_s_and_writes
     listed = sorted((args[2], args[3]) for args in mail_calls[: len(mail_calls) // 2] if args[0] == "list")
     assert listed == sorted((box, flag) for box in ("bernstein", "recipes", "recipes-tools", "salads",
                                                     "video-tools") for flag in ("--new", "--open"))
-    assert {c["prog"] for c in calls} == {"git", "lobster-mail"}
+    assert {c["prog"] for c in calls} == {"git", "lobster-mail", "claude"}      # claude agents --json: the sessions alive
 
 
 def test_with_nothing_waiting_it_says_so_in_two_lines(world):
