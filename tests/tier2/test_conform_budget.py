@@ -4,11 +4,9 @@ is a large: note, never a gap. Invented template, invented sizes."""
 import json
 import os
 
-import pytest
 from conftest import write_tree
 from test_conform_all import TEMPLATE, lay
 
-PLAIN = pytest.mark.xfail(strict=True, reason="waiting for the code")
 FILLER = "y" * 50
 NOTE = "of the template's budget (common/budget)"
 
@@ -31,7 +29,6 @@ def budget(world, text):
     write_tree(world.template, {"common/budget": text})
 
 
-@PLAIN
 def test_a_global_file_over_the_cap_is_flagged_a_note_not_a_gap_and_one_at_the_cap_is_not(world):
     big, ok, size_big, size_ok = two_claws(world)
     budget(world, f"# caps\nRULES.md {size_ok}\n")
@@ -44,7 +41,6 @@ def test_a_global_file_over_the_cap_is_flagged_a_note_not_a_gap_and_one_at_the_c
                                  f"{size_ok} {NOTE}\nThe claw is in line.\n")
 
 
-@PLAIN
 def test_a_file_that_is_not_a_global_file_is_never_flagged_whatever_its_cap(world):
     _big, _ok, size_big, size_ok = two_claws(world)
     budget(world, f"CLAUDE.md 1\nSTART-HERE.txt 1\nRULES.md {size_ok}\n")
@@ -54,9 +50,8 @@ def test_a_file_that_is_not_a_global_file_is_never_flagged_whatever_its_cap(worl
     assert out.endswith("2 projects: all in line.\n")
 
 
-@PLAIN
 def test_a_line_with_a_way_is_not_used_a_line_that_cannot_be_read_is_skipped_and_the_rest_still_count(world):
-    big, _ok, size_big, size_ok = two_claws(world)
+    _big, _ok, size_big, size_ok = two_claws(world)
     budget(world, f"code RULES.md 1\nRULES.md abc\nnothing\nRULES.md {size_ok}\n")
     code, out, err = world.conform("big-tools")
     assert (code, err) == (0, "")
@@ -65,7 +60,6 @@ def test_a_line_with_a_way_is_not_used_a_line_that_cannot_be_read_is_skipped_and
     assert "large" not in world.conform("big-tools")[1]
 
 
-@PLAIN
 def test_json_and_the_sizes_table_carry_the_flag_as_they_carry_the_others(world):
     _big, _ok, size_big, size_ok = two_claws(world)
     budget(world, f"RULES.md {size_ok}\n")
@@ -78,7 +72,6 @@ def test_json_and_the_sizes_table_carry_the_flag_as_they_carry_the_others(world)
     assert table.splitlines()[0].endswith(" (large)") and not table.splitlines()[1].endswith(" (large)")
 
 
-@PLAIN
 def test_a_template_with_no_budget_or_none_that_can_be_read_flags_nothing_and_a_start_up_flag_still_comes_first(world):
     big, _ok, _size_big, size_ok = two_claws(world)
     assert "large" not in world.conform("--all")[1]

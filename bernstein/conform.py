@@ -11,7 +11,7 @@ import os
 import re
 import shlex
 
-from bernstein import globalfiles, hook
+from bernstein import budget, globalfiles, hook
 from bernstein.conduct import (
     ProjectRefused,
     conductor_folder,
@@ -431,6 +431,24 @@ def file_bytes(path):
     return os.path.getsize(path) if os.path.isfile(path) else 0
 
 
+def over_budget(folder, s):
+    """The notes for a project's global files over the cap the template's common/budget gives them (Request 90, B).
+    Only the budget's general lines count: conform cannot tell which way a project was made. A budget that is not
+    there or cannot be read flags nothing; new-lobster --check-template is where it is reported."""
+    try:
+        text = budget.read(s["TEMPLATE"])
+        names = globalfiles.declared(s["TEMPLATE"])
+    except (OSError, UnicodeDecodeError, TemplateRefused):
+        return []
+    lines = budget.parse(text, [])[0] if text else []
+    flags = []
+    for rel in budget.files_named(lines):
+        cap, size = budget.cap_for(lines, None, rel), file_bytes(os.path.join(folder, rel))
+        if rel in names and size > cap:
+            flags.append(f"{rel} is {size:,} bytes, over the {cap:,} of the template's budget (common/budget)")
+    return flags
+
+
 def startup_of(folder, s):
     """What a session opened in a folder loads at its start, in bytes: CLAUDE.md, the shared rules it loads, every file
     of its auto-memory, their total, and what is over its limit. Sizes only: nothing is read."""
@@ -443,6 +461,7 @@ def startup_of(folder, s):
         large.append(f"CLAUDE.md is {claude:,} bytes, over the {int(s['CLAUDE_MD_WARN']):,} of CLAUDE_MD_WARN")
     if memory > int(s["MEMORY_WARN"]):
         large.append(f"memory is {memory:,} bytes, over the {int(s['MEMORY_WARN']):,} of MEMORY_WARN")
+    large += over_budget(folder, s)
     return {"claude_md": claude, "rules": rules, "memory": memory, "total": claude + rules + memory, "large": large}
 
 
