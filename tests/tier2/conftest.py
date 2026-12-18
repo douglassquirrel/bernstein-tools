@@ -183,7 +183,7 @@ class World:
             f.write(sessions if isinstance(sessions, str) else json.dumps(sessions))
 
     def figure(self, transcript_id, percent=None, tokens=None, window=1000000, as_of="2026-10-18T09:12:00Z", warn=None,
-               code=None, text=None):
+               code=None, text=None, measures=None):
         """What the session-check stand-in prints for `context --json --transcript ID`: the figure (an object as JSON,
         or text as it is) and the exit code it exits with (0, or 1 when warn is true). A transcript id with nothing set
         gets `null` and exit 3, as the real one gives for a transcript it cannot find."""
@@ -191,7 +191,7 @@ class World:
             tokens = tokens if tokens is not None else percent * window // 100
             percent = percent if percent is not None else round(100 * tokens / window)
             text = json.dumps({"tokens": tokens, "window": window, "percent": percent, "as_of": as_of,
-                               "warn": bool(warn)})
+                               "warn": bool(warn), **(measures or {})})
         with open(os.path.join(self.bin, f"context-{transcript_id}.json"), "w", encoding="utf-8") as f:
             f.write(text)
         with open(os.path.join(self.bin, f"context-{transcript_id}-exit"), "w") as f:

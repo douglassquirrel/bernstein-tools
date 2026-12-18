@@ -84,12 +84,13 @@ def figures(run, env=None, window=1000000, warn=60):
     return context.Figures(COMMAND, env if env is not None else {"HOME": "/h", "PATH": "/bin"}, window, warn, run=run)
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_program_is_run_as_a_list_with_each_argument_apart_and_nothing_through_a_shell():
     run = Runs(said(0, line()))
     env = {"HOME": "/h", "PATH": "/bin", "ODD": "$(x) `y`"}
     assert figures(run, env, window=200000, warn=61).of(CLI) == GOOD
     ((argv, kwargs),) = run.calls
-    assert argv == [COMMAND, "context", "--json", "--transcript", CLI, "--window", "200000", "--warn", "61"]
+    assert argv == [COMMAND, "context", "--json", "--measures", "--transcript", CLI, "--window", "200000", "--warn", "61"]
     assert kwargs["env"] == env and kwargs["stdin"] == subprocess.DEVNULL and kwargs["capture_output"] is True
     assert kwargs["text"] is True and kwargs["check"] is False and kwargs["timeout"] == context.LIMIT
     assert not kwargs.get("shell")
@@ -202,3 +203,55 @@ def test_a_store_in_a_folder_with_an_awkward_name_is_only_ever_a_name(tmp_path):
     with open(decoy / (SID + ".json"), "w", encoding="utf-8") as f:
         json.dump({"cliSessionId": OTHER}, f)
     assert context.cli_id_of(str(root), SID) == CLI
+
+
+# --- the measures (Request 90, C): lobster-tools' `--measures` adds five keys to the figure ---
+
+MEASURES = {"requests": 141, "startup": 143727, "latest": 308744, "growth": 165017, "read": 30706507}
+MEASURE_KEYS = ("requests", "startup", "latest", "growth", "read")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_five_measures_are_passed_on_with_the_figure_when_session_check_gives_them():
+    found = context.figure_from(0, line(**MEASURES) + "\n")
+    assert found == (dict(GOOD, **MEASURES), None)
+    assert list(found[0])[-5:] == list(MEASURE_KEYS)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_before_its_first_end_of_turn_has_a_null_startup_and_growth_and_the_rest():
+    said = dict(MEASURES, startup=None, growth=None)
+    assert context.figure_from(0, line(**said)) == (dict(GOOD, **said), None)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_growth_may_be_negative_after_a_compaction_and_is_passed_on_as_it_is():
+    said = dict(MEASURES, latest=90000, growth=-53727)
+    assert context.figure_from(0, line(**said)) == (dict(GOOD, **said), None)
+
+
+def test_a_figure_with_none_of_the_measures_is_the_figure_as_before():
+    assert context.figure_from(0, line()) == (GOOD, None)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("change", [
+    {"requests": "141"}, {"requests": -1}, {"requests": None}, {"requests": 1.5}, {"requests": True},
+    {"startup": -1}, {"startup": "143727"}, {"startup": 1.5}, {"startup": True}, {"latest": None}, {"latest": -5},
+    {"read": None}, {"read": -1}, {"read": "all"}, {"growth": 1.5}, {"growth": "up"}, {"growth": False},
+])
+def test_a_measure_of_the_wrong_kind_makes_the_whole_answer_not_the_shape_expected(change):
+    assert context.figure_from(0, line(**dict(MEASURES, **change))) == (None, context.NOT_THE_SHAPE)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("key", MEASURE_KEYS)
+def test_some_of_the_measures_and_not_all_is_not_the_shape_expected(key):
+    said = {k: v for k, v in MEASURES.items() if k != key}
+    assert context.figure_from(0, line(**said)) == (None, context.NOT_THE_SHAPE)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_figures_pass_the_measures_on_from_the_program_s_answer_and_nothing_else_it_printed():
+    run = Runs(said(0, line(**MEASURES, secret="not passed on")))
+    assert figures(run).of(CLI) == dict(GOOD, **MEASURES)

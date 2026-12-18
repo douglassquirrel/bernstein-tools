@@ -22,7 +22,7 @@ def use(world, extra=""):
 
 
 def asked(ident, window="1000000", warn="60"):
-    return ["context", "--json", "--transcript", ident, "--window", window, "--warn", warn]
+    return ["context", "--json", "--measures", "--transcript", ident, "--window", window, "--warn", warn]
 
 
 def checks(world):
@@ -52,6 +52,7 @@ def rows(world):
 
 # --- conduct status ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_desktop_session_not_alive_gets_the_figure_session_check_gives_for_the_transcript_its_record_names(world):
     _nc, tools, _video = a_pair(world)
     app_store(world, [(SID, tools, 1794401892175, False)])
@@ -65,6 +66,7 @@ def test_a_desktop_session_not_alive_gets_the_figure_session_check_gives_for_the
     assert checks(world) == [asked(CLI)]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_alive_in_the_folder_is_asked_about_by_its_live_id_before_the_app_s_record(world):
     _nc, tools, _video = a_pair(world)
     app_store(world, [(SID, tools, 1794401892175, False)])
@@ -80,6 +82,7 @@ def test_a_session_alive_in_the_folder_is_asked_about_by_its_live_id_before_the_
     assert checks(world) == [asked(LIVE)]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_background_session_with_no_app_record_gets_a_figure_too(world):
     _nc, tools, _video = a_pair(world)
     world.figure(BACKGROUND, tokens=297588)
@@ -94,6 +97,7 @@ def test_a_background_session_with_no_app_record_gets_a_figure_too(world):
     assert checks(world) == [asked(BACKGROUND)]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_listing_of_live_sessions_cannot_be_read_so_the_app_s_record_is_what_names_the_transcript(world):
     _nc, tools, _video = a_pair(world)
     app_store(world, [(SID, tools, 1794401892175, False)])
@@ -107,6 +111,7 @@ def test_the_listing_of_live_sessions_cannot_be_read_so_the_app_s_record_is_what
     assert checks(world) == [asked(CLI)]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_windows_size_and_the_warning_level_come_from_the_settings_and_are_given_as_arguments(world):
     _nc, tools, _video = a_pair(world)
     world.figure(LIVE, tokens=119000, window=200000, warn=True)
@@ -207,6 +212,7 @@ def test_session_check_is_found_where_the_setting_says_and_runs_as_it_is_without
 
 # --- conduct watch ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_watch_says_a_live_session_s_context_window_from_what_session_check_gives(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -229,6 +235,7 @@ def test_watch_takes_the_time_of_the_event_from_the_figure_and_gives_it_in_json(
         "what": 'its session "soups-tools · 18 October" is at 91% of its context window'}]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_watch_asks_with_the_settings_window_and_warning_level(world):
     folder = soups(world)
     alive(world, folder, "busy")
@@ -255,3 +262,33 @@ def test_watch_asks_about_a_session_only_while_it_is_alive_in_a_watched_folder(w
     use(world)
     world.figure(WATCH_SID, percent=90, warn=True)
     assert watch(world, "soups-tools", "--timeout", "10")[0] == 5 and checks(world) == []
+
+
+MEASURES = {"requests": 141, "startup": 143727, "latest": 308744, "growth": 165017, "read": 30706507}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_status_json_gives_the_five_measures_with_the_figure_for_each_session(world):
+    """Request 90, C: lobster-tools' `--measures` figures are passed on in the context object, whole."""
+    _nc, tools, _video = a_pair(world)
+    app_store(world, [(SID, tools, 1794401892175, False)])
+    name_transcript(world, SID, CLI)
+    world.figure(CLI, tokens=135719, measures=MEASURES)
+    world.listing([entry("recipes-tools")])
+    use(world)
+    code, by_mailbox, err = rows(world)
+    assert (code, err) == (0, "")
+    assert by_mailbox["recipes-tools"]["context"] == dict(FIGURE, **MEASURES)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_measure_session_check_gives_in_the_wrong_shape_makes_the_figure_not_known_and_is_said_once(world):
+    _nc, tools, _video = a_pair(world)
+    app_store(world, [(SID, tools, 1794401892175, False)])
+    name_transcript(world, SID, CLI)
+    world.figure(CLI, tokens=135719, measures=dict(MEASURES, requests="141"))
+    world.listing([entry("recipes-tools")])
+    use(world)
+    code, by_mailbox, err = rows(world)
+    assert code == 0 and by_mailbox["recipes-tools"]["context"] is None
+    assert err.count("the context figures are not known") == 1 and "did not print the expected JSON" in err
