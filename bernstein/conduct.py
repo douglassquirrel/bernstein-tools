@@ -2550,13 +2550,10 @@ def sessions_over_budget(s, env, found, err):
                   "their token budgets is not known\n")
         return []
     figures = Figures(s["SESSION_CHECK"], env, int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]))
-    over, seen = [], set()
+    over = []
     for name in sorted(found):
         for folder, _placed in found[name]:
             for session in live.there(alive, folder):
-                if session.get("id") in seen:
-                    continue
-                seen.add(session.get("id"))
                 figure = figures.of(session.get("id"))
                 said = tokenbudget.marks(figure, tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]),
                                                                      int(s["REQUEST_BUDGET"])))

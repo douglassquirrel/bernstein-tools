@@ -870,7 +870,9 @@ def test_a_session_that_has_not_yet_ended_a_turn_says_so_and_the_title_says_what
 def test_a_figure_with_no_measures_or_measures_that_are_not_the_shape_has_no_token_item():
     assert 'class="tokens' not in podium.view([filling(row("lone-tools", "running", duty="mac"))], NOW)
     for bad in ({"startup": "95000"}, {"latest": None}, {"requests": -1}, {"read": 1.5}, {"growth": "up"}, {"budget": None},
-                {"budget": {"startup_over": 1}}):
+                {"budget": {"startup_over": 1}},
+                {"budget": {"startup": 90000, "request": 250000, "startup_over": 1, "startup_over_by_20": False,
+                             "request_over": False}}):
         r = measured(row("lone-tools", "running", duty="mac"))
         r["context"] = dict(r["context"], **bad)
         assert 'class="tokens' not in podium.view([r], NOW)

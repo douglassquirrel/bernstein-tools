@@ -87,3 +87,11 @@ def test_a_listing_of_live_sessions_that_cannot_be_read_is_said_and_the_report_i
     assert err.startswith("conduct waiting: the listing of live sessions could not be read")
     assert json.loads(world.conduct("waiting", "--json")[1])["over_budget"] == []
     assert os.path.isdir(w["outer"])
+
+
+def test_projects_are_listed_in_name_order_whether_their_folder_is_in_the_non_code_or_the_code_folder(world):
+    w = a_world(world)
+    world.live([over(world, w, ident=OTHER, folder=w["recipes"], name="a"), over(world, w, ident=LIVE, folder=w["bernstein"],
+                                                                                name="b")])
+    names = [found["project"] for found in json.loads(world.conduct("waiting", "--json")[1])["over_budget"]]
+    assert names == ["bernstein", "recipes"]

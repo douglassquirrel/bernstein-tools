@@ -104,3 +104,18 @@ def test_a_session_asked_about_once_a_look_even_with_a_context_event_and_a_budge
 def test_a_session_whose_figures_are_not_known_says_nothing_of_budgets(world):
     one_session(world)
     assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
+
+
+def test_a_session_that_goes_over_between_two_looks_of_one_watch_is_said_at_the_second_look(world):
+    """The figure of a session is asked for afresh at each look, never kept from the one before."""
+    one_session(world, "WATCH_EVERY=7\n")
+    reads(world, startup=60000)
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        if len(slept) == 1:
+            reads(world, startup=95000)
+    code, out, _ = watch(world, "soups-tools", "--timeout", "60", sleep=sleep)
+    assert (code, out, slept) == (0, line("START-UP OVER BUDGET: 95,000 of 90,000 tokens"), [7])
+    assert len(checks(world)) == 2
