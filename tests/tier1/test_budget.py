@@ -6,10 +6,8 @@ import pytest
 from bernstein import budget
 
 WAYS = ["code", "code,public", "feeler"]
-PLAIN = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
-@PLAIN
 def test_a_line_names_a_file_and_a_cap_and_a_way_may_come_first():
     lines, faults = budget.parse("LOBSTER-RULES.md 30000\ncode,public START-HERE.txt 5000\n", WAYS)
     assert faults == []
@@ -17,14 +15,12 @@ def test_a_line_names_a_file_and_a_cap_and_a_way_may_come_first():
         (None, "LOBSTER-RULES.md", 30000, 1), ("code,public", "START-HERE.txt", 5000, 2)]
 
 
-@PLAIN
 def test_comments_blank_lines_and_extra_spaces_are_ignored_and_numbers_count_every_line():
     lines, faults = budget.parse("# the caps\n\n  LOBSTER-RULES.md     30000    # target 16000\n   # more\n", WAYS)
     assert faults == []
     assert [(line.way, line.file, line.cap, line.number) for line in lines] == [(None, "LOBSTER-RULES.md", 30000, 3)]
 
 
-@PLAIN
 @pytest.mark.parametrize("text, fault", [
     ("LOBSTER-RULES.md",
      'common/budget line 1: "LOBSTER-RULES.md" is not FILE MAX_BYTES or WAY FILE MAX_BYTES'),
@@ -41,7 +37,6 @@ def test_a_line_it_cannot_read_is_a_fault_naming_the_line_and_gives_no_line(text
     assert (lines, faults) == ([], [fault])
 
 
-@PLAIN
 def test_the_same_file_twice_for_the_same_way_is_a_fault_naming_both_lines():
     lines, faults = budget.parse("A 10\ncode A 20\nA 30\ncode A 40\ncode,public A 50\n", WAYS)
     assert faults == [
@@ -51,7 +46,6 @@ def test_the_same_file_twice_for_the_same_way_is_a_fault_naming_both_lines():
                                                                   ("code,public", "A", 50)]
 
 
-@PLAIN
 def test_a_way_s_own_line_beats_the_general_line_and_a_file_with_no_line_has_no_cap():
     lines, _ = budget.parse("LOBSTER-RULES.md 30000\ncode LOBSTER-RULES.md 16000\n", WAYS)
     assert budget.cap_for(lines, "code", "LOBSTER-RULES.md") == 16000
@@ -59,13 +53,11 @@ def test_a_way_s_own_line_beats_the_general_line_and_a_file_with_no_line_has_no_
     assert budget.cap_for(lines, "code", "START-HERE.txt") is None
 
 
-@PLAIN
 def test_the_files_a_budget_names_come_once_each_in_the_order_they_first_appear():
     lines, _ = budget.parse("START-HERE.txt 5000\nLOBSTER-RULES.md 30000\ncode START-HERE.txt 4000\n", WAYS)
     assert budget.files_named(lines) == ["START-HERE.txt", "LOBSTER-RULES.md"]
 
 
-@PLAIN
 @pytest.mark.parametrize("size, tokens", [(0, 0), (1, 0), (2, 1), (6, 2), (31151, 7788), (35100, 8775)])
 def test_tokens_are_an_estimate_at_four_bytes_a_token_rounded_to_the_nearest(size, tokens):
     assert budget.tokens(size) == tokens

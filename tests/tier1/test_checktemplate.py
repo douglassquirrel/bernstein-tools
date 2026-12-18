@@ -1,6 +1,5 @@
 """new-lobster --check-template's pure parts: the ways, what is left in a rendered file, and the report."""
 
-import pytest
 
 from bernstein import checktemplate
 
@@ -57,7 +56,6 @@ def test_any_other_double_brace_is_a_leftover_with_its_line_number_once_a_line()
         (4, "{{ }}"), (6, "{{indented}}")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_report_lists_the_template_each_way_its_notes_and_faults_and_a_last_line():
     data = {"template": "/t/lobster", "version": "18 October 2026 (2)", "global_files": ["RULES.md", "inbox/README.md"],
             "faults": [],
@@ -77,7 +75,6 @@ def test_the_report_lists_the_template_each_way_its_notes_and_faults_and_a_last_
         "3 ways: 3 faults in 2 ways.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_clean_report_says_so_and_names_what_the_template_lacks():
     data = {"template": "/t", "version": "", "global_files": [], "faults": ["common/global-files: ../x is not a path inside a project"],
             "ways": [{"way": "feeler", "files": 1, "to_fill": 0, "notes": [], "faults": []}]}
@@ -89,7 +86,6 @@ def test_a_clean_report_says_so_and_names_what_the_template_lacks():
     assert checktemplate.text(data).endswith("feeler: 1 file, 0 to fill\n\n1 way: all render clean.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_report_gives_each_budgeted_file_s_size_the_always_read_total_and_the_files_over_budget():
     way = {"way": "code", "files": 3, "to_fill": 0, "notes": [], "faults": [], "always_read": 35100,
            "sizes": [{"file": "LOBSTER-RULES.md", "bytes": 31000, "cap": 30000, "over": True},
@@ -118,13 +114,12 @@ def test_the_report_gives_each_budgeted_file_s_size_the_always_read_total_and_th
     assert checktemplate.text(data).endswith("\n2 ways: all render clean.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_exit_code_is_6_when_a_file_is_over_budget_and_nothing_else_is_wrong_and_4_when_a_fault_is():
-    ways = [{"way": "code", "faults": [], "sizes": [{"over": True}]}]
+    ways = [{"way": "code", "faults": [], "sizes": [{"file": "A", "over": True}]}]
     assert checktemplate.exit_code({"faults": [], "ways": ways}) == 6
     assert checktemplate.exit_code({"faults": ["x"], "ways": ways}) == 4
     ways[0]["faults"] = ["y"]
     assert checktemplate.exit_code({"faults": [], "ways": ways}) == 4
-    ways[0] = {"way": "code", "faults": [], "sizes": [{"over": False}]}
+    ways[0] = {"way": "code", "faults": [], "sizes": [{"file": "A", "over": False}]}
     assert checktemplate.exit_code({"faults": [], "ways": ways}) == 0
     assert checktemplate.exit_code({"faults": [], "ways": [{"way": "code", "faults": []}]}) == 0

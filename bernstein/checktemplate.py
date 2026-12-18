@@ -1,7 +1,8 @@
 """new-lobster --check-template: does the template render every way the commands can render it?
 
 PLAN.md ("`new-lobster --check-template`") is the specification. It reads the template and writes nothing.
-Exit codes: 0 every way renders clean, 4 any fault, 2 bad arguments or settings.
+Exit codes: 0 every way renders clean, 4 any fault, 6 no fault but a file over its size budget (common/budget),
+2 bad arguments or settings.
 """
 
 import argparse
@@ -9,7 +10,7 @@ import datetime
 import os
 from collections import namedtuple
 
-from bernstein import hook
+from bernstein import budget, hook
 from bernstein.conduct import conf_settings
 from bernstein.globalfiles import declared
 from bernstein.render import TemplateRefused, render_half, values_for, version
@@ -75,7 +76,9 @@ def text(data):
     """The report: the template, a line a way with its notes and its faults beneath, and a last line."""
     lines = [f"Template: {data['template']}",
              f"Version: {data['version'] or 'none (the template has no common/version)'}",
-             f"Global files: {', '.join(data['global_files']) or 'none'}"]
+             f"Global files: {', '.join(data['global_files']) or 'none'}",
+             "Budget: none (the template has no common/budget)" if data.get("budget") is None
+             else f"Budget: common/budget, {counted(data['budget'], 'line')}"]
     lines += [f"  fault: {fault}" for fault in data["faults"]]
     lines.append("")
     for way in data["ways"]:
@@ -84,6 +87,11 @@ def text(data):
         else:
             said = f"{counted(way['files'], 'file')}, {way['to_fill']} to fill"
         lines.append(f"{way['way']}: " + "; ".join([said] + way["notes"]))
+        lines += [f"  {size['file']}: {size['bytes']} bytes" + (", over budget" if size["over"] else "")
+                  + f" ({size['cap']})" for size in way.get("sizes", ())]
+        if way.get("always_read") is not None:
+            lines.append(f"  always read: {way['always_read']} bytes, about {budget.tokens(way['always_read'])} "
+                         "tokens (an estimate, 4 bytes a token)")
         lines += [f"  fault: {fault}" for fault in way["faults"]]
     lines.append("")
     in_ways = sum(len(way["faults"]) for way in data["ways"])
@@ -93,8 +101,22 @@ def text(data):
         said.append(f"{counted(in_ways, 'fault')} in {counted(bad, 'way')}")
     if data["faults"]:
         said.append(f"{counted(len(data['faults']), 'fault')} in the template itself")
-    lines.append(f"{counted(len(data['ways']), 'way')}: {', and '.join(said) or 'all render clean'}.")
+    over = over_budget(data)
+    lines.append(f"{counted(len(data['ways']), 'way')}: {', and '.join(said) or 'all render clean'}"
+                 + (f"; {counted(len(over), 'file')} over budget" if over else "") + ".")
     return "".join(line + "\n" for line in lines)
+
+
+def over_budget(data):
+    """The names of the files that are over their cap in some way."""
+    return {size["file"] for way in data["ways"] for size in way.get("sizes", ()) if size["over"]}
+
+
+def exit_code(data):
+    """4 for any fault, else 6 for a file over its budget, else 0."""
+    if data["faults"] or any(way["faults"] for way in data["ways"]):
+        return 4
+    return 6 if over_budget(data) else 0
 
 
 class Stop(Exception):
@@ -132,9 +154,14 @@ def check(template, s, home, today):
         names = declared(template)
     except TemplateRefused as why:
         names, faults = [], [str(why)]
+    lines, said = [], budget.read(template)
+    if said is not None:
+        lines, broken = budget.parse(said, [way.name for way in ways()])
+        faults += broken
     found = []
     for way in ways():
-        entry = {"way": way.name, "files": None, "to_fill": 0, "notes": [], "faults": []}
+        entry = {"way": way.name, "files": None, "to_fill": 0, "notes": [], "faults": [], "sizes": [],
+                 "always_read": None}
         found.append(entry)
         try:
             rendered = render(way, template, s, home, today)
@@ -162,8 +189,15 @@ def check(template, s, home, today):
         lacking = [rel for rel in names if rel not in rendered]
         if lacking:
             entry["notes"].append("does not get " + ", ".join(lacking))
+        if said is not None:
+            used = {rel: len(text.encode("utf-8")) for rel, text in rendered.items()}
+            for rel in budget.files_named(lines):
+                cap = budget.cap_for(lines, way.name, rel)
+                if rel in used and cap is not None:
+                    entry["sizes"].append({"file": rel, "bytes": used[rel], "cap": cap, "over": used[rel] > cap})
+            entry["always_read"] = sum(used.get(rel, 0) for rel in budget.ALWAYS_READ)
     return {"template": template, "version": version(template), "global_files": names, "faults": faults,
-            "ways": found}
+            "budget": None if said is None else len(lines), "ways": found}
 
 
 def show(way_name, rel, template, s, home, today, out):
@@ -217,7 +251,7 @@ def main(argv, env, today, out, err):
             return 0
         data = check(template, s, env["HOME"], today)
         out.write(text(data))
-        return 4 if data["faults"] or any(way["faults"] for way in data["ways"]) else 0
+        return exit_code(data)
     except Stop as stopped:
         err.write(f"new-lobster: {stopped.message}\n")
         return stopped.code
