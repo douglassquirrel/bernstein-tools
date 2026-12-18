@@ -30,6 +30,7 @@ from bernstein import (
     server,
     serverwaits,
     stuck,
+    tokenbudget,
     tokens,
     usage,
     waiting,
@@ -1103,6 +1104,9 @@ def status_text(rows, now, looked=None):
                 f"  new {r['new']}  open {r['open']}  pace {r['pace']}")
         if looked is not None and r["mailbox"] in looked:
             line += "  " + live.text(r["live"], r["live_note"], looked[r["mailbox"]])
+        found = r.get("context")
+        if found and "startup" in found:
+            line += "  tokens: " + tokenbudget.facts(found) + "".join("  " + mark for mark in tokenbudget.marks(found, found["budget"]))
         said = r["reported"]
         if said:
             line += "  reporting " + json.dumps(str(said.get("status", "")), ensure_ascii=False)
@@ -2467,11 +2471,13 @@ def status(a, s, env, now, out, err, sleep):
         ident = (live_row or {}).get("id")
         if not (isinstance(ident, str) and TRANSCRIPT_ID.fullmatch(ident)):
             ident = cli_id_of(s["APP_SESSIONS"], session.get("id") if isinstance(session, dict) else None)
-        return figures.of(ident)
+        figure = figures.of(ident)
+        found = tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]))
+        return figure if found is None else dict(figure, budget=found)
     rows = status_rows(boxes, lambda name: find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"]),
                        sessions=app_sessions(s["APP_SESSIONS"]), folder_of=folder_of,
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
-                       context=context_of if a.json else None,       # the text form says nothing of it
+                       context=context_of,
                        alive=alive, looked=looked, reply=lambda ident: reply_of(s["APP_TRANSCRIPTS"], ident))
     if figures.why:
         err.write(f"conduct status: the context figures are not known ({figures.why})\n")

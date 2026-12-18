@@ -174,13 +174,13 @@ def test_a_cowork_session_and_a_project_with_nothing_alive_are_not_asked_about(w
     assert by_mailbox["recipes"]["session"]["app"] == "cowork" and checks(world) == []
 
 
-def test_the_text_form_of_status_asks_nothing_for_it_says_nothing_of_the_figure(world):
+def test_the_text_form_of_status_asks_for_the_figure_too_since_request_90_for_the_measures_on_its_line(world):
     _nc, tools, _video = a_pair(world)
     world.figure(LIVE, percent=70, warn=True)
     world.live([listed(tools, LIVE)])
     world.listing([entry("recipes-tools", "fresh")])
     use(world)
-    assert world.conduct("status")[0] == 0 and checks(world) == []
+    assert world.conduct("status")[0] == 0 and checks(world) == [asked(LIVE)]
 
 
 def test_an_id_that_is_not_a_transcript_s_name_is_never_given_to_the_program(world):
@@ -270,7 +270,8 @@ def test_status_json_gives_the_five_measures_with_the_figure_for_each_session(wo
     use(world)
     code, by_mailbox, err = rows(world)
     assert (code, err) == (0, "")
-    assert by_mailbox["recipes-tools"]["context"] == dict(FIGURE, **MEASURES)
+    context = by_mailbox["recipes-tools"]["context"]
+    assert {k: v for k, v in context.items() if k != "budget"} == dict(FIGURE, **MEASURES) and "budget" in context
 
 
 def test_a_measure_session_check_gives_in_the_wrong_shape_makes_the_figure_not_known_and_is_said_once(world):

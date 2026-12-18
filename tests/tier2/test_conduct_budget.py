@@ -18,7 +18,6 @@ from test_conduct_context import (
 )
 from test_conduct_status import SID, a_pair, app_store, entry
 
-PLAIN = pytest.mark.xfail(strict=True, reason="waiting for the code")
 BUDGET = {"startup": 90000, "request": 250000, "startup_over": False, "startup_over_by_20": False, "request_over": False}
 
 
@@ -36,7 +35,6 @@ def line_of(out, mailbox):
     return next(line for line in out.splitlines() if line.startswith(mailbox + " "))
 
 
-@PLAIN
 @pytest.mark.parametrize("change, budget", [
     ({}, BUDGET),
     ({"startup": 95000}, dict(BUDGET, startup_over=True)),
@@ -53,7 +51,6 @@ def test_status_json_says_where_each_session_stands_against_the_budgets(world, c
     assert context["budget"] == budget
     assert {k: context[k] for k in said} == said
 
-@PLAIN
 def test_the_budgets_are_the_settings(world):
     one_session(world, dict(MEASURES, startup=95000, latest=200000), "STARTUP_BUDGET=100000\nREQUEST_BUDGET=150000\n")
     _code, by_mailbox, _err = rows(world)
@@ -71,7 +68,6 @@ def test_a_figure_with_no_measures_has_no_budget_key(world):
     assert rows(world)[1]["recipes-tools"]["context"] == FIGURE
 
 
-@PLAIN
 def test_status_text_gives_each_session_s_measures_and_the_marks_in_capitals_on_its_line(world):
     one_session(world, dict(MEASURES, startup=108000, latest=300000, growth=192000, read=3000000, requests=141))
     code, out, err = world.conduct("status")
@@ -82,7 +78,6 @@ def test_status_text_gives_each_session_s_measures_and_the_marks_in_capitals_on_
     assert checks(world)            # the text form asks session-check too, now
 
 
-@PLAIN
 def test_a_session_within_the_budgets_has_its_measures_and_no_mark(world):
     one_session(world, dict(MEASURES, startup=60000, latest=120000, growth=60000))
     line = line_of(world.conduct("status")[1], "recipes-tools")
@@ -90,7 +85,6 @@ def test_a_session_within_the_budgets_has_its_measures_and_no_mark(world):
     assert "OVER" not in line
 
 
-@PLAIN
 def test_a_session_before_its_first_end_of_turn_says_so_and_is_never_marked(world):
     one_session(world, dict(MEASURES, startup=None, growth=None, latest=400000))
     line = line_of(world.conduct("status")[1], "recipes-tools")
@@ -98,7 +92,6 @@ def test_a_session_before_its_first_end_of_turn_says_so_and_is_never_marked(worl
     assert "START-UP OVER" not in line and "REQUEST OVER BUDGET: 400,000 of 250,000 tokens" in line
 
 
-@PLAIN
 def test_a_session_whose_figures_are_not_known_has_nothing_added_to_its_line(world):
     _nc, tools, _video = a_pair(world)
     world.live([listed(tools, LIVE)])            # no answer set for LIVE: session-check exits 3
@@ -118,7 +111,6 @@ def test_status_text_of_a_mailbox_with_no_session_asks_nothing(world):
     assert (code, err) == (0, "") and "tokens:" not in out and checks(world) == []
 
 
-@PLAIN
 def test_status_json_is_valid_json_with_the_budget_inside_the_context_object(world):
     one_session(world, dict(MEASURES, startup=95000))
     assert json.loads(world.conduct("status", "--json")[1])["mailboxes"][0]["context"]["budget"]["startup_over"] is True

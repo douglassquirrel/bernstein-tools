@@ -277,9 +277,10 @@ def test_status_runs_claude_once_with_agents_json_and_writes_nothing(world):
     before = tree(projects)
     assert world.conduct("status")[0] == 0
     assert tree(projects) == before
-    assert [(c["prog"], c["args"]) for c in world.calls()] == [
+    assert [(c["prog"], c["args"]) for c in world.calls()][:2] == [
         ("lobster-mail", ["duty", "status", "--all", "--json", "--root", world.mail]),
         ("claude", ["agents", "--json"])]
+    assert [c["prog"] for c in world.calls()][2:] == ["session-check"]      # the text form asks for the measures too
 
 
 def test_status_with_no_mailboxes_still_says_whether_the_listing_was_read(world):
