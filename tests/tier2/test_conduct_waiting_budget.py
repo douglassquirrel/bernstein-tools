@@ -56,6 +56,7 @@ def test_a_session_exactly_at_its_budgets_or_within_them_is_not_listed(world):
     world.live([over(world, w, startup=90000, latest=250000)])
     out = world.conduct("waiting")[1]
     assert "token budget" not in out and out.startswith("bernstein\n")
+    assert [c["prog"] for c in world.calls() if c["prog"] == "session-check"] == ["session-check"]    # it was asked
 
 
 @PLAIN
