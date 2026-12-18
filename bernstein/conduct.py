@@ -2715,14 +2715,22 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     question_wait = int(s["QUESTION_WAIT"])
     figures, figures_said = Figures(s["SESSION_CHECK"], env, window, warn), False      # Settled 210
 
+    looks = {}                          # one run of session-check for a session in one look, whoever asks
+
+    def measures_of(sid):
+        if sid not in looks:
+            looks[sid] = figures.of(sid)
+        return looks[sid]
+
     def figure_of(sid):
-        figure = figures.of(sid)
+        figure = measures_of(sid)
         return None if figure is None else {"percent": figure["percent"], "when": figure["as_of"]}
     card_every = datetime.timedelta(minutes=int(s["WATCH_CARD_EVERY"]))
     named = names + (["card"] if a.card else [])
     unread_before, missing_said, card_looked, unwritable, card_short_said = {}, set(), None, False, False
     while True:
         now = now_of()
+        looks.clear()
         events, unread, carried = [], {}, set()
         try:
             boxes = listing(s, env, sleep)
@@ -2757,7 +2765,8 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             if a.problems:
                 found = stuck.question_events(
                     name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now, question_wait)
-            events += found + stuck.context_events(name, there, figure_of, warn)
+            events += found + stuck.context_events(name, there, figure_of, warn) + stuck.budget_events(
+                name, there, measures_of, int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]))
             if figures.why and not figures_said:
                 figures_said = True
                 err.write(f"conduct watch: the context figures are not known ({figures.why})\n")

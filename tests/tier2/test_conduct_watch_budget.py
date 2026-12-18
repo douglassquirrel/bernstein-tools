@@ -4,11 +4,9 @@ and its measures are stand-ins (`claude agents --json`, `session-check context`)
 
 import json
 
-import pytest
 from test_conduct_context import MEASURES, checks, use
 from test_conduct_watch import NAME, SID, alive, soups, watch
 
-PLAIN = pytest.mark.xfail(strict=True, reason="waiting for the code")
 SINCE = "2026-10-18T09:12:00Z"
 
 
@@ -29,7 +27,6 @@ def one_session(world, extra=""):
     return folder
 
 
-@PLAIN
 def test_a_session_over_its_start_up_budget_is_said_once_with_the_figure_and_the_budget(world):
     one_session(world)
     reads(world)
@@ -38,7 +35,6 @@ def test_a_session_over_its_start_up_budget_is_said_once_with_the_figure_and_the
     assert watch(world, "soups-tools", "--timeout", "10")[0] == 5           # said already
 
 
-@PLAIN
 def test_a_session_that_goes_over_by_20_percent_after_being_over_is_said_again_once_with_the_words(world):
     one_session(world)
     reads(world, startup=95000)
@@ -49,7 +45,6 @@ def test_a_session_that_goes_over_by_20_percent_after_being_over_is_said_again_o
     assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
 
 
-@PLAIN
 def test_a_request_over_its_budget_is_said_once_and_again_if_it_falls_and_rises_after_a_compaction(world):
     one_session(world)
     reads(world, startup=60000, latest=300000)
@@ -63,7 +58,6 @@ def test_a_request_over_its_budget_is_said_once_and_again_if_it_falls_and_rises_
         0, line("REQUEST OVER BUDGET: 260,000 of 250,000 tokens"))
 
 
-@PLAIN
 def test_exactly_at_the_budgets_or_before_the_first_end_of_turn_nothing_is_said(world):
     one_session(world)
     reads(world, startup=90000, latest=250000)
@@ -75,7 +69,6 @@ def test_exactly_at_the_budgets_or_before_the_first_end_of_turn_nothing_is_said(
     assert "START-UP OVER BUDGET: 90,001 of 90,000 tokens" in out and "REQUEST OVER BUDGET: 250,001 of 250,000" in out
 
 
-@PLAIN
 def test_in_problems_mode_it_is_said_too(world):
     one_session(world)
     reads(world)
@@ -83,7 +76,6 @@ def test_in_problems_mode_it_is_said_too(world):
         0, line("START-UP OVER BUDGET: 95,000 of 90,000 tokens"))
 
 
-@PLAIN
 def test_the_budgets_are_the_settings(world):
     one_session(world, "STARTUP_BUDGET=100000\nREQUEST_BUDGET=100000\n")
     reads(world, startup=95000, latest=120000)
@@ -91,7 +83,6 @@ def test_the_budgets_are_the_settings(world):
         0, line("REQUEST OVER BUDGET: 120,000 of 100,000 tokens"))
 
 
-@PLAIN
 def test_json_gives_the_event_as_a_budget_event(world):
     one_session(world)
     reads(world)
@@ -101,7 +92,6 @@ def test_json_gives_the_event_as_a_budget_event(world):
         "what": f'its session "{NAME}": START-UP OVER BUDGET: 95,000 of 90,000 tokens'}]
 
 
-@PLAIN
 def test_a_session_asked_about_once_a_look_even_with_a_context_event_and_a_budget_event(world):
     one_session(world)
     world.figure(SID, percent=70, warn=True, as_of=SINCE, measures=dict(MEASURES, startup=95000, latest=700000,

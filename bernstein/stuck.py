@@ -11,6 +11,7 @@ import glob
 import json
 import os
 
+from bernstein import tokenbudget
 from bernstein.context import BLOCK, TRANSCRIPT_ID, newest_reply, stamp
 
 WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
@@ -96,6 +97,25 @@ def context_events(project, sessions, figure_of, warn):
                       f"{called(session)} is at {figure['percent']}% of its context window", figure["when"], ["live"])
         found["percent"] = figure["percent"]
         events.append(found)
+    return events
+
+
+def budget_events(project, sessions, measures_of, startup_budget, request_budget):
+    """The budget events of the sessions alive in a project's folder (Request 90, D): for each session over its start-up
+    budget one, at the level it has reached (over, or over by 20%, each said once), and for each over its request budget
+    one. measures_of gives a session's figure with the five measures, or None; a session whose measures are not known is
+    never said to be over."""
+    events = []
+    for session in sessions:
+        sid = session.get("id")
+        figure = measures_of(sid)
+        found = tokenbudget.verdict(figure, startup_budget, request_budget)
+        said = tokenbudget.marks(figure, found)
+        levels = ([("startup20" if found["startup_over_by_20"] else "startup")] if found and found["startup_over"] else []
+                  ) + (["request"] if found and found["request_over"] else [])
+        for level, mark in zip(levels, said):
+            events.append(event(f"budget|{project}|{sid}|{level}", project, "budget", f"{called(session)}: {mark}",
+                                figure["as_of"], ["live"]))
     return events
 
 

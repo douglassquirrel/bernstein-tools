@@ -526,7 +526,6 @@ def measures(**change):
     return lambda sid: dict(BUDGETED, **change)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_over_its_start_up_budget_is_one_event_with_the_figure_and_the_budget_in_capitals():
     sessions = [{"id": "s1", "name": "soups"}]
     assert stuck().budget_events("soups-tools", sessions, measures(), 90000, 250000) == [{
@@ -535,7 +534,6 @@ def test_a_session_over_its_start_up_budget_is_one_event_with_the_figure_and_the
         "since": "2026-10-18T09:12:00Z", "needs": ["live"]}]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_over_by_20_percent_is_one_event_of_its_own_level_that_says_so():
     sessions = [{"id": "s1", "name": "soups"}]
     (found,) = stuck().budget_events("soups-tools", sessions, measures(startup=108000), 90000, 250000)
@@ -543,7 +541,6 @@ def test_a_session_over_by_20_percent_is_one_event_of_its_own_level_that_says_so
     assert found["what"] == 'its session "soups": START-UP OVER BUDGET: 108,000 of 90,000 tokens, OVER BY 20%'
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_request_over_its_budget_is_an_event_after_the_start_up_one():
     sessions = [{"id": "s1", "name": None}]
     found = stuck().budget_events("soups-tools", sessions, measures(latest=300000), 90000, 250000)
@@ -552,7 +549,6 @@ def test_a_request_over_its_budget_is_an_event_after_the_start_up_one():
         ("budget|soups-tools|s1|request", "a session with no name: REQUEST OVER BUDGET: 300,000 of 250,000 tokens")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nothing_is_said_of_a_session_within_its_budgets_exactly_at_them_or_whose_measures_are_not_known():
     sessions = [{"id": "s1", "name": "soups"}]
     assert stuck().budget_events("p", sessions, measures(startup=90000, latest=250000), 90000, 250000) == []
@@ -562,7 +558,6 @@ def test_nothing_is_said_of_a_session_within_its_budgets_exactly_at_them_or_whos
     assert stuck().budget_events("p", sessions, lambda sid: bare, 90000, 250000) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_each_session_is_looked_at_on_its_own():
     sessions = [{"id": "s1", "name": "a"}, {"id": "s2", "name": "b"}]
     figures = {"s1": dict(BUDGETED, startup=60000), "s2": BUDGETED}
