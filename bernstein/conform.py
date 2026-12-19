@@ -11,7 +11,7 @@ import os
 import re
 import shlex
 
-from bernstein import budget, globalfiles, hook
+from bernstein import budget, globalfiles, hook, papers
 from bernstein.conduct import (
     ProjectRefused,
     conductor_folder,
@@ -470,10 +470,13 @@ def sized(h, s, sizes):
     --sizes."""
     if h["state"] == "checked" and h["folder"]:
         found = startup_of(h["folder"], s)
-        if found["large"]:
-            h["large"] = found["large"]
+        large = found["large"] + [papers.said(f) for f in papers.over(h["folder"], s["PAPER_LIMITS"])]
+        if large:
+            h["large"] = large
         if sizes:
             h["startup"] = {k: found[k] for k in ("claude_md", "rules", "memory", "total")}
+            size = papers.measure(h["folder"])
+            h["papers"] = {"plan_md": size["PLAN.md"], "diary_md": size["DIARY.md"]}
     return h
 
 
@@ -484,8 +487,16 @@ def figures(startup):
 
 def startup_lines(h):
     """The lines a half's start-up note makes: what is large, then the figures if they were asked for."""
+    there = [f"{name} {h['papers'][key]:,}" for name, key in (("PLAN.md", "plan_md"), ("DIARY.md", "diary_md"))
+             if h.get("papers", {}).get(key) is not None]
     return "".join(f"  large: {flag}\n" for flag in h.get("large", ())) + (
-        f"  start-up: {figures(h['startup'])} bytes\n" if "startup" in h else "")
+        f"  start-up: {figures(h['startup'])} bytes\n" if "startup" in h else "") + (
+        f"  plan and diary: {', '.join(there)} bytes (read in parts: not in the start-up total)\n" if there else "")
+
+
+def large_at_start(h):
+    """Whether anything a session loads at its start is over: PLAN.md and DIARY.md are not loaded."""
+    return any(flag.split(" ")[0] not in papers.SETTINGS for flag in h.get("large", ()))
 
 
 def size_table(halves):
@@ -494,7 +505,7 @@ def size_table(halves):
     if not rows:
         return ""
     return "Start-up size in bytes, largest first:\n" + "".join(
-        f"  {h['name']}: {figures(h['startup'])}{' (large)' if h.get('large') else ''}\n" for h in rows)
+        f"  {h['name']}: {figures(h['startup'])}{' (large)' if large_at_start(h) else ''}\n" for h in rows)
 
 
 def half(name, kind, folder=None, state="checked", why=None, gaps=()):
@@ -713,12 +724,16 @@ def main(argv, env, out, err):
             raise Stop(2, "--all checks every project: name none with it (conform --help shows the form)")
         if a.json and not a.all:
             raise Stop(2, "--json goes with --all (conform --help shows the form)")
+        if not a.all and not a.project:
+            raise Stop(2, "the following arguments are required: project (conform --help shows the form)")
+        try:
+            s["PAPER_LIMITS"] = papers.read_limits(s["LOBSTER_TOOLS_CONF"])
+        except papers.LimitRefused as why:
+            raise Stop(2, f"{s['LOBSTER_TOOLS_CONF']}: {why}")
         if a.all:
             data = survey(s, a.sizes)
             out.write(json.dumps(data, indent=1, ensure_ascii=False) + "\n" if a.json else survey_text(data, s))
             return 1 if data["totals"]["nothing_mends"] or data["totals"]["cannot_be_checked"] else 0
-        if not a.project:
-            raise Stop(2, "the following arguments are required: project (conform --help shows the form)")
         total = report(a, s, out)
     except Stop as stopped:
         err.write(f"conform: {stopped.message}\n")

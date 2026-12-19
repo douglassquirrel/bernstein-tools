@@ -78,6 +78,9 @@
 # bytes, is flagged (whole numbers, 1 to 1000000000).
 #CLAUDE_MD_WARN=40000
 #MEMORY_WARN=20000
+# lobster-tools' own settings file. conform and conduct waiting read two lines of it and no others: PLAN_MD_WARN and
+# DIARY_MD_WARN, the bytes over which a project's PLAN.md or DIARY.md is flagged (100,000 each where there is no line).
+#LOBSTER_TOOLS_CONF=~/.lobster-tools.conf
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or

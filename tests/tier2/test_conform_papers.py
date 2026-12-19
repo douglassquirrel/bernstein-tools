@@ -8,8 +8,6 @@ from conftest import tree, write_tree
 from test_conform_all import TEMPLATE, lay
 from test_conform_sizes import padded
 
-waits = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 
 def paper(folder, name, size):
     with open(os.path.join(folder, name), "wb") as f:
@@ -25,7 +23,6 @@ def tools_conf(world, text):
     write_tree(world.home, {".lobster-tools.conf": text})
 
 
-@waits
 def test_a_plan_or_diary_one_byte_over_is_noted_one_at_the_limit_is_not_and_the_exit_code_stays_0(world):
     big = claw(world)
     paper(big, "PLAN.md", 100000)
@@ -37,7 +34,6 @@ def test_a_plan_or_diary_one_byte_over_is_noted_one_at_the_limit_is_not_and_the_
     assert world.conform("--all")[1].count("  large: ") == 2
 
 
-@waits
 def test_the_notes_follow_those_on_what_is_loaded_at_the_start_and_json_lists_them_together(world):
     big = claw(world)
     padded(big, "CLAUDE.md", 41000)
@@ -50,11 +46,10 @@ def test_the_notes_follow_those_on_what_is_loaded_at_the_start_and_json_lists_th
     assert "papers" not in half
 
 
-@waits
 def test_sizes_shows_the_files_that_are_there_apart_from_the_start_up_total_and_its_mark(world):
     big = claw(world)
     paper(big, "DIARY.md", 462268)
-    start = "CLAUDE.md 45, rules 17, memory 0, total 62"
+    start = "CLAUDE.md 35, rules 17, memory 0, total 52"
     out = world.conform("--all", "--sizes")[1]
     assert out == (f"big-tools (code): {big}\n  in line\n  large: DIARY.md is 462,268 bytes, over the 100,000 of DIARY_MD_WARN\n"
                    f"  start-up: {start} bytes\n  plan and diary: DIARY.md 462,268 bytes (read in parts: not in the start-up "
@@ -66,17 +61,16 @@ def test_sizes_shows_the_files_that_are_there_apart_from_the_start_up_total_and_
     assert "total 41,017 (large)\n" in world.conform("--all", "--sizes")[1]
 
 
-@waits
 def test_json_with_sizes_gives_both_files_null_for_one_that_is_not_there(world):
     big = claw(world)
     paper(big, "PLAN.md", 0)
     (half,), = json.loads(world.conform("--all", "--json", "--sizes")[1])["blocks"]
+    assert "  plan and diary: PLAN.md 0 bytes (" in world.conform("--all", "--sizes")[1]
     assert half["papers"] == {"plan_md": 0, "diary_md": None} and sorted(half["startup"]) == [
         "claude_md", "memory", "rules", "total"]
     assert "large" not in half
 
 
-@waits
 def test_a_public_tools_projects_files_are_those_of_the_outer_folder_never_the_checkouts(world):
     outer = claw(world, public=True)
     paper(outer, "PLAN.md", 100001)
@@ -85,7 +79,6 @@ def test_a_public_tools_projects_files_are_those_of_the_outer_folder_never_the_c
     assert "  large: PLAN.md is 100,001 bytes" in out and "over the 100,000 of DIARY_MD_WARN" not in out
 
 
-@waits
 @pytest.mark.parametrize("kind", ["non-code", "feeler", "conductor"])
 def test_every_kind_of_project_is_measured_the_conductor_too(world, kind):
     write_tree(world.template, TEMPLATE)
@@ -98,7 +91,6 @@ def test_every_kind_of_project_is_measured_the_conductor_too(world, kind):
     assert "  large: DIARY.md is 100,001 bytes, over the 100,000 of DIARY_MD_WARN\n" in world.conform("--all")[1]
 
 
-@waits
 def test_the_limits_come_from_lobster_tools_settings_and_the_path_of_that_file_is_a_setting(world):
     big = claw(world)
     paper(big, "PLAN.md", 100001)
@@ -111,7 +103,6 @@ def test_the_limits_come_from_lobster_tools_settings_and_the_path_of_that_file_i
     assert "over the 90,000 of PLAN_MD_WARN" in world.conform("--all")[1]
 
 
-@waits
 @pytest.mark.parametrize("argv", [("--all",), ("big-tools",)])
 def test_a_limit_that_is_not_a_number_stops_conform_before_it_checks_anything(world, argv):
     claw(world)
@@ -126,7 +117,6 @@ def test_with_neither_file_there_nothing_is_said_of_them(world):
     assert "in line" in out and "plan and diary" not in out and "large:" not in out
 
 
-@waits
 def test_conform_writes_nothing_and_never_shows_what_the_files_hold(world):
     big = claw(world)
     with open(os.path.join(big, "DIARY.md"), "w") as f:

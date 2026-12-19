@@ -27,6 +27,7 @@ from bernstein import (
     globalfiles,
     hook,
     live,
+    papers,
     server,
     serverwaits,
     stuck,
@@ -2565,10 +2566,35 @@ def sessions_over_budget(s, env, found, err):
     return over
 
 
+def not_looked_into(s):
+    """The folders where discovered() would look for a project but which cannot be opened, so that it passed them
+    over: directly in the non-code or the code folder, or one folder down."""
+    closed = []
+    for base in (s["NON_CODE_DIR"], s["CODE_DIR"]):
+        for top in subfolders(base):
+            inside = [] if os.path.isfile(os.path.join(top, "lobster.conf")) else subfolders(top)
+            closed += [folder for folder in [top, *inside] if not os.access(folder, os.R_OK | os.X_OK)]
+    return closed
+
+
+def papers_over(s, found, limit, err):
+    """The projects whose PLAN.md or DIARY.md is over its limit (Settled 218), largest first. A folder that cannot be
+    looked into is said, never counted as having neither."""
+    for folder in not_looked_into(s):
+        err.write(f"conduct waiting: {folder} cannot be read: whether it is a project, and how big its PLAN.md and "
+                  "DIARY.md are, is not known\n")
+    return papers.largest_first({"project": name, "folder": folder, "files": papers.over(folder, limit)}
+                                for name in found for folder, _placed in found[name])
+
+
 def waiting_report(a, s, env, now, out, err, sleep):
     """Print what is waiting across the projects: commits not pushed, files uncommitted, bernstein's mail not
     dealt with. It reads only: git remote, rev-list and status, and lobster-mail's duty listing and lists.
     Nothing is fetched, pushed, claimed, closed or written."""
+    try:
+        limit = papers.read_limits(s["LOBSTER_TOOLS_CONF"])
+    except papers.LimitRefused as why:
+        raise Stop(2, f"{s['LOBSTER_TOOLS_CONF']}: {why}")
     boxes, _skipped = read_listing(s, env)
     found = discovered(s)
     going = {}
@@ -2588,7 +2614,7 @@ def waiting_report(a, s, env, now, out, err, sleep):
             [git_facts(f, env) for f in folders + [f for f in inside if f and os.path.isdir(f)]],
             coming, going.get(name, [])))
     data = waiting.report(s["MAIL_ROOT"], projects, [git_facts(f, env) for f in other_repositories(s)],
-                          sessions_over_budget(s, env, found, err))
+                          sessions_over_budget(s, env, found, err), papers_over(s, found, limit, err))
     out.write(json.dumps(data, indent=1) + "\n" if a.json else waiting.text(data))
 
 

@@ -127,7 +127,6 @@ def a_report():
     return waiting.report("/p/mail", [local, quiet, tools, salads, soups, stranger], others)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_report_counts_everything_once():
     data = a_report()
     assert sorted(data) == ["other_repositories", "over_budget", "papers_over", "projects", "root", "totals"]

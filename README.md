@@ -945,6 +945,20 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
     neither alone makes a block. Then the other repositories that wait, one line of totals, how many
     projects and other repositories have nothing waiting, and how many repositories have no remote and
     nothing uncommitted. In a block only the repositories with something to say are listed.
+  - **Plans and diaries over their limit.** Before the blocks (and after the sessions over their token budget, "Token budgets"
+    below), a line for each project whose `PLAN.md` or `DIARY.md` is over its limit, the one with the largest file first; left out
+    when there are none:
+
+    ```
+    Plans and diaries over their limit:
+      breads-tools: DIARY.md is 462,268 bytes, over the 100,000 of DIARY_MD_WARN; PLAN.md is 120,000 bytes, over the 100,000 of PLAN_MD_WARN
+      soups-tools: DIARY.md is 100,001 bytes, over the 100,000 of DIARY_MD_WARN
+    ```
+
+    The files and the limits are the ones `conform` uses ("conform: what an existing pair or claw lacks" below says where the limits are set). It is not something
+    waiting: no total and no exit code changes. `--json` has it as `papers_over`, a list (empty when there are none) of `{project,
+    folder, files}`, each file `{file, bytes, limit, setting}`. A folder directly in `NON_CODE_DIR` or `CODE_DIR`, or one folder down,
+    that cannot be opened is named on standard error, since whether it is a project is not known; the rest of the report is whole.
   - **`--json`** prints everything, the projects with nothing waiting too: `root`; `projects`, each with
     `name`, `folders`, `mailbox` (true or false), `repositories`, `from_bernstein`, `to_bernstein` and
     `waiting`; `other_repositories`; and `totals` (`projects`, `projects_waiting`, `other_repositories`,
@@ -954,7 +968,8 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
     apply (`unpushed` where there is no remote or no upstream). A message is `id`, `subject`, `sent` and
     `state` (`unread` or `claimed`).
   - **Exit codes.** 0 whenever the report is made, whatever is waiting: read `totals` in `--json` to
-    know. 4 if `git` or `lobster-mail` cannot be run, fails, or prints what is not expected: the message
+    know. 2 if a limit in lobster-tools' settings file is not a whole number of bytes, or that file cannot be read. 4 if `git`
+    or `lobster-mail` cannot be run, fails, or prints what is not expected: the message
     names the repository or the mailbox, and nothing of the report is printed.
 
 ### Starting a session in the background
@@ -1694,7 +1709,17 @@ is 0). A `CLAUDE.md` over `CLAUDE_MD_WARN` bytes (default 40,000) or a memory ov
 under the project with `  large: CLAUDE.md is 41,000 bytes, over the 40,000 of CLAUDE_MD_WARN`: a note, never a gap,
 so it changes no exit code. A global file the template's `common/budget` caps (a file in its `common/global-files`; only the budget's general lines count) and that is over the cap is flagged the same way, `  large: LOBSTER-RULES.md is 31,000 bytes, over the 30,000 of the template's budget (common/budget)`. `--sizes` adds under each project `  start-up: CLAUDE.md N, rules N, memory N, total N bytes`,
 and with `--all` a table of every project, largest total first, before the last line; `--json` gives each half a
-`large` list (when there is something to flag) and, with `--sizes`, a `startup` object with the four figures. With one name it checks a lone claw alone, as a code half with an empty SISTER,
+`large` list (when there is something to flag) and, with `--sizes`, a `startup` object with the four figures.
+**The plan and the diary** are flagged the same way when they are over their limits, `  large: DIARY.md is 462,268 bytes, over
+the 100,000 of DIARY_MD_WARN`: a note, never a gap. They are the `PLAN.md` and `DIARY.md` in the project's own folder (for a
+public tools project the outer folder, never the checkout). `--sizes` adds a line for those that are there, `  plan and diary:
+PLAN.md 120,000, DIARY.md 462,268 bytes (read in parts: not in the start-up total)`, and with `--json` a `papers` object
+(`plan_md`, `diary_md`, `null` for one that is not there); neither counts in the start-up total or marks its table "(large)".
+The limits are lobster-tools' own, so that there is one figure: `PLAN_MD_WARN` and `DIARY_MD_WARN` in its settings file, which
+`LOBSTER_TOOLS_CONF` in `~/.bernstein.conf` names (default `~/.lobster-tools.conf`). Each is a whole number of bytes, commas or
+underscores allowed, 100,000 where there is no file or no such line; a file exactly at its limit is not over. No other line of that
+file is read. Anything else there is exit 2 before anything is checked: `conform: /Users/you/.lobster-tools.conf: DIARY_MD_WARN is
+"lots": give a whole number of bytes, such as 100000`. With one name it checks a lone claw alone, as a code half with an empty SISTER,
 and ends "The claw is in line." In a pair's check, a home claw whose `lobster.conf` has an empty
 SISTER is a lone claw serving this project among others, and is checked as one. A conductor and its
 claw are checked as "A conductor and its claw" above says; either of the two named alone is exit 2,
@@ -2332,6 +2357,12 @@ real ones.
 
 ## Notes for users
 
+- 19 December 2026 (Request 93): **plans and diaries over their limit.** `conform` flags a project's `PLAN.md` or `DIARY.md` over its
+  limit as a `large:` note (no change to its exit code) and `--sizes` shows both, outside the start-up total; `conduct waiting` lists
+  every project over, largest first, and its `--json` has a new top-level `papers_over`. The limits are `PLAN_MD_WARN` and
+  `DIARY_MD_WARN` in lobster-tools' settings file (100,000 bytes each when not set), which the new setting `LOBSTER_TOOLS_CONF` names
+  (default `~/.lobster-tools.conf`). **New for both commands:** exit 2 when one of those two lines is not a whole number of bytes or
+  that file cannot be read, and `conduct waiting` names on standard error a folder it cannot open.
 - 18 December 2026: **the doorbell's login** (Request 89, open question 138, "A with expiry warning"): `conduct ring --check` says whether
   `claude` is signed in and when its login ends (exit 6 if not); a `claude auth status` that exits 0 but says `loggedIn` false now stops a
   ring as a failed one does; a login ending within the new setting `LOGIN_WARN` days (3) is said once in any run that rings. No token

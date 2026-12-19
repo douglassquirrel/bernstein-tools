@@ -7,6 +7,8 @@ PLAN.md ("`conduct waiting`") is the specification. Everything here is a pure fu
 import json
 import re
 
+from bernstein import papers
+
 
 def counted(n, one, many=None):
     return f"{n} {one if n == 1 else many or one + 's'}"
@@ -76,7 +78,7 @@ def project(name, folders, mailbox, repositories, from_bernstein=(), to_bernstei
             "waiting": bool(coming or going or any(r["waiting"] for r in repositories))}
 
 
-def report(root, projects, others, over_budget=()):
+def report(root, projects, others, over_budget=(), papers_over=()):
     """Everything conduct waiting says, as data."""
     projects, others = list(projects), list(others)
     repos = [r for p in projects for r in p["repositories"]] + others
@@ -85,6 +87,7 @@ def report(root, projects, others, over_budget=()):
         "projects": projects,
         "other_repositories": others,
         "over_budget": list(over_budget),
+        "papers_over": list(papers_over),
         "totals": {
             "projects": len(projects),
             "projects_waiting": sum(1 for p in projects if p["waiting"]),
@@ -126,6 +129,10 @@ def text(data):
     if data.get("over_budget"):
         lines += ["Sessions over their token budget:"] + [
             f"  {found['project']}: " + "; ".join(found["marks"]) for found in data["over_budget"]] + [""]
+    if data.get("papers_over"):
+        lines += ["Plans and diaries over their limit:"] + [
+            f"  {found['project']}: " + "; ".join(papers.said(f) for f in found["files"])
+            for found in data["papers_over"]] + [""]
     for p in data["projects"]:
         if p["waiting"]:
             lines += block(p) + [""]

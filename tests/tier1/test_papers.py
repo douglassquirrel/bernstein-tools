@@ -4,8 +4,6 @@ import os
 
 import pytest
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 DEFAULT = {"PLAN.md": 100000, "DIARY.md": 100000}
 
 
