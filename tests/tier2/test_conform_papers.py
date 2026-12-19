@@ -124,3 +124,11 @@ def test_conform_writes_nothing_and_never_shows_what_the_files_hold(world):
     before = tree(world.code)
     out = world.conform("--all", "--sizes")[1] + world.conform("--all", "--sizes", "--json")[1]
     assert out.count("DIARY_MD_WARN") == 2 and "SECRET" not in out and tree(world.code) == before
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_help_of_both_commands_says_so(world):
+    shown = " ".join(world.conform("--help")[1].split())
+    assert "CLAUDE_MD_WARN, MEMORY_WARN, PLAN_MD_WARN or DIARY_MD_WARN is always flagged" in shown
+    assert "and the PLAN.md and DIARY.md beside it" in shown
+    assert "every PLAN.md and DIARY.md over its limit" in " ".join(world.conduct("--help")[1].split())
