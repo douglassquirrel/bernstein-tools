@@ -29,14 +29,12 @@ def row(name="soups-tools", focused=BEFORE, found="none", **more):
 
 # --- New for you ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_idle_session_whose_newest_reply_is_after_the_last_time_he_opened_it_is_new_for_him():
     html = view([row()])
     assert groups(html) == {"new": ["soups-tools"]} and "New for you (1)" in text(html)
     assert re.findall(r'<section class="grp" data-group="(\w+)">', strip([row()])) == ["new"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_comes_directly_under_needs_you_and_before_the_other_groups():
     rows = [row("e-idle", focused=AFTER), row("f-new"), alive("a-asked", asked=True), alive("c-busy", status="busy"),
             alive("d-project", **waits(["x-tools"], words="waiting for x-tools: y"))]
@@ -74,7 +72,6 @@ def test_only_an_idle_session_that_wants_nothing_of_him_and_waits_for_no_one_is_
     assert list(groups(view([make()]))) == [group]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_its_words_are_the_apps_own_few_words_and_how_long_ago_the_reply_was():
     html = view([row()])
     assert "Answered the spoon question · 12 min" in text(one(html, "soups-tools"))
@@ -82,12 +79,10 @@ def test_its_words_are_the_apps_own_few_words_and_how_long_ago_the_reply_was():
 
 
 @pytest.mark.parametrize("found", [None, summary(newest=False), summary(detail=""), summary(category="unheard_of", detail="")])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_without_the_apps_words_about_the_newest_reply_it_says_it_has_a_reply_for_him(found):
     assert "has a reply for you · 12 min" in text(one(view([row(found=found)]), "soups-tools"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_are_text_never_markup_and_a_long_word_wraps():
     html = view([row(found=summary(detail='<b onclick="x()">bold</b> ' + "w" * 120))])
     assert "<b" not in one(html, "soups-tools") and "&lt;b onclick" in html
@@ -96,7 +91,6 @@ def test_the_words_are_text_never_markup_and_a_long_word_wraps():
 
 # --- the tab's title counts Needs you alone ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_tabs_count_is_those_who_need_him_and_not_those_with_something_new():
     html = view([row("a-new"), row("b-asked", found=summary(asks_user=True, category="blocked", needs_action="Say yes")),
                  alive("c-idle")])
@@ -106,7 +100,6 @@ def test_the_tabs_count_is_those_who_need_him_and_not_those_with_something_new()
 
 # --- Needs you takes the app's word ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_the_app_says_asks_him_is_in_needs_you_with_what_is_wanted_in_its_words():
     html = view([row(found=summary(category="blocked", detail="Two proposals put", needs_action="Say yes to each", asks_user=True))])
     assert list(groups(html)) == ["needs"] and "Say yes to each" in text(one(html, "soups-tools"))
@@ -114,7 +107,6 @@ def test_a_session_the_app_says_asks_him_is_in_needs_you_with_what_is_wanted_in_
         "soups-tools Say yes to each · ")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_blocked_with_something_needed_is_enough_without_asks_user():
     html = view([row(found=summary(category="blocked", needs_action="Pick a spoon"))])
     assert list(groups(html)) == ["needs"] and "Pick a spoon" in text(html)
@@ -146,7 +138,6 @@ def test_a_busy_session_stays_working_whatever_the_app_says():
     assert list(groups(view([row(status="busy", found=summary(asks_user=True, needs_action="Say yes"))]))) == ["working"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_needs_you_session_is_never_also_new_for_you():
     html = view([row(found=summary(asks_user=True, needs_action="Say yes"))])
     assert groups(html) == {"needs": ["soups-tools"]}
@@ -160,7 +151,6 @@ def spread(colour):
 
 
 @pytest.mark.parametrize("dark", [False, True])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_new_colour_is_of_the_warm_family_and_quieter_than_needs_you(dark):
     p = palette(dark)
     for part in ("tint", "edge", "head"):
@@ -170,7 +160,6 @@ def test_the_new_colour_is_of_the_warm_family_and_quieter_than_needs_you(dark):
 
 
 @pytest.mark.parametrize("dark", [False, True])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_new_colour_is_told_from_the_other_four_and_its_words_are_as_readable(dark):
     p = palette(dark)
     for other in ("needs", "project", "working", "idle"):
@@ -181,7 +170,6 @@ def test_the_new_colour_is_told_from_the_other_four_and_its_words_are_as_readabl
     assert lum(p["--new-tint"]) != lum(p["--idle-tint"])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_rule_gives_the_new_class_its_colours_on_both_pages_and_its_heading():
     text_ = css()
     rule = re.search(r"\.g-new \{([^}]*)\}", text_).group(1)
@@ -189,7 +177,6 @@ def test_one_rule_gives_the_new_class_its_colours_on_both_pages_and_its_heading(
     assert re.search(r"h2\.g-new \{ color: var\(--g-head\); \}", text_)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_each_state_is_told_by_its_heading_and_words_and_not_by_colour_alone():
     rows = [alive("a", asked=True), row("b"), alive("c", **waits(["x-tools"], words="waiting for x-tools: y")),
             alive("d", status="busy"), alive("e")]

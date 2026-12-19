@@ -962,9 +962,41 @@ def state_of(entry):
 SESSION_ID = re.compile(r"local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
+def one_line(text, limit):
+    """The words on one line, white space made single, cut with an ellipsis when over limit characters."""
+    said = " ".join(text.split())
+    return said if len(said) <= limit else said[:limit - 1].rstrip() + "…"
+
+
+def app_stamp(millis):
+    """A time the app keeps in milliseconds as lobster-mail's UTC stamp, or None when it is not a whole number of them."""
+    if isinstance(millis, bool) or not isinstance(millis, int):
+        return None
+    try:
+        return f"{datetime.datetime.fromtimestamp(millis / 1000, datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def app_summary(data):
+    """The app's own short account of the turn that has just ended (Request 102), from a session's record, or None when it is not
+    the shape expected: {category, detail, needs_action, asks_user, newest}. newest says whether it is about the newest reply
+    (the app names the reply it is about). The app documents none of this and may change it: anything else is None, never an
+    error, and only these few fields are taken, their words on one line and not long."""
+    found = data.get("postTurnSummary")
+    if not isinstance(found, dict):
+        return None
+    category, detail, needs = found.get("status_category"), found.get("status_detail"), found.get("needs_action")
+    if not (isinstance(category, str) and category and isinstance(detail, str) and isinstance(needs, str)):
+        return None
+    about, newest = data.get("postTurnSummaryFor"), data.get("lastAssistantUuid")
+    return {"category": category, "detail": one_line(detail, 200), "needs_action": one_line(needs, 300),
+            "asks_user": found.get("asks_user") is True, "newest": isinstance(about, str) and about != "" and about == newest}
+
+
 def app_sessions(store):
     """The newest Claude Code session that is not archived, for each folder one was opened in, from the
-    desktop app's own store: {real folder: {id, link, last_activity}}. The store is the app's, not ours:
+    desktop app's own store: {real folder: {id, link, app, last_activity, focused, summary}}. The store is the app's, not ours:
     it is only read, anything in it that is not a session as expected is passed over, and a store that
     is missing or unreadable gives nothing rather than an error."""
     newest = {}
@@ -983,7 +1015,8 @@ def app_sessions(store):
         folder = os.path.realpath(cwd)
         if folder not in newest or last > newest[folder][0]:
             newest[folder] = (last, {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "app": "code",
-                                     "last_activity": f"{when:%Y-%m-%dT%H:%M:%SZ}"})
+                                     "last_activity": f"{when:%Y-%m-%dT%H:%M:%SZ}",
+                                     "focused": app_stamp(data.get("lastFocusedAt")), "summary": app_summary(data)})
     return {folder: found for folder, (_, found) in newest.items()}
 
 

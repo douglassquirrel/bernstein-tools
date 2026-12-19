@@ -11,7 +11,7 @@ import urllib.parse
 from bernstein import background, podium
 from bernstein.podium import e, span, stamp
 
-GROUPS = (("needs", "Needs you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
+GROUPS = (("needs", "Needs you"), ("new", "New for you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
 WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
 GROUP_SAYS = re.compile(r"^\s*waiting for [^:]{1,100}:\s*(?=\S)", re.IGNORECASE)     # what the group already says
 SHOWN = 3           # projects named in the foot's line about what is wrong elsewhere, before "and N more"
@@ -97,17 +97,26 @@ def session_of(row, now):
     words = text_of(reported, "status") if waiting else None
     last, status = text_of(live, "last_reply"), live.get("status")
     said_since = text_of(row, "waiting_since")
-    if status == "waiting" or (status == "idle" and (live.get("asked") is True or user)):
+    record = row.get("session") if isinstance(row.get("session"), dict) else {}
+    app = record.get("summary") if isinstance(record.get("summary"), dict) and record["summary"].get("newest") is True else {}
+    wanted = text_of(app, "needs_action") or ""
+    app_asks = bool(app) and (app.get("asks_user") is True or (app.get("category") == "blocked" and wanted != ""))     # Request 102
+    if status == "waiting" or (status == "idle" and (live.get("asked") is True or user or (app_asks and not others))):
         group = "needs"
         begun = [w for w in ((said_since if user else None), last) if stamp(w)]
         since = min(begun, key=stamp) if begun else None
         if status == "waiting":
             tool = text_of(live, "tool")
             why = ("waiting " + (WAITS_AT.get(tool) or (f"to approve a call of {tool}" if tool else "for you")))
+        elif app_asks and wanted:
+            why = wanted
         else:
             why = "its last reply ends in a question" if live.get("asked") is True else "waiting for you"
     elif status == "idle" and others:
         group, why, since = "project", "waiting for " + ", ".join(others), said_since or last
+    elif status == "idle" and stamp(last) and stamp(record.get("focused")) and stamp(last) > stamp(record["focused"]):
+        group, since = "new", last     # a real reply he has not opened since (Request 102)
+        why = text_of(app, "detail") or "has a reply for you"
     elif status == "busy":
         group, why, since = "working", "working", None
     else:
@@ -168,6 +177,8 @@ def session_html(found, by_name, now):
             said = said or e(found["why"])
             said += f" · also waiting for {links}" if links else ""
         said += f" · {span(waited)}" if waited is not None else ""
+    elif group == "new":
+        said = e(found["why"]) + (f" · {span(waited)}" if waited is not None else "")
     elif group == "working":
         said = "working"
     else:
@@ -177,7 +188,7 @@ def session_html(found, by_name, now):
     if group == "working" and found["words"]:
         small = f'<span class="small">{e(found["words"])}</span>'
     extra = []
-    if group == "idle" and own_jobs_said(live):
+    if group in ("idle", "new") and own_jobs_said(live):
         extra.append(own_jobs_said(live))
     count = live.get("count")
     if isinstance(count, int) and not isinstance(count, bool) and count > 1:
@@ -235,7 +246,7 @@ def now_view(rows, now, top=None, token="", usage=None, error=None):
     parts, needs = [], 0
     for key, title in GROUPS:
         members = [s for s in found if s["group"] == key]
-        if key in ("needs", "project"):       # the longest wait first; one whose time is not known last
+        if key in ("needs", "new", "project"):       # the longest wait first; one whose time is not known last
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if not members:
             continue
@@ -271,7 +282,7 @@ def strip_words(found, now):
     if group == "idle":
         replied = minutes_since(found["last"], now)
         return "idle", (f" {span(replied)}" if replied is not None else "")
-    said = (GROUP_SAYS.sub("", found["words"]) if found["words"] else "") or (found["why"] if group == "needs" else "")
+    said = (GROUP_SAYS.sub("", found["words"]) if found["words"] else "") or (found["why"] if group in ("needs", "new") else "")
     if group == "project":
         said = "waiting for " + ", ".join(found["others"]) + (f": {said}" if said else "")
     return said, (f" · {span(waited)}" if waited is not None else "")
@@ -300,7 +311,7 @@ def strip_view(rows, now, token="", error=None):
     parts = []
     for key, title in GROUPS:
         members = [s for s in found if s["group"] == key]
-        if key in ("needs", "project"):
+        if key in ("needs", "new", "project"):
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if members:
             parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2><ul>'

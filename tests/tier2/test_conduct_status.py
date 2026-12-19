@@ -178,10 +178,34 @@ def test_status_gives_each_project_the_link_to_its_newest_session_in_the_desktop
     rows = {r["mailbox"]: r for r in json.loads(out)["mailboxes"]}
     assert (code, err) == (0, "")
     assert rows["recipes-tools"]["session"] == {"id": SID, "link": "claude://claude.ai/epitaxy/" + SID,
-                                                "app": "code", "last_activity": "2026-11-11T12:58:12Z"}
+                                                "app": "code", "last_activity": "2026-11-11T12:58:12Z", "focused": None,
+                                                "summary": None}
     assert rows["video-tools"]["session"] is None           # its only session is archived
     assert rows["recipes"]["session"] is None               # no Claude Code session was opened in its folder
     assert tree(store) == before                            # the app's store is only read
+
+
+def test_status_json_carries_when_he_last_opened_the_session_and_the_apps_account_of_its_last_turn(world):
+    """Request 102: invented record; only the few facts podium needs, and the other things in the record are not passed on."""
+    _nc, tools, _video = a_pair(world)
+    store = app_store(world, [(SID, tools, 1794401892175, False)])
+    path = os.path.join(store, "acct", "org", SID + ".json")
+    record = {"sessionId": SID, "cwd": tools, "isArchived": False, "lastActivityAt": 1794401892175, "lastFocusedAt": 1794401000000,
+              "postTurnSummary": {"status_category": "blocked", "status_detail": "Two proposals put", "needs_action": "Say yes to each",
+                                  "asks_user": True, "summarizes_uuid": "u-2"},
+              "postTurnSummaryFor": "u-2", "lastAssistantUuid": "u-2", "title": "a private title"}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(record, f)
+    world.listing([entry("recipes", "fresh"), entry("recipes-tools"), entry("video-tools")])
+    code, out, err = world.conduct("status", "--json")
+    rows = {r["mailbox"]: r for r in json.loads(out)["mailboxes"]}
+    assert (code, err) == (0, "")
+    assert rows["recipes-tools"]["session"] == {
+        "id": SID, "link": "claude://claude.ai/epitaxy/" + SID, "app": "code", "last_activity": "2026-11-11T12:58:12Z",
+        "focused": "2026-11-11T12:43:20Z",
+        "summary": {"category": "blocked", "detail": "Two proposals put", "needs_action": "Say yes to each", "asks_user": True,
+                    "newest": True}}
+    assert "a private title" not in out
 
 
 def test_status_reads_the_app_s_sessions_from_where_the_setting_says(world, tmp_path):
