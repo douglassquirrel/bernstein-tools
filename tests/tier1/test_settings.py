@@ -5,6 +5,7 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -58,6 +59,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "MOVE_CPU": "0.1",
         "MOVE_BYTES": "100000",
         "STILL_MINUTES": "5",
+        "HELPER_MINUTES": "3",
         "LOOKS": "/home/sq/.bernstein/looks.json",
         "NETTOP": "/usr/bin/nettop",
     }
@@ -360,3 +362,17 @@ def test_the_moving_settings_can_be_changed_and_the_paths_start_from_the_home_fo
     got = read_settings("MOVE_CPU=0.25\nMOVE_BYTES=50000\nSTILL_MINUTES=10\nLOOKS=~/mine/looks.json\nNETTOP=/opt/nettop\n", HOME)
     assert (got["MOVE_CPU"], got["MOVE_BYTES"], got["STILL_MINUTES"]) == ("0.25", "50000", "10")
     assert (got["LOOKS"], got["NETTOP"]) == ("/home/sq/mine/looks.json", "/opt/nettop")
+
+
+# how long a helper agent may be quiet and still count as working (Request 100, slice 2)
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("value", ["0", "1441", "3m", "-1", ""])
+def test_helper_minutes_is_refused_when_not_in_range_naming_the_line(value):
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(f"HELPER_MINUTES={value}\n", HOME)
+    assert str(refused.value) == "line 1: HELPER_MINUTES must be a whole number from 1 to 1440"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_helper_minutes_can_be_changed():
+    assert read_settings("HELPER_MINUTES=20\n", HOME)["HELPER_MINUTES"] == "20"

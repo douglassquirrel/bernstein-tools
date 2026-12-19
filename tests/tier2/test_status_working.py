@@ -187,6 +187,6 @@ def test_a_place_in_the_card_s_queue_makes_it_working_too(world):
     world.live([listed(folder, status="idle")])
     world.processes(NO_JOB)
     world.server(up={"server": "aws", "state": "up", "up_seconds": 600}, card=QUEUE)
-    said, rows = status(world, "--server")
+    _said, rows = status(world, "--server")
     assert rows["soups-tools"]["live"]["working"]["kinds"] == ["card"]
 
