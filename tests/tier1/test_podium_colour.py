@@ -138,3 +138,28 @@ def test_an_entry_with_a_link_has_no_hover_text_and_one_without_says_so_there():
     plain = nowpage.strip_view([dict(alive("a"), session=None)], NOW, token="t")
     assert "title=" not in linked
     assert '<span class="slink" title="link not known">' in plain
+
+
+# --- found by breaking the code on purpose (kept-scripts/2026-12-19-break-99-on-purpose.py) ---
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_amber_is_warm_blue_violet_is_cool_and_green_is_green_in_every_tint_and_edge(dark):
+    p = palette(dark)
+
+    def rgb(name):
+        return tuple(int(p[name][i:i + 2], 16) for i in (1, 3, 5))
+
+    for kind in ("tint", "edge"):
+        r, g, b = rgb(f"--needs-{kind}")
+        assert r > g > b, kind                                  # amber: red most, blue least
+        r, g, b = rgb(f"--project-{kind}")
+        assert b > r and b > g, kind                            # blue-violet
+        r, g, b = rgb(f"--working-{kind}")
+        assert g > r and g > b, kind                            # green
+
+
+def test_the_words_on_a_tint_use_the_grey_and_the_link_colour_made_for_tints_on_now_and_on_the_strip():
+    text = css()
+    assert re.search(r"\.sess \.said \{ color: var\(--muted-on\)", text) and re.search(r"\.sess \.small \{[^}]*color: var\(--muted-on\)", text)
+    assert re.search(r"a\.to, button\.to \{[^}]*color: var\(--link-on\)", text)
+    assert re.search(r'body\[data-strip="1"\] \.slink \.line \{[^}]*color: var\(--muted-on\)', text)
