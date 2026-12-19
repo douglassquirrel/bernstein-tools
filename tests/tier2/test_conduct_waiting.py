@@ -79,12 +79,13 @@ def test_waiting_prints_a_block_for_each_project_that_waits_the_other_repositori
         "No remote and nothing uncommitted: 1 repository.\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_waiting_json_gives_everything_as_data_the_projects_with_nothing_waiting_too(world):
     w = a_world(world)
     code, out, err = world.conduct("waiting", "--json")
     assert (code, err) == (0, "")
     said = json.loads(out)
-    assert sorted(said) == ["other_repositories", "over_budget", "projects", "root", "totals"]
+    assert sorted(said) == ["other_repositories", "over_budget", "papers_over", "projects", "root", "totals"]
     assert said["root"] == world.mail
     by_name = {p["name"]: p for p in said["projects"]}
     assert list(by_name) == ["bernstein", "recipes", "recipes-tools", "salads", "squirrel", "video-tools"]
