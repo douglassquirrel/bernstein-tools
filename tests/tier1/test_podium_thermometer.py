@@ -89,7 +89,7 @@ def test_every_fill_is_told_from_the_empty_track_at_three_to_one_or_better(dark)
 
 
 @pytest.mark.parametrize("dark", [False, True])
-@pytest.mark.parametrize("tint", ["--needs-tint", "--project-tint", "--working-tint", "--idle-tint", "--calm-tint"])
+@pytest.mark.parametrize("tint", ["--needs-tint", "--project-tint", "--working-tint", "--idle-tint", "--new-tint"])
 def test_the_bar_s_edge_is_told_from_every_box_tint_at_three_to_one_or_better(dark, tint):
     colours = palette(dark)
     if tint not in colours:

@@ -1,6 +1,8 @@
 import json
 import os
 
+import pytest
+
 from bernstein import conduct
 
 A = "local_11111111-1111-4111-8111-111111111111"
@@ -20,6 +22,7 @@ def session(store, sid, cwd, last, archived=False, account="acct/org", **more):
         json.dump(data, f)
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_newest_session_that_is_not_archived_is_found_for_each_folder(tmp_path):
     store, tools, other = str(tmp_path / "store"), str(tmp_path / "recipes-tools"), str(tmp_path / "other")
     os.makedirs(tools)
@@ -30,9 +33,9 @@ def test_the_newest_session_that_is_not_archived_is_found_for_each_folder(tmp_pa
     session(store, D, other, 1794300000000, account="acct2/org2")
     assert conduct.app_sessions(store) == {
         os.path.realpath(tools): {"id": B, "link": "claude://claude.ai/epitaxy/" + B, "app": "code",
-                                  "last_activity": "2026-11-11T12:58:12Z"},
+                                  "last_activity": "2026-11-11T12:58:12Z", "focused": None, "summary": None},
         os.path.realpath(other): {"id": D, "link": "claude://claude.ai/epitaxy/" + D, "app": "code",
-                                  "last_activity": "2026-11-10T08:40:00Z"}}
+                                  "last_activity": "2026-11-10T08:40:00Z", "focused": None, "summary": None}}
 
 
 def test_a_folder_reached_through_a_link_is_the_same_folder(tmp_path):
