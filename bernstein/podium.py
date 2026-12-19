@@ -25,6 +25,7 @@ from bernstein import tokenbudget
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.settings import EFFORTS, SettingsRefused, check_port, read_settings
+from bernstein.usage import drawn_early_said
 from bernstein.usage import span as length_said
 
 TONES = {"running": "ok", "dormant": "sleep", "quiet": "warn", "stale": "alert", "handed-over": "off", "off": "off"}
@@ -771,6 +772,8 @@ def spend_said(c, why):
     if c["estimate"]:
         head += f" (estimated {sym}{c['estimate']['spent']:.2f} spent now)"
     said, projection = [head + "."], c["projection"]
+    if c.get("drawn_early"):
+        said.append(drawn_early_said(c["weekly"]))
     if projection:
         headline = next(r for r in projection["rates"] if r["label"] == projection["headline"])
         said.append("Spend an hour: " + ", ".join(f"{r['label']} {sym}{r['rate']:.2f}" for r in projection["rates"])
