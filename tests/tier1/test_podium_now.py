@@ -44,12 +44,12 @@ def groups(html):
     """{group: [project, ...]} in the order the page has them, and the order of the groups."""
     found = {}
     for g in re.finditer(r'<section class="grp" data-group="(\w+)">(.*?)</section>', html, re.DOTALL):
-        found[g.group(1)] = re.findall(r'<li class="sess" data-project="([^"]+)"', g.group(2))
+        found[g.group(1)] = re.findall(r'<li class="sess[^"]*" data-project="([^"]+)"', g.group(2))
     return found
 
 
 def one(html, project):
-    return re.search(rf'<li class="sess" data-project="{re.escape(project)}".*?</li>', html, re.DOTALL).group(0)
+    return re.search(rf'<li class="sess[^"]*" data-project="{re.escape(project)}".*?</li>', html, re.DOTALL).group(0)
 
 
 # --- the four groups ---

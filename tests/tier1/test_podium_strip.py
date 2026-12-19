@@ -22,7 +22,7 @@ def text(html):
 
 
 def entry(html, project):
-    return re.search(rf'<li class="sl" data-project="{re.escape(project)}">(.*?)</li>', html, re.DOTALL).group(1)
+    return re.search(rf'<li class="sl[^"]*" data-project="{re.escape(project)}">(.*?)</li>', html, re.DOTALL).group(1)
 
 
 # --- the page ---
