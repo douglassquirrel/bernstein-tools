@@ -1,1 +1,150 @@
-"""What makes a session that uses no tokens still count as working (Request 100, slice 2): to be written."""
+"""What makes a session that uses no tokens still count as working (Request 100, PLAN.md "Idle or working in the background", slice 2).
+
+A session is idle only if it uses no tokens, nothing under it is moving and it has declared nothing still in time; in doubt it is working.
+`moving` says whether the jobs under a session move. This module adds the rest: a job's own description (the words the session gave when it
+started the job, found in its transcript beside the call, shown on the page as text and nothing else of a transcript), helper agents that are
+writing (their transcripts, in `<session>/subagents/`, written lately), a declared end that is still in time (`lobster-mail status "running:
+..." --until TIME`), a wait on the server or a place in the card's queue; and the verdict that joins them.
+
+Everything only reads. No word of a transcript leaves here but a job's description, cut to WORDS characters.
+"""
+
+import datetime
+import glob
+import json
+import os
+import re
+
+TRANSCRIPT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+WORDS = 160             # characters of a description kept
+BLOCK = 1 << 20         # read a transcript from its end, this much at a time
+LOOK_BACK = 64 * BLOCK  # and no further back than this: a job that old has no call to be found
+QUOTES = ("'\\''", "'\"'\"'")       # how a shell writes a single quote inside single quotes
+UNTIL = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+
+def command_of(line):
+    """The command a job's shell was given, from the process listing's line for the shell (`... && eval 'COMMAND' < /dev/null && pwd -P ...`), a
+    single quote inside it read back as the shell wrote it; None where the line holds no eval of a quoted command."""
+    if not isinstance(line, str) or "eval '" not in line:
+        return None
+    text, at, found = line, line.index("eval '") + len("eval '"), []
+    while at < len(text):
+        quote = next((q for q in QUOTES if text.startswith(q, at)), None)
+        if quote is not None:
+            found.append("'")
+            at += len(quote)
+        elif text[at] == "'":
+            return "".join(found)
+        else:
+            found.append(text[at])
+            at += 1
+    return None
+
+
+def backwards(path, block=BLOCK, limit=None):
+    """The lines of a file as bytes, the last first, reading no more than limit bytes from its end."""
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        low = f.tell()
+        stop, rest = max(0, low - (LOOK_BACK if limit is None else limit)), b""
+        while low > stop:
+            start = max(stop, low - block)
+            f.seek(start)
+            parts = (f.read(low - start) + rest).split(b"\n")
+            low, rest = start, parts[0]
+            yield from reversed(parts[1:])
+        if low == 0 and rest:
+            yield rest
+
+
+def one_line(text):
+    """A description as one line, cut to WORDS characters (with an ellipsis where it was cut)."""
+    said = " ".join(text.split())
+    return said if len(said) <= WORDS else said[:WORDS] + "…"
+
+
+def description_of(transcripts, transcript_id, job_line):
+    """The description the session gave the call that started the job whose shell has that line in the process listing: the newest Bash call
+    in its transcript that ran in the background with that command. None when there is none, it gave no description, or the transcript
+    cannot be found (or is there twice) or read."""
+    if (not isinstance(transcripts, str) or not transcripts or not isinstance(transcript_id, str)
+            or not TRANSCRIPT_ID.fullmatch(transcript_id)):
+        return None
+    command = command_of(job_line)
+    paths = glob.glob(os.path.join(glob.escape(transcripts), "*", transcript_id + ".jsonl"))
+    if command is None or len(paths) != 1:
+        return None
+    wanted = " ".join(command.split())
+    try:
+        for line in backwards(paths[0]):
+            if b'"run_in_background"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            message = row.get("message") if isinstance(row, dict) else None
+            content = message.get("content") if isinstance(message, dict) else None
+            for part in reversed(content) if isinstance(content, list) else []:
+                inputs = part.get("input") if isinstance(part, dict) and part.get("name") == "Bash" else None
+                if (isinstance(inputs, dict) and inputs.get("run_in_background") is True and isinstance(inputs.get("command"), str)
+                        and " ".join(inputs["command"].split()) == wanted):
+                    said = inputs.get("description")
+                    return one_line(said) if isinstance(said, str) and said.strip() else None
+    except OSError:
+        return None
+    return None
+
+
+def helpers_writing(transcripts, transcript_id, now, minutes):
+    """How many helper agents of the session have written their transcript (`<session>/subagents/*.jsonl`) within the last `minutes`. 0 where
+    there is no folder of them, or no such session."""
+    if (not isinstance(transcripts, str) or not transcripts or not isinstance(transcript_id, str)
+            or not TRANSCRIPT_ID.fullmatch(transcript_id)):
+        return 0
+    count = 0
+    for path in glob.glob(os.path.join(glob.escape(transcripts), "*", glob.escape(transcript_id), "subagents", "*.jsonl")):
+        try:
+            age = now.timestamp() - os.path.getmtime(path)
+        except OSError:
+            continue
+        count += age <= minutes * 60
+    return count
+
+
+def declared(reported, now):
+    """What a session has declared with `lobster-mail status "running: WHAT" --until TIME`: {"what", "until", "passed"} (passed once the time is
+    before now), or None where the status is not a "running" one with an end in lobster-mail's UTC form. Without an end it does not count."""
+    if not isinstance(reported, dict) or not isinstance(reported.get("status"), str) or not isinstance(reported.get("until"), str):
+        return None
+    status, until = reported["status"].strip(), reported["until"]
+    if not status.lower().startswith("running") or not UNTIL.match(until):
+        return None
+    try:
+        ends = datetime.datetime.strptime(until, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return None
+    return {"what": status.partition(":")[2].strip(), "until": until, "passed": ends < now}
+
+
+def verdict(jobs, whats, helpers, said, waits, places):
+    """Whether a session that uses no tokens is working in the background, and what it says of it. jobs: the verdicts of its jobs as `moving.said`
+    gives them, each with "seconds" (how long it has run); whats: {job number: description or None}; helpers: how many helper agents are writing;
+    said: `declared`'s answer; waits: its waits on the server; places: its places in the card's queue (the last two may be None, not known).
+    {"background", "kinds" (in order: job, helpers, declared, server, card), "label" (the words of the first counted job that has a description,
+    else a declaration's), "seconds" (how long that job has run), "still_minutes" and "stilled" (only where jobs that moved and stopped are all
+    there is), "declared" (even when its time has passed, which does not count), "helpers"}. A job counts while it moves, while it is not
+    yet known to, and once it has moved and stopped; one never seen to move does not."""
+    counted = [one for one in jobs if one["moving"] is not False or one["still_minutes"] is not None]
+    kinds = [kind for kind, there in (("job", counted), ("helpers", helpers), ("declared", said and not said["passed"]),
+                                      ("server", waits), ("card", places)) if there]
+    ranked = sorted(counted, key=lambda one: one["moving"] is False)       # a job that moves says its words before one that has stopped
+    chosen = next((one for one in ranked if whats.get(one["pid"])), ranked[0] if ranked else None)
+    label = whats.get(chosen["pid"]) if chosen else None
+    if label is None and "declared" in kinds and said["what"]:
+        label = said["what"]
+    only_still = kinds == ["job"] and all(one["moving"] is False for one in counted)
+    return {"background": bool(kinds), "kinds": kinds, "label": label, "seconds": chosen["seconds"] if chosen else None,
+            "still_minutes": min(one["still_minutes"] for one in counted) if only_still else None,
+            "stilled": only_still and all(one["stilled"] for one in counted), "declared": said, "helpers": helpers}

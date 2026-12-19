@@ -13,7 +13,6 @@ from bernstein import working
 NOW = datetime.datetime(2026, 10, 18, 9, 40, 0, tzinfo=datetime.timezone.utc)
 SHELL = "/bin/zsh -c source /u/.claude/shell-snapshots/snapshot-zsh-1.sh 2>/dev/null || true && eval '{}' < /dev/null && pwd -P >| /tmp/claude-1-cwd"
 ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-XFAIL = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def transcript(tmp_path, calls, ident=ID):
@@ -36,18 +35,15 @@ def transcript(tmp_path, calls, ident=ID):
 
 # --- the command a job's shell was given ---
 
-@XFAIL
 def test_the_command_is_what_eval_was_given():
     assert working.command_of(SHELL.format("cd /x && make all")) == "cd /x && make all"
 
 
-@XFAIL
 def test_a_single_quote_inside_the_command_is_read_back_whichever_way_the_shell_wrote_it():
-    assert working.command_of(SHELL.format("echo 'it'\\''s'")) == "echo 'it's'"
-    assert working.command_of(SHELL.format("echo 'it'\"'\"'s'")) == "echo 'it's'"
+    assert working.command_of(SHELL.format("echo \"it'\\''s\"")) == "echo \"it's\""
+    assert working.command_of(SHELL.format("echo \"it'\"'\"'s\"")) == "echo \"it's\""
 
 
-@XFAIL
 @pytest.mark.parametrize("line", ["/usr/bin/python3 /x/y.py", "/bin/zsh -c source /u/snapshot-1.sh && ls", "", "eval"])
 def test_a_line_with_no_eval_of_a_quoted_command_gives_none(line):
     assert working.command_of(line) is None
@@ -55,44 +51,37 @@ def test_a_line_with_no_eval_of_a_quoted_command_gives_none(line):
 
 # --- the job's own description, from the transcript beside the call that started it ---
 
-@XFAIL
 def test_the_description_is_the_one_given_with_the_call_that_started_the_job(tmp_path):
     folder = transcript(tmp_path, [("cd /x && make all", "tonight's seven items", True)])
     assert working.description_of(folder, ID, SHELL.format("cd /x && make all")) == "tonight's seven items"
 
 
-@XFAIL
 def test_the_newest_of_two_calls_with_the_same_command_is_the_one(tmp_path):
     folder = transcript(tmp_path, [("make", "the first time", True), ("make", "the second time", True)])
     assert working.description_of(folder, ID, SHELL.format("make")) == "the second time"
 
 
-@XFAIL
 def test_a_call_that_did_not_run_in_the_background_is_not_the_job(tmp_path):
     folder = transcript(tmp_path, [("make", "in the foreground", False), ("make", "no flag", None)])
     assert working.description_of(folder, ID, SHELL.format("make")) is None
 
 
-@XFAIL
 def test_a_call_with_no_description_gives_none(tmp_path):
     folder = transcript(tmp_path, [("make", None, True)])
     assert working.description_of(folder, ID, SHELL.format("make")) is None
 
 
-@XFAIL
 def test_a_command_with_no_call_in_the_transcript_gives_none(tmp_path):
     folder = transcript(tmp_path, [("make", "something else", True)])
     assert working.description_of(folder, ID, SHELL.format("make clean")) is None
 
 
-@XFAIL
 @pytest.mark.parametrize("folder_is, ident", [("/nowhere/at/all", ID), ("", ID), (None, ID), ("here", "not-an-id"), ("here", None)])
 def test_a_transcript_that_cannot_be_found_gives_none(tmp_path, folder_is, ident):
     where = transcript(tmp_path, [("make", "words", True)]) if folder_is == "here" else folder_is
     assert working.description_of(where, ident, SHELL.format("make")) is None
 
 
-@XFAIL
 def test_a_line_that_is_not_json_or_not_a_call_is_passed_over(tmp_path):
     folder = transcript(tmp_path, [("make", "found it", True)])
     path = tmp_path / "projects" / "-invented-folder" / (ID + ".jsonl")
@@ -100,13 +89,11 @@ def test_a_line_that_is_not_json_or_not_a_call_is_passed_over(tmp_path):
     assert working.description_of(folder, ID, SHELL.format("make")) == "found it"
 
 
-@XFAIL
 def test_markup_in_a_description_is_kept_as_text_for_the_page_to_escape(tmp_path):
     folder = transcript(tmp_path, [("make", "<b>bold</b> & \"quoted\"", True)])
     assert working.description_of(folder, ID, SHELL.format("make")) == "<b>bold</b> & \"quoted\""
 
 
-@XFAIL
 def test_a_description_is_one_line_and_cut_when_it_is_long(tmp_path):
     folder = transcript(tmp_path, [("make", "one\ntwo\tthree " + "x" * 300, True)])
     found = working.description_of(folder, ID, SHELL.format("make"))
@@ -130,25 +117,21 @@ def helpers(tmp_path, ages, extra=()):
     return folder
 
 
-@XFAIL
 def test_helper_agents_whose_transcripts_were_written_lately_are_counted(tmp_path):
     folder = helpers(tmp_path, [10, 100, 4000])
     assert working.helpers_writing(folder, ID, NOW, 3) == 2
 
 
-@XFAIL
 def test_a_transcript_written_exactly_at_the_limit_still_counts_and_one_second_past_does_not(tmp_path):
     folder = helpers(tmp_path, [180, 181])
     assert working.helpers_writing(folder, ID, NOW, 3) == 1
 
 
-@XFAIL
 def test_only_transcripts_count_not_the_notes_beside_them(tmp_path):
     folder = helpers(tmp_path, [], extra=["agent-0.meta.json", "notes.txt"])
     assert working.helpers_writing(folder, ID, NOW, 3) == 0
 
 
-@XFAIL
 def test_no_folder_of_helpers_is_none_writing(tmp_path):
     folder = transcript(tmp_path, [])
     assert working.helpers_writing(folder, ID, NOW, 3) == 0
@@ -158,7 +141,6 @@ def test_no_folder_of_helpers_is_none_writing(tmp_path):
 
 # --- a declared end ---
 
-@XFAIL
 @pytest.mark.parametrize("reported, found", [
     ({"status": "running: tonight's batch", "until": "2026-10-18T11:00:00Z"},
      {"what": "tonight's batch", "until": "2026-10-18T11:00:00Z", "passed": False}),
@@ -170,7 +152,6 @@ def test_a_status_that_says_running_with_an_end_is_declared(reported, found):
     assert working.declared(reported, NOW) == found
 
 
-@XFAIL
 @pytest.mark.parametrize("reported", [
     {"status": "running: a build"}, {"status": "running: a build", "until": None}, {"status": "running: a build", "until": "tomorrow"},
     {"status": "waiting for user", "until": "2026-10-18T11:00:00Z"}, {"until": "2026-10-18T11:00:00Z"}, None, "running", 5])
@@ -188,30 +169,25 @@ def verdict(jobs=(), whats=None, helpers=0, declared=None, waits=(), places=()):
     return working.verdict(list(jobs), whats or {}, helpers, declared, list(waits), list(places))
 
 
-@XFAIL
 def test_nothing_under_the_session_is_not_working():
     assert verdict() == {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False,
                          "declared": None, "helpers": 0}
 
 
-@XFAIL
 def test_a_job_that_is_moving_is_working_and_says_its_description_and_how_long_it_has_run():
     found = verdict([job(moving=True)], {200: "tonight's seven items"})
     assert found["background"] is True and found["kinds"] == ["job"]
     assert (found["label"], found["seconds"], found["still_minutes"], found["stilled"]) == ("tonight's seven items", 5040, None, False)
 
 
-@XFAIL
 def test_a_job_not_yet_known_to_be_still_is_working_in_doubt():
     assert verdict([job(moving=None)])["background"] is True
 
 
-@XFAIL
 def test_a_job_never_seen_to_move_is_not_working():
     assert verdict([job(moving=False, still=None)])["background"] is False
 
 
-@XFAIL
 def test_a_job_that_moved_and_stopped_still_counts_and_says_for_how_long_and_whether_that_is_long():
     found = verdict([job(moving=False, still=3), job(pid=300, moving=False, still=12, stilled=True)], {200: "a", 300: "b"})
     assert found["background"] is True and (found["still_minutes"], found["stilled"]) == (3, False)
@@ -219,51 +195,64 @@ def test_a_job_that_moved_and_stopped_still_counts_and_says_for_how_long_and_whe
     assert (found["still_minutes"], found["stilled"], found["label"]) == (12, True, "a")
 
 
-@XFAIL
 def test_one_job_moving_among_the_still_ones_says_nothing_of_stillness():
     found = verdict([job(moving=False, still=12, stilled=True), job(pid=300, moving=True)], {200: "old", 300: "new"})
     assert (found["still_minutes"], found["stilled"], found["label"]) == (None, False, "new")
 
 
-@XFAIL
 def test_a_job_with_no_description_has_no_label():
     assert verdict([job(moving=True)])["label"] is None
 
 
-@XFAIL
 def test_helper_agents_writing_are_working_and_the_count_is_said():
     found = verdict(helpers=2)
     assert (found["background"], found["kinds"], found["helpers"], found["label"]) == (True, ["helpers"], 2, None)
 
 
-@XFAIL
 def test_a_declared_end_in_time_is_working_and_its_words_are_the_label_where_there_is_no_job():
     said = {"what": "the nightly run", "until": "2026-10-18T11:00:00Z", "passed": False}
     found = verdict(declared=said)
     assert (found["background"], found["kinds"], found["label"], found["declared"]) == (True, ["declared"], "the nightly run", said)
 
 
-@XFAIL
 def test_a_declared_end_that_has_passed_is_not_working_but_is_still_said():
     said = {"what": "the nightly run", "until": "2026-10-18T09:00:00Z", "passed": True}
     found = verdict(declared=said)
     assert (found["background"], found["kinds"], found["declared"]) == (False, [], said)
 
 
-@XFAIL
 def test_a_job_s_description_comes_before_a_declaration_s_words_and_the_kinds_are_in_order():
     said = {"what": "the nightly run", "until": "2026-10-18T11:00:00Z", "passed": False}
     found = verdict([job(moving=True)], {200: "the job"}, helpers=1, declared=said, waits=[{"x": 1}], places=[{"job": "j", "place": 0}])
     assert found["kinds"] == ["job", "helpers", "declared", "server", "card"] and found["label"] == "the job"
 
 
-@XFAIL
 def test_a_wait_on_the_server_or_a_place_in_the_card_s_queue_is_working():
     assert verdict(waits=[{"x": 1}])["kinds"] == ["server"]
     assert verdict(places=[{"job": "j", "place": 2}])["kinds"] == ["card"]
     assert working.verdict([], {}, 0, None, None, None)["background"] is False
 
 
-@XFAIL
 def test_stillness_is_said_only_when_a_job_is_all_there_is():
     assert verdict([job(moving=False, still=12, stilled=True)], helpers=1)["still_minutes"] is None
+
+
+# --- reading a transcript from its end ---
+
+def test_lines_come_last_first_whatever_the_size_of_the_block_they_are_read_in(tmp_path):
+    path = tmp_path / "t.jsonl"
+    path.write_bytes(b"one\ntwo\nthree three three\n\nfour")
+    for block in (1, 3, 7, 1000):
+        assert list(working.backwards(str(path), block=block)) == [b"four", b"", b"three three three", b"two", b"one"]
+
+
+def test_reading_goes_no_further_back_than_the_limit_and_never_gives_half_a_line(tmp_path):
+    path = tmp_path / "t.jsonl"
+    path.write_bytes(b"old old old\nnew one\nnew two\n")
+    assert list(working.backwards(str(path), block=4, limit=12)) == [b"", b"new two"]
+
+
+def test_a_job_whose_call_is_older_than_the_limit_has_no_description(tmp_path, monkeypatch):
+    folder = transcript(tmp_path, [("make", "far back", True)] + [("ls", "filler " + "x" * 200, False)] * 20)
+    monkeypatch.setattr(working, "LOOK_BACK", 2000)
+    assert working.description_of(folder, ID, SHELL.format("make")) is None
