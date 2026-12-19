@@ -22,10 +22,11 @@ NO_REPLY = {"id": CLI, "model": None, "effort": None, "last_reply": None, "asked
             "own_jobs": {"count": 0, "seconds": None}}
 
 
-def listed(cwd, name=NAME, status="idle", started=1792051200000, pid=4242, kind="interactive", sid=CLI):
-    """One session as `claude agents --json` prints it."""
-    return {"pid": pid, "cwd": cwd, "kind": kind, "startedAt": started, "sessionId": sid, "name": name,
-            "status": status}
+def listed(cwd, name=NAME, status="idle", started=1792051200000, pid=4242, kind="interactive", sid=CLI, short=None):
+    """One session as `claude agents --json` prints it (a background one has its short id, `id`, as well)."""
+    found = {"pid": pid, "cwd": cwd, "kind": kind, "startedAt": started, "sessionId": sid, "name": name,
+             "status": status}
+    return dict(found, id=short) if short is not None else found
 
 
 def transcript(world, cli=CLI, model="invented-model-7", effort="xhigh", when="2026-10-18T09:12:00.000Z",
