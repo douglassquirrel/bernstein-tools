@@ -105,3 +105,10 @@
 # what a session reads, in tokens (Request 90): a session over either is marked and said once by conduct watch
 #STARTUP_BUDGET=90000   # its start-up reading: the first request that ended its turn (1000 to 100000000)
 #REQUEST_BUDGET=250000  # any one request: what it reads, the whole conversation again (1000 to 100000000)
+
+# whether the jobs a session runs of its own are moving (Request 100): two looks at the programs under each job
+#MOVE_CPU=0.1           # seconds of processor time between two looks 15 seconds apart that make a job moving (a number over 0)
+#MOVE_BYTES=100000      # bytes in and out between two looks 15 seconds apart that make it moving (1 to 100000000)
+#STILL_MINUTES=5        # minutes a job that was moving has stood still before it is said not to have moved (1 to 1440)
+#LOOKS=~/.bernstein/looks.json   # where the last look is kept, so that one run has a look before it
+#NETTOP=/usr/bin/nettop # the program that tells network bytes for each program

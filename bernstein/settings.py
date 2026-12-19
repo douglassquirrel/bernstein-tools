@@ -64,6 +64,11 @@ DEFAULTS = {
     "REQUEST_BUDGET": "250000",
     "LOBSTER_TOOLS_CONF": "~/.lobster-tools.conf",
     "BACKGROUND_LINKS": "~/.bernstein/background-links.json",
+    "MOVE_CPU": "0.1",
+    "MOVE_BYTES": "100000",
+    "STILL_MINUTES": "5",
+    "LOOKS": "~/.bernstein/looks.json",
+    "NETTOP": "/usr/bin/nettop",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -74,12 +79,13 @@ WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WA
          "PROBLEM_CONTEXT": (1, 100), "QUESTION_WAIT": (1, 1440), "RESTART_GONE_WAIT": (1, 3600),
          "RESTART_REOPEN_WAIT": (1, 3600), "CLAUDE_MD_WARN": (1, 1000000000), "MEMORY_WARN": (1, 1000000000),
          "USAGE_STALE": (1, 168), "USAGE_CACHE": (0, 60), "LOGIN_WARN": (1, 60),
-         "STARTUP_BUDGET": (1000, 100000000), "REQUEST_BUDGET": (1000, 100000000)}
+         "STARTUP_BUDGET": (1000, 100000000), "REQUEST_BUDGET": (1000, 100000000), "MOVE_BYTES": (1, 100000000),
+         "STILL_MINUTES": (1, 1440)}
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",
          "WATCH_STATE", "TOKEN_PRICES", "SESSION_CHECK", "USAGE_READINGS", "LOBSTER_TOOLS_CONF",
-         "BACKGROUND_LINKS")
+         "BACKGROUND_LINKS", "LOOKS", "NETTOP")
 
 
 def expand(value, home):
@@ -134,10 +140,10 @@ def check_whole(value, where, low, high):
         raise SettingsRefused(f"{where} must be a whole number from {low} to {high}")
 
 
-def check_rate(value, where):
+def check_rate(value, where, example="1.33"):
     """A plain decimal number over 0, as text (an exchange rate): no sign, no exponent, no comma."""
     if not re.fullmatch(r"[0-9]+(\.[0-9]+)?", value) or float(value) <= 0:
-        raise SettingsRefused(f"{where} must be a number over 0, such as 1.33")
+        raise SettingsRefused(f"{where} must be a number over 0, such as " + example)
 
 
 def read_settings(text, home):
@@ -163,6 +169,8 @@ def read_settings(text, home):
             check_mode(value, f"line {number}: BACKGROUND_MODE")
         if key == "BACKGROUND_ISOLATION":
             check_isolation(value, f"line {number}: BACKGROUND_ISOLATION")
+        if key == "MOVE_CPU":
+            check_rate(value, f"line {number}: MOVE_CPU", "0.1")
         if key == "USD_PER_GBP":
             check_rate(value, f"line {number}: USD_PER_GBP")
         if key in WHOLE:

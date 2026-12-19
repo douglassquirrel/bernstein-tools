@@ -55,6 +55,11 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "REQUEST_BUDGET": "250000",
         "LOBSTER_TOOLS_CONF": "/home/sq/.lobster-tools.conf",
         "BACKGROUND_LINKS": "/home/sq/.bernstein/background-links.json",
+        "MOVE_CPU": "0.1",
+        "MOVE_BYTES": "100000",
+        "STILL_MINUTES": "5",
+        "LOOKS": "/home/sq/.bernstein/looks.json",
+        "NETTOP": "/usr/bin/nettop",
     }
 
 
@@ -333,3 +338,25 @@ def test_the_token_budgets_are_whole_numbers_from_1000_to_100000000_and_refused_
         with pytest.raises(SettingsRefused) as refused:
             read_settings(f"# c\n{name}={bad}\n", HOME)
         assert str(refused.value) == f"line 2: {name} must be a whole number from 1000 to 100000000"
+
+
+# what moving means for a job under a session (Request 100)
+@pytest.mark.parametrize("name, value, why", [
+    ("MOVE_CPU", "0", "line 1: MOVE_CPU must be a number over 0, such as 0.1"),
+    ("MOVE_CPU", "-0.1", "line 1: MOVE_CPU must be a number over 0, such as 0.1"),
+    ("MOVE_CPU", "fast", "line 1: MOVE_CPU must be a number over 0, such as 0.1"),
+    ("MOVE_BYTES", "0", "line 1: MOVE_BYTES must be a whole number from 1 to 100000000"),
+    ("MOVE_BYTES", "100k", "line 1: MOVE_BYTES must be a whole number from 1 to 100000000"),
+    ("STILL_MINUTES", "0", "line 1: STILL_MINUTES must be a whole number from 1 to 1440"),
+    ("STILL_MINUTES", "1441", "line 1: STILL_MINUTES must be a whole number from 1 to 1440"),
+])
+def test_the_moving_settings_are_refused_when_not_in_range_naming_the_line(name, value, why):
+    with pytest.raises(SettingsRefused) as refused:
+        read_settings(f"{name}={value}\n", HOME)
+    assert str(refused.value) == why
+
+
+def test_the_moving_settings_can_be_changed_and_the_paths_start_from_the_home_folder():
+    got = read_settings("MOVE_CPU=0.25\nMOVE_BYTES=50000\nSTILL_MINUTES=10\nLOOKS=~/mine/looks.json\nNETTOP=/opt/nettop\n", HOME)
+    assert (got["MOVE_CPU"], got["MOVE_BYTES"], got["STILL_MINUTES"]) == ("0.25", "50000", "10")
+    assert (got["LOOKS"], got["NETTOP"]) == ("/home/sq/mine/looks.json", "/opt/nettop")
