@@ -1522,10 +1522,17 @@ place and any dialog that is open, and the tab's title starts with the count whe
 points wide, in a window of its own at the right edge of the screen, full height (`window.open`, the same window if you click it twice;
 without script the link opens an ordinary tab). The page is `/?t=TOKEN&strip=1` (its refresh `/view?t=TOKEN&page=now&strip=1`; `strip` is
 Now's alone and is `1` or absent, else 404). It has the same four groups, and for each session one entry that is wholly a link to it
-(plain text with "link not known" on hover where the app's link is not known): the name, a few words cut to one line (the whole text on
-hover) and, never cut, how long. No header, Refresh, Open button or foot; one small "podium" link goes to the whole Now page. It brings
+(plain text with "link not known" on hover where the app's link is not known): the name, a few words that wrap onto as many lines as they
+need (nothing is cut, and the name wraps too; since Request 99) and, kept in one piece, how long. No header, Refresh, Open button or foot; one small "podium" link goes to the whole Now page. It brings
 itself up to date like the others and says so when podium has stopped. Nothing is wider than the window at 120, 184, 240 or 360 points.
 What stops a browser window being narrower is the browser's own least width, not the page: Safari took this one far narrower than the 490 points the full page stopped at (looked at by eye, 19 December 2026; its width in points was not measured).
+
+**Colour (since 19 December 2026, Request 99).** The same four colours on Now and on the strip, on the whole entry (a tint behind it and a
+solid edge at its left) and on the group's heading: **Needs you amber** (the one warm colour, used by nothing else), **Waiting on a project
+blue-violet**, **Working green**, **Idle grey, no fill**. Never colour alone: each group keeps its heading and count. The shades are in a
+light and a dark form in the page's style and are held by a test: the main words at least 7:1 on every tint, the grey words and the links at
+least 4.5:1, each heading at least 4.5:1 on the page, the amber and green edges at least 2:1 apart so that red-green colour blindness does not
+hide the difference. Each entry and heading has a class of its group (`g-needs`, `g-project`, `g-working`, `g-idle`).
 
 **Now** is made for a window 360 to 500 pixels wide, to sit beside the Claude app, with nothing that scrolls sideways. It shows the
 sessions alive on the Mac, each once, in four groups with their counts (an empty group is left out):
@@ -2396,6 +2403,12 @@ real ones.
 
 ## Notes for users
 
+- 19 December 2026 (Request 99): **colour on Now and on the strip, and the strip's words wrap.** (1) Each of the four states has its own colour,
+  the same on both pages, on the whole entry (a tint and a solid edge at its left) and on the group's heading: Needs you amber, Waiting on a
+  project blue-violet, Working green, Idle grey with no fill; a light and a dark form; each entry and heading carries a class `g-needs`,
+  `g-project`, `g-working` or `g-idle`. The headings and counts stay. (2) **Changed from Request 97:** on the strip the words under the name
+  wrap onto as many lines as they need and nothing is cut (no ellipsis); how long is kept in one piece; an entry with a link has no hover
+  text any more (one with no link keeps "link not known"). No setting, no new command, no change to `conduct`. Try: `./podium`, then Strip on Now.
 - 19 December 2026 (Request 97): **podium's strip, and a session that waits for a project as one sentence.** (1) Now has a small **Strip**
   link at its foot that opens Now as a narrow page (`/?t=TOKEN&strip=1`) in a window of its own, about 184 points wide, full height, at the
   right edge of the screen; one entry per session, the whole entry the link to it, no header, Refresh, Open button or foot, one small
