@@ -1072,7 +1072,9 @@ body[data-strip="1"] .slink { display: block; padding: 2px 5px; background: var(
 body[data-strip="1"] a.slink:hover { border-color: var(--accent); }
 body[data-strip="1"] .grp[data-group="needs"] .slink { border-left: 4px solid var(--accent); }
 body[data-strip="1"] .slink .name { display: block; font-weight: 600; }
-body[data-strip="1"] .slink .words { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+body[data-strip="1"] .slink .line { display: flex; color: var(--muted); font-size: 13px; }
+body[data-strip="1"] .slink .when { flex: none; white-space: nowrap; }
+body[data-strip="1"] .slink .words { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
 body[data-strip="1"] .empty { margin: 8px 0; color: var(--muted); }
 </style>
 </head>

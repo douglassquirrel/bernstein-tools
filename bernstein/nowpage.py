@@ -206,26 +206,28 @@ def link_of(row, live):
 
 
 def strip_words(found, now):
-    """What an entry of the strip says after the name: a few words, and how long. Whom a session waits for is named in them."""
+    """What an entry of the strip says after the name: a few words, and apart from them how long (the style cuts the words to one
+    line and never the time). Whom a session waits for is named in the words."""
     group, waited = found["group"], minutes_since(found["since"], now)
     if group == "working":
-        return "working"
+        return "working", ""
     if group == "idle":
         replied = minutes_since(found["last"], now)
-        return "idle" + (f" {span(replied)}" if replied is not None else "")
+        return "idle", (f" {span(replied)}" if replied is not None else "")
     said = (GROUP_SAYS.sub("", found["words"]) if found["words"] else "") or (found["why"] if group == "needs" else "")
     if group == "project":
         said = "waiting for " + ", ".join(found["others"]) + (f": {said}" if said else "")
-    return said + (f" · {span(waited)}" if waited is not None else "")
+    return said, (f" · {span(waited)}" if waited is not None else "")
 
 
 def strip_entry(found, now):
     """One session as one entry of the strip: the whole entry is the link, the words are one line, and the whole text is on hover."""
     row, name = found["row"], found["row"]["mailbox"]
     link = link_of(row, found["live"])
-    words = strip_words(found, now)
-    title = e(f"{name}: {words}" + ("" if link else " (link not known)"))
-    inside = f'<span class="name">{e(name)}</span><span class="words">{e(words)}</span>'
+    words, when = strip_words(found, now)
+    title = e(f"{name}: {words}{when}" + ("" if link else " (link not known)"))
+    inside = (f'<span class="name">{e(name)}</span><span class="line"><span class="words">{e(words)}</span>'
+              + (f'<span class="when">{e(when)}</span>' if when else "") + "</span>")
     entry = (f'<a class="slink" href="{e(link)}" title="{title}">{inside}</a>' if link
              else f'<span class="slink" title="{title}">{inside}</span>')
     return f'<li class="sl" data-project="{e(name)}">{entry}</li>'
