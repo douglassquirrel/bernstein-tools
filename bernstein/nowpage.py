@@ -126,7 +126,7 @@ def session_html(found, by_name, now):
         extra.append(f"{count} sessions in this folder")
     more = "".join(f'<span class="small">{e(x)}</span>' for x in extra)
     link = open_for(row, live, now)
-    return (f'<li class="sess" data-project="{e(row["mailbox"])}"><div class="head"><span class="name">{e(row["mailbox"])}</span>'
+    return (f'<li class="sess g-{group}" data-project="{e(row["mailbox"])}"><div class="head"><span class="name">{e(row["mailbox"])}</span>'
             f'<span class="said">{said}</span>{link}</div>{small}{more}</li>')
 
 
@@ -182,7 +182,7 @@ def now_view(rows, now, top=None, token="", usage=None, error=None):
             continue
         if key == "needs":
             needs = len(members)
-        parts.append(f'<section class="grp" data-group="{key}"><h2>{title} ({len(members)})</h2><ul class="sessions">'
+        parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2><ul class="sessions">'
                      + "".join(session_html(s, by_name, now) for s in members) + "</ul></section>")
     listing = top.get("live_listing") if isinstance(top, dict) else None
     if not found and not (isinstance(listing, dict) and listing.get("read") is False):
@@ -219,16 +219,16 @@ def strip_words(found, now):
 
 
 def strip_entry(found, now):
-    """One session as one entry of the strip: the whole entry is the link, the words are one line, and the whole text is on hover."""
+    """One session as one entry of the strip: the whole entry is the link, the words wrap onto as many lines as they need and nothing is
+    cut, so there is no hover text but "link not known" where the app's link is not known. Its group's class gives it its colour."""
     row, name = found["row"], found["row"]["mailbox"]
     link = link_of(row, found["live"])
     words, when = strip_words(found, now)
-    title = e(f"{name}: {words}{when}" + ("" if link else " (link not known)"))
     inside = (f'<span class="name">{e(name)}</span><span class="line"><span class="words">{e(words)}</span>'
               + (f'<span class="when">{e(when)}</span>' if when else "") + "</span>")
-    entry = (f'<a class="slink" href="{e(link)}" title="{title}">{inside}</a>' if link
-             else f'<span class="slink" title="{title}">{inside}</span>')
-    return f'<li class="sl" data-project="{e(name)}">{entry}</li>'
+    entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
+             else f'<span class="slink" title="link not known">{inside}</span>')
+    return f'<li class="sl g-{found["group"]}" data-project="{e(name)}">{entry}</li>'
 
 
 def strip_view(rows, now, token="", error=None):
@@ -243,7 +243,7 @@ def strip_view(rows, now, token="", error=None):
         if key in ("needs", "project"):
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if members:
-            parts.append(f'<section class="grp" data-group="{key}"><h2>{title} ({len(members)})</h2><ul>'
+            parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2><ul>'
                          + "".join(strip_entry(s, now) for s in members) + "</ul></section>")
     if not found:
         parts.append('<p class="empty">No session is open.</p>')

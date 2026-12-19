@@ -43,7 +43,6 @@ def ratio(a, b):
 
 # --- the marks: one class for each group, on the entry and on the heading, on both pages ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_on_now_each_entry_and_each_heading_carries_its_own_groups_class_and_no_other():
     html = view(ROWS)
     assert re.findall(r'<h2 class="g-(\w+)">', html) == list(STATES)
@@ -52,7 +51,6 @@ def test_on_now_each_entry_and_each_heading_carries_its_own_groups_class_and_no_
     assert {k: [marked[p] for p in v] for k, v in groups(html).items()} == {s: [s] for s in STATES}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_on_the_strip_each_entry_and_each_heading_carries_its_own_groups_class_and_no_other():
     html = strip(ROWS)
     assert re.findall(r'<h2 class="g-(\w+)">', html) == list(STATES)
@@ -67,7 +65,6 @@ def test_the_headings_and_their_counts_stay_so_that_no_state_is_told_by_colour_a
 
 # --- the palette ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dark", [False, True])
 def test_the_main_words_are_at_least_seven_to_one_on_every_tint_and_the_grey_and_links_four_and_a_half(dark):
     p = palette(dark)
@@ -78,7 +75,6 @@ def test_the_main_words_are_at_least_seven_to_one_on_every_tint_and_the_grey_and
         assert ratio(p["--link-on"], tint) >= 4.5, state
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dark", [False, True])
 def test_each_heading_colour_is_at_least_four_and_a_half_to_one_on_the_page(dark):
     p = palette(dark)
@@ -86,7 +82,6 @@ def test_each_heading_colour_is_at_least_four_and_a_half_to_one_on_the_page(dark
         assert ratio(p[f"--{state}-head"], p["--bg"]) >= 4.5, state
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dark", [False, True])
 def test_amber_and_green_differ_in_lightness_so_that_red_green_blindness_does_not_hide_them(dark):
     p = palette(dark)
@@ -94,7 +89,6 @@ def test_amber_and_green_differ_in_lightness_so_that_red_green_blindness_does_no
     assert ratio(p["--needs-tint"], p["--working-tint"]) >= 1.2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dark", [False, True])
 def test_the_four_edges_are_four_different_colours_and_idle_has_no_fill(dark):
     p = palette(dark)
@@ -102,7 +96,6 @@ def test_the_four_edges_are_four_different_colours_and_idle_has_no_fill(dark):
     assert p["--idle-tint"] == p["--card"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_rule_for_each_class_gives_the_same_colours_to_both_pages_and_amber_is_used_by_nothing_else():
     text = css()
     for state in STATES:
@@ -114,7 +107,6 @@ def test_one_rule_for_each_class_gives_the_same_colours_to_both_pages_and_amber_
     assert not [line for line in strips if "--accent" in line]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_entry_has_the_tint_behind_it_and_a_solid_edge_at_its_left_and_the_heading_its_own_colour():
     text = css()
     assert re.search(r"\.sess, body\[data-strip=\"1\"\] \.slink \{[^}]*background: var\(--g-tint\)[^}]*border-left: 5px solid var\(--g-edge\)", text)
@@ -123,7 +115,6 @@ def test_the_entry_has_the_tint_behind_it_and_a_solid_edge_at_its_left_and_the_h
 
 # --- the words wrap ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_s_words_wrap_with_no_ellipsis_and_no_nowrap_but_on_how_long():
     lines = [line for line in css().splitlines() if line.startswith('body[data-strip="1"]')]
     found = "\n".join(lines)
@@ -142,7 +133,6 @@ def test_a_status_of_sixty_characters_and_a_long_name_and_one_long_word_are_all_
     assert "…" not in html and "..." not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_entry_with_a_link_has_no_hover_text_and_one_without_says_so_there():
     linked = nowpage.strip_view([alive("a")], NOW, token="t")
     plain = nowpage.strip_view([dict(alive("a"), session=None)], NOW, token="t")

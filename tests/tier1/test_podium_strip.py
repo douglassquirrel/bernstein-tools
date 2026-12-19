@@ -73,11 +73,10 @@ def test_the_strip_has_the_four_groups_in_their_order_each_with_its_count_and_an
     rows = [alive("f-idle"), alive("e-busy", status="busy"), alive("a-asked", asked=True), alive("g-idle")]
     html = strip(rows)
     assert re.findall(r'<section class="grp" data-group="(\w+)">', html) == ["needs", "working", "idle"]
-    assert re.findall(r"<h2>([^<]+)</h2>", html) == ["Needs you (1)", "Working (1)", "Idle (2)"]
+    assert re.findall(r"<h2[^>]*>([^<]+)</h2>", html) == ["Needs you (1)", "Working (1)", "Idle (2)"]
     assert 'data-needs="1"' in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_whole_entry_is_the_link_to_its_session_and_has_no_separate_open_button():
     html = strip([alive("soups-tools", **waits(["stews-tools"], since=WHOLE, words="waiting for stews-tools: the new spoon"))])
     found = entry(html, "soups-tools")
@@ -107,7 +106,6 @@ def test_one_that_needs_you_says_what_it_waits_for_and_how_long_and_working_and_
     assert text(entry(html, "d")) == "d which spoon · 30 min"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_are_whole_in_the_markup_with_nothing_cut_and_no_hover_text():
     long = "waiting for " + "z" * 20 + "-tools: " + "w" * 60
     html = strip([alive("a-very-long-project-name-indeed", **waits(["z" * 20 + "-tools"], since=WHOLE, words=long))])
@@ -160,7 +158,6 @@ def rules():
     return [line for line in css.splitlines() if line.startswith('body[data-strip="1"]')]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_s_style_forces_no_width_cuts_nothing_and_scrolls_nowhere():
     found = "\n".join(rules())
     assert found and "text-overflow" not in found and "overflow-x: hidden" in podium.page("x")
