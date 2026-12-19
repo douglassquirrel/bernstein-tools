@@ -563,3 +563,20 @@ def test_each_session_is_looked_at_on_its_own():
     figures = {"s1": dict(BUDGETED, startup=60000), "s2": BUDGETED}
     found = stuck().budget_events("p", sessions, figures.get, 90000, 250000)
     assert [f["key"] for f in found] == ["budget|p|s2|startup"]
+
+
+# --- keep-warm turns (Request 94): a question asked before them is still the last reply, and still asked when it was ---
+
+def warm_prompt():
+    return {"type": "user", "isSidechain": False, "isMeta": True, "promptSource": "system",
+            "message": {"role": "user", "content": "Keep-warm check (set at an invented notice). Look back."}}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_question_is_still_the_end_after_keep_warm_turns_and_its_time_is_the_question_s(tmp_path):
+    root = write_transcript(tmp_path, [{"type": "user", "message": {"content": "x"}},
+                                       said([text("Shall I build it?")], "2026-10-18T09:12:00.000Z"),
+                                       warm_prompt(), said([text("warm")], "2026-10-18T09:37:00.000Z"),
+                                       warm_prompt(), said([text("warm")], "2026-10-18T10:07:00.000Z")])
+    assert stuck().reply_end(root, SID) == {"found": True, "text": "Shall I build it?", "tool": None,
+                                            "when": "2026-10-18T09:12:00Z"}

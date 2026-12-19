@@ -111,3 +111,21 @@ def test_no_word_of_the_conversation_is_in_what_is_read_and_the_transcript_is_no
     with open(path, "rb") as f:
         assert f.read() == before
 
+
+
+# --- keep-warm turns (Request 94): the last reply is the last one that was not an answer to a timer's keep-warm check ---
+
+def keep_warm():
+    return {"type": "user", "isSidechain": False, "isMeta": True, "promptSource": "system",
+            "timestamp": "2026-10-18T09:37:00.000Z",
+            "message": {"role": "user", "content": "Keep-warm check (set at an invented notice). Look back."}}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_last_reply_of_a_session_is_the_last_one_that_was_not_a_keep_warm_answer(tmp_path):
+    _store, transcripts, _path = world(tmp_path, [
+        said(), reply(when="2026-10-18T09:30:07.123Z", effort="xhigh"),
+        keep_warm(), reply(when="2026-10-18T09:37:09.000Z", effort="low"),
+        keep_warm(), reply(when="2026-10-18T10:07:09.000Z", effort="low")])
+    assert context.reply_of(transcripts, CLI) == {"model": "invented-model", "effort": "xhigh",
+                                                  "last_reply": "2026-10-18T09:30:07Z"}
