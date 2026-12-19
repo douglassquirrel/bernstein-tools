@@ -1,5 +1,168 @@
-"""podium's Now page (Request 94, PLAN.md "`podium` in four linked pages"). Not yet written: the tests come first."""
+"""podium's Now page (Request 94, PLAN.md "`podium` in four linked pages", Settled 220): the sessions alive on the Mac, each once,
+in four groups, from what `conduct status --json` says of each row. Podium works nothing out here but which group a session is
+in and how long it has waited: whether a reply asks, what a session runs of its own and whom it waits for are conduct's.
+
+Everything that comes from outside (a session's name, the words of a status) goes on the page as text, never as markup.
+"""
+
+from bernstein import podium
+from bernstein.podium import e, span, stamp
+
+GROUPS = (("needs", "Needs you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
+WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
+SHOWN = 3           # projects named in the foot's line about what is wrong elsewhere, before "and N more"
+
+
+def minutes_since(when, now):
+    """Whole minutes from a UTC stamp to now, or None when it is not one or is in the future."""
+    found = stamp(when)
+    return None if found is None or found > now else int((now - found).total_seconds() // 60)
+
+
+def text_of(live, key):
+    return live.get(key) if isinstance(live.get(key), str) else None
+
+
+def session_of(row, now):
+    """One live session for the Now page, from a row, or None when the row has none on the Mac: its group, since when it has
+    waited (needs and project groups), the words it gives, whom else it waits for and what it runs of its own."""
+    live = row.get("live")
+    if row.get("runs_in") != "code" or not isinstance(live, dict):
+        return None
+    waiting = [n for n in (row.get("waiting_for") or []) if isinstance(n, str)]
+    user, others = "user" in waiting, [n for n in waiting if n != "user"]
+    reported = row.get("reported") if isinstance(row.get("reported"), dict) else {}
+    words = text_of(reported, "status") if waiting else None
+    last, status = text_of(live, "last_reply"), live.get("status")
+    said_since = text_of(row, "waiting_since")
+    if status == "waiting" or (status == "idle" and (live.get("asked") is True or user)):
+        group = "needs"
+        begun = [w for w in ((said_since if user else None), last) if stamp(w)]
+        since = min(begun, key=stamp) if begun else None
+        if status == "waiting":
+            tool = text_of(live, "tool")
+            why = ("waiting " + (WAITS_AT.get(tool) or (f"to approve a call of {tool}" if tool else "for you")))
+        else:
+            why = "its last reply ends in a question" if live.get("asked") is True else "waiting for you"
+    elif status == "idle" and others:
+        group, why, since = "project", "waiting for " + ", ".join(others), said_since or last
+    elif status == "busy":
+        group, why, since = "working", "working", None
+    else:
+        group, why, since = "idle", "idle", last
+    return {"row": row, "group": group, "since": since, "words": words if words and group != "idle" else None,
+            "why": why, "others": others, "last": last, "live": live}
+
+
+def own_jobs_said(live):
+    jobs = live.get("own_jobs")
+    if not isinstance(jobs, dict) or not isinstance(jobs.get("count"), int) or jobs["count"] < 1:
+        return ""
+    seconds = jobs.get("seconds")
+    length = f" for {span(seconds // 60)}" if isinstance(seconds, int) and not isinstance(seconds, bool) else ""
+    if jobs["count"] == 1:
+        return f"a job of its own{length}"
+    return f"{jobs['count']} jobs of its own" + (f", the oldest{length}" if length else "")
+
+
+def project_button(name, by_name, now):
+    """What a project waited for offers: Open where a session is alive in it, Start where none is, and nothing where it has no
+    mailbox or cannot be started."""
+    row = by_name.get(name)
+    label = f'<span class="name">{e(name)}</span>'
+    if row is None:
+        return label
+    if isinstance(row.get("live"), dict):
+        return label + podium.open_link(row, now)
+    if row.get("kind") is not None and not row.get("refused"):
+        return (label + f'<button type="button" class="act" data-verb="start" data-project="{e(name)}"'
+                f'{podium.noted(podium.button_note(row, "start"))}>Start</button>')
+    return label
+
+
+def session_html(found, by_name, now):
+    row, live = found["row"], found["live"]
+    waited = minutes_since(found["since"], now)
+    group = found["group"]
+    if group in ("needs", "project"):
+        said = found["words"] or found["why"]
+        when = f" · waited {span(waited)}" if waited is not None else ""
+    elif group == "working":
+        said = "working"
+        when = ""
+    else:
+        replied = minutes_since(found["last"], now)
+        said = "idle" + (f" {span(replied)}" if replied is not None else "")
+        when = ""
+    small = ""
+    if group == "working" and found["words"]:
+        small = f'<span class="small">{e(found["words"])}</span>'
+    also = ""
+    if group == "needs" and found["others"]:
+        also = '<span class="also">also waiting for </span>' + "".join(
+            f'<span class="wait-on">{project_button(n, by_name, now)}</span>' for n in found["others"])
+    elif group == "project":
+        also = "".join(f'<span class="wait-on">{project_button(n, by_name, now)}</span>' for n in found["others"])
+    extra = []
+    if group == "idle" and own_jobs_said(live):
+        extra.append(own_jobs_said(live))
+    count = live.get("count")
+    if isinstance(count, int) and not isinstance(count, bool) and count > 1:
+        extra.append(f"{count} sessions in this folder")
+    more = "".join(f'<span class="small">{e(x)}</span>' for x in extra)
+    link = podium.open_link(row, now)
+    return (f'<li class="sess" data-project="{e(row["mailbox"])}"><div class="head"><span class="name">{e(row["mailbox"])}</span>'
+            f'<span class="said">{e(said)}{e(when)}</span></div>{small}{more}'
+            f'<div class="acts">{link}{also}</div></li>')
+
+
+def foot(rows, top, usage, token, now):
+    parts = []
+    listing = top.get("live_listing") if isinstance(top, dict) else None
+    unread = isinstance(listing, dict) and listing.get("read") is False
+    if not unread:
+        none = sum(1 for r in rows if r.get("runs_in") == "code" and r.get("live") is None)
+        parts.append(f"{none} {'project has' if none == 1 else 'projects have'} no session open")
+    server = top.get("server") if isinstance(top, dict) else None
+    up = server.get("up") if isinstance(server, dict) else None
+    if isinstance(up, dict) and up.get("state") in ("up", "not answering"):
+        parts.append("server " + up["state"])
+    newest = usage.get("newest") if isinstance(usage, dict) else None
+    if isinstance(newest, dict) and isinstance(newest.get("weekly"), (int, float)):
+        parts.append(f"{newest['weekly']}% of the week used")
+    html = f'<p class="foot">{e("; ".join(parts))}</p>' if parts else ""
+    wrong = []
+    if unread:
+        wrong.append(f"the listing of live sessions could not be read ({listing.get('why') or 'no reason given'})")
+    named = [f"{r['mailbox']}: {r['live_note']}" for r in rows if isinstance(r.get("live_note"), str) and r["live_note"]]
+    wrong.extend(named[:SHOWN])
+    if len(named) > SHOWN:
+        wrong.append(f"and {len(named) - SHOWN} more")
+    if wrong:
+        html += (f'<p class="wrong">{e("; ".join(wrong))} '
+                 f'<a href="/projects?t={e(token)}">Projects</a></p>')
+    return html
 
 
 def now_view(rows, now, top=None, token="", usage=None, error=None):
-    raise NotImplementedError("waiting for the code")
+    """The Now page's view: the groups of sessions, then the foot. The root says how many need you, for the tab's title."""
+    if error:
+        return f'<div class="now" data-needs="0"><p class="error">{e(error)}</p></div>'
+    rows = [r for r in rows if isinstance(r, dict)]
+    by_name = {r["mailbox"]: r for r in rows if isinstance(r.get("mailbox"), str)}
+    found = [s for s in (session_of(r, now) for r in rows) if s is not None]
+    parts, needs = [], 0
+    for key, title in GROUPS:
+        members = [s for s in found if s["group"] == key]
+        if key in ("needs", "project"):       # the longest wait first; one whose time is not known last
+            members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
+        if not members:
+            continue
+        if key == "needs":
+            needs = len(members)
+        parts.append(f'<section class="grp" data-group="{key}"><h2>{title} ({len(members)})</h2><ul class="sessions">'
+                     + "".join(session_html(s, by_name, now) for s in members) + "</ul></section>")
+    listing = top.get("live_listing") if isinstance(top, dict) else None
+    if not found and not (isinstance(listing, dict) and listing.get("read") is False):
+        parts.append('<p class="empty">No session is open.</p>')
+    return f'<div class="now" data-needs="{needs}">' + "".join(parts) + foot(rows, top, usage, token, now) + "</div>"

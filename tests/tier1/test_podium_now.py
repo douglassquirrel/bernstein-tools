@@ -8,11 +8,8 @@ from test_podium_view import NOW, row
 
 from bernstein import nowpage
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 TOKEN = "tok-123"
 LINK = "claude://claude.ai/epitaxy/local_11111111-1111-4111-8111-111111111111"
-LONG_AGO = "2026-10-18T07:00:00Z"            # NOW is 09:40:05 UTC
 
 
 def alive(name, status="idle", last="2026-10-18T09:28:00Z", asked=False, tool=None, jobs=None, count=1, **more):
