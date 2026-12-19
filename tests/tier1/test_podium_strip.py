@@ -144,6 +144,16 @@ def test_the_strip_has_no_foot_saying_how_many_projects_have_no_session():
     assert "no session open" not in said and "have no session" not in said
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_how_long_is_its_own_span_that_the_style_never_cuts_so_a_long_status_cannot_hide_it():
+    long = "waiting for z-tools: " + "w" * 60
+    found = entry(strip([alive("a", **waits(["z-tools"], since=WHOLE, words=long))]), "a")
+    assert re.search(r'<span class="words">waiting for z-tools: w{60}</span><span class="when"> · 30 min</span>', found)
+    idle = entry(strip([alive("b", last="2026-10-18T09:28:00Z")]), "b")
+    assert '<span class="words">idle</span><span class="when"> 12 min</span>' in idle
+    assert '<span class="when">' not in entry(strip([alive("c", status="busy")]), "c")
+
+
 # --- the style ---
 
 def rules():
