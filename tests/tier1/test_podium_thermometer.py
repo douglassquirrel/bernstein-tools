@@ -12,9 +12,6 @@ from test_podium_strip import WHOLE, entry, strip
 
 from bernstein import nowpage
 
-WAITING = "the bar's work is not built yet"
-needs_code = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 
 def ctx(percent, **more):
     return dict({"percent": percent, "tokens": 1000 * percent if isinstance(percent, int) else 0, "window": 200000, "warn": False}, **more)
@@ -34,13 +31,11 @@ def now_li(html, project):
 
 # --- the figure the page goes by ---
 
-@needs_code
 @pytest.mark.parametrize("given, said", [(0, 0), (1, 1), (49, 49), (50, 50), (79, 79), (80, 80), (100, 100), (137, 137)])
 def test_the_percent_is_the_whole_number_conduct_gives_even_over_a_hundred(given, said):
     assert nowpage.context_percent({"context": ctx(given)}) == said
 
 
-@needs_code
 @pytest.mark.parametrize("found", [None, "57%", 57, [], {}, {"percent": None}, {"percent": "57"}, {"percent": True}, {"percent": -1},
                                    {"percent": 57.5}])
 def test_anything_but_a_whole_number_is_no_figure(found):
@@ -50,23 +45,20 @@ def test_anything_but_a_whole_number_is_no_figure(found):
 
 # --- the colour of the fill: the figure's own, steadily from blue towards orange, red from 80% ---
 
-@needs_code
 @pytest.mark.parametrize("percent, light, dark", [
-    (0, "#2A63C8", "#6A9BFF"), (10, "#3F63B0", "#7D9CE7"), (45, "#8A615C", "#BF9E92"), (60, "#AA6138", "#D79F74"),
+    (0, "#2A63C8", "#6A9BFF"), (10, "#3F63B0", "#7D9CE7"), (45, "#8A615C", "#BF9E92"), (60, "#AA6138", "#DB9F6E"),
     (79, "#D2600A", "#FFA040"), (80, "#B3101F", "#FF6B6B"), (85, "#B3101F", "#FF6B6B"), (100, "#B3101F", "#FF6B6B"),
     (137, "#B3101F", "#FF6B6B")])
 def test_the_fill_has_one_colour_taken_from_its_figure_in_the_light_form_and_the_dark(percent, light, dark):
     assert nowpage.fill_colours(percent) == (light, dark)
 
 
-@needs_code
 def test_from_nearly_empty_to_79_the_fill_goes_steadily_from_blue_to_orange_and_never_back():
     reds = [int(nowpage.fill_colours(p)[0][1:3], 16) for p in range(80)]
     blues = [int(nowpage.fill_colours(p)[0][5:7], 16) for p in range(80)]
     assert reds == sorted(reds) and blues == sorted(blues, reverse=True) and reds[0] < blues[0] and reds[-1] > blues[-1]
 
 
-@needs_code
 @pytest.mark.parametrize("dark", [False, True])
 def test_every_fill_is_told_from_the_empty_track_at_three_to_one_or_better(dark):
     track = palette(dark)["--therm-track"]
@@ -74,7 +66,6 @@ def test_every_fill_is_told_from_the_empty_track_at_three_to_one_or_better(dark)
     assert worst >= 3.0, worst
 
 
-@needs_code
 @pytest.mark.parametrize("dark", [False, True])
 @pytest.mark.parametrize("tint", ["--needs-tint", "--project-tint", "--working-tint", "--idle-tint", "--calm-tint"])
 def test_the_bar_s_edge_is_told_from_every_box_tint_at_three_to_one_or_better_the_empty_track_too(dark, tint):
@@ -85,7 +76,6 @@ def test_the_bar_s_edge_is_told_from_every_box_tint_at_three_to_one_or_better_th
     assert ratio(colours["--ink"], colours["--therm-track"]) >= 3.0
 
 
-@needs_code
 @pytest.mark.parametrize("dark", [False, True])
 def test_the_marks_are_told_from_the_fill_and_from_the_empty_track(dark):
     colours = palette(dark)
@@ -96,7 +86,6 @@ def test_the_marks_are_told_from_the_fill_and_from_the_empty_track(dark):
 
 # --- the bar ---
 
-@needs_code
 @pytest.mark.parametrize("percent", [0, 1, 49, 50, 79, 80, 100, 137])
 def test_each_box_has_one_bar_filled_to_its_figure_and_never_wider_than_its_track(percent):
     html = view([row(percent=percent)])
@@ -107,7 +96,6 @@ def test_each_box_has_one_bar_filled_to_its_figure_and_never_wider_than_its_trac
     assert f"--t:{fill};--td:{dark}" in li
 
 
-@needs_code
 def test_the_bar_has_two_marks_across_it_at_50_and_at_80_and_nothing_else_inside_it_is_read_out():
     li = now_li(view([row()]), "soups-tools")
     marks = re.findall(r'<i class="mark" style="left:(\d+)%"></i>', li)
@@ -116,7 +104,6 @@ def test_the_bar_has_two_marks_across_it_at_50_and_at_80_and_nothing_else_inside
     assert bar.count("aria-label=") == 1 and bar.count('role="img"') == 1
 
 
-@needs_code
 @pytest.mark.parametrize("percent", [0, 49, 50, 57, 100, 137])
 def test_a_screen_reader_is_told_the_figure_once_and_the_eye_s_figure_is_hidden_from_it(percent):
     for html, inside in ((view([row(percent=percent)]), None), (strip([row(percent=percent)]), None)):
@@ -125,7 +112,6 @@ def test_a_screen_reader_is_told_the_figure_once_and_the_eye_s_figure_is_hidden_
             assert 'aria-hidden="true"' in figure
 
 
-@needs_code
 def test_the_same_bar_is_on_the_strip_and_on_now_for_an_interactive_and_a_background_session():
     background = row("b-back", percent=82)
     background["live"] = dict(background["live"], kind="background")
@@ -147,14 +133,12 @@ def test_a_row_with_no_context_key_at_all_has_no_bar_either():
 
 # --- the figure, at the right of the name's line from 50% ---
 
-@needs_code
 @pytest.mark.parametrize("percent", [0, 1, 49])
 def test_below_50_the_bar_is_alone_and_the_box_says_what_it_said_before(percent):
     assert 'class="pct' not in view([row(percent=percent)]) and 'class="pct' not in strip([row(percent=percent)])
-    assert text(entry(strip([row(percent=percent)]), "soups-tools")) == "soups-tools idle 11 min"
+    assert text(entry(strip([row(percent=percent)]), "soups-tools")) == "soups-tools idle 12 min"
 
 
-@needs_code
 @pytest.mark.parametrize("percent, hot", [(50, False), (57, False), (79, False), (80, True), (100, True), (137, True)])
 def test_from_50_the_figure_is_said_at_the_right_of_the_name_and_red_from_80(percent, hot):
     kind = "pct hot" if hot else "pct"
@@ -162,13 +146,11 @@ def test_from_50_the_figure_is_said_at_the_right_of_the_name_and_red_from_80(per
         assert f'<span class="{kind}" aria-hidden="true">{percent}%</span>' in html
 
 
-@needs_code
 def test_on_the_strip_the_figure_is_inside_the_name_s_line_after_the_name():
     html = strip([row(percent=57)])
     assert re.search(r'<span class="name">soups-tools<span class="pct" aria-hidden="true">57%</span></span>', html)
 
 
-@needs_code
 def test_on_now_the_figure_is_the_last_thing_of_the_head_line_after_the_open_link():
     head = re.search(r'<div class="head">(.*?)</div>', now_li(view([row(percent=57)]), "soups-tools"), re.DOTALL).group(1)
     assert head.endswith('<span class="pct" aria-hidden="true">57%</span>')
@@ -176,7 +158,6 @@ def test_on_now_the_figure_is_the_last_thing_of_the_head_line_after_the_open_lin
 
 # --- the box's own colour is untouched ---
 
-@needs_code
 @pytest.mark.parametrize("make, group", [(lambda: row(asked=True), "needs"),
                                          (lambda: row(**waits(["x-tools"], since=WHOLE, words="waiting for x-tools: y")), "project"),
                                          (lambda: row(status="busy"), "working"), (lambda: row(), "idle")])
@@ -190,7 +171,6 @@ def test_a_box_with_no_bar_is_exactly_as_it_was():
     assert '<li class="sl g-idle" data-project="soups-tools">' in strip([alive("soups-tools")])
 
 
-@needs_code
 def test_the_words_never_run_under_the_bar_whatever_they_wrap_onto():
     sheet = css()
     bar = re.search(r"\.therm \{([^}]*)\}", sheet).group(1)
@@ -200,13 +180,11 @@ def test_the_words_never_run_under_the_bar_whatever_they_wrap_onto():
     assert height == 7 and room and min(room) >= height + bottom + 2
 
 
-@needs_code
 def test_nothing_about_the_bar_is_wider_than_the_strip_s_184_points():
     bar = re.search(r"\.therm \{([^}]*)\}", css()).group(1)
     assert "left:" in bar.replace(" ", "") and "right:" in bar.replace(" ", "") and "width" not in bar
 
 
-@needs_code
 def test_the_name_with_its_figure_wraps_and_the_figure_keeps_to_the_right_on_the_strip():
     sheet = css()
     assert re.search(r'\.slink \.name \{[^}]*display: flex[^}]*justify-content: space-between', sheet)

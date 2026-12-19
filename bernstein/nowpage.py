@@ -17,6 +17,58 @@ GROUP_SAYS = re.compile(r"^\s*waiting for [^:]{1,100}:\s*(?=\S)", re.IGNORECASE)
 SHOWN = 3           # projects named in the foot's line about what is wrong elsewhere, before "and N more"
 
 
+# The context thermometer (Request 101): the fill's colours, light form and dark, by the figure.
+THERM_BLUE = ("#2A63C8", "#6A9BFF")      # nearly empty
+THERM_ORANGE = ("#D2600A", "#FFA040")    # at the last figure before the warning
+THERM_RED = ("#B3101F", "#FF6B6B")       # from the warning on
+THERM_ORANGE_AT, THERM_RED_FROM, THERM_FIGURE_FROM = 79, 80, 50
+THERM_MARKS = (50, 80)                   # where the handover rule applies
+
+
+def context_percent(row):
+    """The share of the context window in use, as conduct gives it (`context.percent`), or None when there is none or it is not a whole
+    number that is not negative. It may be over 100."""
+    found = row.get("context")
+    percent = found.get("percent") if isinstance(found, dict) else None
+    return percent if podium.count(percent) else None
+
+
+def blend(one, other, part):
+    """Two #RRGGBB colours mixed, part of the way (0 to 1) from the first to the second."""
+    channels = [round(int(one[i:i + 2], 16) + (int(other[i:i + 2], 16) - int(one[i:i + 2], 16)) * part) for i in (1, 3, 5)]
+    return "#" + "".join(f"{c:02X}" for c in channels)
+
+
+def fill_colours(percent):
+    """The one colour of the whole filled part for a figure, as (light form, dark form): steadily from blue towards orange as it
+    fills, red from 80%."""
+    if percent >= THERM_RED_FROM:
+        return THERM_RED
+    part = percent / THERM_ORANGE_AT
+    return tuple(blend(THERM_BLUE[i], THERM_ORANGE[i], part) for i in (0, 1))
+
+
+def thermometer(row):
+    """The bar along a box's bottom edge: filled from the left by the figure (never longer than its track), the one colour of that
+    figure, two marks across it, and a label that says the figure once. Nothing where there is no figure."""
+    percent = context_percent(row)
+    if percent is None:
+        return ""
+    light, dark = fill_colours(percent)
+    marks = "".join(f'<i class="mark" style="left:{at}%"></i>' for at in THERM_MARKS)
+    return (f'<span class="therm" role="img" aria-label="{percent}% of context">'
+            f'<span class="track" style="--p:{min(percent, 100)}%;--t:{light};--td:{dark}"><span class="fill"></span>{marks}</span></span>')
+
+
+def figure(row):
+    """The figure for the eye ("57%"), from 50%, red from 80%; hidden from a screen reader, which the bar tells."""
+    percent = context_percent(row)
+    if percent is None or percent < THERM_FIGURE_FROM:
+        return ""
+    kind = "pct hot" if percent >= THERM_RED_FROM else "pct"
+    return f'<span class="{kind}" aria-hidden="true">{percent}%</span>'
+
+
 def minutes_since(when, now):
     """Whole minutes from a UTC stamp to now, or None when it is not one or is in the future."""
     found = stamp(when)
@@ -126,8 +178,9 @@ def session_html(found, by_name, now):
         extra.append(f"{count} sessions in this folder")
     more = "".join(f'<span class="small">{e(x)}</span>' for x in extra)
     link = open_for(row, live, now)
-    return (f'<li class="sess g-{group}" data-project="{e(row["mailbox"])}"><div class="head"><span class="name">{e(row["mailbox"])}</span>'
-            f'<span class="said">{said}</span>{link}</div>{small}{more}</li>')
+    bar = thermometer(row)
+    return (f'<li class="sess g-{group}{" therm-on" if bar else ""}" data-project="{e(row["mailbox"])}"><div class="head">'
+            f'<span class="name">{e(row["mailbox"])}</span><span class="said">{said}</span>{link}{figure(row)}</div>{small}{more}{bar}</li>')
 
 
 def foot(rows, top, usage, token, now):
@@ -224,11 +277,12 @@ def strip_entry(found, now):
     row, name = found["row"], found["row"]["mailbox"]
     link = link_of(row, found["live"])
     words, when = strip_words(found, now)
-    inside = (f'<span class="name">{e(name)}</span><span class="line"><span class="words">{e(words)}</span>'
-              + (f'<span class="when">{e(when)}</span>' if when else "") + "</span>")
+    bar = thermometer(row)
+    inside = (f'<span class="name">{e(name)}{figure(row)}</span><span class="line"><span class="words">{e(words)}</span>'
+              + (f'<span class="when">{e(when)}</span>' if when else "") + f"</span>{bar}")
     entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
              else f'<span class="slink" title="link not known">{inside}</span>')
-    return f'<li class="sl g-{found["group"]}" data-project="{e(name)}">{entry}</li>'
+    return f'<li class="sl g-{found["group"]}{" therm-on" if bar else ""}" data-project="{e(name)}">{entry}</li>'
 
 
 def strip_view(rows, now, token="", error=None):
