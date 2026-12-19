@@ -256,3 +256,25 @@ def test_a_job_whose_call_is_older_than_the_limit_has_no_description(tmp_path, m
     folder = transcript(tmp_path, [("make", "far back", True)] + [("ls", "filler " + "x" * 200, False)] * 20)
     monkeypatch.setattr(working, "LOOK_BACK", 2000)
     assert working.description_of(folder, ID, SHELL.format("make")) is None
+
+
+# --- which sessions have helper agents writing, whoever they are ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_sessions_with_helper_agents_writing_are_found_by_the_folder_the_helpers_are_in_with_how_many(tmp_path):
+    folder = helpers(tmp_path, [10, 20, 4000])
+    other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    beside = tmp_path / "projects" / "-another-folder" / other / "subagents"
+    beside.mkdir(parents=True)
+    (beside / "agent-0.jsonl").write_text("{}\n", encoding="utf-8")
+    os.utime(beside / "agent-0.jsonl", (NOW.timestamp() - 5, NOW.timestamp() - 5))
+    (tmp_path / "projects" / "-another-folder" / "not-an-id" / "subagents").mkdir(parents=True)
+    (tmp_path / "projects" / "-another-folder" / "not-an-id" / "subagents" / "agent-0.jsonl").write_text("{}\n", encoding="utf-8")
+    assert working.sessions_with_helpers(folder, NOW, 3) == {ID: 2, other: 1}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_no_helpers_anywhere_or_no_folder_gives_nothing(tmp_path):
+    assert working.sessions_with_helpers(transcript(tmp_path, []), NOW, 3) == {}
+    assert working.sessions_with_helpers("/nowhere/at/all", NOW, 3) == {}
+    assert working.sessions_with_helpers("", NOW, 3) == {}
