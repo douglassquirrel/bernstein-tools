@@ -82,7 +82,7 @@ def test_a_row_joins_the_mailbox_with_what_the_project_says():
         "claws": ["recipes-tools", "video-tools"], "serves": [], "refused": None,
         "duty": entry["duty"], "pace": "eager", "new": 2, "open": 1, "handover_waiting": False,
         "reported": DREAMING, "session": None, "context": None, "live": None, "live_note": None,
-        "runs_in": "cowork"}]
+        "runs_in": "cowork", "waiting_for": [], "waiting_since": None}]
 
 
 def test_a_claw_says_which_projects_it_serves_as_sister_or_further_claw():
@@ -108,7 +108,7 @@ def test_a_mailbox_whose_project_start_would_refuse_carries_the_reason_and_no_ki
         "refused": "no project bernstein anywhere",
         "duty": box("fresh", name="bernstein")["duty"], "pace": "normal", "new": 0, "open": 1,
         "handover_waiting": False, "reported": None, "session": None, "context": None, "live": None,
-        "live_note": None, "runs_in": None}
+        "live_note": None, "runs_in": None, "waiting_for": [], "waiting_since": None}
 
 
 def test_rows_keep_the_listing_s_order_and_fill_what_an_older_lobster_mail_leaves_out():
@@ -244,7 +244,7 @@ def test_a_row_of_a_project_on_the_mac_says_what_is_alive_in_its_folder_and_a_co
     assert tools["live"] == {"name": "recipes-tools · 18 October", "status": "idle", "kind": "interactive",
                              "started": "2026-10-15T08:00:00Z", "pid": 4242, "count": 1,
                              "id": "00000000-0000-4000-8000-000000000000", "model": None, "effort": None,
-                             "last_reply": None}
+                             "last_reply": None, "asked": None, "tool": None}
     told = {"model": "invented-model", "effort": "max", "last_reply": "2026-10-18T09:12:00Z"}
     (_cowork, again) = conduct.status_rows(boxes, lookup_in(projects), alive=alive, reply=lambda ident: dict(
         told, model=told["model"] + " of " + ident))

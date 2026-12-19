@@ -27,6 +27,7 @@ from bernstein import (
     globalfiles,
     hook,
     live,
+    ownjobs,
     papers,
     server,
     serverwaits,
@@ -1023,7 +1024,22 @@ def cowork_sessions(store):
     return newest
 
 
-NO_REPLY = {"model": None, "effort": None, "last_reply": None}
+NO_REPLY = {"model": None, "effort": None, "last_reply": None, "asked": None, "tool": None}
+
+
+def waiting_for(reported):
+    """(whom a session reports it waits for, since when) from the status it reports (Request 94, Settled 220): the list
+    lobster-mail gives as waiting_for, mailbox names or "user"; a status that has no such list and starts "waiting for
+    user" waits for the user, as before the list was; otherwise nobody, and no time."""
+    if not isinstance(reported, dict):
+        return [], None
+    names = reported.get("waiting_for")
+    if names is None:
+        names = ["user"] if str(reported.get("status", "")).strip().lower().startswith("waiting for user") else []
+    elif not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+        names = []
+    since = reported.get("set") if names and isinstance(reported.get("set"), str) else None
+    return list(names), since
 
 
 def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, context=None, alive=None,
@@ -1049,6 +1065,7 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
                "new": entry.get("new", 0), "open": entry.get("open", 0),
                "handover_waiting": bool(entry.get("handover_waiting")), "reported": entry.get("reported"),
                "session": None, "context": None, "live": None, "live_note": None, "runs_in": None}
+        row["waiting_for"], row["waiting_since"] = waiting_for(row["reported"])
         in_cowork, read = False, False
         try:
             p = lookup(name)
@@ -2480,7 +2497,9 @@ def status(a, s, env, now, out, err, sleep):
                        sessions=app_sessions(s["APP_SESSIONS"]), folder_of=folder_of,
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
                        context=context_of,
-                       alive=alive, looked=looked, reply=lambda ident: reply_of(s["APP_TRANSCRIPTS"], ident))
+                       alive=alive, looked=looked, reply=lambda ident: dict(
+                           reply_of(s["APP_TRANSCRIPTS"], ident),
+                           **stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], ident))))
     if figures.why:
         err.write(f"conduct status: the context figures are not known ({figures.why})\n")
     if why is not None:
@@ -2493,6 +2512,8 @@ def status(a, s, env, now, out, err, sleep):
             set(boxes), now)
         for row in rows:
             row["server_waits"] = None if processes is None else waits.get(row["mailbox"], [])
+            if row["live"] is not None:
+                row["live"]["own_jobs"] = None if processes is None else ownjobs.of(processes, row["live"].get("pid"))
         top = {"root": s["MAIL_ROOT"], "mailboxes": rows, "skipped": skipped,
                "live_listing": {"read": why is None, "why": why},
                "live_elsewhere": None if alive is None else live.elsewhere(

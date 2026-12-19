@@ -45,7 +45,6 @@ def alive(world, status="idle", **more):
 
 # --- whether the last real reply asks, and the tool it ends in ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("ending, asked", [("Shall I build it?", True), ("Built it.", False), ("Why? Because.", False)])
 def test_a_live_session_says_whether_its_last_reply_ends_in_a_question(world, ending, asked):
     alive(world)
@@ -55,7 +54,6 @@ def test_a_live_session_says_whether_its_last_reply_ends_in_a_question(world, en
     assert SECRET not in world.conduct("status", "--json")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reply_that_ends_in_a_tool_call_names_the_tool_and_has_not_asked(world):
     alive(world, status="waiting")
     story(world, ("said", None), ("call", "AskUserQuestion"))
@@ -63,7 +61,6 @@ def test_a_reply_that_ends_in_a_tool_call_names_the_tool_and_has_not_asked(world
     assert (found["asked"], found["tool"]) == (False, "AskUserQuestion")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_question_is_still_asked_after_keep_warm_turns_and_its_time_is_the_question_s(world):
     alive(world)
     story(world, ("said", None), ("text", "Which one?"), ("warm", None), ("text", "warm"), ("warm", None),
@@ -72,7 +69,6 @@ def test_a_question_is_still_asked_after_keep_warm_turns_and_its_time_is_the_que
     assert (found["asked"], found["last_reply"]) == (True, "2026-10-18T09:01:00Z")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_transcript_it_is_not_known_whether_the_session_asked(world):
     alive(world)
     found = row(world)["live"]
@@ -93,14 +89,12 @@ PS = ("    1     0 9-00:00:00 /sbin/launchd\n"
       " 4281  4280 45:00 /usr/bin/python3 /x/lobster-mail wait --as soups-tools --session mac --timeout 2700\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_live_session_says_how_many_jobs_of_its_own_run_and_how_long_the_oldest_has(world):
     alive(world)
     world.processes(PS)
     assert row(world)["live"]["own_jobs"] == {"count": 2, "seconds": 3 * 3600 + 6 * 60 + 44}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_mail_watch_and_the_harness_s_own_helpers_are_no_job_of_the_session_s(world):
     alive(world)
     world.processes(" 4242     1 05:00:00 claude\n"
@@ -110,7 +104,6 @@ def test_the_mail_watch_and_the_harness_s_own_helpers_are_no_job_of_the_session_
     assert row(world)["live"]["own_jobs"] == {"count": 0, "seconds": None}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_job_of_a_session_in_another_project_or_of_none_is_not_this_session_s(world):
     alive(world)
     world.processes(" 4242     1 05:00:00 claude\n"
@@ -118,7 +111,6 @@ def test_a_job_of_a_session_in_another_project_or_of_none_is_not_this_session_s(
     assert row(world)["live"]["own_jobs"] == {"count": 0, "seconds": None}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_process_list_that_cannot_be_read_says_the_jobs_are_not_known(world):
     alive(world)
     world.fail("ps")
@@ -133,7 +125,6 @@ def reporting(world, reported):
     return folder
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("reported, names", [
     ({"status": "waiting for user and stews-tools: which spoon", "set": "2026-10-18T09:20:00Z", "until": None,
       "waiting_for": ["user", "stews-tools"]}, ["user", "stews-tools"]),
@@ -152,7 +143,6 @@ def test_a_row_says_whom_its_session_reports_waiting_for(world, reported, names)
     assert row(world)["waiting_for"] == names
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_row_says_since_when_it_has_waited_and_nothing_when_it_does_not(world):
     reporting(world, {"status": "waiting for user: x", "set": "2026-10-18T09:20:00Z", "until": None})
     assert row(world)["waiting_since"] == "2026-10-18T09:20:00Z"

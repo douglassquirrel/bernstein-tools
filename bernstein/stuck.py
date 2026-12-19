@@ -49,6 +49,14 @@ def reply_end(transcripts, transcript_id, block=BLOCK):
     return found
 
 
+def asked_of(end):
+    """{"asked", "tool"} for a reply_end: whether the reply ends in a question (None when no reply was read) and the tool
+    it ends in a call of, when it does."""
+    read = end["when"] is not None or end["text"] is not None or end["tool"] is not None
+    asked = None if not read else (end["text"] is not None and end["text"].rstrip().endswith("?"))
+    return {"asked": asked, "tool": end["tool"]}
+
+
 def event(key, project, kind, what, since, needs):
     return {"key": key, "project": project, "kind": kind, "what": what, "since": since, "needs": list(needs)}
 

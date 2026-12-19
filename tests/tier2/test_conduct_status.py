@@ -56,15 +56,15 @@ def test_status_json_joins_each_mailbox_with_its_project(world):
          "effort": "high", "sister": "recipes-tools", "claws": ["recipes-tools", "video-tools"], "serves": [],
          "refused": None, "duty": recipes["duty"], "pace": "normal", "new": 2, "open": 0,
          "handover_waiting": False, "reported": DREAMING, "session": None, "context": None, "live": None,
-         "live_note": None, "runs_in": "cowork", "server_waits": []},
+         "live_note": None, "runs_in": "cowork", "waiting_for": [], "waiting_since": None, "server_waits": []},
         {"mailbox": "recipes-tools", "state": "handed-over", "kind": "code", "folder": tools, "model": "opus",
          "effort": "high", "sister": "recipes", "claws": [], "serves": ["recipes"], "refused": None,
          "duty": None, "pace": "normal", "new": 0, "open": 0, "handover_waiting": True, "reported": None, "session": None,
-         "context": None, "live": None, "live_note": None, "runs_in": "code", "server_waits": []},
+         "context": None, "live": None, "live_note": None, "runs_in": "code", "waiting_for": [], "waiting_since": None, "server_waits": []},
         {"mailbox": "video-tools", "state": "off", "kind": "code", "folder": video, "model": "opus",
          "effort": "high", "sister": "", "claws": [], "serves": ["recipes"], "refused": None,
          "duty": None, "pace": "normal", "new": 0, "open": 0, "handover_waiting": False, "reported": None, "session": None,
-         "context": None, "live": None, "live_note": None, "runs_in": "code", "server_waits": []}]
+         "context": None, "live": None, "live_note": None, "runs_in": "code", "waiting_for": [], "waiting_since": None, "server_waits": []}]
 
 
 def test_status_says_why_start_would_refuse_a_project(world):
@@ -289,7 +289,8 @@ def test_status_json_says_how_full_the_context_window_of_each_claude_code_sessio
                                                 "as_of": "2026-10-18T09:30:07Z", "warn": False}
     assert rows["video-tools"]["session"]["id"] == OLD and rows["video-tools"]["context"] is None   # no transcript
     assert rows["recipes"]["session"] is None and rows["recipes"]["context"] is None                # no session
-    assert list(rows["recipes-tools"])[-6:] == ["session", "context", "live", "live_note", "runs_in", "server_waits"]
+    assert list(rows["recipes-tools"])[-8:] == [
+        "session", "context", "live", "live_note", "runs_in", "waiting_for", "waiting_since", "server_waits"]
     assert tree(store) == before                                # the app's files are only read
     assert [(c["prog"], c["args"][:2]) for c in world.calls()] == [
         ("lobster-mail", ["duty", "status"]), ("claude", ["agents", "--json"]),
