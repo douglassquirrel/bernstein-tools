@@ -276,3 +276,39 @@ def test_no_helpers_anywhere_or_no_folder_gives_nothing(tmp_path):
     assert working.sessions_with_helpers(transcript(tmp_path, []), NOW, 3) == {}
     assert working.sessions_with_helpers("/nowhere/at/all", NOW, 3) == {}
     assert working.sessions_with_helpers("", NOW, 3) == {}
+
+
+# --- what goes wrong is no job's words, never an error ---
+
+def test_a_quote_that_is_never_closed_gives_no_command():
+    assert working.command_of("/bin/zsh -c source /u/snapshot-1.sh && eval 'make all") is None
+
+
+def test_a_line_that_looks_like_a_call_but_is_not_json_is_passed_over(tmp_path):
+    folder = transcript(tmp_path, [("make", "found it", True)])
+    path = tmp_path / "projects" / "-invented-folder" / (ID + ".jsonl")
+    path.write_text(path.read_text(encoding="utf-8") + '{"run_in_background": broken\n', encoding="utf-8")
+    assert working.description_of(folder, ID, SHELL.format("make")) == "found it"
+
+
+def test_a_transcript_that_cannot_be_read_gives_none(tmp_path):
+    folder = transcript(tmp_path, [("make", "words", True)])
+    path = tmp_path / "projects" / "-invented-folder" / (ID + ".jsonl")
+    path.chmod(0)
+    try:
+        assert working.description_of(folder, ID, SHELL.format("make")) is None
+    finally:
+        path.chmod(0o600)
+
+
+def test_a_helper_transcript_that_vanishes_while_looking_is_not_counted(tmp_path, monkeypatch):
+    folder = helpers(tmp_path, [10])
+
+    def gone(path):
+        raise FileNotFoundError(path)
+    monkeypatch.setattr(os.path, "getmtime", gone)
+    assert working.helpers_writing(folder, ID, NOW, 3) == 0 and working.sessions_with_helpers(folder, NOW, 3) == {}
+
+
+def test_a_declared_stamp_that_has_the_form_but_is_no_time_is_no_declaration():
+    assert working.declared({"status": "running: x", "until": "2026-13-45T25:61:61Z"}, NOW) is None

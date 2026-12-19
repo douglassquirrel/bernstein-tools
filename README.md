@@ -2413,6 +2413,30 @@ real ones.
 
 ## Notes for users
 
+- 19 December 2026 (Request 100, second part): **a session that uses no tokens but is doing something is no longer called idle: podium shows it under
+  Working, in a lighter green, "in the background", and `finish` and `restart` say what is under a session before they send.** (1) `conduct status --json`
+  gives each live session `live.working`: `background` (true when anything below counts), `kinds` (in this order: `job`, `helpers`, `declared`, `server`,
+  `card`), `label` (the words of the first counted job that has a description, else a declaration's), `seconds` (how long that job has run),
+  `still_minutes` and `stilled` (only where jobs that moved and stopped are all there is), `declared` and `helpers`. **A job counts** while it moves, while
+  it is not yet known to (in doubt it is working) and once it has moved and stopped (it still counts, and says "has not moved for 12 min" from
+  `STILL_MINUTES` on); one never seen to move does not. **Helper agents count** while a transcript of theirs in `<session>/subagents/` was written in the last
+  `HELPER_MINUTES` (new setting, 3). **A declared end counts** when the session's status says `running: ...` with `--until` and the time is not yet
+  past (`lobster-mail status "running: tonight's batch" --until TIME`); after the time `declared.passed` is true, the page says so and it does not count;
+  a status with no `--until` never counts. **A wait on the server and a place in the card's queue count** (`server_waits`, `card_places`, as before).
+  (2) **The one place a word of a transcript is read:** for a job that counts, conduct looks in the session's transcript for the Bash call that ran in the
+  background with the job's very command and takes its `description`, as one line cut at 160 characters. Nothing else of a transcript leaves conduct;
+  the page shows it as text. It reads the transcript from its end, no further back than 64 MB, and only when a job counts. A job with no matching call or no
+  description is still working, with no words of its own ("a job of its own"). (3) **On Now and the strip** such a session is under Working, after the
+  sessions that use tokens, in a lighter green: `in the background: tonight's seven items · 1 h 24 min`, then ` · has not moved for 12 min` once the job has
+  stood still for `STILL_MINUTES`; a declared end says `until 11:00 UTC`, helper agents say `2 helper agents`, a wait `waiting on the server`, and what
+  else it is working at is in small. A session that needs you, waits for a project or has a reply for you keeps its group, with `in the background: ...` in
+  small. An idle session whose declared end has passed says so. (4) **`conduct finish`** (for a feeler that runs on the Mac, `SESSION=code`) and `conduct
+  restart` (through its stop) now name, in capitals before anything is sent, as `stop` and `dormant` already did: `AGENTS HAS 1 JOB MOVING UNDER ITS
+  SESSION (...)`, and, new in all four, `SOUPS-TOOLS HAS 2 HELPER AGENTS WRITING INSIDE ITS SESSION.` and `SOUPS-TOOLS HAS DECLARED IT IS RUNNING "THE NIGHTLY
+  RUN" UNTIL 11:00 UTC.` (a day is added when it is not today's); one ending, `NOTHING IS REFUSED: IT IS SQUIRREL'S CHOICE.`; the job's description is not in
+  them. Nothing is refused. With nothing running nothing is said and `claude` is not asked who is alive. **Not changed:** the text of `conduct status` (it
+  would need `ps` in the text run too; open question 152). Tier 3 on the real Mac: of 5 job shells running, 5 were read back and 4 were matched to a call with a
+  description (the fifth was not matched; why was not looked into); only counts were printed.
 - 19 December 2026 (Request 100, first part): **conduct tells whether the jobs under a session are moving, and `stop` and `dormant` say so before they
   send.** (1) `conduct status --json` gives each live session `live.background`: for each job the session runs of its own (the shells the app starts for a
   run, with every program under them) `moving` (`true` when the programs' processor time rose by `MOVE_CPU` seconds (0.1) or their network bytes in and out by
