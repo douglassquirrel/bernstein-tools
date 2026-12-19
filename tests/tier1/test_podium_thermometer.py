@@ -46,8 +46,9 @@ def test_anything_but_a_whole_number_is_no_figure(found):
 # --- the colour of the fill: the figure's own, steadily from blue towards orange, red from 80% ---
 
 @pytest.mark.parametrize("percent, light, dark", [
-    (0, "#3D7BFF", "#3D7BFF"), (10, "#2E91E7", "#2E91E7"), (25, "#17B3C4", "#17B3C4"), (45, "#D1BF3C", "#D1BF3C"),
-    (50, "#FFC21A", "#FFC21A"), (60, "#FFA91A", "#FFA91A"), (79, "#FF7A1A", "#FF7A1A"), (80, "#E5252A", "#E5252A"),
+    (0, "#3D7BFF", "#3D7BFF"), pytest.param(10, "#5F8EF0", "#5F8EF0", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(25, "#92A9DA", "#92A9DA", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(35, "#B4BCCB", "#B4BCCB", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")),
+    pytest.param(45, "#DABF72", "#DABF72", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(50, "#ECC046", "#ECC046", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(55, "#FFC21A", "#FFC21A", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")),
+    pytest.param(60, "#FFB31A", "#FFB31A", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), (79, "#FF7A1A", "#FF7A1A"), (80, "#E5252A", "#E5252A"),
     (85, "#E5252A", "#E5252A"), (100, "#E5252A", "#E5252A"), (137, "#E5252A", "#E5252A")])
 def test_the_fill_has_one_colour_taken_from_its_figure_in_the_light_form_and_the_dark(percent, light, dark):
     assert nowpage.fill_colours(percent) == (light, dark)
