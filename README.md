@@ -2413,6 +2413,14 @@ real ones.
 
 ## Notes for users
 
+- 19 December 2026 (Request 101): **a context thermometer on every box of podium's Now page and strip.** A bar 7 points high along the bottom edge
+  of a session's box, filled from the left by `context.percent` (the figure `conduct status --json` already gives; `conduct` is unchanged),
+  never longer than its track, the real figure said when it is over 100. The whole fill is one colour taken from its figure: blue when nearly
+  empty, through teal and amber towards orange (79%), red from 80%. Two marks across the bar at 50% and 80%. The figure ("57%") stands at the
+  right of the name's line from 50%, red from 80%; below 50% the bar is alone. A screen reader is told "57% of context" once (the bar's label;
+  the figure is hidden from it). A session with no figure has no bar and nothing is said. The bar has its own edge and dark track, so it shows
+  against every box tint; the box's own colour (who needs you) is unchanged, and the small bars on Projects and on Fuel and server are as they were.
+  Nothing is written and no new flag, setting or exit code: open the page and look.
 - 19 December 2026 (Request 98): **`conduct usage` no longer forecasts credits while the weekly allowance is paying.** (1) A pair of readings that
   spans a reset is left out of the credits figures (the spend an hour, the pounds per dollar, the estimate of now, the run-out time) and counted:
   new `credits.skipped_pairs` in `--json`, a new text line `N pair(s) of readings spanned a reset and was/were left out of the credits figures.`

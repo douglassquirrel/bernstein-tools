@@ -18,10 +18,12 @@ SHOWN = 3           # projects named in the foot's line about what is wrong else
 
 
 # The context thermometer (Request 101): the fill's colours, light form and dark, by the figure.
-THERM_BLUE = ("#2A63C8", "#6A9BFF")      # nearly empty
-THERM_ORANGE = ("#D2600A", "#FFA040")    # at the last figure before the warning
-THERM_RED = ("#B3101F", "#FF6B6B")       # from the warning on
-THERM_ORANGE_AT, THERM_RED_FROM, THERM_FIGURE_FROM = 79, 80, 50
+THERM_STOPS = ((0, "#3D7BFF"),           # blue: nearly empty
+               (25, "#17B3C4"),          # teal
+               (50, "#FFC21A"),          # amber
+               (79, "#FF7A1A"))          # orange: the last figure before the warning
+THERM_RED = "#E5252A"                    # from the warning on
+THERM_RED_FROM, THERM_FIGURE_FROM = 80, 50
 THERM_MARKS = (50, 80)                   # where the handover rule applies
 
 
@@ -40,12 +42,16 @@ def blend(one, other, part):
 
 
 def fill_colours(percent):
-    """The one colour of the whole filled part for a figure, as (light form, dark form): steadily from blue towards orange as it
-    fills, red from 80%."""
+    """The one colour of the whole filled part for a figure, as (light form, dark form; the bar's empty track is dark in both, so the
+    two are the same): through blue, teal and amber towards orange as it fills, each stretch an even blend of its two ends, and red
+    from 80%. Bright, separate hues, so that no two figures a few steps apart look alike."""
     if percent >= THERM_RED_FROM:
-        return THERM_RED
-    part = percent / THERM_ORANGE_AT
-    return tuple(blend(THERM_BLUE[i], THERM_ORANGE[i], part) for i in (0, 1))
+        return THERM_RED, THERM_RED
+    for (low, one), (high, other) in zip(THERM_STOPS, THERM_STOPS[1:]):
+        if percent <= high:
+            colour = blend(one, other, (percent - low) / (high - low))
+            return colour, colour
+    return THERM_STOPS[-1][1], THERM_STOPS[-1][1]
 
 
 def thermometer(row):
