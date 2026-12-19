@@ -249,11 +249,12 @@ def test_an_ordinary_session_beside_a_background_one_keeps_its_open_and_says_not
     assert f'href="{LINK}"' in one(html, "b") and "link not known" not in text(one(html, "b"))
 
 
-def test_open_is_on_the_line_of_the_session_s_name_and_the_projects_waited_for_are_not():
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_open_is_on_the_line_of_the_session_s_name_and_the_projects_waited_for_are_in_the_sentence_beside_it():
     html = view([alive("a", **waits(["user", "pies-tools"], words="waiting for user and pies-tools: x")), without("pies-tools")])
     line = one(html, "a")
     assert f'href="{LINK}"' in head_of(line) and head_of(line).index('class="name"') < head_of(line).index("Open")
-    assert 'data-verb="start"' not in head_of(line) and 'data-verb="start"' in line
+    assert 'data-verb="start"' in head_of(line) and 'class="wait-on"' not in line
 
 
 @pytest.mark.parametrize("words, shown", [
@@ -271,9 +272,10 @@ def test_under_needs_you_the_words_leave_out_what_the_group_says(words, shown):
         assert "waiting for user" not in said.lower()
 
 
-def test_under_waiting_on_a_project_the_words_leave_out_who_the_group_names():
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_under_waiting_on_a_project_the_words_do_not_say_waiting_for_twice():
     html = view([alive("a", **waits(["stews-tools"], words="waiting for stews-tools: a tool"))])
-    assert "a tool" in text(one(html, "a")) and "waiting for stews-tools:" not in text(one(html, "a"))
+    assert "a tool" in text(one(html, "a")) and text(one(html, "a")).lower().count("waiting for") == 1     # Request 97: the sentence has it once
 
 
 def test_a_working_session_keeps_the_whole_of_the_wait_it_reports():
