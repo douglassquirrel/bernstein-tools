@@ -169,3 +169,35 @@ def save(path, state):
     except OSError as why:
         return f"the last look could not be kept in {path} ({why.strerror})"
     return None
+
+
+def limits_of(s):
+    """The limits the settings give: {"cpu": seconds, "bytes", "still": minutes}."""
+    return {"cpu": float(s["MOVE_CPU"]), "bytes": int(s["MOVE_BYTES"]), "still": int(s["STILL_MINUTES"])}
+
+
+def look(s, env, jobs, now, run=subprocess.run):
+    """Look at the jobs now and compare with the look kept: (the verdict for each job as step gives it, why nettop could not be read or
+    None, what went wrong with ps or with keeping the look, as words, or None). With no job nothing is asked of ps or nettop. A job
+    whose processor time could not be read is counted as working (moving None): in doubt it is."""
+    if not jobs:
+        return [], None, None
+    limits = limits_of(s)
+    cpu_text, cpu_why = read(s["PS"], ["-axo", "pid=,time="], env, run)
+    net_text, net_why = read(s["NETTOP"], ["-P", "-x", "-L", "1"], env, run)
+    net = None if net_text is None else net_of(net_text)
+    if cpu_text is None:
+        return ([{"pid": one["pid"], "command": one["command"], "moving": None, "cpu": None, "bytes": None, "still_minutes": None}
+                 for one in jobs], net_why, f"the processor time of the jobs could not be read ({cpu_why}): they count as working")
+    state = load(s["LOOKS"])
+    report, kept = step(jobs, cpu_of(cpu_text), net, state, now, limits)
+    problem = None
+    if state is None or kept.get("at") != state.get("at"):
+        problem = save(s["LOOKS"], kept)
+    return report, net_why, problem
+
+
+def said(report, limits):
+    """One job's verdict as conduct status says it: no command line, which may hold anything."""
+    return {"pid": report["pid"], "moving": report["moving"], "cpu": None if report["cpu"] is None else round(report["cpu"], 3),
+            "bytes": report["bytes"], "still_minutes": report["still_minutes"], "stilled": stilled(report["still_minutes"], limits)}

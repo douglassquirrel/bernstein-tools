@@ -27,6 +27,7 @@ from bernstein import (
     globalfiles,
     hook,
     live,
+    moving,
     ownjobs,
     papers,
     server,
@@ -2547,10 +2548,30 @@ def status(a, s, env, now, out, err, sleep):
         waits = {} if processes is None else serverwaits.find(
             processes, {name: {session["pid"] for session in there if session["pid"]} for name, there in looked.items()},
             set(boxes), now)
+        jobs_of = {}
         for row in rows:
             row["server_waits"] = None if processes is None else waits.get(row["mailbox"], [])
             if row["live"] is not None:
                 row["live"]["own_jobs"] = None if processes is None else ownjobs.of(processes, row["live"].get("pid"))
+                if processes is not None:
+                    jobs_of[row["mailbox"]] = ownjobs.jobs_of(processes, row["live"].get("pid"))
+        if jobs_of:           # Request 100: whether the jobs are moving, by two looks (the last one kept in LOOKS)
+            every = [one for found in jobs_of.values() for one in found]
+            verdicts, net_why, problem = moving.look(s, env, every, now)
+            if problem is not None:
+                err.write(f"conduct status: {problem}\n")
+            limits, at = moving.limits_of(s), 0
+            for row in rows:
+                if row["mailbox"] not in jobs_of:
+                    continue
+                mine = [moving.said(v, limits) for v in verdicts[at:at + len(jobs_of[row["mailbox"]])]]
+                at += len(jobs_of[row["mailbox"]])
+                row["live"]["background"] = {
+                    "jobs": mine, "moving": any(j["moving"] is True for j in mine), "unknown": any(j["moving"] is None for j in mine),
+                    "network": net_why is None, "network_why": net_why}
+        for row in rows:
+            if row["live"] is not None:
+                row["live"].setdefault("background", None)
         top = {"root": s["MAIL_ROOT"], "mailboxes": rows, "skipped": skipped,
                "live_listing": {"read": why is None, "why": why},
                "live_elsewhere": None if alive is None else live.elsewhere(

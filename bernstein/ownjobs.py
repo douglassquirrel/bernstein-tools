@@ -28,25 +28,34 @@ def mail_watch(command):
     return at is not None and "wait" in words[at + 1:]
 
 
+def jobs_of(text, pid):
+    """The jobs of the session whose process number is pid, by process number: [{"pid", "seconds", "command", "tree": [process numbers of
+    the job's shell and every program under it], "commands": {process number: command line}}]. A job is a shell of that kind that
+    descends from the session, has no mail watch in it and is not inside another such job. [] when the session has no process number."""
+    if not isinstance(pid, int) or isinstance(pid, bool):
+        return []
+    processes = serverwaits.table(text)
+    above = {number: serverwaits.ancestors(number, processes) for number in processes}
+    watching = {up for number, (_parent, _secs, command) in processes.items() if mail_watch(command) for up in above[number]}
+    jobs = []
+    for number, (_parent, secs, command) in sorted(processes.items()):
+        if not job_shell(command) or number in watching or pid not in above[number]:
+            continue
+        inside = above[number][:above[number].index(pid)]
+        if any(job_shell(processes[up][2]) for up in inside if up in processes):
+            continue
+        tree = [number] + [other for other in sorted(processes) if number in above[other]]
+        jobs.append({"pid": number, "seconds": secs, "command": command, "tree": tree,
+                     "commands": {member: processes[member][2] for member in tree}})
+    return jobs
+
+
 def of(text, pid):
     """{"count", "seconds"} for the jobs of the session whose process number is pid: how many shells of that kind descend
     from it without a mail watch in them and not inside another such job, and how long the oldest has run (None when
     there is none, or its time cannot be told). None when the session has no process number."""
     if not isinstance(pid, int) or isinstance(pid, bool):
         return None
-    processes = serverwaits.table(text)
-    watching = {up for number, (_parent, _secs, command) in processes.items() if mail_watch(command)
-                for up in serverwaits.ancestors(number, processes)}
-    jobs = []
-    for number, (_parent, secs, command) in processes.items():
-        if not job_shell(command) or number in watching:
-            continue
-        above = serverwaits.ancestors(number, processes)
-        if pid not in above:
-            continue
-        inside = above[:above.index(pid)]
-        if any(job_shell(processes[up][2]) for up in inside if up in processes):
-            continue
-        jobs.append(secs)
-    known = [secs for secs in jobs if secs is not None]
+    jobs = jobs_of(text, pid)
+    known = [job["seconds"] for job in jobs if job["seconds"] is not None]
     return {"count": len(jobs), "seconds": max(known) if known else None}
