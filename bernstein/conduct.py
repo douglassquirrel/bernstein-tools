@@ -38,6 +38,7 @@ from bernstein import (
     usage,
     waiting,
     watches,
+    working,
 )
 from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of
 from bernstein.render import MONTHS, TemplateRefused
@@ -2544,6 +2545,18 @@ def dream(a, s, env, now, out, err, sleep):
     bells.finish()
 
 
+def working_of(row, jobs, said, s, now):
+    """`live.working` of a row with a live session (Request 100, slice 2): what `working.verdict` says of its jobs (with how they move: said,
+    one for each of jobs), the helper agents writing, a declared end, and its waits on the server. The session's transcript is read only for a
+    job that counts, for that job's description."""
+    ident = row["live"].get("id")
+    seen = [dict(one, seconds=job["seconds"]) for job, one in zip(jobs, said)]
+    whats = {one["pid"]: working.description_of(s["APP_TRANSCRIPTS"], ident, job["command"])
+             for job, one in zip(jobs, seen) if one["moving"] is not False or one["still_minutes"] is not None}
+    return working.verdict(seen, whats, working.helpers_writing(s["APP_TRANSCRIPTS"], ident, now, int(s["HELPER_MINUTES"])),
+                           working.declared(row["reported"], now), row["server_waits"] or [], row.get("card_places") or [])
+
+
 def status(a, s, env, now, out, err, sleep):
     """Print what every mailbox's session is doing, joined with its project. It reads only: one duty listing
     from lobster-mail, each project's lobster.conf, the desktop app's own files for each session and how
@@ -2592,7 +2605,7 @@ def status(a, s, env, now, out, err, sleep):
         waits = {} if processes is None else serverwaits.find(
             processes, {name: {session["pid"] for session in there if session["pid"]} for name, there in looked.items()},
             set(boxes), now)
-        jobs_of = {}
+        jobs_of, said_of = {}, {}
         for row in rows:
             row["server_waits"] = None if processes is None else waits.get(row["mailbox"], [])
             if row["live"] is not None:
@@ -2609,6 +2622,7 @@ def status(a, s, env, now, out, err, sleep):
                 if row["mailbox"] not in jobs_of:
                     continue
                 mine = [moving.said(v, limits) for v in verdicts[at:at + len(jobs_of[row["mailbox"]])]]
+                said_of[row["mailbox"]] = mine
                 at += len(jobs_of[row["mailbox"]])
                 row["live"]["background"] = {
                     "jobs": mine, "moving": any(j["moving"] is True for j in mine), "unknown": any(j["moving"] is None for j in mine),
@@ -2626,6 +2640,9 @@ def status(a, s, env, now, out, err, sleep):
             places = server.places(top["server"]["queue"], [r["mailbox"] for r in rows])
             for row in rows:
                 row["card_places"] = places[row["mailbox"]]
+        for row in rows:        # Request 100, slice 2: whether a session that uses no tokens is working in the background
+            if row["live"] is not None:
+                row["live"]["working"] = working_of(row, jobs_of.get(row["mailbox"], []), said_of.get(row["mailbox"], []), s, now)
         out.write(json.dumps(top, indent=1) + "\n")
     elif not rows:
         out.write(f"No mailboxes in {s['MAIL_ROOT']}.\n")

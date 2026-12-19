@@ -5,7 +5,6 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -365,7 +364,6 @@ def test_the_moving_settings_can_be_changed_and_the_paths_start_from_the_home_fo
 
 
 # how long a helper agent may be quiet and still count as working (Request 100, slice 2)
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("value", ["0", "1441", "3m", "-1", ""])
 def test_helper_minutes_is_refused_when_not_in_range_naming_the_line(value):
     with pytest.raises(SettingsRefused) as refused:
@@ -373,6 +371,5 @@ def test_helper_minutes_is_refused_when_not_in_range_naming_the_line(value):
     assert str(refused.value) == "line 1: HELPER_MINUTES must be a whole number from 1 to 1440"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_helper_minutes_can_be_changed():
     assert read_settings("HELPER_MINUTES=20\n", HOME)["HELPER_MINUTES"] == "20"

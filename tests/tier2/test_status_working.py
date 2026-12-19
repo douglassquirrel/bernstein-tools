@@ -6,14 +6,12 @@ is printed but a job's description. The clock is 18 October 2026 09:40:00 UTC.""
 import json
 import os
 
-import pytest
 from conftest import NOW
 from test_conduct_live import CLI, claw, listed, row
 from test_conduct_moving import NO_JOB, kept, now
 from test_conduct_status import entry
 from test_status_now import alive
 
-XFAIL = pytest.mark.xfail(strict=True, reason="waiting for the code")
 OTHER = "words of the transcript that are never printed"
 OFF = {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False, "declared": None, "helpers": 0}
 
@@ -44,41 +42,35 @@ def moving_job(world, described="tonight's seven items"):
     calls(world, ("private words", described, True))
 
 
-@XFAIL
 def test_a_session_with_nothing_under_it_is_not_working_in_the_background(world):
     alive(world)
     world.processes(NO_JOB)
     assert working(world) == OFF
 
 
-@XFAIL
 def test_a_moving_job_makes_the_session_working_and_its_description_is_the_words_beside_the_call_that_started_it(world):
     moving_job(world)
     assert working(world) == dict(OFF, background=True, kinds=["job"], label="tonight's seven items", seconds=11204)
 
 
-@XFAIL
 def test_the_words_of_a_transcript_other_than_the_description_are_never_printed(world):
     moving_job(world)
     out = world.conduct("status", "--json")[1]
     assert "tonight's seven items" in out and OTHER not in out and "private words" not in out
 
 
-@XFAIL
 def test_a_moving_job_whose_call_cannot_be_found_is_working_with_no_label(world):
     moving_job(world)
     calls(world, ("something else", "not this one", True), ("private words", "was not in the background", False))
     assert working(world) == dict(OFF, background=True, kinds=["job"], seconds=11204)
 
 
-@XFAIL
 def test_a_job_not_yet_known_to_be_still_is_working_in_doubt(world):
     alive(world)
     now(world)
     assert working(world)["background"] is True
 
 
-@XFAIL
 def test_a_job_never_seen_to_move_is_not_working(world):
     alive(world)
     kept(world)
@@ -86,7 +78,6 @@ def test_a_job_never_seen_to_move_is_not_working(world):
     assert working(world) == OFF
 
 
-@XFAIL
 def test_a_job_that_moved_and_stopped_still_counts_and_says_how_long_it_has_not_moved(world):
     alive(world)
     kept(world, moved={"4260": "2026-10-18T09:33:00Z"})
@@ -106,7 +97,6 @@ def helper(world, seconds_before_now, name="agent-1.jsonl"):
     os.utime(path, (NOW.timestamp() - seconds_before_now,) * 2)
 
 
-@XFAIL
 def test_helper_agents_writing_lately_make_the_session_working(world):
     alive(world)
     world.processes(NO_JOB)
@@ -116,7 +106,6 @@ def test_helper_agents_writing_lately_make_the_session_working(world):
     assert working(world) == dict(OFF, background=True, kinds=["helpers"], helpers=2)
 
 
-@XFAIL
 def test_helper_agents_that_have_stopped_writing_do_not(world):
     alive(world)
     world.processes(NO_JOB)
@@ -124,7 +113,6 @@ def test_helper_agents_that_have_stopped_writing_do_not(world):
     assert working(world) == OFF
 
 
-@XFAIL
 def test_how_long_a_helper_may_be_quiet_is_the_setting_helper_minutes(world):
     world.write_conf("HELPER_MINUTES=20\n")
     alive(world)
@@ -133,7 +121,6 @@ def test_how_long_a_helper_may_be_quiet_is_the_setting_helper_minutes(world):
     assert working(world)["helpers"] == 1
 
 
-@XFAIL
 def test_helper_agents_count_even_where_the_process_list_cannot_be_read(world):
     alive(world)
     world.fail("ps")
@@ -150,21 +137,18 @@ def reported(world, status, until):
     world.processes(NO_JOB)
 
 
-@XFAIL
 def test_a_declared_end_in_time_makes_the_session_working_and_its_words_are_the_label(world):
     reported(world, "running: the nightly run", "2026-10-18T11:00:00Z")
     declared = {"what": "the nightly run", "until": "2026-10-18T11:00:00Z", "passed": False}
     assert working(world) == dict(OFF, background=True, kinds=["declared"], label="the nightly run", declared=declared)
 
 
-@XFAIL
 def test_a_declared_end_that_has_passed_is_said_and_does_not_count(world):
     reported(world, "running: the nightly run", "2026-10-18T09:30:00Z")
     declared = {"what": "the nightly run", "until": "2026-10-18T09:30:00Z", "passed": True}
     assert working(world) == dict(OFF, declared=declared)
 
 
-@XFAIL
 def test_a_running_status_with_no_end_does_not_count(world):
     reported(world, "running: the nightly run", None)
     assert working(world) == OFF
@@ -172,14 +156,12 @@ def test_a_running_status_with_no_end_does_not_count(world):
 
 # --- the server ---
 
-@XFAIL
 def test_a_wait_on_the_card_makes_the_session_working(world):
     alive(world)
     world.processes(" 4242     1 03:00:00 claude\n 4300  4242 28:00 /bin/zsh -c /x/server-card wait 241\n 4301  4300 28:00 /usr/bin/python3 /x/server-card wait 241\n")
     assert working(world)["kinds"] == ["server"]
 
 
-@XFAIL
 def test_a_place_in_the_card_s_queue_makes_it_working_too(world):
     from test_status_server import QUEUE, set_up, status
     folder = claw(world, "fresh")

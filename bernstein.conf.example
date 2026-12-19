@@ -110,5 +110,6 @@
 #MOVE_CPU=0.1           # seconds of processor time between two looks 15 seconds apart that make a job moving (a number over 0)
 #MOVE_BYTES=100000      # bytes in and out between two looks 15 seconds apart that make it moving (1 to 100000000)
 #STILL_MINUTES=5        # minutes a job that was moving has stood still before it is said not to have moved (1 to 1440)
+#HELPER_MINUTES=3       # minutes a helper agent inside a session may be quiet and still count as working (1 to 1440)
 #LOOKS=~/.bernstein/looks.json   # where the last look is kept, so that one run has a look before it
 #NETTOP=/usr/bin/nettop # the program that tells network bytes for each program
