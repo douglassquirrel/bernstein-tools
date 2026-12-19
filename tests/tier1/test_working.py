@@ -260,7 +260,6 @@ def test_a_job_whose_call_is_older_than_the_limit_has_no_description(tmp_path, m
 
 # --- which sessions have helper agents writing, whoever they are ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_sessions_with_helper_agents_writing_are_found_by_the_folder_the_helpers_are_in_with_how_many(tmp_path):
     folder = helpers(tmp_path, [10, 20, 4000])
     other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
@@ -273,7 +272,6 @@ def test_the_sessions_with_helper_agents_writing_are_found_by_the_folder_the_hel
     assert working.sessions_with_helpers(folder, NOW, 3) == {ID: 2, other: 1}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_helpers_anywhere_or_no_folder_gives_nothing(tmp_path):
     assert working.sessions_with_helpers(transcript(tmp_path, []), NOW, 3) == {}
     assert working.sessions_with_helpers("/nowhere/at/all", NOW, 3) == {}

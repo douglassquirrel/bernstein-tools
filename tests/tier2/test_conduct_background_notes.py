@@ -4,7 +4,6 @@ and an end the session has declared that is still in time. They never refuse for
 
 import os
 
-import pytest
 from conftest import NOW
 from test_conduct import feeler, sent
 from test_conduct_live import listed
@@ -13,7 +12,6 @@ from test_conduct_status import entry
 from test_status_now import alive
 from test_status_working import calls, helper
 
-XFAIL = pytest.mark.xfail(strict=True, reason="waiting for the code")
 FRAME = " 4242     1 05:00:00 claude\n"
 RUNNING = {"status": "running: the nightly run", "set": "2026-10-18T09:10:00Z", "until": "2026-10-18T11:00:00Z"}
 
@@ -21,6 +19,8 @@ RUNNING = {"status": "running: the nightly run", "set": "2026-10-18T09:10:00Z", 
 def agents(world):
     """A feeler with a session on duty and alive, its folder."""
     folder = feeler(world)
+    with open(os.path.join(folder, "lobster.conf"), "a", encoding="utf-8") as f:
+        f.write("SESSION=code\n")                  # a feeler runs on the Mac, as a Claude Code session, only where it says so
     world.duty({"agents": "fresh"})
     world.live([listed(folder, name="agents · 18 October")])
     return folder
@@ -28,7 +28,6 @@ def agents(world):
 
 # --- finish ---
 
-@XFAIL
 def test_finish_names_a_moving_job_in_capitals_before_it_sends_and_still_sends(world):
     agents(world)
     kept(world, cpu=5.0)
@@ -40,7 +39,6 @@ def test_finish_names_a_moving_job_in_capitals_before_it_sends_and_still_sends(w
     assert out.endswith("Sent the Finish message to agents.\n")
 
 
-@XFAIL
 def test_finish_says_it_in_the_dry_run_too_before_what_would_be_sent(world):
     agents(world)
     kept(world, cpu=5.0)
@@ -76,7 +74,6 @@ def declared(world, status=None, name="soups-tools"):
     world.processes(FRAME)
 
 
-@XFAIL
 def test_stop_names_an_end_the_session_declared_that_is_still_in_time(world):
     declared(world, RUNNING)
     code, out, err = world.conduct("stop", "soups-tools", "--dry-run")
@@ -85,7 +82,6 @@ def test_stop_names_an_end_the_session_declared_that_is_still_in_time(world):
     assert out.index("SOUPS-TOOLS HAS DECLARED") < out.index("Would send to soups-tools") and "NOTHING IS REFUSED" in out
 
 
-@XFAIL
 def test_a_declared_end_on_another_day_says_the_day(world):
     declared(world, dict(RUNNING, until="2026-10-19T07:30:00Z"))
     assert 'UNTIL 07:30 UTC ON 19 OCT. ' in world.conduct("stop", "soups-tools", "--dry-run")[1]
@@ -98,7 +94,6 @@ def test_an_end_that_has_passed_or_was_never_given_is_not_named(world):
         assert "DECLARED" not in out
 
 
-@XFAIL
 def test_a_long_or_many_lined_declaration_is_said_on_one_line_and_cut(world):
     declared(world, dict(RUNNING, status="running: " + "line one\nline two " + "x" * 200))
     out = world.conduct("stop", "soups-tools", "--dry-run")[1]
@@ -106,7 +101,6 @@ def test_a_long_or_many_lined_declaration_is_said_on_one_line_and_cut(world):
     assert 'LINE ONE LINE TWO XXXX' in line and "…" in line and len(line) < 400
 
 
-@XFAIL
 def test_dormant_names_a_declared_end_too(world):
     declared(world, RUNNING)
     out = world.conduct("dormant", "soups-tools", "--dry-run")[1]
@@ -114,7 +108,6 @@ def test_dormant_names_a_declared_end_too(world):
     assert "A DORMANT MESSAGE ASKS" in out
 
 
-@XFAIL
 def test_finish_names_a_declared_end_too(world):
     folder = feeler(world)
     world.live([listed(folder, name="agents · 18 October")])
@@ -124,7 +117,6 @@ def test_finish_names_a_declared_end_too(world):
     assert 'AGENTS HAS DECLARED IT IS RUNNING "THE NIGHTLY RUN" UNTIL 11:00 UTC. ' in out and "A FINISH ASKS" in out
 
 
-@XFAIL
 def test_stop_names_helper_agents_that_are_writing_inside_the_session(world):
     alive(world)
     world.processes(FRAME)
@@ -136,7 +128,6 @@ def test_stop_names_helper_agents_that_are_writing_inside_the_session(world):
     assert out.index("HELPER AGENTS") < out.index("Would send to soups-tools")
 
 
-@XFAIL
 def test_one_helper_agent_is_said_in_the_singular(world):
     alive(world)
     world.processes(FRAME)
@@ -162,7 +153,6 @@ def test_helper_agents_of_another_session_are_not_named_for_this_one(world):
     assert "HELPER" not in world.conduct("stop", "soups-tools", "--dry-run")[1]
 
 
-@XFAIL
 def test_a_job_a_declared_end_and_helpers_are_all_said_in_one_line_with_one_ending(world):
     declared(world, RUNNING)
     world.processes(ONE_JOB)

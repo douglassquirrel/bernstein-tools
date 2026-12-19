@@ -148,3 +148,20 @@ def verdict(jobs, whats, helpers, said, waits, places):
     return {"background": bool(kinds), "kinds": kinds, "label": label, "seconds": chosen["seconds"] if chosen else None,
             "still_minutes": min(one["still_minutes"] for one in counted) if only_still else None,
             "stilled": only_still and all(one["stilled"] for one in counted), "declared": said, "helpers": helpers}
+
+
+def sessions_with_helpers(transcripts, now, minutes):
+    """{session id: how many helper agents have written their transcript within the last `minutes`} for every session that has any, whoever it
+    is: the folder of the helpers is named for its session. {} where there is none, or no such folder."""
+    if not isinstance(transcripts, str) or not transcripts:
+        return {}
+    found = {}
+    for path in glob.glob(os.path.join(glob.escape(transcripts), "*", "*", "subagents", "*.jsonl")):
+        ident = os.path.basename(os.path.dirname(os.path.dirname(path)))
+        try:
+            age = now.timestamp() - os.path.getmtime(path)
+        except OSError:
+            continue
+        if TRANSCRIPT_ID.fullmatch(ident) and age <= minutes * 60:
+            found[ident] = found.get(ident, 0) + 1
+    return found

@@ -2074,36 +2074,61 @@ def run_words(seconds):
     return "RUNNING " + (f"{hours} H {minutes} MIN" if hours else f"{minutes} MIN")
 
 
-def jobs_note(names, bells, s, env, now, what):
-    """In capitals, for each of the mailboxes a message is about to go to: the jobs moving under its live session (Request 100), and those not
-    yet known to be still, since in doubt a job is working. "" when there is none. Only said: nothing is refused. what says what the message
-    asks of the session."""
+def until_words(until, now):
+    """The end a session declared, in capitals: UNTIL 11:00 UTC, with the day when it is not today's (UNTIL 07:30 UTC ON 19 OCT)."""
+    ends = datetime.datetime.strptime(until, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    return f"UNTIL {ends:%H:%M} UTC" + ("" if ends.date() == now.date() else f" ON {ends:%d %b}".upper())
+
+
+def declared_words(name, said, now):
+    """What a session declared with `lobster-mail status "running: WHAT" --until TIME`, in capitals and on one line (cut at 80 characters)."""
+    what = " ".join(said["what"].split()).upper()
+    what = (what[:80] + "…") if len(what) > 80 else what
+    return f"{name.upper()} HAS DECLARED IT IS RUNNING " + (f'"{what}" ' if what else "") + until_words(said["until"], now) + ". "
+
+
+def jobs_note(names, bells, s, env, now, what, boxes=None):
+    """In capitals, for each of the mailboxes a message is about to go to, what is being done under its live session (Request 100): the jobs
+    moving, and those not yet known to be still (in doubt a job is working); helper agents writing inside it; an end it declared that is still
+    in time. "" when there is none. Only said: nothing is refused. what says what the message asks of the session; boxes is the duty listing,
+    where the declared ends are."""
     found, why = serverwaits.read(s["PS"], env)
-    if found is None:
-        return (f"THE PROCESS LIST COULD NOT BE READ ({why.upper()}), SO WHETHER JOBS ARE MOVING UNDER THESE SESSIONS IS NOT KNOWN. "
-                "NOTHING IS REFUSED.\n")
-    if not any(ownjobs.job_shell(command) for _parent, _secs, command in serverwaits.table(found).values()):
-        return ""                       # no job anywhere: claude is not asked which sessions are alive for this
-    per = {}
+    said = "" if found is not None else (
+        f"THE PROCESS LIST COULD NOT BE READ ({why.upper()}), SO WHETHER JOBS ARE MOVING UNDER THESE SESSIONS IS NOT KNOWN. NOTHING IS REFUSED.\n")
+    jobbed = found is not None and any(ownjobs.job_shell(command) for _parent, _secs, command in serverwaits.table(found).values())
+    helpers_at = working.sessions_with_helpers(s["APP_TRANSCRIPTS"], now, int(s["HELPER_MINUTES"]))
+    ends = {name: working.declared(((boxes or {}).get(name) or {}).get("reported"), now) for name in names}
+    ends = {name: end for name, end in ends.items() if end is not None and not end["passed"]}
+    if not jobbed and not helpers_at and not ends:
+        return said                     # nothing anywhere: claude is not asked which sessions are alive for this
+    per, helpers = {}, {}
     for name in names:
-        there = bells.alive.there(name) or []
-        jobs = [one for session in there if session.get("pid") for one in ownjobs.jobs_of(found, session["pid"])]
+        there = bells.alive.there(name) or [] if jobbed or helpers_at else []
+        jobs = [one for session in there if session.get("pid") for one in ownjobs.jobs_of(found, session["pid"])] if jobbed else []
         if jobs:
             per[name] = jobs
+        helpers[name] = sum(helpers_at.get(session.get("id"), 0) for session in there)
     verdicts = moving.look(s, env, [one for jobs in per.values() for one in jobs], now)[0]
-    said, at = "", 0
+    mine_of, at = {}, 0
     for name, jobs in per.items():
-        mine, at = verdicts[at:at + len(jobs)], at + len(jobs)
+        mine_of[name], at = verdicts[at:at + len(jobs)], at + len(jobs)
+    for name in names:
+        sentences = ""
+        jobs, mine = per.get(name, []), mine_of.get(name, [])
         busy = [(one, "MOVING") for one, v in zip(jobs, mine) if v["moving"] is True]
         doubt = [(one, "NOT YET KNOWN") for one, v in zip(jobs, mine) if v["moving"] is None]
-        if not busy and not doubt:
-            continue
-        count = " AND ".join(f"{len(group)} JOB{'' if len(group) == 1 else 'S'} {label}"
-                             for group, label in ((busy, "MOVING"), (doubt, "NOT YET KNOWN TO BE STILL")) if group)
-        listed = "; ".join(f"JOB {one['pid']}, {run_words(one['seconds'])}, {label}" for one, label in busy + doubt)
-        said += (f"{name.upper()} HAS {count} UNDER ITS SESSION ({listed}). {what} NOTHING IS REFUSED: IT IS SQUIRREL'S CHOICE.\n")
+        if busy or doubt:
+            count = " AND ".join(f"{len(group)} JOB{'' if len(group) == 1 else 'S'} {label}"
+                                 for group, label in ((busy, "MOVING"), (doubt, "NOT YET KNOWN TO BE STILL")) if group)
+            listed = "; ".join(f"JOB {one['pid']}, {run_words(one['seconds'])}, {label}" for one, label in busy + doubt)
+            sentences += f"{name.upper()} HAS {count} UNDER ITS SESSION ({listed}). "
+        if helpers[name]:
+            sentences += f"{name.upper()} HAS {helpers[name]} HELPER AGENT{'' if helpers[name] == 1 else 'S'} WRITING INSIDE ITS SESSION. "
+        if name in ends:
+            sentences += declared_words(name, ends[name], now)
+        if sentences:
+            said += f"{sentences}{what} NOTHING IS REFUSED: IT IS SQUIRREL'S CHOICE.\n"
     return said
-
 
 
 def stop(a, s, env, today, out, err, sleep):
@@ -2160,7 +2185,7 @@ def stop(a, s, env, today, out, err, sleep):
         else:
             targets, passed = [a.project], ""
     body = stop_message(today)
-    note = jobs_note(targets, bells, s, env, today, "A STOP ASKS ITS SESSION TO HAND OVER AND END, AND THAT MAY END THESE JOBS.") if targets else ""
+    note = jobs_note(targets, bells, s, env, today, "A STOP ASKS ITS SESSION TO HAND OVER AND END, AND THAT MAY END THESE JOBS.", boxes) if targets else ""
     out.write(note)                    # before anything is sent, and in the dry run too (Request 100)
     if a.dry_run:
         if targets:
@@ -2347,6 +2372,8 @@ def finish(a, s, env, today, out, err, sleep):
         out.write(f"Nobody is on duty for {a.project}: nothing to finish.\n")
         return
     body = finish_message(today)
+    out.write(jobs_note([a.project], Bells(s, env, "Finish", True), s, env, today,
+                        "A FINISH ASKS ITS SESSION TO WRITE UP AND HAND OVER, AND THAT MAY END THESE JOBS.", boxes))     # Request 100
     if a.dry_run:
         out.write(f"Would send to {a.project}, as bernstein, subject \"Finish: write up and hand over\":\n\n{body}\n")
         out.write("Dry run: nothing was sent.\n")
@@ -2427,7 +2454,7 @@ def dormant(a, s, env, today, out, err, sleep):
         bells.finish()
         return
     out.write(jobs_note(found, bells, s, env, today, "A DORMANT MESSAGE ASKS ITS SESSION TO STOP WATCHING MAIL, WHICH MAY NOT END THESE JOBS BUT "
-                                                      "MEANS IT WILL NOT NOTICE WHEN THEY DO."))
+                                                      "MEANS IT WILL NOT NOTICE WHEN THEY DO.", boxes))
     if a.dry_run:
         for name in found:
             watch = watch_of(name, boxes[name], s, bells)
