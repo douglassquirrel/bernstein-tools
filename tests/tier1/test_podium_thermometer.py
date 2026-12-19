@@ -159,14 +159,12 @@ def test_a_row_with_no_context_key_at_all_has_no_bar_either():
 
 # --- the figure, beside the bar it labels, from 50% ---
 
-@pytest.mark.parametrize("percent", [0, 1, 49])
-def test_below_50_the_bar_is_alone_and_the_box_says_what_it_said_before(percent):
-    assert 'class="pct' not in view([row(percent=percent)]) and 'class="pct' not in strip([row(percent=percent)])
-    assert text(entry(strip([row(percent=percent)]), "soups-tools")) == "soups-tools idle 12 min"
 
 
-@pytest.mark.parametrize("percent, hot", [(50, False), (57, False), (79, False), (80, True), (100, True), (137, True)])
-def test_from_50_the_figure_is_said_beside_the_bar_and_red_from_80(percent, hot):
+@pytest.mark.parametrize("percent, hot", [pytest.param(0, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(1, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(12, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")),
+                                         pytest.param(49, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), (50, False), (57, False), (79, False), (80, True),
+                                         (100, True), (137, True)])
+def test_at_every_level_the_figure_is_said_beside_the_bar_and_red_from_80(percent, hot):
     kind = "pct hot" if hot else "pct"
     for html, found in ((view([row(percent=percent)]), None), (strip([row(percent=percent)]), None)):
         assert f'<span class="{kind}" aria-hidden="true">{percent}%</span>' in html
@@ -238,3 +236,8 @@ def test_a_name_holding_markup_is_still_text_beside_the_bar():
 
 def test_the_bars_on_projects_and_on_fuel_are_not_the_thermometer():
     assert "therm" not in re.search(r"\.facts \.context[^{]*\{[^}]*\}", css()).group(0)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_box_with_a_low_figure_says_it_beside_its_bar_and_no_more_than_that_on_the_strip():
+    assert text(entry(strip([row(percent=12)]), "soups-tools")) == "soups-tools idle 12 min 12%"
