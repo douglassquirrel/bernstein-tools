@@ -2413,6 +2413,21 @@ real ones.
 
 ## Notes for users
 
+- 19 December 2026 (Request 100, first part): **conduct tells whether the jobs under a session are moving, and `stop` and `dormant` say so before they
+  send.** (1) `conduct status --json` gives each live session `live.background`: for each job the session runs of its own (the shells the app starts for a
+  run, with every program under them) `moving` (`true` when the programs' processor time rose by `MOVE_CPU` seconds (0.1) or their network bytes in and out by
+  `MOVE_BYTES` (100000) since the look before, scaled to 15 seconds; `false`; `null` when there is no look before yet, which counts as working), `cpu`,
+  `bytes`, `still_minutes` (since it last moved, for a job that moved and stopped) and `stilled` (true from `STILL_MINUTES`, 5, on), and the session's
+  `moving`, `unknown`, `network` and `network_why` (`nettop` could not be read: the processor alone decides). The mail watch, `sleep`, `caffeinate` and `git`
+  are left out of the figures. Never a command line. (2) **It reads one more program and keeps one small file:** a second `ps` (processor time), one `nettop`
+  (the new setting `NETTOP`, `/usr/bin/nettop`; about 0.25 s together, only when some session has a job) and the last look in `LOOKS`
+  (`~/.bernstein/looks.json`), so that a run has a look before it; podium's refresh every 15 seconds keeps it fresh, and a run by hand within 15 seconds
+  of the kept look says what that look said and leaves it in place. If the file cannot be written conduct says so on standard error and goes on. (3)
+  `conduct stop` and `conduct dormant`, in the dry run and the real run, print before anything is sent, in capitals, for each project: `SOUPS-TOOLS HAS 1
+  JOB MOVING UNDER ITS SESSION (JOB 4260, RUNNING 3 H 6 MIN, MOVING)`, and jobs not yet known to be still; they never refuse for it. New settings
+  `MOVE_CPU`, `MOVE_BYTES`, `STILL_MINUTES`, `LOOKS`, `NETTOP` (`bernstein.conf.example`). **Not built yet:** podium's "working in the background" group,
+  helper agents, a declared end time, and the same capitals in `finish` and `restart` (PLAN.md "Idle or working in the background"). A session with a
+  job and no token use is still called Idle on the page until then.
 - 19 December 2026 (Request 101): **a context thermometer on every box of podium's Now page and strip.** A bar 7 points high along the bottom edge
   of a session's box, filled from the left by `context.percent` (the figure `conduct status --json` already gives; `conduct` is unchanged),
   never longer than its track, the real figure said when it is over 100. The whole fill is one colour taken from its figure: blue when nearly

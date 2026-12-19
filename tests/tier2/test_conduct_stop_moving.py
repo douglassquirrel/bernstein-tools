@@ -5,7 +5,6 @@ job that is not known to be still counts as moving (in doubt it is working). Sta
 import json
 import os
 
-import pytest
 from test_conduct_moving import ONE_JOB, kept, now
 from test_status_now import alive
 
@@ -17,7 +16,6 @@ def stopping(world, *args):
     return world.conduct("stop", "soups-tools", *args)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_dry_run_names_a_moving_job_in_capitals_before_what_would_be_sent(world):
     kept(world, cpu=5.0)
     now(world, cpu=5.9)
@@ -28,7 +26,6 @@ def test_a_dry_run_names_a_moving_job_in_capitals_before_what_would_be_sent(worl
     assert "NOTHING IS REFUSED" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_real_run_says_the_same_before_it_sends_and_still_sends(world):
     kept(world, cpu=5.0)
     now(world, cpu=5.9)
@@ -38,7 +35,6 @@ def test_the_real_run_says_the_same_before_it_sends_and_still_sends(world):
     assert any("lobster-mail" in str(call) and "send" in str(call) for call in world.calls())
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_job_with_no_look_before_is_named_as_not_yet_known_to_be_still_since_in_doubt_it_is_working(world):
     now(world)
     code, out, err = stopping(world, "--dry-run")
@@ -74,7 +70,6 @@ def test_a_moving_job_does_not_stop_the_run_with_an_error_and_changes_no_file_bu
 
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_dormant_names_a_moving_job_too_before_what_would_be_sent(world):
     alive(world)
     kept(world, cpu=5.0)

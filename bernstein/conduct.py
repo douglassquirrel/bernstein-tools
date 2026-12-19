@@ -2065,6 +2065,46 @@ class Endings:
             yield f"after {seconds} seconds, {name}'s background session {ident} is still open: {why}. {how}"
 
 
+def run_words(seconds):
+    """How long a job has run, in capitals: 3 H 6 MIN, or 2 MIN."""
+    if seconds is None:
+        return "FOR AN UNKNOWN TIME"
+    hours, minutes = divmod(seconds // 60, 60)
+    return "RUNNING " + (f"{hours} H {minutes} MIN" if hours else f"{minutes} MIN")
+
+
+def jobs_note(names, bells, s, env, now, what):
+    """In capitals, for each of the mailboxes a message is about to go to: the jobs moving under its live session (Request 100), and those not
+    yet known to be still, since in doubt a job is working. "" when there is none. Only said: nothing is refused. what says what the message
+    asks of the session."""
+    found, why = serverwaits.read(s["PS"], env)
+    if found is None:
+        return (f"THE PROCESS LIST COULD NOT BE READ ({why.upper()}), SO WHETHER JOBS ARE MOVING UNDER THESE SESSIONS IS NOT KNOWN. "
+                "NOTHING IS REFUSED.\n")
+    if not any(ownjobs.job_shell(command) for _parent, _secs, command in serverwaits.table(found).values()):
+        return ""                       # no job anywhere: claude is not asked which sessions are alive for this
+    per = {}
+    for name in names:
+        there = bells.alive.there(name) or []
+        jobs = [one for session in there if session.get("pid") for one in ownjobs.jobs_of(found, session["pid"])]
+        if jobs:
+            per[name] = jobs
+    verdicts = moving.look(s, env, [one for jobs in per.values() for one in jobs], now)[0]
+    said, at = "", 0
+    for name, jobs in per.items():
+        mine, at = verdicts[at:at + len(jobs)], at + len(jobs)
+        busy = [(one, "MOVING") for one, v in zip(jobs, mine) if v["moving"] is True]
+        doubt = [(one, "NOT YET KNOWN") for one, v in zip(jobs, mine) if v["moving"] is None]
+        if not busy and not doubt:
+            continue
+        count = " AND ".join(f"{len(group)} JOB{'' if len(group) == 1 else 'S'} {label}"
+                             for group, label in ((busy, "MOVING"), (doubt, "NOT YET KNOWN TO BE STILL")) if group)
+        listed = "; ".join(f"JOB {one['pid']}, {run_words(one['seconds'])}, {label}" for one, label in busy + doubt)
+        said += (f"{name.upper()} HAS {count} UNDER ITS SESSION ({listed}). {what} NOTHING IS REFUSED: IT IS SQUIRREL'S CHOICE.\n")
+    return said
+
+
+
 def stop(a, s, env, today, out, err, sleep):
     if a.all == (a.project is not None):
         raise Stop(2, "name one project, or give --all")
@@ -2119,6 +2159,8 @@ def stop(a, s, env, today, out, err, sleep):
         else:
             targets, passed = [a.project], ""
     body = stop_message(today)
+    note = jobs_note(targets, bells, s, env, today, "A STOP ASKS ITS SESSION TO HAND OVER AND END, AND THAT MAY END THESE JOBS.") if targets else ""
+    out.write(note)                    # before anything is sent, and in the dry run too (Request 100)
     if a.dry_run:
         if targets:
             out.write(f"Would send to {', '.join(targets)}, as bernstein, subject \"Stop: hand over\":\n\n{body}\n")
@@ -2383,6 +2425,8 @@ def dormant(a, s, env, today, out, err, sleep):
         out.write(passed + nothing)
         bells.finish()
         return
+    out.write(jobs_note(found, bells, s, env, today, "A DORMANT MESSAGE ASKS ITS SESSION TO STOP WATCHING MAIL, WHICH MAY NOT END THESE JOBS BUT "
+                                                      "MEANS IT WILL NOT NOTICE WHEN THEY DO."))
     if a.dry_run:
         for name in found:
             watch = watch_of(name, boxes[name], s, bells)
