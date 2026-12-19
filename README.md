@@ -1009,6 +1009,7 @@ The session is to be named: soups-tools · 18 October
 Started a background session for soups-tools, 0a1b2c3d, in /Users/you/projects/code/soups-tools: opus at high, permission mode auto.
 The listing shows it alive in its folder ("soups-tools · 18 October", busy, background).
 Open it on any device: https://claude.ai/code/session_01ExampleOnly
+Its link is kept for conduct status in /Users/you/.bernstein/background-links.json.
 To see what it shows:
   claude logs 0a1b2c3d
 To end it:
@@ -2384,6 +2385,17 @@ real ones.
 
 ## Notes for users
 
+- 19 December 2026 (Request 96): **three faults of podium's Now page mended.** (1) **Open for a background session:** `conduct start
+  --background` now keeps the `claude.ai/code` link it finds, in the new setting `BACKGROUND_LINKS` (default
+  `~/.bernstein/background-links.json`, written whole beside itself and moved into place; entries more than 30 days old are dropped; a
+  file that is not a JSON object is left as it is and the start goes on, saying so). **New output:** `Its link is kept for conduct status in
+  PATH.` after the link, and in `--dry-run` `Would keep its link, when it is found, in PATH.` `conduct status --json` gives a background
+  session `live.link` (that link, or null when it is not known: sessions started before this have none); a session of another kind has
+  no `link` key. Now's Open goes to it; where it is null Now says "link not known" in place of the button. Only a link of the app's own
+  shape is ever shown. (2) **The week's allowance:** the foot of Now says nothing of it once the newest reading's week has ended, and
+  the strip on Fuel and server says "100% at the last reading, but its week has ended" in place of "Weekly 100%", with no estimate.
+  (3) **Under Needs you and Waiting on a project** the words of a status leave out the "waiting for user:" / "waiting for NAMES:"
+  the group already says; a working session keeps the whole of its wait; Open is on the line of the session's name, at the right.
 - 19 December 2026 (Request 94): **podium is four linked pages, and `conduct status --json` says more.** `/` is now **Now** (who needs
   you, who waits on a project, who works, who is idle); the cards, the buttons and the "all" buttons are at `/projects`, the usage strip,
   server line and each session's context and budgets at `/fuel`, the runs at `/activity`; every link carries the token; `/view?page=NAME`

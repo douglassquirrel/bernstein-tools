@@ -270,7 +270,6 @@ def test_the_text_keeps_a_name_as_data_and_says_what_is_not_known():
 
 # --- the link of a background session (Request 96) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_background_session_is_given_its_kept_link_and_none_when_it_has_none(tmp_path):
     folder = os.path.realpath(str(tmp_path))
     found = {folder: [a_session(kind="background", short="0a1b2c3d")]}
@@ -280,7 +279,6 @@ def test_a_background_session_is_given_its_kept_link_and_none_when_it_has_none(t
     assert live.of(found, folder)["link"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_is_not_a_background_one_has_no_link_to_give(tmp_path):
     folder = os.path.realpath(str(tmp_path))
     found = {folder: [a_session(kind="interactive", short="0a1b2c3d")]}

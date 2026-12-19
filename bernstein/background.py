@@ -6,8 +6,10 @@ a list of arguments, never a shell's text.
 
 import datetime
 import json
+import os
 import re
 import subprocess
+import tempfile
 
 from bernstein.usage import minute, span
 
@@ -120,6 +122,63 @@ def link(claude, ident, env, run=subprocess.run, limit=LIMIT):
         return None
     found = LINK.search(plain(done.stdout)) if done.returncode == 0 else None
     return found.group(0) if found else None
+
+
+KEEP_DAYS = 30      # a kept link is dropped, at the next start, this long after it was kept
+
+
+def keep(path, ident, link, project, now):
+    """Keep a background session's link in the file at path, by the session's short id, so that conduct status can give it
+    (Request 96, Settled 221): what is there stays, but what was kept more than KEEP_DAYS days ago; the file is written whole
+    beside itself and moved into place, so that it is never half written. None when it is kept, else why not: a file that
+    is not a JSON object is left exactly as it is, and a folder that cannot be made or written is a reason, not an error."""
+    temporary = None
+    try:
+        held = {}
+        if os.path.lexists(path):
+            with open(path, encoding="utf-8") as f:
+                try:
+                    held = json.load(f)
+                except ValueError:
+                    held = None
+            if not isinstance(held, dict):
+                return f"{path} is not a JSON object"
+        cutoff = now - datetime.timedelta(days=KEEP_DAYS)
+        for key, value in list(held.items()):
+            saved = value.get("saved") if isinstance(value, dict) else None
+            try:
+                when = datetime.datetime.strptime(saved, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+            except (TypeError, ValueError):
+                continue
+            if when < cutoff:
+                del held[key]
+        held[ident] = {"link": link, "project": project, "saved": f"{now:%Y-%m-%dT%H:%M:%SZ}"}
+        folder = os.path.dirname(path)
+        os.makedirs(folder, exist_ok=True)
+        handle, temporary = tempfile.mkstemp(dir=folder, prefix=".links-", suffix=".tmp")
+        with os.fdopen(handle, "w", encoding="utf-8") as f:
+            json.dump(held, f, indent=1)
+            f.write("\n")
+        os.replace(temporary, path)
+        return None
+    except OSError as why:
+        if temporary is not None and os.path.exists(temporary):
+            os.unlink(temporary)
+        return f"{path} could not be written ({why.strerror})"
+
+
+def known(path):
+    """{short id: link} of the links kept in the file at path. Only a link of the app's own shape is given; a file that is
+    missing or damaged gives nothing, never an error."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            held = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(held, dict):
+        return {}
+    return {key: value["link"] for key, value in held.items() if isinstance(value, dict)
+            and isinstance(value.get("link"), str) and LINK.fullmatch(value["link"])}
 
 
 def looked_for(look, sleep, looks):

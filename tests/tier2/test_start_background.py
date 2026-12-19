@@ -248,6 +248,7 @@ def test_it_says_the_id_the_session_alive_the_link_and_the_two_commands(world):
         f"Started a background session for soups-tools, {ID}, in {folder}: opus at high, permission mode auto.\n"
         f'The listing shows it alive in its folder ("{NAME}", busy, background).\n'
         f"Open it on any device: {LINK}\n"
+        f"Its link is kept for conduct status in {os.path.join(world.home, '.bernstein', 'background-links.json')}.\n"
         f"To see what it shows:\n  claude logs {ID}\nTo end it:\n  claude stop {ID}\n" + OFF)
 
 
@@ -373,7 +374,9 @@ def test_no_settings_file_of_the_project_is_written_and_none_is_read_for_it(worl
     claw(world)
     before = tree(world.home)
     assert world.conduct("start", "soups-tools", "--background", "--isolation", "none")[0] == 0
-    assert tree(world.home) == before
+    after = tree(world.home)
+    assert sorted(set(after) - set(before)) == [os.path.join(".bernstein", "background-links.json")]   # the kept link, nothing else
+    assert {k: v for k, v in after.items() if k in before} == before
 
 
 def test_the_dry_run_shows_the_setting_in_the_command_and_says_what_it_is(world):

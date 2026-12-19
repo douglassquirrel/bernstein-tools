@@ -84,10 +84,11 @@ def there(found, folder):
     return found.get(os.path.realpath(folder), [])
 
 
-def of(found, folder):
+def of(found, folder, links=None):
     """What conduct status --json says is alive in a project's folder: the newest interactive session
     there (the newest of any kind, when none is interactive), with how many there are (and each name, when
-    more than one), or None when there is none."""
+    more than one), or None when there is none. A background session also has its link, when links (short id: link, as
+    background.known gives it) has one, and None when it has not (Request 96)."""
     alive = there(found, folder)
     if not alive:
         return None
@@ -97,6 +98,8 @@ def of(found, folder):
     if len(alive) > 1:
         said["names"] = [label(session) for session in alive]
     said["id"] = newest["id"]
+    if newest["kind"] == "background":
+        said["link"] = (links or {}).get(newest["short"])
     return said
 
 

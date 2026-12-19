@@ -1043,7 +1043,7 @@ def waiting_for(reported):
 
 
 def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, context=None, alive=None,
-                looked=None, reply=None):
+                looked=None, reply=None, links=None):
     """One row per mailbox in the duty listing, joined with what lookup(name) says of its project.
     lookup gives what find_project gives, or raises ProjectRefused as conduct start would; folder_of
     then gives the folder alone, if there is one. sessions is what app_sessions found, by folder, and
@@ -1084,7 +1084,7 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             row["session"] = (first or {}).get(real) or (second or {}).get(real)
         if alive is not None and read and not in_cowork:
             there = live.there(alive, row["folder"])
-            row["live"] = live.of(alive, row["folder"])
+            row["live"] = live.of(alive, row["folder"], links)
             if row["live"] is not None:
                 row["live"].update(reply(row["live"]["id"]) if reply else NO_REPLY)
             row["live_note"] = live.note(row["state"], row["duty"], row["handover_waiting"], len(there))
@@ -1336,7 +1336,7 @@ END_WAIT = 120      # seconds stop waits for the handover of a background sessio
 NOT_RUNG = 6        # the message was sent (or could not be), and its session was not rung as it should have been
 
 
-def start_in_background(project, s, env, bg, mode, out, sleep):
+def start_in_background(project, s, env, bg, mode, out, sleep, now):
     """Start the session with `claude --bg` in its folder, once its Start message is sent, and say what can be seen of it:
     its id, whether the listing shows it there, its link, and the two commands that go with the id."""
     said, why, surely = background.begin(bg, project.folder, env)
@@ -1369,6 +1369,9 @@ def start_in_background(project, s, env, bg, mode, out, sleep):
     link = background.looked_for(lambda: background.link(s["CLAUDE"], ident, env), sleep, background.LINK_LOOKS)
     if link:
         out.write(f"Open it on any device: {link}\n")
+        why = background.keep(s["BACKGROUND_LINKS"], ident, link, project.name, now)
+        out.write(f"Its link is kept for conduct status in {s['BACKGROUND_LINKS']}.\n" if why is None
+                  else f"Its link could not be kept for conduct status: {why}\n")
     else:
         out.write("Its claude.ai/code link was not in claude logs after "
                   f"{background.WAIT * background.LINK_LOOKS} seconds: look again with the line below, or find the "
@@ -1501,6 +1504,7 @@ def start(a, s, env, today, out, err, sleep):
             out.write(f"The template's {half}/{hook.REL} has no compaction hook: none would be added.\n")
         if a.background:
             out.write(f"Would run, in {project.folder}:\n  {shlex.join(bg)}\n")
+            out.write(f"Would keep its link, when it is found, in {s['BACKGROUND_LINKS']}.\n")
             if isolation == "none":
                 out.write(UNISOLATED.format("would be able to edit"))
         else:
@@ -1606,7 +1610,7 @@ def start(a, s, env, today, out, err, sleep):
                   f"{', '.join(project.folders)}\n")
     out.write(f"The session is to be named: {name}\n")
     if a.background:
-        start_in_background(project, s, env, bg, mode, out, sleep)
+        start_in_background(project, s, env, bg, mode, out, sleep, today)
         if isolation == "none":
             out.write(UNISOLATED.format("may edit"))
     elif project.session == "cowork":
@@ -2497,7 +2501,7 @@ def status(a, s, env, now, out, err, sleep):
                        sessions=app_sessions(s["APP_SESSIONS"]), folder_of=folder_of,
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
                        context=context_of,
-                       alive=alive, looked=looked, reply=lambda ident: dict(
+                       alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]), reply=lambda ident: dict(
                            reply_of(s["APP_TRANSCRIPTS"], ident),
                            **stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], ident))))
     if figures.why:

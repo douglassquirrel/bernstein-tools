@@ -79,7 +79,6 @@ def test_those_that_need_you_are_in_the_order_of_the_longest_wait_first():
     assert groups(view(rows))["needs"] == ["a-early", "c-status", "b-late", "d-listing"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_need_says_what_the_session_is_waiting_at_or_the_words_of_its_status_and_for_how_long():
     html = view([alive("a", status="waiting", tool="AskUserQuestion", last="2026-10-18T09:28:05Z"),
                  alive("b", status="waiting", tool="ExitPlanMode", last="2026-10-18T09:28:05Z"),
@@ -227,19 +226,16 @@ def head_of(line):
     return re.search(r'<div class="head">(.*?)</div>', line, re.DOTALL).group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_background_session_with_its_link_known_has_open_going_to_it():
     html = view([background("a", CODE_LINK, status="waiting", tool="AskUserQuestion")])
     assert f'<a class="open" href="{CODE_LINK}"' in one(html, "a")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_background_session_with_no_link_known_says_so_in_place_of_the_button():
     html = view([background("a", None, asked=True)])
     assert "link not known" in text(one(html, "a")) and "<a " not in one(html, "a")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("link", ["https://evil.example/code/session_1", 'https://claude.ai/code/session_1"onmouseover="x',
                                   "javascript:alert(1)", 7])
 def test_a_link_that_is_not_the_apps_own_is_never_put_on_the_page(link):
@@ -253,7 +249,6 @@ def test_an_ordinary_session_beside_a_background_one_keeps_its_open_and_says_not
     assert f'href="{LINK}"' in one(html, "b") and "link not known" not in text(one(html, "b"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_open_is_on_the_line_of_the_session_s_name_and_the_projects_waited_for_are_not():
     html = view([alive("a", **waits(["user", "pies-tools"], words="waiting for user and pies-tools: x")), without("pies-tools")])
     line = one(html, "a")
@@ -262,9 +257,9 @@ def test_open_is_on_the_line_of_the_session_s_name_and_the_projects_waited_for_a
 
 
 @pytest.mark.parametrize("words, shown", [
-    pytest.param("waiting for user: which spoon", "which spoon", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")),
-    pytest.param("Waiting for user: which spoon", "which spoon", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")),
-    pytest.param("waiting for user and stews-tools: which spoon", "which spoon", marks=pytest.mark.xfail(strict=True, reason="waiting for the code")),
+    ("waiting for user: which spoon", "which spoon"),
+    ("Waiting for user: which spoon", "which spoon"),
+    ("waiting for user and stews-tools: which spoon", "which spoon"),
     ("waiting for user", "waiting for user"),
     ("which spoon?", "which spoon?"),
 ])
@@ -276,7 +271,6 @@ def test_under_needs_you_the_words_leave_out_what_the_group_says(words, shown):
         assert "waiting for user" not in said.lower()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_under_waiting_on_a_project_the_words_leave_out_who_the_group_names():
     html = view([alive("a", **waits(["stews-tools"], words="waiting for stews-tools: a tool"))])
     assert "a tool" in text(one(html, "a")) and "waiting for stews-tools:" not in text(one(html, "a"))
@@ -288,7 +282,12 @@ def test_a_working_session_keeps_the_whole_of_the_wait_it_reports():
 
 
 @pytest.mark.parametrize("hours, said", [
-    (50.0, True), (0.01, True), pytest.param(0, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(-3.5, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code"))])
+    (50.0, True), (0.01, True), (0, False), (-3.5, False)])
 def test_the_foot_says_nothing_of_the_allowance_once_the_readings_week_has_ended(hours, said):
     usage = {"newest": {"weekly": 100, "resets_in_hours": hours, "age_hours": 1.0, "stale": False}}
     assert ("100% of the week used" in text(view([alive("a")], usage=usage))) is said
+
+
+def test_an_ordinary_session_the_app_has_no_link_for_has_no_button_and_no_words_about_one():
+    html = view([dict(alive("a"), session=None)])
+    assert "link not known" not in html and "<a " not in one(html, "a")

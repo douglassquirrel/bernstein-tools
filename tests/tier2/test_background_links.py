@@ -27,7 +27,6 @@ def kept(world, **more):
         return json.load(f)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_keeps_the_link_it_found_and_says_where(world):
     claw(world)
     code, out, err = world.conduct("start", "soups-tools", "--background")
@@ -36,7 +35,6 @@ def test_a_start_keeps_the_link_it_found_and_says_where(world):
     assert f"Open it on any device: {LINK}\nIts link is kept for conduct status in {links_file(world)}.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_second_start_adds_its_link_to_the_first(world):
     claw(world)
     os.makedirs(os.path.dirname(links_file(world)))
@@ -52,7 +50,6 @@ def test_with_no_link_found_nothing_is_kept_and_nothing_is_said_of_it(world):
     assert code == 0 and "is kept for conduct status" not in out and not os.path.exists(links_file(world))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_file_that_is_damaged_is_left_as_it_is_and_the_start_goes_on_saying_why(world):
     claw(world)
     os.makedirs(os.path.dirname(links_file(world)))
@@ -64,7 +61,6 @@ def test_a_file_that_is_damaged_is_left_as_it_is_and_the_start_goes_on_saying_wh
     assert text_of(world) == b"not json {"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_where_it_would_keep_the_link_and_writes_nothing(world):
     claw(world)
     before = tree(world.home)
@@ -80,7 +76,6 @@ def test_a_start_that_is_not_a_background_one_keeps_nothing(world):
     assert not os.path.exists(links_file(world)) and not [c for c in ran(world, "claude") if c["args"][0] == "--bg"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_setting_names_the_file(world):
     claw(world)
     world.write_conf("BACKGROUND_LINKS=~/elsewhere/links.json\n")
@@ -99,13 +94,11 @@ def background_in(world, link_file=None, **more):
             f.write(link_file if isinstance(link_file, str) else json.dumps(link_file))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_json_gives_a_background_session_its_kept_link(world):
     background_in(world, {ID: {"link": LINK, "project": "soups-tools", "saved": "2026-10-18T09:00:00Z"}})
     assert row(world)["live"]["link"] == LINK
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("held", [None, "not json {", {"ffffffff": {"link": LINK}},
                                   {ID: {"link": 'https://claude.ai/code/session_1"x'}}])
 def test_status_json_says_the_link_is_not_known_when_it_is_not(world, held):

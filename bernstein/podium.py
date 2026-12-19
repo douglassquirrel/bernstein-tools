@@ -793,12 +793,14 @@ def usage_strip(found, now):
     if not isinstance(newest, dict):
         return ('<p class="usage none">no usage reading yet: bernstein records one when it reads the usage tool</p>')
     estimate, rates, line, projection = (found.get(k) for k in ("estimate", "rates", "budget_line", "projection"))
-    ends = f"resets in {length_said(newest['resets_in_hours'])}" if newest["resets_in_hours"] > 0 else "its week has ended"
+    over = newest["resets_in_hours"] <= 0          # the reading is of a week that has ended: it is no figure for now
+    ends = f"resets in {length_said(newest['resets_in_hours'])}" if not over else "its week has ended"
     guess = ""
     if estimate:
         low, high = f"{estimate['low']:.1f}", f"{estimate['high']:.1f}"
         guess = f" (estimated now {low if low == high else f'{low} to {high}'}%)"
-    said = [f"Weekly {newest['weekly']}%, {ends}{guess}."]
+    said = ([f"{newest['weekly']}% at the last reading, but its week has ended."] if over
+            else [f"Weekly {newest['weekly']}%, {ends}{guess}."])
     said.append(f"Last 3 h {per_hour(rates['3h'])}, last 24 h {per_hour(rates['24h'])}." if rates
                 else "no dollar figures (no prices file, or no transcripts to count).")
     if line:
@@ -1041,6 +1043,8 @@ main, .page { max-width: 100%; }
 .sess .small { display: block; color: var(--muted); font-size: 14px; }
 .sess .acts { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; margin-top: 3px; justify-content: flex-start; }
 .sess .acts:empty { display: none; }
+.sess .head .open, .sess .head .nolink { margin-left: auto; }
+.nolink { color: var(--muted); font-size: 14px; font-style: italic; }
 .wait-on { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .wait-on .name { font-size: 15px; }
 .foot, .wrong { color: var(--muted); font-size: 15px; margin: 10px 0 0; }

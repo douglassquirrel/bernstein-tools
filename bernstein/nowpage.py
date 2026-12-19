@@ -5,13 +5,15 @@ in and how long it has waited: whether a reply asks, what a session runs of its 
 Everything that comes from outside (a session's name, the words of a status) goes on the page as text, never as markup.
 """
 
+import re
 import urllib.parse
 
-from bernstein import podium
+from bernstein import background, podium
 from bernstein.podium import e, span, stamp
 
 GROUPS = (("needs", "Needs you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
 WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
+GROUP_SAYS = re.compile(r"^\s*waiting for [^:]{1,100}:\s*(?=\S)", re.IGNORECASE)     # what the group already says
 SHOWN = 3           # projects named in the foot's line about what is wrong elsewhere, before "and N more"
 
 
@@ -56,6 +58,18 @@ def session_of(row, now):
             "why": why, "others": others, "last": last, "live": live}
 
 
+def open_for(row, live, now):
+    """The way to a session: the app's own link when the app has it, for a background session the claude.ai/code link conduct
+    kept, and where that is not known, the words that say so in place of a button. Only a link of those two shapes is ever used."""
+    link = podium.open_link(row, now)
+    if link or live.get("kind") != "background":
+        return link
+    found = live.get("link")
+    if isinstance(found, str) and background.LINK.fullmatch(found):
+        return f'<a class="open" href="{e(found)}" title="Open it on claude.ai/code">Open</a>'
+    return '<span class="nolink">link not known</span>'
+
+
 def own_jobs_said(live):
     jobs = live.get("own_jobs")
     if not isinstance(jobs, dict) or not isinstance(jobs.get("count"), int) or jobs["count"] < 1:
@@ -87,7 +101,7 @@ def session_html(found, by_name, now):
     waited = minutes_since(found["since"], now)
     group = found["group"]
     if group in ("needs", "project"):
-        said = found["words"] or found["why"]
+        said = (GROUP_SAYS.sub("", found["words"]) if found["words"] else "") or found["why"]
         when = f" · waited {span(waited)}" if waited is not None else ""
     elif group == "working":
         said = "working"
@@ -112,10 +126,10 @@ def session_html(found, by_name, now):
     if isinstance(count, int) and not isinstance(count, bool) and count > 1:
         extra.append(f"{count} sessions in this folder")
     more = "".join(f'<span class="small">{e(x)}</span>' for x in extra)
-    link = podium.open_link(row, now)
+    link = open_for(row, live, now)
     return (f'<li class="sess" data-project="{e(row["mailbox"])}"><div class="head"><span class="name">{e(row["mailbox"])}</span>'
-            f'<span class="said">{e(said)}{e(when)}</span></div>{small}{more}'
-            f'<div class="acts">{link}{also}</div></li>')
+            f'<span class="said">{e(said)}{e(when)}</span>{link}</div>{small}{more}'
+            f'<div class="acts">{also}</div></li>')
 
 
 def foot(rows, top, usage, token, now):
@@ -130,7 +144,9 @@ def foot(rows, top, usage, token, now):
     if isinstance(up, dict) and up.get("state") in ("up", "not answering"):
         parts.append("server " + up["state"])
     newest = usage.get("newest") if isinstance(usage, dict) else None
-    if isinstance(newest, dict) and isinstance(newest.get("weekly"), (int, float)):
+    ends = newest.get("resets_in_hours") if isinstance(newest, dict) else None
+    if (isinstance(newest, dict) and isinstance(newest.get("weekly"), (int, float))
+            and isinstance(ends, (int, float)) and not isinstance(ends, bool) and ends > 0):      # a week that has ended has no figure
         parts.append(f"{newest['weekly']}% of the week used")
     html = f'<p class="foot">{e("; ".join(parts))}</p>' if parts else ""
     wrong = []

@@ -81,6 +81,9 @@
 # lobster-tools' own settings file. conform and conduct waiting read two lines of it and no others: PLAN_MD_WARN and
 # DIARY_MD_WARN, the bytes over which a project's PLAN.md or DIARY.md is flagged (100,000 each where there is no line).
 #LOBSTER_TOOLS_CONF=~/.lobster-tools.conf
+# Where conduct start --background keeps each background session's claude.ai/code link, so that conduct status --json (and podium's
+# Open button) can give it. One small JSON file, by the session's short id; links kept more than 30 days ago are dropped.
+#BACKGROUND_LINKS=~/.bernstein/background-links.json
 # The minutes a live session may sit idle before podium marks it "long idle".
 #IDLE_WARN=60
 # The permission mode of a session that conduct start --background starts: acceptEdits, auto, manual or

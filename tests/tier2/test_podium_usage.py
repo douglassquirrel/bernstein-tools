@@ -243,7 +243,6 @@ def test_why_there_are_no_credits_is_said_and_escaped_and_a_week_that_ended_has_
     assert "the newest reading&#x27;s week has ended." in podium.usage_strip(ended, NOW)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_week_that_has_ended_is_not_said_as_the_week_s_figure_nor_estimated():
     ended = [("2026-10-17T09:00:00Z", 90, {}), ("2026-10-18T08:40:00Z", 100, {})]
     got = usage.report([dict(r, resets="2026-10-18T09:00:00Z") for r in readings(ended)], [], HAND, NOW)
@@ -251,3 +250,10 @@ def test_a_week_that_has_ended_is_not_said_as_the_week_s_figure_nor_estimated():
     assert "Weekly 100%" not in html and "estimated" not in html and "Pace:" not in html
     assert "100% at the last reading, but its week has ended" in html and "a new reading is needed" in html
     assert "Last 3 h" in html            # the dollar figures are another matter
+
+
+def test_an_estimate_of_an_ended_week_is_not_said():
+    newest = {"weekly": 100, "resets_in_hours": -1.0, "age_hours": 1.0, "stale": False}
+    html = podium.usage_strip({"newest": newest, "estimate": {"low": 99.0, "high": 99.5}, "rates": None, "budget_line": None,
+                               "projection": None, "pace": None, "projection_why": "the newest reading's week has ended"}, NOW)
+    assert "estimated" not in html and "100% at the last reading, but its week has ended." in html
