@@ -120,10 +120,79 @@ def session_of(row, now):
         why = text_of(app, "detail") or "has a reply for you"
     elif status == "busy":
         group, why, since = "working", "working", None
+    elif background_of(live) is not None:
+        group, why, since = "working", "in the background", None        # Request 100: no tokens, but something is being done
     else:
         group, why, since = "idle", "idle", last
     return {"row": row, "group": group, "since": since, "words": words if words and group != "idle" else None,
-            "why": why, "others": others, "last": last, "live": live}
+            "why": why, "others": others, "last": last, "live": live,
+            "background": background_of(live) if status != "busy" else None}
+
+
+def background_of(live):
+    """What conduct says a session is doing in the background (`live.working`) when it says it is doing something, or None."""
+    found = live.get("working")
+    return found if isinstance(found, dict) and found.get("background") is True else None
+
+
+def work_words(found):
+    """The job's own description, or where there is none what else the session is working at, as plain words."""
+    if isinstance(found.get("label"), str) and found["label"].strip():
+        return found["label"]
+    kinds = found.get("kinds") if isinstance(found.get("kinds"), list) else []
+    helpers = found.get("helpers") if podium.count(found.get("helpers")) else 0
+    return {"job": "a job of its own", "helpers": "a helper agent" if helpers == 1 else f"{helpers} helper agents",
+            "declared": "a declared end", "server": "waiting on the server", "card": "waiting for the card"}.get(kinds[0] if kinds else None,
+                                                                                                                   "working")
+
+
+def work_time(found, now):
+    """How long the job has run, or for a declared end when it is to end: " · 1 h 24 min", " · until 11:00 UTC", or ""."""
+    seconds = found.get("seconds")
+    if podium.count(seconds):
+        return f" · {span(seconds // 60)}"
+    said = found.get("declared") if isinstance(found.get("declared"), dict) else {}
+    ends = stamp(said.get("until"))
+    return f" · until {podium.clock(ends, now)}" if ends and "declared" in (found.get("kinds") or []) else ""
+
+
+def work_still(found):
+    """" · has not moved for 12 min" where jobs that moved and stopped are all there is and the limit has been reached, or ""."""
+    minutes = found.get("still_minutes")
+    return f" · has not moved for {span(minutes)}" if found.get("stilled") is True and podium.count(minutes) else ""
+
+
+def background_said(found, now):
+    """What a session working in the background says of it, as plain words (not yet escaped): the job's own description, how long, and
+    that it has stopped moving once it has."""
+    return work_words(found) + work_time(found, now) + work_still(found)
+
+
+def passed_said(live, now):
+    """A declared end that has passed, in a sentence, or ""."""
+    found = live.get("working") if isinstance(live.get("working"), dict) else {}
+    said = found.get("declared") if isinstance(found.get("declared"), dict) else {}
+    ends = stamp(said.get("until"))
+    return f"its declared end ({podium.clock(ends, now)}) has passed" if ends and said.get("passed") is True else ""
+
+
+def work_small(found, now):
+    """What else it is working at, apart from the words given: helper agents, a declared end, waits on the server and the card."""
+    kinds = found.get("kinds") if isinstance(found.get("kinds"), list) else []
+    helpers = found.get("helpers") if podium.count(found.get("helpers")) else 0
+    said = found.get("declared") if isinstance(found.get("declared"), dict) else {}
+    ends = stamp(said.get("until"))
+    small = []
+    for kind in kinds[1:]:
+        if kind == "helpers":
+            small.append(("a helper agent" if helpers == 1 else f"{helpers} helper agents") + " writing")
+        elif kind == "declared" and ends:
+            small.append(f"declared: {said.get('what') or 'running'} until {podium.clock(ends, now)}")
+        elif kind == "server":
+            small.append("waits on the server")
+        elif kind == "card":
+            small.append("waits for the card")
+    return small
 
 
 def open_for(row, live, now):
@@ -180,6 +249,8 @@ def session_html(found, by_name, now):
         said += f" · {span(waited)}" if waited is not None else ""
     elif group == "new":
         said = e(found["why"]) + (f" · {span(waited)}" if waited is not None else "")
+    elif group == "working" and found["background"]:
+        said = "in the background: " + e(background_said(found["background"], now))
     elif group == "working":
         said = "working"
     else:
@@ -189,15 +260,23 @@ def session_html(found, by_name, now):
     if group == "working" and found["words"]:
         small = f'<span class="small">{e(found["words"])}</span>'
     extra = []
-    if group in ("idle", "new") and own_jobs_said(live):
+    if found["background"]:
+        if group == "working":
+            extra.extend(work_small(found["background"], now))
+        else:        # a session that needs him, or waits for a project, or has a reply for him: its job in small
+            extra.append("in the background: " + background_said(found["background"], now))
+    elif group in ("idle", "new") and own_jobs_said(live):
         extra.append(own_jobs_said(live))
+    if group == "idle" and passed_said(live, now):
+        extra.append(passed_said(live, now))
     count = live.get("count")
     if isinstance(count, int) and not isinstance(count, bool) and count > 1:
         extra.append(f"{count} sessions in this folder")
     more = "".join(f'<span class="small">{e(x)}</span>' for x in extra)
     link = open_for(row, live, now)
     bar = thermometer(row)
-    return (f'<li class="sess g-{group}{" therm-on" if bar else ""}" data-project="{e(row["mailbox"])}"><div class="head">'
+    marks = (" bg" if group == "working" and found["background"] else "") + (" therm-on" if bar else "")
+    return (f'<li class="sess g-{group}{marks}" data-project="{e(row["mailbox"])}"><div class="head">'
             f'<span class="name">{e(row["mailbox"])}</span><span class="said">{said}</span>{link}</div>{small}{more}{bar}</li>')
 
 
@@ -247,6 +326,8 @@ def now_view(rows, now, top=None, token="", usage=None, error=None):
     parts, needs = [], 0
     for key, title in GROUPS:
         members = [s for s in found if s["group"] == key]
+        if key == "working":                         # sessions using tokens first, then those working in the background
+            members.sort(key=lambda s: s["background"] is not None)
         if key in ("needs", "new", "project"):       # the longest wait first; one whose time is not known last
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if not members:
@@ -278,6 +359,9 @@ def strip_words(found, now):
     """What an entry of the strip says after the name: a few words, and apart from them how long (the style cuts the words to one
     line and never the time). Whom a session waits for is named in the words."""
     group, waited = found["group"], minutes_since(found["since"], now)
+    if group == "working" and found["background"]:
+        return ("in the background: " + work_words(found["background"]) + work_still(found["background"]),
+                work_time(found["background"], now))
     if group == "working":
         return "working", ""
     if group == "idle":
@@ -300,7 +384,8 @@ def strip_entry(found, now):
               + (f'<span class="when">{e(when)}</span>' if when else "") + f"</span>{bar}")
     entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
              else f'<span class="slink" title="link not known">{inside}</span>')
-    return f'<li class="sl g-{found["group"]}{" therm-on" if bar else ""}" data-project="{e(name)}">{entry}</li>'
+    marks = (" bg" if found["group"] == "working" and found["background"] else "") + (" therm-on" if bar else "")
+    return f'<li class="sl g-{found["group"]}{marks}" data-project="{e(name)}">{entry}</li>'
 
 
 def strip_view(rows, now, token="", error=None):
@@ -312,6 +397,8 @@ def strip_view(rows, now, token="", error=None):
     parts = []
     for key, title in GROUPS:
         members = [s for s in found if s["group"] == key]
+        if key == "working":
+            members.sort(key=lambda s: s["background"] is not None)
         if key in ("needs", "new", "project"):
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if members:
