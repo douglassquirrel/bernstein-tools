@@ -36,10 +36,12 @@ def test_a_request_without_exactly_the_token_is_refused_403_and_conduct_is_not_a
     assert fetch.calls == 0
 
 
-def test_the_page_is_the_view_inside_the_page():
+def test_a_page_is_its_view_inside_the_page_and_conduct_is_asked_once():
+    """Since Request 94 the front page is Now; the cards are the Projects page (tests/tier1/test_podium_pages.py has the rest)."""
     fetch = Fetch()
-    assert podium.respond("GET", "/?t=secret", "secret", fetch, NOW) == \
-        (200, "text/html", podium.page(podium.view(ROWS, NOW)))
+    marker = '<span id="needs" data-needs="0" hidden></span>'
+    assert podium.respond("GET", "/projects?t=secret", "secret", fetch, NOW) == \
+        (200, "text/html", podium.page(podium.view(ROWS, NOW, part="projects") + marker, "projects", "secret", 0))
     assert fetch.calls == 1
 
 

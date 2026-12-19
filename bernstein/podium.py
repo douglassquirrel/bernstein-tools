@@ -684,6 +684,21 @@ def row_html(row, now, label=None, claw=False, anchor=False, unread=False, idle_
             f"{facts}{acts}{refused}{check_html(check) if check else ''}</div>")
 
 
+def fuel_sessions(rows, now):
+    """Each live session's context window and budgets, for the Fuel and server page: the same two facts a project's line has,
+    from conduct's figure. Only a session with a figure is listed."""
+    lines = []
+    for r in rows:
+        item = context_item(r, now)
+        if alive(r) is None or not item or 'class="context unknown"' in item:
+            continue
+        lines.append(f'<div class="row fuel"><div class="who"><span class="name">{e(r["mailbox"])}</span></div>'
+                     f'<ul class="facts">{item}{tokens_item(r)}</ul></div>')
+    if not lines:
+        return '<h2>Sessions</h2><p class="empty">No live session has a context figure.</p>'
+    return '<h2>Sessions</h2><section class="card">' + "".join(lines) + "</section>"
+
+
 def activity(entries, checks=()):
     """What podium has run since it started, newest first; nothing when it has run nothing. A Start that
     was checked says, under its reminder, what became of it."""
@@ -812,19 +827,29 @@ def usage_strip(found, now):
     return f'<p class="usage pace-{kind}">{e(" ".join(said))}</p>'
 
 
-def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None):
+def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None, part="all"):
     """The part of the page that is made again at every refresh: when, then the usage strip, then the cards or the
     error, then what podium has run. top is everything conduct status --json printed (for whether it read the listing
     of live sessions, and the server's line); idle_warn, the minutes at which an idle session is marked;
     checks, what became of the Starts podium sent (start_checks); server_idle_warn, the minutes at which an
     idle card is marked while the server is up; usage, what conduct usage --json said (a dict), or why it could not
-    (text), or None when podium is not to say."""
-    parts = [f'<p class="asof">As of {now:%H:%M:%S} UTC</p>' + usage_strip(usage, now)]
+    (text), or None when podium is not to say. part says what is made: "all" (the one page as it was), or one of the
+    pages Request 94 made of it: "projects" (the cards and the all buttons), "fuel" (the usage strip, the server line and
+    each live session's context and budgets) or "activity" (what podium has run)."""
+    asof = f'<p class="asof">As of {now:%H:%M:%S} UTC</p>'
+    tail = activity(entries, checks) if part == "all" else ""
+    wrong = f'<p class="error">{e(error)}</p>' if error else ""
+    if part == "activity":
+        return asof + wrong + (activity(entries, checks) or '<h2>Activity</h2><p class="empty">Nothing has been run yet.</p>')
+    parts = [asof + (usage_strip(usage, now) if part in ("all", "fuel") else "")]
     if error:
-        return parts[0] + f'<p class="error">{e(error)}</p>' + activity(entries, checks)
-    parts[0] += server_line(top.get("server") if isinstance(top, dict) else None, now, server_idle_warn)
+        return parts[0] + wrong + tail
+    if part in ("all", "fuel"):
+        parts[0] += server_line(top.get("server") if isinstance(top, dict) else None, now, server_idle_warn)
     if not rows:
-        return parts[0] + '<p class="empty">No mailboxes.</p>' + activity(entries, checks)
+        return parts[0] + '<p class="empty">No mailboxes.</p>' + tail
+    if part == "fuel":
+        return parts[0] + fuel_sessions(rows, now)
     some_wait = any(r["state"] in ASLEEP and not watching(r) for r in rows
                     if r["mailbox"] != "bernstein" and r["kind"] != "conductor")
     lost = [r["mailbox"] for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor"
@@ -865,7 +890,7 @@ def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), s
     for head, claws in found["conductors"]:
         parts.append('<section class="card">' + line(head)
                      + "".join(line(c, label, claw=True) for c, label in claws) + "</section>")
-    return "".join(parts) + activity(entries, checks)
+    return "".join(parts) + tail
 
 
 PAGE = """<!doctype html>
@@ -874,7 +899,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>podium</title>
+<title>%%TITLE%%</title>
 <style>
 :root {
   --bg: #F4F0EE; --card: #FFFFFF; --ink: #333333; --muted: #6E6661; --line: #DED5CE;
@@ -1002,6 +1027,24 @@ input[type="number"] { width: 6rem; }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .buttons button { font-size: 17px; padding: 2px 16px; }
+.pages { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 10px 0 0; font-size: 16px; }
+.pages a { color: var(--small-accent); text-decoration: none; border-bottom: 2px solid transparent; }
+.pages a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+html, body { overflow-x: hidden; }
+main, .page { max-width: 100%; }
+.now, .now * { overflow-wrap: anywhere; }
+.sessions { list-style: none; margin: 0; padding: 0; }
+.sess { background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin: 0 0 6px; padding: 5px 10px; }
+.grp[data-group="needs"] .sess { border-left: 4px solid var(--accent); }
+.sess .head { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+.sess .said, .sess .also { color: var(--muted); font-size: 15px; }
+.sess .small { display: block; color: var(--muted); font-size: 14px; }
+.sess .acts { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; margin-top: 3px; justify-content: flex-start; }
+.sess .acts:empty { display: none; }
+.wait-on { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.foot, .wrong { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
+.wrong, .wrong a { color: var(--mistake-text); }
+.row.fuel { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 640px) {
   .row { grid-template-columns: 1fr auto; }
   .who { min-width: 9rem; }
@@ -1012,10 +1055,10 @@ input[type="number"] { width: 6rem; }
 }
 </style>
 </head>
-<body>
+<body%%BODY%%>
 <div class="page">
 <header class="top"><span class="mark" aria-hidden="true">P</span><h1>podium</h1><button id="refresh" type="button">Refresh</button></header>
-<p id="lost" class="lost" hidden></p>
+%%NAV%%<p id="lost" class="lost" hidden></p>
 <main id="view">%%VIEW%%</main>
 </div>
 <dialog id="act" aria-labelledby="act-title">
@@ -1051,11 +1094,15 @@ input[type="number"] { width: 6rem; }
   var step = "options";  // options, then done
 
   function refresh() {
-    return fetch("/view?t=" + encodeURIComponent(token), {cache: "no-store"}).then(function (answer) {
+    var named = document.body.dataset.page;
+    return fetch("/view?t=" + encodeURIComponent(token) + (named ? "&page=" + encodeURIComponent(named) : ""), {cache: "no-store"}).then(function (answer) {
       if (!answer.ok) { throw new Error("it answered " + answer.status); }
       return answer.text();
     }).then(function (made) {
       document.getElementById("view").innerHTML = made;
+      var marker = document.getElementById("needs");
+      var needing = marker ? parseInt(marker.getAttribute("data-needs"), 10) : 0;
+      document.title = (needing > 0 ? "(" + needing + ") " : "") + "podium";
       lost.hidden = true;
     }).catch(function (why) {
       lost.textContent = "podium is not answering (" + why.message + "). Is its Terminal command still running?";
@@ -1251,10 +1298,27 @@ input[type="number"] { width: 6rem; }
 """
 
 
-def page(made):
+PAGES = (("now", "/", "Now"), ("projects", "/projects", "Projects"), ("fuel", "/fuel", "Fuel and server"),
+         ("activity", "/activity", "Activity"))
+
+
+def nav(current, token):
+    """The same four links at the top of every page, each carrying the token, the page you are on marked."""
+    carried = urllib.parse.quote(token, safe="")
+    here = ' aria-current="page"'
+    links = "".join(f'<a href="{path}?t={carried}"{here if name == current else ""}>{words}</a>'
+                    for name, path, words in PAGES)
+    return f'<nav class="pages" aria-label="podium pages">{links}</nav>\n'
+
+
+def page(made, current=None, token="", needs=0):
     """The whole page around a view. The view is made here, in Python; the page's script only fetches
-    a new one and puts it in place."""
-    return PAGE.replace("%%VIEW%%", made)
+    a new one and puts it in place. current names the page (Now, Projects, Fuel and server, Activity), which gives
+    the navigation, what the script fetches and, with needs, the count that starts the tab's title."""
+    title = f"({needs}) podium" if needs else "podium"
+    body = f' data-page="{current}"' if current else ""
+    return (PAGE.replace("%%TITLE%%", title).replace("%%BODY%%", body)
+            .replace("%%NAV%%", nav(current, token) if current else "").replace("%%VIEW%%", made))
 
 
 CONDUCT_SECONDS = 30
@@ -1326,7 +1390,17 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
         return NO_TOKEN
     if method != "GET":
         return 405, "text/plain", "podium: this address answers GET and nothing else\n"
-    if parts.path not in ("/", "/view", "/status"):
+    paths = {path: name for name, path, _words in PAGES}
+    which, whole = None, parts.path in paths
+    if whole:
+        which = paths[parts.path]
+    elif parts.path == "/view":
+        named = urllib.parse.parse_qs(parts.query, keep_blank_values=True).get("page")
+        if named is not None:
+            which = named[0] if len(named) == 1 and named[0] in paths.values() else False
+    elif parts.path != "/status":
+        which = False
+    if which is False:
         return 404, "text/plain", "podium: there is nothing at this address\n"
     rows, raw, error = fetch()
     if parts.path == "/status":
@@ -1341,9 +1415,18 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
         top = dict(top, server=server_fallback)                    # "not set up", on the page only
     checks = check(rows, top, now) if check and not error else ()
     told, why = usage() if usage else (None, None)
-    made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks, server_idle_warn=server_idle_warn,
-                usage=why or told)
-    return 200, "text/html", page(made) if parts.path == "/" else made
+    if which is None:           # /view with no page named: the whole view, as it was
+        return 200, "text/html", view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
+                                      server_idle_warn=server_idle_warn, usage=why or told)
+    from bernstein import nowpage  # here and not above: nowpage uses what this module defines
+    needs = 0 if error else nowpage.needs_count(rows, now)
+    if which == "now":
+        made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error)
+    else:
+        made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
+                    server_idle_warn=server_idle_warn, usage=why or told, part=which)
+    made += f'<span id="needs" data-needs="{needs}" hidden></span>'
+    return 200, "text/html", page(made, which, token, needs) if whole else made
 
 
 def act(target, body, token, panel):

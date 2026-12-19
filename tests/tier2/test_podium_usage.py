@@ -152,7 +152,7 @@ def test_over_the_socket_the_strip_is_on_the_page_and_the_view_and_not_in_status
     got = {}
 
     def talk(base):
-        got["page"], got["view"], got["status"] = (get(base + p + "?t=tok-en") for p in ("/", "/view", "/status"))
+        got["page"], got["view"], got["status"] = (get(base + p + "?t=tok-en") for p in ("/fuel", "/view", "/status"))
 
     assert serving(world, talk) == (0, "")
     strip = podium.usage_strip(told, NOW)

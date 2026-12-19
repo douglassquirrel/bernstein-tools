@@ -192,7 +192,7 @@ def test_over_a_real_loopback_socket_the_page_view_and_status_need_the_token(wor
         thread.start()
         try:
             base = f"http://127.0.0.1:{server.server_address[1]}"
-            for name, path, method in (("page", "/?t=tok-en", "GET"), ("view", "/view?t=tok-en", "GET"),
+            for name, path, method in (("page", "/projects?t=tok-en", "GET"), ("view", "/view?t=tok-en", "GET"),
                                        ("status", "/status?t=tok-en", "GET"), ("no token", "/", "GET"),
                                        ("wrong token", "/status?t=tok", "GET"), ("nowhere", "/x?t=tok-en", "GET"),
                                        ("post", "/?t=tok-en", "POST"), ("head", "/?t=tok-en", "HEAD"),
@@ -206,7 +206,9 @@ def test_over_a_real_loopback_socket_the_page_view_and_status_need_the_token(wor
     code, _out, err = world.podium("--port", "0", "--no-open", serve=serve)
     assert (code, err) == (0, "")
     made = podium.view(ROWS, NOW, top={"server": {"set_up": False}}, usage=NO_USAGE)        # no server settings (Settled 194)
-    assert got["page"][0] == 200 and got["page"][2] == podium.page(made)
+    cards = podium.view(ROWS, NOW, top={"server": {"set_up": False}}, usage=NO_USAGE, part="projects")
+    marker = '<span id="needs" data-needs="0" hidden></span>'
+    assert got["page"][0] == 200 and got["page"][2] == podium.page(cards + marker, "projects", "tok-en", 0)
     assert got["view"][0] == 200 and got["view"][2] == made and '<span class="name">lone-tools</span>' in made
     assert got["status"][0] == 200 and got["status"][2] == RAW
     assert [got[k][0] for k in ("no token", "wrong token", "nowhere", "put")] == [403, 403, 404, 405]
@@ -439,14 +441,15 @@ def test_over_the_socket_the_page_says_what_each_live_session_is_doing_by_podium
 
     def talk(base):
         got["view"] = get(base + "/view?t=tok-en")[2]
-        got["page"] = get(base + "/?t=tok-en")[2]
+        got["page"] = get(base + "/projects?t=tok-en")[2]
+        got["fragment"] = get(base + "/view?page=projects&t=tok-en")[2]
 
     world.status(json.dumps(read))
     assert serving(world, talk) == (0, "")
     unset = dict(read, server={"set_up": False})                           # no server settings (Settled 194)
     assert got["view"] == podium.view(rows, NOW, top=unset, usage=NO_USAGE) and "long idle" not in got["view"]
     assert '<li class="live">idle 30 min</li><li class="live">since 07:36 UTC</li>' in got["view"]
-    assert "in use: claude-sonnet-5-5, high (lower than asked)" in got["view"] and got["view"] in got["page"]
+    assert "in use: claude-sonnet-5-5, high (lower than asked)" in got["view"] and got["fragment"] in got["page"]
     assert got["view"].count('class="usage none"') == 1             # the strip: nothing recorded yet
     world.write_conf("IDLE_WARN=30\n")
     assert serving(world, talk) == (0, "")

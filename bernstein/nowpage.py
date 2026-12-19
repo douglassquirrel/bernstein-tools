@@ -5,6 +5,8 @@ in and how long it has waited: whether a reply asks, what a session runs of its 
 Everything that comes from outside (a session's name, the words of a status) goes on the page as text, never as markup.
 """
 
+import urllib.parse
+
 from bernstein import podium
 from bernstein.podium import e, span, stamp
 
@@ -140,8 +142,14 @@ def foot(rows, top, usage, token, now):
         wrong.append(f"and {len(named) - SHOWN} more")
     if wrong:
         html += (f'<p class="wrong">{e("; ".join(wrong))} '
-                 f'<a href="/projects?t={e(token)}">Projects</a></p>')
+                 f'<a href="/projects?t={e(urllib.parse.quote(token, safe=""))}">Projects</a></p>')
     return html
+
+
+def needs_count(rows, now):
+    """How many sessions need you: the number the tab's title starts with."""
+    found = (session_of(r, now) for r in rows if isinstance(r, dict))
+    return sum(1 for s in found if s is not None and s["group"] == "needs")
 
 
 def now_view(rows, now, top=None, token="", usage=None, error=None):
