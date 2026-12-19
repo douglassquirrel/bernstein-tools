@@ -2417,7 +2417,7 @@ real ones.
   of a session's box, filled from the left by `context.percent` (the figure `conduct status --json` already gives; `conduct` is unchanged),
   never longer than its track, the real figure said when it is over 100. The whole fill is one colour taken from its figure: blue when nearly
   empty, through teal and amber towards orange (79%), red from 80%. Two marks across the bar at 50% and 80%. The figure ("57%") stands right beside
-  the bar it labels, at the right end of the same row, from 50%, red from 80%; below 50% the bar is alone, and its length is the same in every
+  the bar it labels, at the right end of the same row, at every level (first from 50% only; changed the same evening at Squirrel's word), red from 80%; the bar's length is the same in every
   box, with or without a figure. A screen reader is told "57% of context" once (the bar's label; the figure is hidden from it). A session with
   no figure has no bar and nothing is said. The bar has its own edge and dark track, so it shows against every box tint; the box's own colour
   (who needs you) is unchanged, and the small bars on Projects and on Fuel and server are as they were. Nothing is written and no new flag,

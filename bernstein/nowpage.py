@@ -23,7 +23,7 @@ THERM_STOPS = ((0, "#3D7BFF"),           # blue: nearly empty
                (50, "#FFC21A"),          # amber
                (79, "#FF7A1A"))          # orange: the last figure before the warning
 THERM_RED = "#E5252A"                    # from the warning on
-THERM_RED_FROM, THERM_FIGURE_FROM = 80, 50
+THERM_RED_FROM = 80
 THERM_MARKS = (50, 80)                   # where the handover rule applies
 
 
@@ -68,9 +68,9 @@ def thermometer(row):
 
 
 def figure(row):
-    """The figure for the eye ("57%"), from 50%, red from 80%; hidden from a screen reader, which the bar tells."""
+    """The figure for the eye ("57%"), at every level, red from 80%; hidden from a screen reader, which the bar tells."""
     percent = context_percent(row)
-    if percent is None or percent < THERM_FIGURE_FROM:
+    if percent is None:
         return ""
     kind = "pct hot" if percent >= THERM_RED_FROM else "pct"
     return f'<span class="{kind}" aria-hidden="true">{percent}%</span>'

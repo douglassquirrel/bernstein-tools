@@ -161,8 +161,8 @@ def test_a_row_with_no_context_key_at_all_has_no_bar_either():
 
 
 
-@pytest.mark.parametrize("percent, hot", [pytest.param(0, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(1, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), pytest.param(12, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")),
-                                         pytest.param(49, False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), (50, False), (57, False), (79, False), (80, True),
+@pytest.mark.parametrize("percent, hot", [(0, False), (1, False), (12, False),
+                                         (49, False), (50, False), (57, False), (79, False), (80, True),
                                          (100, True), (137, True)])
 def test_at_every_level_the_figure_is_said_beside_the_bar_and_red_from_80(percent, hot):
     kind = "pct hot" if hot else "pct"
@@ -238,6 +238,5 @@ def test_the_bars_on_projects_and_on_fuel_are_not_the_thermometer():
     assert "therm" not in re.search(r"\.facts \.context[^{]*\{[^}]*\}", css()).group(0)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_box_with_a_low_figure_says_it_beside_its_bar_and_no_more_than_that_on_the_strip():
     assert text(entry(strip([row(percent=12)]), "soups-tools")) == "soups-tools idle 12 min 12%"
