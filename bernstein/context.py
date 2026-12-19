@@ -25,6 +25,8 @@ WHOLE = ("tokens", "window", "percent")      # whole numbers in session-check's 
 FIGURE = WHOLE + ("as_of", "warn")           # what is passed on of it, in this order
 MEASURES = ("requests", "startup", "latest", "growth", "read")     # `--measures` (Request 90, C), after the figure
 NOT_THE_SHAPE = "did not print the expected JSON"
+KEEP_WARM = "Keep-warm check"     # what a timer's prompt starts with (bernstein's notice of 19 December 2026)
+REACH = 4 << 20     # bytes: how far back from a reply to look for the prompt that began its turn
 
 
 def cli_id_of(store, session_id):
@@ -130,19 +132,47 @@ def lines_from_the_end(path, block=BLOCK):
         yield tail
 
 
-def newest_reply(path, block=BLOCK):
-    """The newest reply in a transcript that is not a sub-agent's, as the line holds it, or None. A line
-    that is not JSON is passed over: the app may be half-way through writing the last one."""
+def keep_warm_prompt(row):
+    """Whether a transcript's line is a prompt a session's timer gives it (Request 94): a user line whose text starts
+    with the words KEEP_WARM. Its text is a string, or a list of parts the first of which is text."""
+    content = row.get("message", {}).get("content") if isinstance(row.get("message"), dict) else None
+    if isinstance(content, list) and content and isinstance(content[0], dict):
+        content = content[0].get("text")
+    return isinstance(content, str) and content.startswith(KEEP_WARM)
+
+
+def newest_reply(path, block=BLOCK, reach=REACH):
+    """The newest reply in a transcript that is not a sub-agent's and not the answer to a keep-warm prompt, as the line
+    holds it, or None (Request 94: a timer makes each open session answer "warm" every 30 minutes, which must neither
+    hide its last real reply nor make it look newer). Read from the end: a reply is the answer to the user line before it
+    that is not a tool's result, and a turn made of a keep-warm prompt and what follows is passed over whole. A reply
+    whose turn began more than reach bytes back is taken as real: a keep-warm turn is short. A line that is not JSON
+    is passed over: the app may be half-way through writing the last one."""
+    found, back = None, 0
     for line in lines_from_the_end(path, block):
-        if b"assistant" not in line:
-            continue
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(row, dict) and row.get("type") == "assistant" and not row.get("isSidechain"):
-            return row
-    return None
+        if found is not None:
+            back += len(line) + 1
+            if back > reach:
+                return found
+        if b"assistant" in line and b'"assistant"' in line:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("type") == "assistant" and not row.get("isSidechain") \
+                    and found is None:
+                found = row
+        elif b'"user"' in line and b"tool_result" not in line:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("type") == "user" and not row.get("isSidechain"):
+                if keep_warm_prompt(row):
+                    found, back = None, 0
+                elif found is not None:
+                    return found
+    return found
 
 
 def stamp(when):

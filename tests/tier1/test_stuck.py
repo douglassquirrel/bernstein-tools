@@ -572,7 +572,6 @@ def warm_prompt():
             "message": {"role": "user", "content": "Keep-warm check (set at an invented notice). Look back."}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_question_is_still_the_end_after_keep_warm_turns_and_its_time_is_the_question_s(tmp_path):
     root = write_transcript(tmp_path, [{"type": "user", "message": {"content": "x"}},
                                        said([text("Shall I build it?")], "2026-10-18T09:12:00.000Z"),

@@ -86,7 +86,7 @@ def test_a_transcript_longer_than_one_block_is_read_from_its_end_backwards(tmp_p
 
 
 def test_only_the_end_of_a_long_transcript_is_read(tmp_path, monkeypatch):
-    path = write(tmp_path, [reply(f"r{n}") for n in range(200)] + [reply("last")])
+    path = write(tmp_path, [reply(f"r{n}") for n in range(200)] + [said(), reply("last")])    # a real turn has its prompt
     size, read = os.path.getsize(path), []
     real = open
 
@@ -164,7 +164,6 @@ def tool_back():
             "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("block", [1, 64, 4096])
 def test_the_reply_to_a_keep_warm_prompt_is_not_the_newest_reply(tmp_path, block):
     path = write(tmp_path, [said(), reply("real", "2026-10-18T09:30:00.000Z"), warm(),
@@ -172,24 +171,20 @@ def test_the_reply_to_a_keep_warm_prompt_is_not_the_newest_reply(tmp_path, block
     assert newest(path, block=block) == "real"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_any_number_of_keep_warm_turns_are_looked_past(tmp_path):
     turns = [x for n in range(5) for x in (warm(), reply(f"warm{n}"))]
     assert newest(write(tmp_path, [said(), reply("real")] + turns)) == "real"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_keep_warm_turn_that_calls_a_tool_is_looked_past_whole(tmp_path):
     turn = [warm(), reply("warm one"), tool_back(), reply("warm two")]
     assert newest(write(tmp_path, [said(), reply("real")] + turn)) == "real"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_keep_warm_prompt_given_as_a_list_of_text_parts_is_looked_past_too(tmp_path):
     assert newest(write(tmp_path, [said(), reply("real"), warm(parts=True), reply("warm")])) == "real"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_transcript_of_nothing_but_keep_warm_turns_has_no_newest_reply(tmp_path):
     assert newest(write(tmp_path, [warm(), reply("warm"), warm(), reply("warm again")])) is None
 
@@ -210,7 +205,6 @@ def test_only_a_prompt_that_starts_with_the_words_is_a_keep_warm_prompt(tmp_path
     assert newest(write(tmp_path, [prompt, reply("answer")])) == "answer"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reply_whose_turn_began_farther_back_than_the_reach_is_taken_as_real(tmp_path):
     big = [reply(f"step{n}") for n in range(30)]
     path = write(tmp_path, [warm()] + big)

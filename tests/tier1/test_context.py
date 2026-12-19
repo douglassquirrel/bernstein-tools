@@ -121,7 +121,6 @@ def keep_warm():
             "message": {"role": "user", "content": "Keep-warm check (set at an invented notice). Look back."}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_last_reply_of_a_session_is_the_last_one_that_was_not_a_keep_warm_answer(tmp_path):
     _store, transcripts, _path = world(tmp_path, [
         said(), reply(when="2026-10-18T09:30:07.123Z", effort="xhigh"),
