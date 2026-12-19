@@ -18,7 +18,7 @@ UNREAD = ("conduct status: the listing of live sessions could not be read ({}): 
 
 
 CLI = "00000000-0000-4000-8000-000000000000"
-NO_REPLY = {"id": CLI, "model": None, "effort": None, "last_reply": None}
+NO_REPLY = {"id": CLI, "model": None, "effort": None, "last_reply": None, "asked": None, "tool": None}
 
 
 def listed(cwd, name=NAME, status="idle", started=1792051200000, pid=4242, kind="interactive", sid=CLI):
@@ -63,6 +63,7 @@ def row(world, name="soups-tools"):
 
 # --- a session alive, and none ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("status", ["idle", "busy"])
 def test_status_names_the_session_alive_in_a_project_s_folder_and_says_busy_or_idle(world, status):
     folder = claw(world, "fresh")
@@ -125,6 +126,7 @@ def test_the_field_comes_after_the_pace_and_before_what_the_session_reports(worl
         '  pace normal  alive ("soups-tools · 18 October", idle)  reporting "dormant"\n')
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_two_sessions_in_one_folder_are_said_with_each_name(world):
     folder = claw(world, "fresh")
     world.live([listed(folder, name="second", started=1792051260000, status="busy", pid=2),
@@ -313,6 +315,7 @@ def test_help_says_status_shows_whether_a_session_is_alive(world):
 
 # --- what the live session is running on, and sessions elsewhere (Request 28, Settled 175) ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_live_says_the_model_the_effort_and_the_time_of_the_session_s_newest_reply(world):
     folder = claw(world, "fresh")
     world.live([listed(folder)])
@@ -322,7 +325,8 @@ def test_live_says_the_model_the_effort_and_the_time_of_the_session_s_newest_rep
     found = row(world)["live"]
     assert (found["id"], found["model"], found["effort"], found["last_reply"]) == (
         CLI, "invented-model-7", "xhigh", "2026-10-18T09:12:00Z")
-    assert list(found) == ["name", "status", "kind", "started", "pid", "count", "id", "model", "effort", "last_reply"]
+    assert list(found) == ["name", "status", "kind", "started", "pid", "count", "id", "model", "effort", "last_reply", "asked",
+                          "tool"]
     with open(path, "rb") as f:
         assert f.read() == before
     assert "private words" not in world.conduct("status", "--json")[1]
