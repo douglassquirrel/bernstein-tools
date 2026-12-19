@@ -6,7 +6,7 @@ page's own style, as test_podium_colour does."""
 import re
 
 import pytest
-from test_podium_colour import css, palette, ratio
+from test_podium_colour import css, lum, palette, ratio
 from test_podium_now import alive, view, waits
 from test_podium_strip import WHOLE, entry, strip
 
@@ -46,17 +46,43 @@ def test_anything_but_a_whole_number_is_no_figure(found):
 # --- the colour of the fill: the figure's own, steadily from blue towards orange, red from 80% ---
 
 @pytest.mark.parametrize("percent, light, dark", [
-    (0, "#2A63C8", "#6A9BFF"), (10, "#3F63B0", "#7D9CE7"), (45, "#8A615C", "#BF9E92"), (60, "#AA6138", "#DB9F6E"),
-    (79, "#D2600A", "#FFA040"), (80, "#B3101F", "#FF6B6B"), (85, "#B3101F", "#FF6B6B"), (100, "#B3101F", "#FF6B6B"),
-    (137, "#B3101F", "#FF6B6B")])
+    (0, "#3D7BFF", "#3D7BFF"), (10, "#2E91E7", "#2E91E7"), (25, "#17B3C4", "#17B3C4"), (45, "#D1BF3C", "#D1BF3C"),
+    (50, "#FFC21A", "#FFC21A"), (60, "#FFA91A", "#FFA91A"), (79, "#FF7A1A", "#FF7A1A"), (80, "#E5252A", "#E5252A"),
+    (85, "#E5252A", "#E5252A"), (100, "#E5252A", "#E5252A"), (137, "#E5252A", "#E5252A")])
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_fill_has_one_colour_taken_from_its_figure_in_the_light_form_and_the_dark(percent, light, dark):
     assert nowpage.fill_colours(percent) == (light, dark)
 
 
-def test_from_nearly_empty_to_79_the_fill_goes_steadily_from_blue_to_orange_and_never_back():
-    reds = [int(nowpage.fill_colours(p)[0][1:3], 16) for p in range(80)]
-    blues = [int(nowpage.fill_colours(p)[0][5:7], 16) for p in range(80)]
-    assert reds == sorted(reds) and blues == sorted(blues, reverse=True) and reds[0] < blues[0] and reds[-1] > blues[-1]
+def rgb(colour):
+    return [int(colour[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def apart(one, other):
+    return sum((a - b) ** 2 for a, b in zip(rgb(one), rgb(other))) ** 0.5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_from_nearly_empty_to_79_the_fill_goes_from_blue_through_teal_and_amber_to_orange():
+    red, green, blue = rgb(nowpage.fill_colours(0)[0])
+    assert blue > 200 and blue > red + 100
+    red, green, blue = rgb(nowpage.fill_colours(79)[0])
+    assert red == 255 and green < 140 and blue < 60 and red - green > 100
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_fill_is_never_the_colour_it_had_ten_points_before_so_that_its_growth_can_be_seen_from_the_colour_too():
+    assert all(apart(nowpage.fill_colours(p)[0], nowpage.fill_colours(p - 10)[0]) >= 40 for p in range(10, 80))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_blue_amber_orange_and_red_at_10_45_60_and_85_are_plainly_different_from_each_other():
+    shown = [nowpage.fill_colours(p)[0] for p in (10, 45, 60, 85)]
+    assert min(apart(a, b) for i, a in enumerate(shown) for b in shown[i + 1:]) >= 55
+
+
+def test_red_from_80_is_plainly_different_from_the_orange_of_79():
+    assert apart(nowpage.fill_colours(79)[0], nowpage.fill_colours(80)[0]) >= 80
 
 
 @pytest.mark.parametrize("dark", [False, True])
@@ -68,12 +94,16 @@ def test_every_fill_is_told_from_the_empty_track_at_three_to_one_or_better(dark)
 
 @pytest.mark.parametrize("dark", [False, True])
 @pytest.mark.parametrize("tint", ["--needs-tint", "--project-tint", "--working-tint", "--idle-tint", "--calm-tint"])
-def test_the_bar_s_edge_is_told_from_every_box_tint_at_three_to_one_or_better_the_empty_track_too(dark, tint):
+def test_the_bar_s_edge_is_told_from_every_box_tint_at_three_to_one_or_better(dark, tint):
     colours = palette(dark)
     if tint not in colours:
         pytest.skip("no such tint yet")
     assert ratio(colours["--ink"], colours[tint]) >= 3.0
-    assert ratio(colours["--ink"], colours["--therm-track"]) >= 3.0
+
+
+@pytest.mark.parametrize("dark", [pytest.param(False, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), True])
+def test_the_empty_track_is_dark_in_both_forms_so_that_every_bright_fill_stands_out_of_it(dark):
+    assert lum(palette(dark)["--therm-track"]) < 0.03
 
 
 @pytest.mark.parametrize("dark", [False, True])
