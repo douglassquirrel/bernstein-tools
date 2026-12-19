@@ -786,7 +786,8 @@ def parser():
     r.add_argument("--check", action="store_true", help="say whether claude is signed in and when its login ends, from "
                    "claude auth status alone: no model is called, no one is rung (exit 6 when it is not signed in)")
     g = verbs.add_parser("waiting", help="show what is waiting in every project: commits not pushed, files "
-                         "uncommitted, and bernstein's mail not dealt with; it reads only")
+                         "uncommitted, bernstein's mail not dealt with, and every PLAN.md and DIARY.md over its "
+                         "limit; it reads only")
     g.add_argument("--json", action="store_true", help="print everything as JSON, the projects with nothing "
                    "waiting too")
     q = verbs.add_parser("restart", help="stop a project's session, wait for its handover, start the next to carry on from "

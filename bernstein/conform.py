@@ -393,8 +393,9 @@ def parser():
                    "once in the form that fits it; gaps that a conduct start mends are counted apart")
     p.add_argument("--json", action="store_true", help="with --all: print what was found as JSON")
     p.add_argument("--sizes", action="store_true", help="also give each project's start-up size (CLAUDE.md, the rules it "
-                   "loads, its auto-memory) and, with --all, a table of them, largest first; what is over "
-                   "CLAUDE_MD_WARN or MEMORY_WARN is always flagged")
+                   "loads, its auto-memory) and the PLAN.md and DIARY.md beside it and, with --all, a table of the "
+                   "start-up sizes, largest first; what is over CLAUDE_MD_WARN, MEMORY_WARN, PLAN_MD_WARN or "
+                   "DIARY_MD_WARN is always flagged")
     return p
 
 
