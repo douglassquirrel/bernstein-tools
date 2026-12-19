@@ -129,7 +129,7 @@ class World:
         for d in (self.home, self.bin, self.non_code, self.code, self.mail):
             os.makedirs(d, exist_ok=True)
         write_tree(self.template, TEMPLATE)
-        for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude", "ps", "server-up",
+        for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude", "ps", "nettop", "server-up",
                      "server-card", "curl", "session-check"):
             os.symlink(STUB, os.path.join(self.bin, prog))
         self.conf = os.path.join(base, "bernstein.conf")
@@ -139,10 +139,10 @@ class World:
         with open(self.conf, "w") as f:
             # PS and SESSION_CHECK last, so that a test's own lines keep the numbers its words give them; session-check
             # is the stand-in unless a test names another, so that no test runs the real one
-            f.write("TEMPLATE={}\nNON_CODE_DIR={}\nCODE_DIR={}\nMAIL_ROOT={}\nLOBSTER_MAIL={}\nPYTHON={}\n{}{}PS={}\n{}".format(
+            f.write("TEMPLATE={}\nNON_CODE_DIR={}\nCODE_DIR={}\nMAIL_ROOT={}\nLOBSTER_MAIL={}\nPYTHON={}\n{}{}PS={}\nNETTOP={}\n{}".format(
                 self.template, self.non_code, self.code, self.mail, os.path.join(self.bin, "lobster-mail"),
                 os.path.join(self.bin, "python3"), extra, "\n" if extra and not extra.endswith("\n") else "",
-                os.path.join(self.bin, "ps"),
+                os.path.join(self.bin, "ps"), os.path.join(self.bin, "nettop"),
                 "" if "SESSION_CHECK=" in extra else f"SESSION_CHECK={os.path.join(self.bin, 'session-check')}\n"))
 
     def fail(self, *progs):
@@ -223,6 +223,24 @@ class World:
         """Set what `ps -axo pid=,command=` prints."""
         with open(os.path.join(self.bin, "ps.txt"), "w", encoding="utf-8") as f:
             f.write(text)
+
+    def ps_time(self, text):
+        """Set what `ps -axo pid=,time=` prints (processor time)."""
+        with open(os.path.join(self.bin, "ps-time.txt"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def nettop(self, text, exit_code=None):
+        """Set what `nettop -P -x -L 1` prints, and the exit code it ends with (None: 0)."""
+        with open(os.path.join(self.bin, "nettop.txt"), "w", encoding="utf-8") as f:
+            f.write(text)
+        if exit_code is not None:
+            with open(os.path.join(self.bin, "nettop-exit"), "w") as f:
+                f.write(str(exit_code))
+
+    @property
+    def looks(self):
+        """Where conduct keeps the last look at the jobs (the setting LOOKS, by default under the home folder)."""
+        return os.path.join(self.home, ".bernstein", "looks.json")
 
     def waiting(self, messages):
         """Set the new mail `lobster-mail check --json` lists: (sender, date, subject) each, or the raw text."""

@@ -108,7 +108,12 @@ python3)
         /bin/mkdir -p "$3/bin" && /bin/ln -s "$0" "$3/bin/pip"
     fi ;;
 ps)
-    if [ -f "$here/ps.txt" ]; then /bin/cat "$here/ps.txt"; fi ;;
+    if [ "${2-}" = "pid=,time=" ]; then
+        if [ -f "$here/ps-time.txt" ]; then /bin/cat "$here/ps-time.txt"; fi
+    elif [ -f "$here/ps.txt" ]; then /bin/cat "$here/ps.txt"; fi ;;
+nettop)
+    if [ -f "$here/nettop.txt" ]; then /bin/cat "$here/nettop.txt"; fi
+    if [ -f "$here/nettop-exit" ]; then exit "$(/bin/cat "$here/nettop-exit")"; fi ;;
 server-up|server-card)
     if [ -f "$here/$name.json" ]; then /bin/cat "$here/$name.json"; fi
     if [ -f "$here/$name-exit" ]; then exit "$(/bin/cat "$here/$name-exit")"; fi ;;
