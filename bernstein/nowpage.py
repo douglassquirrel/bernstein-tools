@@ -19,8 +19,8 @@ SHOWN = 3           # projects named in the foot's line about what is wrong else
 
 # The context thermometer (Request 101): the fill's colours, light form and dark, by the figure.
 THERM_STOPS = ((0, "#3D7BFF"),           # blue: nearly empty
-               (25, "#17B3C4"),          # teal
-               (50, "#FFC21A"),          # amber
+               (35, "#B4BCCB"),          # silver: the neutral middle (no green)
+               (55, "#FFC21A"),          # amber
                (79, "#FF7A1A"))          # orange: the last figure before the warning
 THERM_RED = "#E5252A"                    # from the warning on
 THERM_RED_FROM = 80
@@ -43,7 +43,7 @@ def blend(one, other, part):
 
 def fill_colours(percent):
     """The one colour of the whole filled part for a figure, as (light form, dark form; the bar's empty track is dark in both, so the
-    two are the same): through blue, teal and amber towards orange as it fills, each stretch an even blend of its two ends, and red
+    two are the same): through blue, silver and amber towards orange as it fills, each stretch an even blend of its two ends, and red
     from 80%. Bright, separate hues, so that no two figures a few steps apart look alike."""
     if percent >= THERM_RED_FROM:
         return THERM_RED, THERM_RED
