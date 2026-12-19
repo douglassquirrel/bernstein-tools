@@ -114,3 +114,17 @@ def test_the_forecast_of_the_allowance_itself_still_gives_the_credits_needed_aft
     rep = made([credit(FIVE, 80, 40.0), credit(NINE, 90, 40.0)], heavy)
     assert rep["credits"]["allowance_paying"] is True and rep["credits"]["projection"] is None
     assert rep["projection"]["3h"]["credits_usd"] > 0 and rep["projection"]["3h"]["runs_out"] is not None
+
+
+# --- found by breaking the code on purpose (kept-scripts/2026-12-19-break-98-on-purpose.py) ---
+
+def test_two_readings_with_the_same_spend_make_no_pound_per_dollar_even_with_dollars_between_them():
+    c = made([credit(FIVE, 90, 40.0), credit(NINE, 94, 40.0)])["credits"]
+    assert c["per_dollar"] is None and c["estimate"] is None
+
+
+def test_the_allowance_paying_hides_an_estimate_that_the_readings_before_would_have_made():
+    rep = made([credit("2026-10-18T03:00:00Z", 10, 30.0), credit(FIVE, 12, 40.0), credit(NINE, 14, 40.0)])
+    c = rep["credits"]
+    assert c["per_dollar"] is not None and c["allowance_paying"] is True and c["estimate"] is None and c["projection"] is None
+    assert not [x for x in usage.lines(rep) if x.startswith("Credits estimated now")]

@@ -352,3 +352,30 @@ def test_the_credits_follow_the_pound_rate_setting_in_dollars(world):
     credits_week(world)
     world.write_conf("USD_PER_GBP=2\n")
     assert "the credits would stop sessions first (60.00 GBP, about $120.00)." in world.conduct("usage")[1]
+
+
+# Request 98: readings in files that span a reset, and a week under 100% with the spend unmoved.
+def credit_line(when, weekly, spent, **more):
+    return (when, weekly, dict({"spent": spent, "credits": None, "cap": 150.0, "currency": "GBP"}, **more))
+
+
+def test_the_allowance_paying_is_said_in_the_text_and_the_json_and_nothing_is_forecast(world):
+    credits_week(world)
+    readings(world, week=[credit_line("2026-10-18T05:00:00Z", 12, 40.0), credit_line("2026-10-18T08:40:00Z", 14, 40.0)])
+    code, out, err = world.conduct("usage")
+    assert (code, err) == (0, "")
+    assert out.splitlines()[-1] == "Credits: the allowance is paying, not the credits (week at 14%, spend unchanged)."
+    assert not [line for line in out.splitlines() if line.startswith("Credits estimated now")]
+    got = json.loads(world.conduct("usage", "--json")[1])["credits"]
+    assert got["allowance_paying"] is True and got["projection"] is None and got["estimate"] is None and got["skipped_pairs"] == 0
+
+
+def test_a_pair_across_a_reset_is_left_out_said_and_counted_in_the_text_and_the_json(world):
+    credits_week(world)
+    readings(world, week=[credit_line("2026-10-17T20:00:00Z", 100, 10.0, resets="2026-10-18T02:00:00Z"),
+                          credit_line("2026-10-18T08:40:00Z", 14, 40.0)])
+    out = world.conduct("usage")[1].splitlines()
+    assert "1 pair of readings spanned a reset and was left out of the credits figures." in out
+    assert out[-1].startswith("Credits: no rate yet (a pair of readings that spans a reset makes none;")
+    got = json.loads(world.conduct("usage", "--json")[1])["credits"]
+    assert got["skipped_pairs"] == 1 and got["rates"] == {"last_pair": None, "longer": None} and got["per_dollar"] is None

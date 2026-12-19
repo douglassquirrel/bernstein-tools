@@ -345,7 +345,7 @@ def credits(readings, dollars, now, usd_per_gbp, figures):
     if resets_in <= 0:
         out["projection_why"] = "the newest reading's week has ended"
         return out, None
-    in_week = [r for _, r, n in kept if n == run and one_week(r, latest)]      # the newest reading's week, in this run: the last is the newest
+    in_week = [r for _, r, _ in kept if one_week(r, latest)]      # the readings of the newest one's week: the last is the newest
     if latest["weekly"] < 100 and len(in_week) > 1:
         if latest["spent"] == in_week[-2]["spent"]:
             # extra usage is drawn only once the weekly allowance is used up: nothing is being drawn from the credits, so there is nothing to forecast

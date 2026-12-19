@@ -1396,6 +1396,16 @@ conduct usage [--json]
   when there is no `spent`, neither `--credits` nor `--cap`, another currency, a week that has ended, or fewer than two readings. At 100%
   weekly the strip puts the credits first. The pounds per dollar comes from the readings, never a setting: other use of the credits
   shows as a drift in it.
+- **Credits and the weekly allowance** (19 December 2026, Request 98). Extra usage is drawn only once the weekly allowance is used up, so:
+  **a pair of readings that spans a reset** (reset times more than an hour apart) is left out of every credits figure that comes from a pair
+  (the spend an hour, the pounds per dollar, so the estimate of now and the run-out time); `credits.skipped_pairs` counts them and the text says
+  `N pair(s) of readings spanned a reset and was/were left out of the credits figures.` With no rate left the reason is `no rate yet (a pair of
+  readings that spans a reset makes none; ...)`. **While the newest weekly figure is under 100% and the newest two readings of that week show the
+  same `spent`,** there is no credits forecast and no estimate of now: `credits.allowance_paying` is true, `projection` and `estimate` are null,
+  and the reason is `the allowance is paying, not the credits (week at 14%, spend unchanged)` (text, `--json` and the strip say the same). If the
+  spend **rose** in such a week it is forecast as before and `credits.drawn_early` is true, with `The spend rose while the week was at 14%:
+  credits are being drawn before the allowance is used up.` At 100% nothing changes, and the forecast of the allowance itself (and the
+  credits it would need after it runs out) is as before.
 - **Settings** (all optional, `bernstein.conf.example`): `USAGE_READINGS`, `USAGE_STALE` (hours, 1 to 168, default 6), `USD_PER_GBP`
   (a number over 0, default 1.33), `USAGE_CACHE` (minutes, 0 to 60, default 5).
 
@@ -2403,6 +2413,14 @@ real ones.
 
 ## Notes for users
 
+- 19 December 2026 (Request 98): **`conduct usage` no longer forecasts credits while the weekly allowance is paying.** (1) A pair of readings that
+  spans a reset is left out of the credits figures (the spend an hour, the pounds per dollar, the estimate of now, the run-out time) and counted:
+  new `credits.skipped_pairs` in `--json`, a new text line `N pair(s) of readings spanned a reset and was/were left out of the credits figures.`
+  (2) While the newest weekly figure is under 100% and the newest two readings of the week show the same `spent`: no credits forecast and no
+  estimate of now, `credits.allowance_paying` true, the reason `the allowance is paying, not the credits (week at 14%, spend unchanged)`; if the
+  spend rose, it is forecast as before and `credits.drawn_early` is true, with a sentence saying so. New fields in `credits`: `skipped_pairs`,
+  `allowance_paying`, `drawn_early`, `weekly`. The strip on podium says the same. Nothing is written: `conduct usage` reads and prints, so its
+  own output is the check against the real readings. No new flag or exit code.
 - 19 December 2026 (Request 99): **colour on Now and on the strip, and the strip's words wrap.** (1) Each of the four states has its own colour,
   the same on both pages, on the whole entry (a tint and a solid edge at its left) and on the group's heading: Needs you amber, Waiting on a
   project blue-violet, Working green, Idle grey with no fill; a light and a dark form; each entry and heading carries a class `g-needs`,
