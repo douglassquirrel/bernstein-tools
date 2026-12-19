@@ -2388,7 +2388,9 @@ real ones.
 - 19 December 2026 (Request 96): **three faults of podium's Now page mended.** (1) **Open for a background session:** `conduct start
   --background` now keeps the `claude.ai/code` link it finds, in the new setting `BACKGROUND_LINKS` (default
   `~/.bernstein/background-links.json`, written whole beside itself and moved into place; entries more than 30 days old are dropped; a
-  file that is not a JSON object is left as it is and the start goes on, saying so). **New output:** `Its link is kept for conduct status in
+  file that is not a JSON object is left as it is and the start goes on, saying so; each entry is `"0a1b2c3d": {"link":
+  "https://claude.ai/code/session_…", "project": "soups-tools", "saved": "2026-12-19T18:00:00Z"}`, and `conduct status` only reads the
+  file). **New output:** `Its link is kept for conduct status in
   PATH.` after the link, and in `--dry-run` `Would keep its link, when it is found, in PATH.` `conduct status --json` gives a background
   session `live.link` (that link, or null when it is not known: sessions started before this have none); a session of another kind has
   no `link` key. Now's Open goes to it; where it is null Now says "link not known" in place of the button. Only a link of the app's own
