@@ -1518,6 +1518,15 @@ context window and token budgets, and the runs of podium's own commands, which a
 seconds (from `/view?page=now`, `projects`, `fuel` or `activity`; `/view` alone is the one whole view as it was), keeping your
 place and any dialog that is open, and the tab's title starts with the count when someone needs you: `(2) podium`.
 
+**The strip (since 19 December 2026, Request 97).** The **Strip** link at the foot of Now opens Now as a page for a window about 184
+points wide, in a window of its own at the right edge of the screen, full height (`window.open`, the same window if you click it twice;
+without script the link opens an ordinary tab). The page is `/?t=TOKEN&strip=1` (its refresh `/view?t=TOKEN&page=now&strip=1`; `strip` is
+Now's alone and is `1` or absent, else 404). It has the same four groups, and for each session one entry that is wholly a link to it
+(plain text with "link not known" on hover where the app's link is not known): the name, a few words cut to one line (the whole text on
+hover) and, never cut, how long. No header, Refresh, Open button or foot; one small "podium" link goes to the whole Now page. It brings
+itself up to date like the others and says so when podium has stopped. Nothing is wider than the window at 120, 184, 240 or 360 points.
+What stops a browser window being narrower is the browser's own least width, not the page: Safari took this one far narrower than the 490 points the full page stopped at (looked at by eye, 19 December 2026; its width in points was not measured).
+
 **Now** is made for a window 360 to 500 pixels wide, to sit beside the Claude app, with nothing that scrolls sideways. It shows the
 sessions alive on the Mac, each once, in four groups with their counts (an empty group is left out):
 
@@ -1530,8 +1539,10 @@ sessions alive on the Mac, each once, in four groups with their counts (an empty
 - **Idle:** how long since its last real reply, and, when it runs a job of its own (a download, a build: not its mail watch), that
   and for how long.
 
-Each session has **Open** (the app's own link); each project it waits for has Open where a session is alive there, and Start where none
-is, with the same dialog as on Projects. A timer's "Keep-warm check" turns are looked past: they neither hide a question nor make a
+Each session has **Open** (the app's own link). A session that waits for a project is **one sentence**: `waiting for stews-tools: the new
+spoon · 40 min` (under Needs you: `which spoon · also waiting for stews-tools · 40 min`), each project's name a small link: it opens that
+project's session where one is alive, is a Start (the same dialog as on Projects) where none is, and is plain text where the project has no
+mailbox, cannot be started or has no link to open. A project waited for is never a line of its own. A timer's "Keep-warm check" turns are looked past: they neither hide a question nor make a
 session look newly active. The foot says how many projects have no session open, whether the server is up and the week's
 allowance, and one short line, linking to Projects, when something is wrong there (a session ended without a handover, a listing that
 could not be read). A listing that cannot be read is said, never shown as "nobody". No word of a transcript is on the page: only a status
@@ -2384,6 +2395,16 @@ real ones.
   until the setting says otherwise. Nothing is known of a Claude Cowork session's window.
 
 ## Notes for users
+
+- 19 December 2026 (Request 97): **podium's strip, and a session that waits for a project as one sentence.** (1) Now has a small **Strip**
+  link at its foot that opens Now as a narrow page (`/?t=TOKEN&strip=1`) in a window of its own, about 184 points wide, full height, at the
+  right edge of the screen; one entry per session, the whole entry the link to it, no header, Refresh, Open button or foot, one small
+  "podium" link to the whole Now page. A new `strip=1` on Now's address and on `/view?page=now`; anything else with `strip` is a 404.
+  (2) On Now, a session that waits for a project is now one sentence, `waiting for stews-tools: the new spoon · 40 min`, with each project's
+  name a small link (Open where a session is alive there, Start where none is, plain where it cannot be started); the bold name with its
+  own Open and the row beneath are gone, and "waited" is gone from the time. **Changed from Request 96:** the words under a group no longer
+  leave out "waiting for NAMES:" for a project group, since the sentence is made of it. No setting, no new command, no change to
+  `conduct`. Try: `./podium`, then Strip on Now.
 
 - 19 December 2026 (Request 96): **three faults of podium's Now page mended.** (1) **Open for a background session:** `conduct start
   --background` now keeps the `claude.ai/code` link it finds, in the new setting `BACKGROUND_LINKS` (default

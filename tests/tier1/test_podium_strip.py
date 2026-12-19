@@ -199,3 +199,47 @@ def test_what_the_strip_styles_is_only_what_the_strip_has():
     lines = [line for line in css.splitlines() if re.match(r"\s*(\.slink|\.words|\.strip|\.whole)\b", line)]
     assert lines == []                                           # each of them begins with the body's attribute
     assert any(".slink" in r and ".words" not in r for r in rules()) and any(".words" in r for r in rules())
+
+
+# --- found by breaking the code on purpose (kept-scripts/2026-12-19-break-97-on-purpose.py) ---
+
+@pytest.mark.parametrize("link", [LINK + '"onmouseover="x', LINK + "/more", LINK[:-1]])
+def test_a_link_that_only_begins_like_the_apps_own_is_never_put_on_the_strip(link):
+    row = dict(alive("a"), session={"link": link, "last_activity": None})
+    html = strip([row])
+    assert "<a " not in html and "link not known" in html
+
+
+@pytest.mark.parametrize("kept", ['https://claude.ai/code/session_01ABC"onmouseover="x', "https://claude.ai/code/session_01ABC/x",
+                                  "https://claude.ai/code/session_"])
+def test_a_kept_link_that_only_begins_like_a_background_one_is_never_put_on_the_strip(kept):
+    row = dict(alive("a"), session=None)
+    row["live"] = dict(row["live"], kind="background", link=kept)
+    assert "<a " not in strip([row])
+
+
+def test_the_kept_link_of_a_session_that_is_not_a_background_one_is_never_used():
+    row = dict(alive("a"), session=None)
+    row["live"] = dict(row["live"], kind="interactive", link="https://claude.ai/code/session_01ABCDEFGHJKMNPQRSTUVWXYZ0")
+    assert "<a " not in strip([row])
+
+
+def test_those_that_need_you_are_on_the_strip_in_the_order_of_the_longest_wait_first():
+    rows = [alive("b-late", asked=True, last="2026-10-18T09:30:00Z"), alive("a-early", asked=True, last="2026-10-18T08:00:00Z"),
+            alive("c-status", **waits(["user"], since="2026-10-18T08:30:00Z"))]
+    assert re.findall(r'data-project="([^"]+)"', strip(rows)) == ["a-early", "c-status", "b-late"]
+
+
+def test_the_page_made_for_the_strip_says_so_in_the_tag_of_its_body_and_the_full_page_does_not():
+    assert '<body data-page="now" data-strip="1">' in podium.page("x", current="now", token="s", strip=True)
+    assert '<body data-page="now">' in podium.page("x", current="now", token="s")
+
+
+def test_the_strip_s_style_keeps_how_long_whole_and_the_words_take_the_rest_of_the_line():
+    found = "\n".join(rules())
+    assert re.search(r'\.slink \.when \{ flex: none; white-space: nowrap; \}', found)
+    assert re.search(r'\.slink \.words \{ flex: 1 1 0; overflow: hidden;', found)
+
+
+def test_the_script_does_not_stop_on_a_page_with_no_refresh_button():
+    assert 'if (again) { again.addEventListener("click", refresh); }' in podium.page("x", current="now", token="s", strip=True)

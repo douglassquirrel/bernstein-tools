@@ -104,3 +104,8 @@ def test_what_a_session_says_and_the_names_it_waits_for_are_never_markup():
 def test_the_look_of_a_link_is_given_to_the_names_and_the_old_row_of_buttons_is_gone_from_the_style():
     css = podium.page("x")
     assert re.search(r"a\.to, button\.to \{[^}]*text-decoration: underline", css) and ".wait-on" not in css
+
+
+def test_with_nobody_else_waited_for_the_words_under_needs_you_end_at_the_words_and_how_long():
+    html = view([alive("a", **waits(["user"], since=SINCE, words="waiting for user: which spoon")), alive("b", asked=True, last=SINCE)])
+    assert sentence(html, "a") == "which spoon · 40 min" and sentence(html, "b") == "its last reply ends in a question · 40 min"

@@ -466,3 +466,30 @@ def test_an_idle_level_that_is_not_a_whole_number_of_minutes_stops_podium_with_e
     world.write_conf("IDLE_WARN=an hour\n")
     assert world.podium("--no-open") == (
         2, "", f"podium: {world.conf}: line 7: IDLE_WARN must be a whole number from 1 to 100000\n")
+
+
+def test_over_a_real_loopback_socket_the_strip_is_now_for_a_narrow_window_and_asks_conduct_once(world):
+    """Request 97: /?strip=1 and its fragment answer with the same headers as the other pages; strip means 1 and Now alone."""
+    world.status(RAW)
+    got = {}
+
+    def serve(server):
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{server.server_address[1]}"
+            for name, path in (("strip", "/?t=tok-en&strip=1"), ("fragment", "/view?t=tok-en&page=now&strip=1"),
+                               ("two", "/?t=tok-en&strip=2"), ("fuel", "/fuel?t=tok-en&strip=1"), ("none", "/?strip=1")):
+                got[name] = get(base + path)
+        finally:
+            server.shutdown()
+            thread.join()
+
+    code, _out, err = world.podium("--port", "0", "--no-open", serve=serve)
+    assert (code, err) == (0, "")
+    assert got["strip"][0] == 200 and 'data-strip="1"' in got["strip"][2] and 'class="strip"' in got["strip"][2]
+    assert '<a class="whole" href="/?t=tok-en">podium</a>' in got["strip"][2] and "<header" not in got["strip"][2]
+    assert got["fragment"][0] == 200 and got["fragment"][2].startswith('<div class="strip"') and "<!doctype" not in got["fragment"][2]
+    assert [got[k][0] for k in ("two", "fuel", "none")] == [404, 404, 403]
+    assert got["strip"][1]["Content-Type"] == "text/html; charset=utf-8" and got["strip"][1]["Cache-Control"] == "no-store"
+    assert conducted(world) == [["status", "--json"], ["usage", "--json"], ["status", "--json"]]    # the page and its usage, the fragment
