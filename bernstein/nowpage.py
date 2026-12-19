@@ -189,4 +189,63 @@ def now_view(rows, now, top=None, token="", usage=None, error=None):
     listing = top.get("live_listing") if isinstance(top, dict) else None
     if not found and not (isinstance(listing, dict) and listing.get("read") is False):
         parts.append('<p class="empty">No session is open.</p>')
-    return f'<div class="now" data-needs="{needs}">' + "".join(parts) + foot(rows, top, usage, token, now) + "</div>"
+    narrow = (f'<p class="stripline"><a class="stripopen" href="{e("/?t=" + urllib.parse.quote(token, safe="") + "&strip=1")}" '
+              f'target="podium-strip">Strip</a></p>') if token else ""
+    return f'<div class="now" data-needs="{needs}">' + "".join(parts) + foot(rows, top, usage, token, now) + narrow + "</div>"
+
+
+def link_of(row, live):
+    """The address an entry of the strip goes to, or None: the app's own link for the session, and for a background session
+    the claude.ai/code one conduct kept. Only a link of those two shapes is ever used."""
+    found = row.get("session")
+    link = found.get("link") if isinstance(found, dict) else None
+    if isinstance(link, str) and podium.OPEN_LINK.fullmatch(link):
+        return link
+    kept = live.get("link") if live.get("kind") == "background" else None
+    return kept if isinstance(kept, str) and background.LINK.fullmatch(kept) else None
+
+
+def strip_words(found, now):
+    """What an entry of the strip says after the name: a few words, and how long. Whom a session waits for is named in them."""
+    group, waited = found["group"], minutes_since(found["since"], now)
+    if group == "working":
+        return "working"
+    if group == "idle":
+        replied = minutes_since(found["last"], now)
+        return "idle" + (f" {span(replied)}" if replied is not None else "")
+    said = (GROUP_SAYS.sub("", found["words"]) if found["words"] else "") or (found["why"] if group == "needs" else "")
+    if group == "project":
+        said = "waiting for " + ", ".join(found["others"]) + (f": {said}" if said else "")
+    return said + (f" · {span(waited)}" if waited is not None else "")
+
+
+def strip_entry(found, now):
+    """One session as one entry of the strip: the whole entry is the link, the words are one line, and the whole text is on hover."""
+    row, name = found["row"], found["row"]["mailbox"]
+    link = link_of(row, found["live"])
+    words = strip_words(found, now)
+    title = e(f"{name}: {words}" + ("" if link else " (link not known)"))
+    inside = f'<span class="name">{e(name)}</span><span class="words">{e(words)}</span>'
+    entry = (f'<a class="slink" href="{e(link)}" title="{title}">{inside}</a>' if link
+             else f'<span class="slink" title="{title}">{inside}</span>')
+    return f'<li class="sl" data-project="{e(name)}">{entry}</li>'
+
+
+def strip_view(rows, now, token="", error=None):
+    """The Now page for a window about 180 points wide (Request 97): the same groups, an entry for each session, and nothing else.
+    The token is not used here (the page's one link to the whole of Now is made with the page); it is taken to match now_view."""
+    if error:
+        return f'<div class="strip" data-needs="0"><p class="error">{e(error)}</p></div>'
+    found = [s for s in (session_of(r, now) for r in rows if isinstance(r, dict)) if s is not None]
+    parts = []
+    for key, title in GROUPS:
+        members = [s for s in found if s["group"] == key]
+        if key in ("needs", "project"):
+            members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
+        if members:
+            parts.append(f'<section class="grp" data-group="{key}"><h2>{title} ({len(members)})</h2><ul>'
+                         + "".join(strip_entry(s, now) for s in members) + "</ul></section>")
+    if not found:
+        parts.append('<p class="empty">No session is open.</p>')
+    needs = sum(1 for s in found if s["group"] == "needs")
+    return f'<div class="strip" data-needs="{needs}">' + "".join(parts) + "</div>"

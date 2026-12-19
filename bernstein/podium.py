@@ -1058,12 +1058,27 @@ main, .page { max-width: 100%; }
   .row.claw .who { padding-left: 12px; }
   .labels { padding-left: 24px; }
 }
+.stripline { margin: 8px 0 0; font-size: 15px; }
+.stripline a { color: var(--small-accent); }
+body[data-strip="1"] { font-size: 14px; line-height: 1.25; }
+body[data-strip="1"] .page { padding: 4px 5px 10px; }
+body[data-strip="1"] .more { margin: 0 0 2px; font-size: 12px; }
+body[data-strip="1"] .whole { color: var(--small-accent); }
+body[data-strip="1"] .lost, body[data-strip="1"] .error { padding: 4px 6px; font-size: 13px; }
+body[data-strip="1"] .strip h2 { margin: 8px 0 3px; font-size: 11px; letter-spacing: 0.06em; }
+body[data-strip="1"] .strip ul { list-style: none; margin: 0; padding: 0; }
+body[data-strip="1"] .strip .sl { margin: 0 0 3px; }
+body[data-strip="1"] .slink { display: block; padding: 2px 5px; background: var(--card); border: 1px solid var(--line); border-radius: 5px; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+body[data-strip="1"] a.slink:hover { border-color: var(--accent); }
+body[data-strip="1"] .grp[data-group="needs"] .slink { border-left: 4px solid var(--accent); }
+body[data-strip="1"] .slink .name { display: block; font-weight: 600; }
+body[data-strip="1"] .slink .words { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+body[data-strip="1"] .empty { margin: 8px 0; color: var(--muted); }
 </style>
 </head>
 <body%%BODY%%>
 <div class="page">
-<header class="top"><span class="mark" aria-hidden="true">P</span><h1>podium</h1><button id="refresh" type="button">Refresh</button></header>
-%%NAV%%<p id="lost" class="lost" hidden></p>
+%%TOP%%%%NAV%%<p id="lost" class="lost" hidden></p>
 <main id="view">%%VIEW%%</main>
 </div>
 <dialog id="act" aria-labelledby="act-title">
@@ -1100,7 +1115,7 @@ main, .page { max-width: 100%; }
 
   function refresh() {
     var named = document.body.dataset.page;
-    return fetch("/view?t=" + encodeURIComponent(token) + (named ? "&page=" + encodeURIComponent(named) : ""), {cache: "no-store"}).then(function (answer) {
+    return fetch("/view?t=" + encodeURIComponent(token) + (named ? "&page=" + encodeURIComponent(named) : "") + (document.body.dataset.strip ? "&strip=1" : ""), {cache: "no-store"}).then(function (answer) {
       if (!answer.ok) { throw new Error("it answered " + answer.status); }
       return answer.text();
     }).then(function (made) {
@@ -1294,7 +1309,14 @@ main, .page { max-width: 100%; }
   go.addEventListener("click", function () { if (step === "options") { send(); } });
   cancel.addEventListener("click", function () { dialog.close(); });
   dialog.addEventListener("close", function () { refresh(); });
-  document.getElementById("refresh").addEventListener("click", refresh);
+  var again = document.getElementById("refresh");
+  if (again) { again.addEventListener("click", refresh); }
+  document.getElementById("view").addEventListener("click", function (event) {
+    var link = event.target.closest ? event.target.closest("a.stripopen") : null;
+    if (!link) { return; }
+    event.preventDefault();      // a window of its own, narrow and at the right edge of the screen, the same one each time
+    window.open(link.href, "podium-strip", "popup=yes,width=184,height=" + screen.availHeight + ",left=" + (screen.availWidth - 184) + ",top=0");
+  });
   setInterval(function () { if (!dialog.open) { refresh(); } }, 15000);
 })();
 </script>
@@ -1316,14 +1338,22 @@ def nav(current, token):
     return f'<nav class="pages" aria-label="podium pages">{links}</nav>\n'
 
 
-def page(made, current=None, token="", needs=0):
+TOP = '<header class="top"><span class="mark" aria-hidden="true">P</span><h1>podium</h1><button id="refresh" type="button">Refresh</button></header>\n'
+
+
+def page(made, current=None, token="", needs=0, strip=False):
     """The whole page around a view. The view is made here, in Python; the page's script only fetches
     a new one and puts it in place. current names the page (Now, Projects, Fuel and server, Activity), which gives
-    the navigation, what the script fetches and, with needs, the count that starts the tab's title."""
+    the navigation, what the script fetches and, with needs, the count that starts the tab's title. strip (Request 97)
+    is the page for a window about 180 points wide: no header and no navigation, and one small link to the whole page."""
     title = f"({needs}) podium" if needs else "podium"
     body = f' data-page="{current}"' if current else ""
-    return (PAGE.replace("%%TITLE%%", title).replace("%%BODY%%", body)
-            .replace("%%NAV%%", nav(current, token) if current else "").replace("%%VIEW%%", made))
+    top, links = TOP, nav(current, token) if current else ""
+    if strip:
+        body += ' data-strip="1"'
+        top, links = "", f'<p class="more"><a class="whole" href="/?t={urllib.parse.quote(token, safe="")}">podium</a></p>\n'
+    return (PAGE.replace("%%TITLE%%", title).replace("%%BODY%%", body).replace("%%TOP%%", top)
+            .replace("%%NAV%%", links).replace("%%VIEW%%", made))
 
 
 CONDUCT_SECONDS = 30
@@ -1405,7 +1435,8 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
             which = named[0] if len(named) == 1 and named[0] in paths.values() else False
     elif parts.path != "/status":
         which = False
-    if which is False:
+    narrow = urllib.parse.parse_qs(parts.query, keep_blank_values=True).get("strip")
+    if which is False or (narrow is not None and (narrow != ["1"] or which != "now")):      # the strip is Now's and says 1
         return 404, "text/plain", "podium: there is nothing at this address\n"
     rows, raw, error = fetch()
     if parts.path == "/status":
@@ -1425,13 +1456,15 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
                                       server_idle_warn=server_idle_warn, usage=why or told)
     from bernstein import nowpage  # here and not above: nowpage uses what this module defines
     needs = 0 if error else nowpage.needs_count(rows, now)
-    if which == "now":
+    if which == "now" and narrow:
+        made = nowpage.strip_view(rows, now, token=token, error=error)
+    elif which == "now":
         made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error)
     else:
         made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
                     server_idle_warn=server_idle_warn, usage=why or told, part=which)
     made += f'<span id="needs" data-needs="{needs}" hidden></span>'
-    return 200, "text/html", page(made, which, token, needs) if whole else made
+    return 200, "text/html", page(made, which, token, needs, strip=bool(narrow)) if whole else made
 
 
 def act(target, body, token, panel):

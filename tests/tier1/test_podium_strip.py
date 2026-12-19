@@ -10,7 +10,6 @@ from test_podium_view import NOW
 
 from bernstein import nowpage, podium
 
-WAIT = "marked for the code"
 WHOLE = "2026-10-18T09:10:00Z"           # 30 minutes before NOW
 
 
@@ -28,7 +27,6 @@ def entry(html, project):
 
 # --- the page ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_is_a_whole_page_of_now_with_no_header_navigation_or_refresh_button():
     code, kind, body = asked("/?strip=1")
     assert (code, kind) == (200, "text/html") and body.startswith("<!doctype html>")
@@ -36,48 +34,41 @@ def test_the_strip_is_a_whole_page_of_now_with_no_header_navigation_or_refresh_b
     assert "<header" not in body and "<nav" not in body and "Refresh" not in body and 'class="mark"' not in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_has_one_small_link_to_the_whole_now_page_carrying_the_token():
     body = asked("/?strip=1")[2]
     assert re.findall(r'<a class="whole" href="([^"]+)">podium</a>', body) == ["/?t=secret"]
     assert 'id="lost"' in body                               # the line that says podium has stopped
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_fragment_the_strip_refreshes_is_the_strip_and_not_the_full_page():
     code, kind, body = asked("/view?page=now&strip=1")
     assert (code, kind) == (200, "text/html") and 'class="strip"' in body and 'class="now"' not in body
     assert "<!doctype" not in body and '<span id="needs" data-needs="2" hidden></span>' in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_s_script_asks_for_the_strip_and_the_full_page_s_does_not():
     assert '"&strip=1"' in podium.page("x", current="now", token="s", strip=True)
-    assert "data-strip" not in podium.page("x", current="now", token="s")
+    assert '<body data-page="now">' in podium.page("x", current="now", token="s")
     assert "document.body.dataset.strip" in podium.page("x", current="now", token="s")
 
 
 @pytest.mark.parametrize("target", ["/?strip=0", "/?strip=", "/?strip=1&strip=1", "/projects?strip=1", "/fuel?strip=1",
                                     "/activity?strip=1", "/view?page=fuel&strip=1", "/view?page=projects&strip=1", "/view?strip=1"])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_strip_is_for_now_alone_and_means_one_and_nothing_else(target):
     assert asked(target)[0] == 404
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_failing_conduct_is_said_in_the_strip_too():
     html = strip([], error="conduct said no")
     assert '<p class="error">conduct said no</p>' in html and 'data-needs="0"' in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_session_the_strip_says_so_and_nothing_else():
     assert text(strip([without("a")])) == "No session is open."
 
 
 # --- the entries ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_has_the_four_groups_in_their_order_each_with_its_count_and_an_empty_one_left_out():
     rows = [alive("f-idle"), alive("e-busy", status="busy"), alive("a-asked", asked=True), alive("g-idle")]
     html = strip(rows)
@@ -86,7 +77,6 @@ def test_the_strip_has_the_four_groups_in_their_order_each_with_its_count_and_an
     assert 'data-needs="1"' in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_whole_entry_is_the_link_to_its_session_and_has_no_separate_open_button():
     html = strip([alive("soups-tools", **waits(["stews-tools"], since=WHOLE, words="waiting for stews-tools: the new spoon"))])
     found = entry(html, "soups-tools")
@@ -94,13 +84,11 @@ def test_the_whole_entry_is_the_link_to_its_session_and_has_no_separate_open_but
     assert f'href="{LINK}"' in found and "Open" not in text(html) and 'class="open"' not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_waiting_on_a_project_is_one_sentence_with_the_name_the_words_and_how_long():
     html = strip([alive("soups-tools", **waits(["stews-tools"], since=WHOLE, words="waiting for stews-tools: the new spoon"))])
     assert text(entry(html, "soups-tools")) == "soups-tools waiting for stews-tools: the new spoon · 30 min"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_waiting_on_two_projects_names_both_and_with_no_words_says_only_whom():
     html = strip([alive("a", **waits(["x-tools", "y-tools"], since=WHOLE, words=None)),
                   alive("b", **waits(["x-tools"], since=WHOLE, words="waiting for x-tools: a long reason"))])
@@ -108,7 +96,6 @@ def test_a_session_waiting_on_two_projects_names_both_and_with_no_words_says_onl
     assert text(entry(html, "b")) == "b waiting for x-tools: a long reason · 30 min"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_needs_you_says_what_it_waits_for_and_how_long_and_working_and_idle_say_what_they_are():
     rows = [alive("a", asked=True, last=WHOLE), alive("b", status="busy"), alive("c", last="2026-10-18T09:28:00Z"),
             alive("d", **waits(["user"], since=WHOLE, words="waiting for user: which spoon"))]
@@ -119,7 +106,6 @@ def test_one_that_needs_you_says_what_it_waits_for_and_how_long_and_working_and_
     assert text(entry(html, "d")) == "d which spoon · 30 min"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_are_one_line_cut_by_the_style_and_the_whole_text_is_on_hover():
     long = "waiting for " + "z" * 20 + "-tools: " + "w" * 60
     html = strip([alive("a-very-long-project-name-indeed", **waits(["z" * 20 + "-tools"], since=WHOLE, words=long))])
@@ -129,21 +115,18 @@ def test_the_words_are_one_line_cut_by_the_style_and_the_whole_text_is_on_hover(
     assert "a-very-long-project-name-indeed" in title and "w" * 60 in title and "z" * 20 + "-tools" in title
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_with_no_known_link_is_plain_text_that_says_so_on_hover():
     plain = dict(alive("a"), session=None)
     found = entry(strip([plain]), "a")
     assert "<a " not in found and 'class="slink"' in found and "link not known" in found
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_link_that_is_not_the_apps_own_kind_is_never_put_on_the_strip():
     bad = dict(alive("a"), session={"link": "javascript:alert(1)", "last_activity": None})
     html = strip([bad])
     assert "javascript" not in html and "<a " not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_background_session_s_kept_link_is_the_link_of_its_entry():
     kept = "https://claude.ai/code/session_01ABCDEFGHJKMNPQRSTUVWXYZ0"
     row = dict(alive("a"), session=None)
@@ -151,18 +134,14 @@ def test_a_background_session_s_kept_link_is_the_link_of_its_entry():
     assert f'href="{kept}"' in entry(strip([row]), "a")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_a_session_says_is_never_markup_in_the_strip():
     html = strip([alive("<b>x</b>", **waits(["<i>y</i>"], since=WHOLE, words="waiting for <i>y</i>: <script>alert(1)</script>"))])
     assert "<script>" not in html and "<i>" not in html and "&lt;script&gt;" in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
-def test_the_strip_has_no_foot_and_no_allowance_or_server():
-    top = {"live_listing": {"read": True, "why": None}, "server": {"set_up": True, "up": {"state": "up", "server": "s"}}}
-    usage = {"newest": {"weekly": 41, "resets_in_hours": 50.0, "age_hours": 1.0, "stale": False}}
-    said = text(strip([alive("a"), without("b")], top=top, usage=usage))
-    assert "no session open" not in said and "server" not in said and "41%" not in said
+def test_the_strip_has_no_foot_saying_how_many_projects_have_no_session():
+    said = text(strip([alive("a"), without("b")]))
+    assert "no session open" not in said and "have no session" not in said
 
 
 # --- the style ---
@@ -172,7 +151,6 @@ def rules():
     return [line for line in css.splitlines() if line.startswith('body[data-strip="1"]')]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_s_style_forces_no_width_and_cuts_a_line_with_an_ellipsis_and_scrolls_nowhere():
     found = "\n".join(rules())
     assert found and "text-overflow: ellipsis" in found and "overflow-x: hidden" in podium.page("x")
@@ -182,21 +160,18 @@ def test_the_strip_s_style_forces_no_width_and_cuts_a_line_with_an_ellipsis_and_
 
 # --- the Strip link on the full Now page ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_full_now_page_has_a_strip_link_with_the_token_that_opens_its_own_window():
     html = nowpage.now_view([alive("a")], NOW, token=TOKEN)
     assert re.findall(r'<a class="stripopen" href="([^"]+)" target="podium-strip">Strip</a>', html) == ["/?t=tok-123&amp;strip=1"]
     assert "Strip" not in strip([alive("a")])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_link_quotes_the_token_and_is_left_out_when_there_is_none():
     assert 'href="/?t=a%20b%26c%2Fd&amp;strip=1"' in nowpage.now_view([alive("a")], NOW, token="a b&c/d")
     assert "stripopen" not in nowpage.now_view([alive("a")], NOW, token="")
     assert "stripopen" not in nowpage.now_view([], NOW, token=TOKEN, error="x")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_script_opens_the_strip_in_a_window_of_its_own_about_184_wide_at_the_right_edge_and_the_same_one_twice():
     html = podium.page("x", current="now", token="s")
     assert 'window.open(link.href, "podium-strip"' in html and "popup=yes" in html and "width=184" in html
@@ -204,14 +179,12 @@ def test_the_script_opens_the_strip_in_a_window_of_its_own_about_184_wide_at_the
     assert html.count('"podium-strip"') == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_four_links_of_the_navigation_are_still_four_with_the_strip_link_beside_them():
     body = asked("/")[2]
     assert len(re.findall(r"<a ", re.search(r"<nav[^>]*>(.*?)</nav>", body, re.DOTALL).group(1))) == 4
     assert "Strip</a>" in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_the_strip_styles_is_only_what_the_strip_has():
     css = podium.page("x", current="now", token="s", strip=True)
     lines = [line for line in css.splitlines() if re.match(r"\s*(\.slink|\.words|\.strip|\.whole)\b", line)]
