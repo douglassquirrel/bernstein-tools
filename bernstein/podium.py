@@ -1039,14 +1039,13 @@ main, .page { max-width: 100%; }
 .sess { background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin: 0 0 6px; padding: 5px 10px; }
 .grp[data-group="needs"] .sess { border-left: 4px solid var(--accent); }
 .sess .head { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
-.sess .said, .sess .also { color: var(--muted); font-size: 15px; }
+.sess .said { color: var(--muted); font-size: 15px; }
+a.to, button.to { font: inherit; color: var(--small-accent); text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
+button.to:hover:not(:disabled) { background: none; color: var(--ink); }
+.sess .said i.to { font-style: normal; }
 .sess .small { display: block; color: var(--muted); font-size: 14px; }
-.sess .acts { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; margin-top: 3px; justify-content: flex-start; }
-.sess .acts:empty { display: none; }
 .sess .head .open, .sess .head .nolink { margin-left: auto; }
 .nolink { color: var(--muted); font-size: 14px; font-style: italic; }
-.wait-on { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.wait-on .name { font-size: 15px; }
 .foot, .wrong { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
 .wrong, .wrong a { color: var(--mistake-text); }
 .row.fuel { grid-template-columns: minmax(0, 1fr); }

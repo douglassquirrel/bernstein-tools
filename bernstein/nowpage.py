@@ -81,44 +81,43 @@ def own_jobs_said(live):
     return f"{jobs['count']} jobs of its own" + (f", the oldest{length}" if length else "")
 
 
-def project_button(name, by_name, now):
-    """What a project waited for offers: Open where a session is alive in it, Start where none is, and nothing where it has no
-    mailbox or cannot be started."""
+def project_link(name, by_name, now):
+    """A project waited for, as a small link inside the sentence: its session opened in the app where one is alive (and has a
+    link), a Start where none is alive, and the name alone where it has no mailbox, cannot be started or has no link to open."""
     row = by_name.get(name)
-    label = f'<span class="name">{e(name)}</span>'
+    plain = f'<i class="to">{e(name)}</i>'
     if row is None:
-        return label
+        return plain
     if isinstance(row.get("live"), dict):
-        return label + podium.open_link(row, now)
+        link = link_of(row, row["live"])
+        return f'<a class="to" href="{e(link)}" title="Open its newest session in the Claude app">{e(name)}</a>' if link else plain
     if row.get("kind") is not None and not row.get("refused"):
-        return (label + f'<button type="button" class="act" data-verb="start" data-project="{e(name)}"'
-                f'{podium.noted(podium.button_note(row, "start"))}>Start</button>')
-    return label
+        note = podium.noted(podium.button_note(row, "start")) or f' title="Start {e(name)}"'
+        return f'<button type="button" class="act to" data-verb="start" data-project="{e(name)}"{note}>{e(name)}</button>'
+    return plain
 
 
 def session_html(found, by_name, now):
     row, live = found["row"], found["live"]
     waited = minutes_since(found["since"], now)
     group = found["group"]
+    links = ", ".join(project_link(n, by_name, now) for n in found["others"])
     if group in ("needs", "project"):
-        said = (GROUP_SAYS.sub("", found["words"]) if found["words"] else "") or found["why"]
-        when = f" · waited {span(waited)}" if waited is not None else ""
+        said = e(GROUP_SAYS.sub("", found["words"]) if found["words"] else "")
+        if group == "project":       # one sentence: whom it waits for, the words, how long (Request 97)
+            said = "waiting for " + links + (f": {said}" if said else "")
+        else:
+            said = said or e(found["why"])
+            said += f" · also waiting for {links}" if links else ""
+        said += f" · {span(waited)}" if waited is not None else ""
     elif group == "working":
         said = "working"
-        when = ""
     else:
         replied = minutes_since(found["last"], now)
         said = "idle" + (f" {span(replied)}" if replied is not None else "")
-        when = ""
     small = ""
     if group == "working" and found["words"]:
         small = f'<span class="small">{e(found["words"])}</span>'
-    also = ""
-    if group == "needs" and found["others"]:
-        also = '<span class="also">also waiting for </span>' + "".join(
-            f'<span class="wait-on">{project_button(n, by_name, now)}</span>' for n in found["others"])
-    elif group == "project":
-        also = "".join(f'<span class="wait-on">{project_button(n, by_name, now)}</span>' for n in found["others"])
     extra = []
     if group == "idle" and own_jobs_said(live):
         extra.append(own_jobs_said(live))
@@ -128,8 +127,7 @@ def session_html(found, by_name, now):
     more = "".join(f'<span class="small">{e(x)}</span>' for x in extra)
     link = open_for(row, live, now)
     return (f'<li class="sess" data-project="{e(row["mailbox"])}"><div class="head"><span class="name">{e(row["mailbox"])}</span>'
-            f'<span class="said">{e(said)}{e(when)}</span>{link}</div>{small}{more}'
-            f'<div class="acts">{also}</div></li>')
+            f'<span class="said">{said}</span>{link}</div>{small}{more}</li>')
 
 
 def foot(rows, top, usage, token, now):
