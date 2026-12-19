@@ -2416,11 +2416,24 @@ real ones.
 - 19 December 2026 (Request 101): **a context thermometer on every box of podium's Now page and strip.** A bar 7 points high along the bottom edge
   of a session's box, filled from the left by `context.percent` (the figure `conduct status --json` already gives; `conduct` is unchanged),
   never longer than its track, the real figure said when it is over 100. The whole fill is one colour taken from its figure: blue when nearly
-  empty, through teal and amber towards orange (79%), red from 80%. Two marks across the bar at 50% and 80%. The figure ("57%") stands at the
-  right of the name's line from 50%, red from 80%; below 50% the bar is alone. A screen reader is told "57% of context" once (the bar's label;
-  the figure is hidden from it). A session with no figure has no bar and nothing is said. The bar has its own edge and dark track, so it shows
-  against every box tint; the box's own colour (who needs you) is unchanged, and the small bars on Projects and on Fuel and server are as they were.
-  Nothing is written and no new flag, setting or exit code: open the page and look.
+  empty, through teal and amber towards orange (79%), red from 80%. Two marks across the bar at 50% and 80%. The figure ("57%") stands right beside
+  the bar it labels, at the right end of the same row, from 50%, red from 80%; below 50% the bar is alone, and its length is the same in every
+  box, with or without a figure. A screen reader is told "57% of context" once (the bar's label; the figure is hidden from it). A session with
+  no figure has no bar and nothing is said. The bar has its own edge and dark track, so it shows against every box tint; the box's own colour
+  (who needs you) is unchanged, and the small bars on Projects and on Fuel and server are as they were. Nothing is written and no new flag,
+  setting or exit code: open the page and look.
+- 19 December 2026 (Request 102): **a fifth state on Now and the strip, "New for you", and Needs you taking the app's own word.** (1) `conduct
+  status --json` gives each row's `session` two more facts, read from the desktop app's own record (which the app does not document and may change:
+  anything not as expected gives `null`, never an error): `focused`, when you last opened the session, and `summary`, the app's short account of
+  the turn that has just ended (`category`, `detail`, `needs_action`, `asks_user`, and `newest`: whether it is about the newest reply). Nothing
+  else of the record is passed on, and the words are cut to one line. (2) **New for you**, directly under Needs you: an idle session that waits
+  for no one, whose newest real reply (keep-warm turns do not count) is later than the last time you opened it; its words are the app's `detail`
+  and how long ago (or "has a reply for you"). Opening the session clears it. Where the time of opening is not known nothing is guessed (the
+  session stays Idle). The tab's title still counts Needs you only. (3) **Needs you** also holds an idle session the app says is blocked on you
+  (`asks_user`, or `blocked` with something `needs_action`, about the newest reply), with `needs_action` as its words unless the session reports a
+  status of its own; one that waits for a project stays where it is. (4) The new state's colour is a lighter, quieter shade of Needs you's warm
+  family, light and dark. Not built yet: `conduct watch`'s "asked" taking the app's word, the session on screen not counting as new, a message you
+  typed counting as seen, and a line saying the record could not be read (PLAN.md, open question 151). Nothing is written.
 - 19 December 2026 (Request 98): **`conduct usage` no longer forecasts credits while the weekly allowance is paying.** (1) A pair of readings that
   spans a reset is left out of the credits figures (the spend an hour, the pounds per dollar, the estimate of now, the run-out time) and counted:
   new `credits.skipped_pairs` in `--json`, a new text line `N pair(s) of readings spanned a reset and was/were left out of the credits figures.`

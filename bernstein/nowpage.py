@@ -62,8 +62,9 @@ def thermometer(row):
         return ""
     light, dark = fill_colours(percent)
     marks = "".join(f'<i class="mark" style="left:{at}%"></i>' for at in THERM_MARKS)
-    return (f'<span class="therm" role="img" aria-label="{percent}% of context">'
-            f'<span class="track" style="--p:{min(percent, 100)}%;--t:{light};--td:{dark}"><span class="fill"></span>{marks}</span></span>')
+    return (f'<span class="thermrow"><span class="therm" role="img" aria-label="{percent}% of context">'
+            f'<span class="track" style="--p:{min(percent, 100)}%;--t:{light};--td:{dark}"><span class="fill"></span>{marks}</span></span>'
+            f'{figure(row)}</span>')
 
 
 def figure(row):
@@ -197,7 +198,7 @@ def session_html(found, by_name, now):
     link = open_for(row, live, now)
     bar = thermometer(row)
     return (f'<li class="sess g-{group}{" therm-on" if bar else ""}" data-project="{e(row["mailbox"])}"><div class="head">'
-            f'<span class="name">{e(row["mailbox"])}</span><span class="said">{said}</span>{link}{figure(row)}</div>{small}{more}{bar}</li>')
+            f'<span class="name">{e(row["mailbox"])}</span><span class="said">{said}</span>{link}</div>{small}{more}{bar}</li>')
 
 
 def foot(rows, top, usage, token, now):
@@ -295,7 +296,7 @@ def strip_entry(found, now):
     link = link_of(row, found["live"])
     words, when = strip_words(found, now)
     bar = thermometer(row)
-    inside = (f'<span class="name">{e(name)}{figure(row)}</span><span class="line"><span class="words">{e(words)}</span>'
+    inside = (f'<span class="name">{e(name)}</span><span class="line"><span class="words">{e(words)}</span>'
               + (f'<span class="when">{e(when)}</span>' if when else "") + f"</span>{bar}")
     entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
              else f'<span class="slink" title="link not known">{inside}</span>')

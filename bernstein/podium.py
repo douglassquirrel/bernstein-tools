@@ -1062,14 +1062,15 @@ h2.g-needs, h2.g-project, h2.g-working, h2.g-idle { color: var(--g-head); }
 h2.g-new { color: var(--g-head); }
 .sess, body[data-strip="1"] .slink { background: var(--g-tint); border: 1px solid var(--line); border-left: 5px solid var(--g-edge); border-radius: 6px; color: var(--ink); }
 .sess { margin: 0 0 6px; padding: 5px 10px; position: relative; }
-.sess.therm-on { padding-bottom: 14px; }
-.therm { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 7px; }
+.sess.therm-on { padding-bottom: 22px; }
+.thermrow { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 16px; padding-right: 38px; display: flex; align-items: center; }
+.therm { position: relative; flex: 1; height: 7px; }
 .therm .track { position: relative; display: block; height: 100%; overflow: hidden; border: 1px solid var(--ink); border-radius: 4px;
   background: var(--therm-track); }
 .therm .fill { display: block; height: 100%; width: var(--p); background: var(--t); }
 .therm .mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--therm-mark); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); }
 @media (prefers-color-scheme: dark) { .therm .fill { background: var(--td); } }
-.pct { flex: none; white-space: nowrap; color: var(--muted-on); font-size: 14px; font-weight: 600; }
+.pct { position: absolute; right: 0; top: -1px; line-height: 16px; white-space: nowrap; color: var(--muted-on); font-size: 14px; font-weight: 600; }
 .pct.hot { color: var(--mistake-text); }
 .sess .head { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
 .sess .said { color: var(--muted-on); font-size: 15px; }
@@ -1101,9 +1102,9 @@ body[data-strip="1"] .strip h2 { margin: 8px 0 3px; font-size: 11px; letter-spac
 body[data-strip="1"] .strip ul { list-style: none; margin: 0; padding: 0; }
 body[data-strip="1"] .strip .sl { margin: 0 0 3px; }
 body[data-strip="1"] .slink { display: block; position: relative; padding: 2px 5px; text-decoration: none; overflow-wrap: anywhere; }
-body[data-strip="1"] .therm-on .slink { padding-bottom: 14px; }
+body[data-strip="1"] .therm-on .slink { padding-bottom: 22px; }
 body[data-strip="1"] a.slink:hover { border-color: var(--g-edge); }
-body[data-strip="1"] .slink .name { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-weight: 600; }
+body[data-strip="1"] .slink .name { display: block; font-weight: 600; }
 body[data-strip="1"] .slink .line { display: block; color: var(--muted-on); font-size: 13px; }
 body[data-strip="1"] .slink .words { color: var(--muted-on); }
 body[data-strip="1"] .slink .when { white-space: nowrap; }

@@ -1,6 +1,6 @@
 """podium's context thermometer on the strip and on Now (Request 101, PLAN.md "`podium`'s context thermometer"): a bar along the bottom
 edge of each session's box, filled from the left by `context.percent`, one colour for the whole fill, two marks at 50% and 80%, the figure
-at the right of the name's line from 50%. Rows are invented. The colours are pinned by figures (WCAG relative luminance) read from the
+beside the bar it labels from 50%. Rows are invented. The colours are pinned by figures (WCAG relative luminance) read from the
 page's own style, as test_podium_colour does."""
 
 import re
@@ -175,21 +175,18 @@ def test_from_50_the_figure_is_said_beside_the_bar_and_red_from_80(percent, hot)
 ROW = r'<span class="thermrow"><span class="therm" role="img" aria-label="57% of context">.*?</span></span><span class="pct" aria-hidden="true">57%</span></span>'
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_on_the_strip_the_figure_stands_right_beside_the_bar_it_labels_in_the_same_row_and_not_by_the_name():
     html = strip([row(percent=57)])
     assert re.search(ROW, html, re.DOTALL)
     assert '<span class="name">soups-tools</span>' in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_on_now_the_figure_stands_right_beside_the_bar_it_labels_and_the_head_line_has_none():
     li = now_li(view([row(percent=57)]), "soups-tools")
     assert re.search(ROW, li, re.DOTALL)
     assert 'class="pct' not in re.search(r'<div class="head">(.*?)</div>', li, re.DOTALL).group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_bar_is_the_same_length_in_every_box_whether_or_not_it_has_a_figure_so_that_boxes_can_be_compared():
     row_rule = re.search(r"\.thermrow \{([^}]*)\}", css()).group(1)
     assert re.search(r"padding-right: (\d+)px", row_rule) and int(re.search(r"padding-right: (\d+)px", row_rule).group(1)) >= 32
@@ -211,7 +208,6 @@ def test_a_box_with_no_bar_is_exactly_as_it_was():
     assert '<li class="sl g-idle" data-project="soups-tools">' in strip([alive("soups-tools")])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_never_run_under_the_bar_or_its_figure_whatever_they_wrap_onto():
     sheet = css()
     holder = re.search(r"\.thermrow \{([^}]*)\}", sheet).group(1)
@@ -223,14 +219,12 @@ def test_the_words_never_run_under_the_bar_or_its_figure_whatever_they_wrap_onto
     assert room and min(room) >= height + bottom + 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nothing_about_the_bar_or_its_row_is_wider_than_the_strip_s_184_points():
     holder = re.search(r"\.thermrow \{([^}]*)\}", css()).group(1).replace(" ", "")
     assert "left:" in holder and "right:" in holder and "width" not in holder
     assert "width" not in re.search(r"\.therm \{([^}]*)\}", css()).group(1)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_figure_does_not_wrap_and_the_name_is_a_plain_line_again():
     sheet = css()
     assert re.search(r"\.pct \{[^}]*white-space: nowrap", sheet)
