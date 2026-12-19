@@ -77,10 +77,11 @@ def test_the_strip_has_the_four_groups_in_their_order_each_with_its_count_and_an
     assert 'data-needs="1"' in html
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_whole_entry_is_the_link_to_its_session_and_has_no_separate_open_button():
     html = strip([alive("soups-tools", **waits(["stews-tools"], since=WHOLE, words="waiting for stews-tools: the new spoon"))])
     found = entry(html, "soups-tools")
-    assert re.fullmatch(r'<a class="slink" href="[^"]+" title="[^"]+">.*</a>', found, re.DOTALL)
+    assert re.fullmatch(r'<a class="slink" href="[^"]+">.*</a>', found, re.DOTALL)
     assert f'href="{LINK}"' in found and "Open" not in text(html) and 'class="open"' not in html
 
 
@@ -106,13 +107,12 @@ def test_one_that_needs_you_says_what_it_waits_for_and_how_long_and_working_and_
     assert text(entry(html, "d")) == "d which spoon · 30 min"
 
 
-def test_the_words_are_one_line_cut_by_the_style_and_the_whole_text_is_on_hover():
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_words_are_whole_in_the_markup_with_nothing_cut_and_no_hover_text():
     long = "waiting for " + "z" * 20 + "-tools: " + "w" * 60
     html = strip([alive("a-very-long-project-name-indeed", **waits(["z" * 20 + "-tools"], since=WHOLE, words=long))])
     found = entry(html, "a-very-long-project-name-indeed")
-    assert re.search(r'<span class="words">[^<]*w{60}[^<]*</span>', found)
-    title = re.search(r'title="([^"]*)"', found).group(1)
-    assert "a-very-long-project-name-indeed" in title and "w" * 60 in title and "z" * 20 + "-tools" in title
+    assert re.search(r'<span class="words">[^<]*w{60}[^<]*</span>', found) and "title=" not in found
 
 
 def test_a_session_with_no_known_link_is_plain_text_that_says_so_on_hover():
@@ -160,9 +160,10 @@ def rules():
     return [line for line in css.splitlines() if line.startswith('body[data-strip="1"]')]
 
 
-def test_the_strip_s_style_forces_no_width_and_cuts_a_line_with_an_ellipsis_and_scrolls_nowhere():
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_strip_s_style_forces_no_width_cuts_nothing_and_scrolls_nowhere():
     found = "\n".join(rules())
-    assert found and "text-overflow: ellipsis" in found and "overflow-x: hidden" in podium.page("x")
+    assert found and "text-overflow" not in found and "overflow-x: hidden" in podium.page("x")
     assert "min-width" not in found and not re.search(r"(?<!max-)(?<!-)width:\s*\d", found)
 
 
@@ -233,12 +234,6 @@ def test_those_that_need_you_are_on_the_strip_in_the_order_of_the_longest_wait_f
 def test_the_page_made_for_the_strip_says_so_in_the_tag_of_its_body_and_the_full_page_does_not():
     assert '<body data-page="now" data-strip="1">' in podium.page("x", current="now", token="s", strip=True)
     assert '<body data-page="now">' in podium.page("x", current="now", token="s")
-
-
-def test_the_strip_s_style_keeps_how_long_whole_and_the_words_take_the_rest_of_the_line():
-    found = "\n".join(rules())
-    assert re.search(r'\.slink \.when \{ flex: none; white-space: nowrap; \}', found)
-    assert re.search(r'\.slink \.words \{ flex: 1 1 0; overflow: hidden;', found)
 
 
 def test_the_script_does_not_stop_on_a_page_with_no_refresh_button():
