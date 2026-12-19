@@ -1042,6 +1042,7 @@ main, .page { max-width: 100%; }
 .sess .acts { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; margin-top: 3px; justify-content: flex-start; }
 .sess .acts:empty { display: none; }
 .wait-on { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.wait-on .name { font-size: 15px; }
 .foot, .wrong { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
 .wrong, .wrong a { color: var(--mistake-text); }
 .row.fuel { grid-template-columns: minmax(0, 1fr); }

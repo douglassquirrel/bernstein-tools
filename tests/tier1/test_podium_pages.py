@@ -143,3 +143,8 @@ def test_the_page_made_with_no_page_named_is_the_one_it_always_was():
 def test_the_stylesheet_keeps_the_narrow_page_from_scrolling_sideways():
     css = podium.page("x")
     assert "overflow-wrap: anywhere" in css and "overflow-x: hidden" in css and "max-width: 100%" in css
+
+
+def test_the_token_is_quoted_in_every_link_of_the_navigation():
+    html = podium.page("x", current="now", token="a b&c/d")
+    assert html.count("?t=a%20b%26c%2Fd") == 4 and "t=a b" not in html

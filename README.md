@@ -1509,6 +1509,33 @@ before anything is read.
 podium [--port N] [--no-open]
 ```
 
+**Four pages (since 19 December 2026, Request 94).** podium is four pages that link to each other under the same four words at
+the top, each link carrying the token: **Now** (the front page, `/`), **Projects** (`/projects`), **Fuel and server** (`/fuel`) and
+**Activity** (`/activity`). Nothing it showed before is gone; it has moved. What the rest of this section says of the one page is
+now the **Projects** page, but for the usage strip and the server line, which are on **Fuel and server** with each live session's
+context window and token budgets, and the runs of podium's own commands, which are on **Activity**. Each page makes itself again every 15
+seconds (from `/view?page=now`, `projects`, `fuel` or `activity`; `/view` alone is the one whole view as it was), keeping your
+place and any dialog that is open, and the tab's title starts with the count when someone needs you: `(2) podium`.
+
+**Now** is made for a window 360 to 500 pixels wide, to sit beside the Claude app, with nothing that scrolls sideways. It shows the
+sessions alive on the Mac, each once, in four groups with their counts (an empty group is left out):
+
+- **Needs you:** the listing says the session is waiting (at a question, to accept a plan, to approve a call); or it is idle and its
+  last real reply ends in a question; or it is idle and its status waits for the user. The longest wait is first.
+- **Waiting on a project:** idle, and its status names projects (lobster-tools' Request 95: `waiting_for` in `lobster-mail`'s
+  `reported`); empty until a session reports one. A session that waits on you and on projects is shown once, under Needs you, with the
+  projects it also waits for.
+- **Working:** the listing says busy (a wait it also reports is said small beneath).
+- **Idle:** how long since its last real reply, and, when it runs a job of its own (a download, a build: not its mail watch), that
+  and for how long.
+
+Each session has **Open** (the app's own link); each project it waits for has Open where a session is alive there, and Start where none
+is, with the same dialog as on Projects. A timer's "Keep-warm check" turns are looked past: they neither hide a question nor make a
+session look newly active. The foot says how many projects have no session open, whether the server is up and the week's
+allowance, and one short line, linking to Projects, when something is wrong there (a session ended without a handover, a listing that
+could not be read). A listing that cannot be read is said, never shown as "nobody". No word of a transcript is on the page: only a status
+a session reported itself.
+
 `podium` shows what `conduct status` shows, as a page in your browser, with each mailbox on one line
 only, wherever it is used. First comes one card for each non-code project. Under its own line is its home
 claw (its sister), when no other non-code project names that tools project, and any claw named in its
@@ -2357,6 +2384,16 @@ real ones.
 
 ## Notes for users
 
+- 19 December 2026 (Request 94): **podium is four linked pages, and `conduct status --json` says more.** `/` is now **Now** (who needs
+  you, who waits on a project, who works, who is idle); the cards, the buttons and the "all" buttons are at `/projects`, the usage strip,
+  server line and each session's context and budgets at `/fuel`, the runs at `/activity`; every link carries the token; `/view?page=NAME`
+  is a page's fragment and `/view` alone is the whole view as before; an unknown or doubled `page` is 404. **New in `conduct status
+  --json`:** for a live session, `live.asked` (its last real reply ends in a question: true, false, or null when not known), `live.tool` (the tool its
+  last reply ends in a call of) and `live.own_jobs` (`{count, seconds}` of the shells the app started for it, not its mail watch;
+  null when `ps` could not be read); for each row, `waiting_for` (`lobster-mail`'s list of mailbox names or `user`, or `["user"]` for an
+  older "waiting for user" status) and `waiting_since`. **Mended:** a timer's "Keep-warm check" turn is looked past when `last_reply`,
+  `conduct watch`'s `asked` and `question-waiting` read the newest reply, so a session idle for hours no longer shows "idle 30 min"
+  and a question asked before them is still seen. Nothing is written anywhere by any of this.
 - 19 December 2026 (Request 93): **plans and diaries over their limit.** `conform` flags a project's `PLAN.md` or `DIARY.md` over its
   limit as a `large:` note (no change to its exit code) and `--sizes` shows both, outside the start-up total; `conduct waiting` lists
   every project over, largest first, and its `--json` has a new top-level `papers_over`. The limits are `PLAN_MD_WARN` and

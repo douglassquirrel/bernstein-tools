@@ -204,3 +204,9 @@ def test_there_is_no_button_other_than_open_and_start_and_no_figure_beyond_the_f
 @pytest.mark.parametrize("bad", [None, "x", 7, []])
 def test_rows_not_the_shape_expected_do_not_break_the_page(bad):
     assert groups(view([alive("a"), dict(alive("b"), live=bad)])) == {"idle": ["a"]}
+
+
+def test_a_project_waited_for_that_cannot_be_started_has_no_start_button():
+    refused = dict(without("stews-tools"), refused="no lobster.conf")
+    line = one(view([alive("a", **waits(["stews-tools"], words="waiting for stews-tools: x")), refused]), "a")
+    assert "stews-tools" in text(line) and 'data-verb="start"' not in line

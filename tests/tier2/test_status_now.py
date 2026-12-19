@@ -148,3 +148,19 @@ def test_a_row_says_since_when_it_has_waited_and_nothing_when_it_does_not(world)
     assert row(world)["waiting_since"] == "2026-10-18T09:20:00Z"
     reporting(world, {"status": "dormant", "set": "2026-10-18T09:20:00Z", "until": None})
     assert row(world)["waiting_since"] is None
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_a_job_started_inside_another_job_is_counted_once_as_the_outer_one(world, nested):
+    alive(world)
+    inner = (" 4262  4261 03:00:00 /bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-5.sh && eval 'y'\n"
+             if nested else "")
+    world.processes(" 4242     1 05:00:00 claude\n"
+                    " 4260  4242 03:06:44 /bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-1.sh && eval 'x'\n"
+                    " 4261  4260 03:06:44 /usr/bin/python3 /x/run-downloads a\n" + inner)
+    assert row(world)["live"]["own_jobs"] == {"count": 1, "seconds": 3 * 3600 + 6 * 60 + 44}
+
+
+def test_a_status_that_waits_for_a_project_with_no_list_does_not_wait_for_the_user(world):
+    reporting(world, {"status": "waiting for stews-tools: a tool", "set": "2026-10-18T09:20:00Z", "until": None})
+    assert (row(world)["waiting_for"], row(world)["waiting_since"]) == ([], None)
