@@ -254,11 +254,12 @@ def test_nothing_in_the_block_says_about_or_approximately_whatever_the_figures()
         assert "about" not in words.lower() and "≈" not in words and "approx" not in words.lower() and "~" not in words, kw
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dollars_are_one_line_over_the_24_columns_and_the_burn_down_is_a_picture_of_its_own():
     html = drawn()
     assert '$4.00/hr · $96/day' in html and html.index("$4.00/hr") < html.index('data-picture="down"')
     assert html.index('data-picture="gauge"') < html.index('data-picture="burn"') < html.index('data-picture="down"')
-    assert re.search(r'<svg class="cols"[^>]*height="30"', html) and re.search(r'<svg class="down"[^>]*height="50"', html)
+    assert re.search(r'<svg class="cols"[^>]*height="30"', html) and re.search(r'<svg class="down"[^>]*height="72"', html)
     assert html.count("<svg") == 2 and all('aria-hidden="true"' in s for s in re.findall(r"<svg[^>]*>", html))
 
 
@@ -353,8 +354,9 @@ def test_the_block_wraps_never_cuts_and_never_makes_a_word_smaller_to_fit():
     assert "overflow-wrap: anywhere" in declared(".fuel") and "flex-wrap: wrap" in declared(".fpct")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_gauge_and_the_columns_are_taller_than_they_were():
-    assert px(".gbar", "height") >= 12 and px(".cols", "height") >= 30 and px(".down", "height") == 50
+    assert px(".gbar", "height") >= 12 and px(".cols", "height") >= 30 and px(".down", "height") == 72
 
 
 def test_the_two_lines_differ_in_colour_and_in_thickness_and_neither_is_the_warning_or_needs_you_colour():
@@ -408,3 +410,84 @@ def test_the_even_week_and_what_was_left_are_two_colours_that_differ_in_lightnes
     assert contrast(even, real) >= 2.0, (even, real)
     assert contrast(even, card) >= 3.0 and contrast(real, card) >= 3.0
     assert "stroke: var(--fuel-even)" in declared(".fuel .even") and "stroke: var(--fuel-real)" in declared(".fuel .real")
+
+
+# --- Request 115 (PLAN.md question 166, Settled 236): what was really left shaded, a dot at now, the chart 72 points high ---
+
+XFAIL = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
+def shade_points(html):
+    return re.search(r'<polygon class="shade" points="([^"]+)"', html).group(1)
+
+
+@XFAIL
+def test_what_was_really_left_is_shaded_from_the_reset_to_now_down_to_the_bottom_axis_and_nothing_under_the_projection():
+    html = drawn(weekly=70, week=readings((10.0, 15), (40.0, 40)))
+    assert shade_points(html) == "0,100 0,0 10,15 40,40 84,70 84,100"
+    assert '<polyline class="proj" points="84,70 120,100"' in html and "120" not in shade_points(html)
+
+
+@XFAIL
+def test_the_shading_is_drawn_first_so_that_the_grey_line_the_days_and_the_axis_are_seen_through_it():
+    html = drawn(weekly=70)
+    shade = html.index('<polygon class="shade"')
+    assert all(shade < html.index(f'class="{part}"') for part in ("div", "axis", "even", "real", "proj"))
+
+
+@XFAIL
+@pytest.mark.parametrize("kw, points", [
+    ({"weekly": 0, "resets_in": 167.0}, "0,100 0,0 1,0 1,100"),                                    # an hour after a reset: a sliver
+    ({"weekly": 30, "resets_in": 160.0}, "0,100 0,0 8,30 8,100"),                                  # in the first 12 hours: shaded, but no dashed line
+    ({"weekly": 99, "resets_in": 1.0}, "0,100 0,0 167,99 167,100"),                                # an hour before the next reset
+    ({"weekly": 100}, "0,100 0,0 84,100 84,100"),                                                 # used up: down to the axis
+    ({"weekly": 70, "week": None}, "0,100 0,0 84,70 84,100"),                                     # no reading yet this week
+    ({"weekly": 70, "week": readings((10.0, 40), (20.0, 35))}, "0,100 0,0 10,40 20,35 84,70 84,100"),    # a reading higher than the one before
+])
+def test_the_shading_follows_the_thick_line_in_every_case_the_request_names(kw, points):
+    assert shade_points(drawn(**kw)) == points
+
+
+@XFAIL
+@pytest.mark.parametrize("kw, place", [
+    ({"weekly": 70}, "left: 50%; top: 70%"),
+    ({"weekly": 40}, "left: 50%; top: 40%"),                    # the blue below the grey, on it (50) and above it (60)
+    ({"weekly": 50}, "left: 50%; top: 50%"),
+    ({"weekly": 60}, "left: 50%; top: 60%"),
+    ({"weekly": 0, "resets_in": 167.0}, "left: 0.6%; top: 0%"),                     # an hour after a reset: near the corner
+    ({"weekly": 30, "resets_in": 160.0}, "left: 4.8%; top: 30%"),                   # the first 12 hours
+    ({"weekly": 99, "resets_in": 1.0}, "left: 99.4%; top: 99%"),                    # an hour before the next reset
+    ({"weekly": 100}, "left: 50%; top: 100%"),                                      # used up: on the axis
+    ({"weekly": 22, "estimate": {"low": 74.0, "high": 76.0, "age_hours": 3.0}}, "left: 50%; top: 75%"),     # the estimate of now
+])
+def test_the_dot_is_at_now_where_the_thick_line_ends_in_percent_of_the_chart(kw, place):
+    assert f'<span class="now" style="{place}"></span>' in drawn(**kw)
+
+
+@XFAIL
+def test_the_dot_is_a_span_over_the_drawing_and_never_a_circle_in_it_and_is_there_with_no_reading_this_week_and_not_without_a_gauge():
+    html = drawn(weekly=70)
+    assert "<circle" not in html and html.index("</svg>") < html.index('class="now"') < html.index('class="days"')
+    assert html.count('class="now"') == 1 and 'class="now"' in drawn(weekly=70, week=None)
+    assert 'class="now"' not in fuel.html(found(resets_in=-3.0), NOW, "t")
+    assert 'class="now"' in drawn(weekly=30, resets_in=160.0) and 'class="proj"' not in drawn(weekly=30, resets_in=160.0)
+
+
+@XFAIL
+def test_the_chart_is_72_points_high_in_the_drawing_and_in_the_style():
+    assert re.search(r'<svg class="down"[^>]*height="72"', drawn()) and px(".down", "height") == 72
+
+
+@XFAIL
+def test_the_dot_is_round_the_same_blue_as_the_line_with_an_edge_in_the_cards_colour_and_the_shade_a_quarter_of_it():
+    dot, shade = declared(".now"), declared(".fuel .shade")
+    assert px(".now", "width") == px(".now", "height") == 9 and "border-radius: 50%" in dot and "position: absolute" in dot
+    assert "background: var(--fuel-real)" in dot and re.search(r"border: [\d.]+px solid var\(--card\)", dot) and "translate(-50%, -50%)" in dot
+    assert "fill: var(--fuel-real)" in shade and "fill-opacity: 0.25" in shade and "stroke: none" in shade
+    assert "overflow: hidden" not in declared(".dwrap") + declared(".fuel") and "position: relative" in declared(".dwrap")
+
+
+@XFAIL
+@pytest.mark.parametrize("kw", [{"weekly": 70}, {"weekly": 22}, {"weekly": 100}, {"weekly": 30, "resets_in": 160.0}])
+def test_the_hover_says_what_the_shading_and_the_dot_are(kw):
+    assert "The shading is what was really left so far, and the dot is now." in fuel.model(found(**kw), NOW)["title"]
