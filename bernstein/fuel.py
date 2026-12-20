@@ -13,7 +13,7 @@ import html as htmllib
 import math
 import urllib.parse
 
-MARK = "<!--fuel-end-->"            # what the strip puts after the block, so that the page can lift it above its own lines
+MARK = "<span data-fuel-end hidden></span>"       # what the strip puts after the block, so that the page can lift it above its own lines
 WEEK = 168.0                        # hours
 EVEN = 5.0                          # points: within this of the mark the week is about even
 LEAST = 0.06                        # the shortest a column is drawn when its hour cost anything, as a share of the picture's height
@@ -279,4 +279,5 @@ def html(usage, now, token=""):
         if note:
             inside += f'<span class="fnote{" strong" if note == got["credits"] else ""}">{e(note)}</span>'
     link = "/fuel?t=" + urllib.parse.quote(token, safe="")
-    return (f'<a class="fuel fuel-{got["state"]}" href="{e(link)}" title="{e(got["title"])}" data-state="{got["state"]}">{inside}</a>')
+    return (f'<a class="fuel fuel-{got["state"]}" href="{e(link)}" target="podium-main" rel="noopener" title="{e(got["title"])}" '
+            f'data-state="{got["state"]}">{inside}</a>')

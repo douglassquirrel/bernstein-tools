@@ -489,7 +489,7 @@ def test_over_a_real_loopback_socket_the_strip_is_now_for_a_narrow_window_and_as
     assert (code, err) == (0, "")
     assert got["strip"][0] == 200 and 'data-strip="1"' in got["strip"][2] and 'class="strip"' in got["strip"][2]
     assert '<a class="whole" href="/?t=tok-en">podium</a>' in got["strip"][2] and "<header" not in got["strip"][2]
-    assert got["fragment"][0] == 200 and got["fragment"][2].startswith('<div class="strip"') and "<!doctype" not in got["fragment"][2]
+    assert got["fragment"][0] == 200 and got["fragment"][2].startswith('<a class="fuel') and '<div class="strip"' in got["fragment"][2] and "<!doctype" not in got["fragment"][2]
     assert [got[k][0] for k in ("two", "fuel", "none")] == [404, 404, 403]
     assert got["strip"][1]["Content-Type"] == "text/html; charset=utf-8" and got["strip"][1]["Cache-Control"] == "no-store"
     assert conducted(world) == [["status", "--json"], ["usage", "--json"], ["status", "--json"]]    # the page and its usage, the fragment

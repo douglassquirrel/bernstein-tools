@@ -21,7 +21,7 @@ import tempfile
 import threading
 import urllib.parse
 
-from bernstein import tokenbudget
+from bernstein import fuel, tokenbudget
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.settings import EFFORTS, SettingsRefused, check_port, read_settings
@@ -1148,6 +1148,37 @@ body[data-strip="1"] .says.failed, body[data-strip="1"] li.said.failed { color: 
 body[data-strip="1"] li.said { margin: 0 0 3px; padding: 2px 5px; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere; background: var(--g-tint);
   border: 1px solid var(--line); border-left: 5px solid var(--g-edge); border-radius: 6px; }
 body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(--muted); }
+/* the Fuel block (Requests 109, 110): first on the strip; quiet grey while the allowance lasts, red when it does not, stronger within a day */
+.fuel { --fuel-edge: var(--idle-edge); --fuel-fill: var(--muted-on); display: block; margin: 0 0 6px; padding: 3px 6px 5px; color: var(--ink);
+  text-decoration: none; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--fuel-edge); border-radius: 6px;
+  font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
+.fuel:hover, .fuel:focus-visible { border-color: var(--fuel-edge); outline: none; }
+.fuel:focus-visible { box-shadow: 0 0 0 2px var(--fuel-edge); }
+.fuel-out { --fuel-edge: var(--mistake-text); --fuel-fill: var(--mistake-text); }
+.fuel-soon, .fuel-used { --fuel-edge: var(--mistake-text); --fuel-fill: var(--mistake-text); border-width: 2px; border-left-width: 7px; }
+.fuel-soon .fsay, .fuel-used .fsay { font-weight: 600; }
+.fhead { display: block; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--small-accent); }
+.fpic { display: block; margin: 3px 0 0; }
+.fsay { display: block; font-size: 12px; }
+.fsmall, .fnote { display: block; font-size: 11px; color: var(--muted-on); }
+.fnote { margin-top: 2px; }
+.fnote.strong { color: var(--mistake-text); font-weight: 600; }
+.gbar { position: relative; display: block; height: 9px; margin: 3px 2px 2px; background: var(--line); border-radius: 2px; }
+.gfill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fuel-fill); border-radius: 2px; }
+.gmark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+.cols { display: block; width: 100%; height: 28px; margin-top: 2px; }
+.col { fill: var(--fuel-fill); opacity: 0.75; }
+.col.over { fill: var(--mistake-text); opacity: 1; stroke: var(--ink); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.cols .line { stroke: var(--ink); stroke-width: 1px; }
+.rbar { position: relative; display: block; height: 14px; margin: 2px 5px 2px 6px; }
+.rline { position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--line); }
+.thick { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--fuel-fill); }
+.post { position: absolute; top: 0; height: 14px; width: 3px; margin-left: -3px; background: var(--ink); }
+.dot { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ink); border: 2px solid var(--card); box-sizing: content-box; }
+.cross { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; }
+.cross::before, .cross::after { content: ""; position: absolute; left: 5px; top: -1px; width: 2px; height: 14px; background: var(--mistake-text); }
+.cross::before { transform: rotate(45deg); }
+.cross::after { transform: rotate(-45deg); }
 h2.g-said { color: var(--muted); }
 .stripnote { margin: 0 0 4px; padding: 3px 6px; font-size: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
 </style>
@@ -1238,6 +1269,13 @@ h2.g-said { color: var(--muted); }
       return answer.text();
     }).then(function (made) {
       document.getElementById("view").innerHTML = made;
+      var slot = document.getElementById("fuelslot");        // the strip's Fuel block is first on the page, above podium's own lines
+      if (slot) {
+        while (slot.firstChild) { slot.removeChild(slot.firstChild); }
+        var end = document.querySelector("#view [data-fuel-end]");
+        while (end && end.parentNode.firstChild !== end) { slot.appendChild(end.parentNode.firstChild); }
+        if (end) { end.parentNode.removeChild(end); }
+      }
       reask();
       var marker = document.getElementById("needs");
       var needing = marker ? parseInt(marker.getAttribute("data-needs"), 10) : 0;
@@ -1511,8 +1549,10 @@ def page(made, current=None, token="", needs=0, strip=False):
     top, links = TOP, nav(current, token) if current else ""
     if strip:
         body += ' data-strip="1"'
-        top, links = "", (f'<p class="more"><a class="whole" href="/?t={urllib.parse.quote(token, safe="")}">podium</a></p>\n'
-                          '<p id="stripnote" class="stripnote" role="status" hidden></p>\n')
+        lead, _mark, made = made.partition(fuel.MARK) if fuel.MARK in made else ("", "", made)      # the Fuel block goes above podium's own lines
+        top, links = f'<div id="fuelslot">{lead}</div>\n', (
+            f'<p class="more"><a class="whole" href="/?t={urllib.parse.quote(token, safe="")}">podium</a></p>\n'
+            '<p id="stripnote" class="stripnote" role="status" hidden></p>\n')
     return (PAGE.replace("%%TITLE%%", title).replace("%%BODY%%", body).replace("%%TOP%%", top)
             .replace("%%NAV%%", links).replace("%%VIEW%%", made))
 
@@ -1619,7 +1659,7 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     from bernstein import nowpage  # here and not above: nowpage uses what this module defines
     needs = 0 if error else nowpage.needs_count(rows, now)
     if which == "now" and narrow:
-        made = nowpage.strip_view(rows, now, token=token, error=error, says=says() if says else None)
+        made = nowpage.strip_view(rows, now, token=token, error=error, says=says() if says else None, usage=why or told)
     elif which == "now":
         made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error)
     else:

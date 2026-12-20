@@ -8,7 +8,7 @@ Everything that comes from outside (a session's name, the words of a status) goe
 import re
 import urllib.parse
 
-from bernstein import background, podium
+from bernstein import background, fuel, podium
 from bernstein.podium import e, span, stamp
 
 GROUPS = (("needs", "Needs you"), ("new", "New for you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
@@ -471,12 +471,16 @@ def said_apart(says, shown):
     return f'<section class="grp" data-group="said"><h2 class="g-said">Just now</h2><ul>{"".join(items)}</ul></section>'
 
 
-def strip_view(rows, now, token="", error=None, says=None):
+def strip_view(rows, now, token="", error=None, says=None, usage=None):
     """The Now page for a window about 180 points wide (Request 97): the same groups, an entry for each session, and nothing else.
-    The token is not used here (the page's one link to the whole of Now is made with the page); it is taken to match now_view.
-    says: what the actions podium has sent say, by project (Request 104)."""
+    The token is the Fuel block's link to Fuel and server (the page's one link to the whole of Now is made with the page).
+    says: what the actions podium has sent say, by project (Request 104). usage: what conduct usage said (a dict), or why it could not
+    (text), or None when podium is not to say; the Fuel block (Requests 109 and 110) is the first thing in what is returned, above every
+    group, whatever they hold, and an error, and ends in `fuel.MARK` so that the page can lift it above its own lines."""
+    block = fuel.html(usage, now, token)
+    lead = block + fuel.MARK if block else ""
     if error:
-        return f'<div class="strip" data-needs="0"><p class="error">{e(error)}</p></div>'
+        return lead + f'<div class="strip" data-needs="0"><p class="error">{e(error)}</p></div>'
     found = [s for s in (session_of(r, now) for r in rows if isinstance(r, dict)) if s is not None]
     parts = []
     for key, title in GROUPS:
@@ -492,4 +496,4 @@ def strip_view(rows, now, token="", error=None, says=None):
         parts.append('<p class="empty">No session is open.</p>')
     parts.append(said_apart(says or {}, {s["row"]["mailbox"] for s in found}))
     needs = sum(1 for s in found if s["group"] == "needs")
-    return f'<div class="strip" data-needs="{needs}">' + "".join(parts) + "</div>"
+    return lead + f'<div class="strip" data-needs="{needs}">' + "".join(parts) + "</div>"
