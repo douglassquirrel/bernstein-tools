@@ -372,3 +372,16 @@ def test_the_strip_wide_or_narrow_the_per_cent_is_the_largest_thing_and_the_word
     for state in ("out", "soon", "used"):
         assert "var(--mistake-text)" in declared(f".fuel-{state} .fstate") + declared(f".fuel-{state} .fnum"), state
     assert "font-weight: 700" in declared(".fuel-soon .fstate") and "font-weight: 700" in declared(".day.land")
+
+
+# --- found by breaking the code on purpose ---
+
+@pytest.mark.parametrize("gone", [13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107])
+def test_an_average_that_ends_it_at_the_reset_to_within_the_rounding_of_the_figures_lands_nowhere(gone):
+    got = down(weekly=100.0 * gone / 168.0, resets_in=168.0 - gone)
+    assert got["lands"] is None and got["land_day"] is None and got["projection"][-1][0] == 168.0
+
+
+def test_a_line_that_lasts_ends_at_what_is_left_when_the_rest_of_the_week_has_gone_at_the_average_not_at_the_hours_gone():
+    got = down(weekly=10, resets_in=120.0)            # 48 hours in: 10 used, so 0.2083 a hour; 120 hours more use 25
+    assert flat(got["projection"]) == pytest.approx([48, 90, 168, 65])
