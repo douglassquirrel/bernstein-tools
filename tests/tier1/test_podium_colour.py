@@ -136,7 +136,7 @@ def test_a_status_of_sixty_characters_and_a_long_name_and_one_long_word_are_all_
 def test_an_entry_with_a_link_has_no_hover_text_and_one_without_says_so_there():
     linked = nowpage.strip_view([alive("a")], NOW, token="t")
     plain = nowpage.strip_view([dict(alive("a"), session=None)], NOW, token="t")
-    assert "title=" not in linked
+    assert "title=" not in re.search(r'<a class="slink".*?</a>', linked, re.DOTALL).group(0)     # the symbols beside it have their own (Request 104)
     assert '<span class="slink" title="link not known">' in plain
 
 

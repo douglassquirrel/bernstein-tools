@@ -373,9 +373,57 @@ def strip_words(found, now):
     return said, (f" · {span(waited)}" if waited is not None else "")
 
 
-def strip_entry(found, now):
+SQUARE = ('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">'
+          '<rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg>')
+ARROW = ('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">'
+         '<path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+         '<path d="M13 2.5v3.3H9.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+RESTART_ASKS = ("Its session is asked to hand over, then a new one is started and a form opens in the app for you to send: "
+                "this can take many minutes.")
+STRIP_VERBS = {"stop": ("Shut down", "Shutting down", SQUARE, "Its session is asked to hand over and is then ended."),
+               "restart": ("Restart", "Restarting", ARROW, RESTART_ASKS)}
+
+
+def under_it(live, verb, now):
+    """What runs under a session, as the question before a Shut down or a Restart says it (Request 104), from what conduct said
+    (`live.working`) and nothing worked out: the jobs, helper agents and declared end, or that nothing does, or that it is mid-turn, or that
+    it is not known."""
+    found = live.get("working")
+    if not isinstance(found, dict):
+        return "What is running under it is not known."
+    if found.get("background") is True:
+        return "Running under it: " + "; ".join([background_said(found, now)] + work_small(found, now)) + f". {STRIP_VERBS[verb][1]} ends them."
+    return "It is in the middle of a turn." if live.get("status") == "busy" else "Nothing is running under it."
+
+
+def ask_html(name, live, verb, now):
+    """The question for one verb on one entry: hidden until its symbol is pressed (the page's script shows it), and made again at every
+    refresh from the same listing as the entry, so that what runs under the session is what is true when it is sent."""
+    word, _ing, _symbol, what = STRIP_VERBS[verb]
+    mine = f'data-verb="{verb}" data-project="{e(name)}"'
+    return (f'<div class="ask" {mine} role="group" aria-label="{word} {e(name)}?" hidden>'
+            f'<p class="asktext">{word} {e(name)}? {what}</p><p class="askrun">{e(under_it(live, verb, now))}</p>'
+            f'<div class="askbuttons"><button type="button" class="askgo" {mine}>{word}</button>'
+            f'<button type="button" class="askno">Cancel</button></div></div>')
+
+
+def symbols_html(name, verbs):
+    buttons = "".join(f'<button type="button" class="sact" data-verb="{v}" data-project="{e(name)}" '
+                      f'aria-label="{STRIP_VERBS[v][0]} {e(name)}" title="{STRIP_VERBS[v][0]} {e(name)}">{STRIP_VERBS[v][2]}</button>'
+                      for v in verbs)
+    return f'<span class="sacts">{buttons}</span>'
+
+
+def says_html(said):
+    """What an action under way, or just ended, says on its entry (Request 104)."""
+    return f'<p class="says{" failed" if said.get("failed") else ""}" role="status">{e(said.get("text") or "")}</p>'
+
+
+def strip_entry(found, now, says=None):
     """One session as one entry of the strip: the whole entry is the link, the words wrap onto as many lines as they need and nothing is
-    cut, so there is no hover text but "link not known" where the app's link is not known. Its group's class gives it its colour."""
+    cut, so there is no hover text but "link not known" where the app's link is not known. Its group's class gives it its colour.
+    Beside the link, not inside it, are the symbols for Shut down and Restart where conduct would accept them and no action is under
+    way, each with its question; and what an action says (Request 104)."""
     row, name = found["row"], found["row"]["mailbox"]
     link = link_of(row, found["live"])
     words, when = strip_words(found, now)
@@ -384,13 +432,34 @@ def strip_entry(found, now):
               + (f'<span class="when">{e(when)}</span>' if when else "") + f"</span>{bar}")
     entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
              else f'<span class="slink" title="link not known">{inside}</span>')
+    said = (says or {}).get(name)
+    verbs = [] if said and not said.get("done") else podium.strip_verbs(row)
+    if verbs:
+        entry += symbols_html(name, verbs) + "".join(ask_html(name, found["live"], v, now) for v in verbs)
+    if said:
+        entry += says_html(said)
     marks = (" bg" if found["group"] == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return f'<li class="sl g-{found["group"]}{marks}" data-project="{e(name)}">{entry}</li>'
 
 
-def strip_view(rows, now, token="", error=None):
+def said_apart(says, shown):
+    """The foot of the strip: what actions say whose entry is not there, the session having gone (the usual end of a Shut down), so that
+    their words are not lost with it."""
+    items = []
+    for name in sorted(n for n in says if n not in shown):
+        said = says[name]
+        gone = " Its session has gone: the whole output is in Activity." if said.get("failed") else " Its session has gone."
+        items.append(f'<li class="said{" failed" if said.get("failed") else ""}" data-project="{e(name)}">'
+                     f'{e(name)}: {e(said.get("text") or "")}.{gone}</li>')
+    if not items:
+        return ""
+    return f'<section class="grp" data-group="said"><h2 class="g-said">Just now</h2><ul>{"".join(items)}</ul></section>'
+
+
+def strip_view(rows, now, token="", error=None, says=None):
     """The Now page for a window about 180 points wide (Request 97): the same groups, an entry for each session, and nothing else.
-    The token is not used here (the page's one link to the whole of Now is made with the page); it is taken to match now_view."""
+    The token is not used here (the page's one link to the whole of Now is made with the page); it is taken to match now_view.
+    says: what the actions podium has sent say, by project (Request 104)."""
     if error:
         return f'<div class="strip" data-needs="0"><p class="error">{e(error)}</p></div>'
     found = [s for s in (session_of(r, now) for r in rows if isinstance(r, dict)) if s is not None]
@@ -403,8 +472,9 @@ def strip_view(rows, now, token="", error=None):
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if members:
             parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2><ul>'
-                         + "".join(strip_entry(s, now) for s in members) + "</ul></section>")
+                         + "".join(strip_entry(s, now, says) for s in members) + "</ul></section>")
     if not found:
         parts.append('<p class="empty">No session is open.</p>')
+    parts.append(said_apart(says or {}, {s["row"]["mailbox"] for s in found}))
     needs = sum(1 for s in found if s["group"] == "needs")
     return f'<div class="strip" data-needs="{needs}">' + "".join(parts) + "</div>"

@@ -1537,6 +1537,39 @@ need (nothing is cut, and the name wraps too; since Request 99) and, kept in one
 itself up to date like the others and says so when podium has stopped. Nothing is wider than the window at 120, 184, 240 or 360 points.
 What stops a browser window being narrower is the browser's own least width, not the page: Safari took this one far narrower than the 490 points the full page stopped at (looked at by eye, 19 December 2026; its width in points was not measured).
 
+**Shut down and Restart on the strip (since 20 December 2026, Request 104).** Each entry of the strip on which `conduct` would accept the
+verb has two small symbols at its top right, **beside the link and not in it** (pressing one never opens the session): a square, **Shut
+down** (`conduct stop NAME --no-ring`), and a circular arrow, **Restart** (`conduct restart NAME`), each 22 points square with a gap
+between, each with its words ("Shut down NAME", "Restart NAME") on hover and for a screen reader, and reachable and pressed by keyboard.
+**Which entries:** Shut down where the Projects page offers Stop (a running session, or a handed-over background one); Restart on a
+running session that is not a feeler's; none on bernstein's or a conductor's entry, none on a dormant one. Where an entry cannot have one,
+no dead symbol is drawn.
+- **Nothing is sent at one press.** A press opens a small question inside the entry (Escape or Cancel closes it; the focus starts on
+  Cancel): what will be done to which project, **what is running under the session** as `conduct status` says it (`live.working`: the job
+  and its own description, helper agents writing, a declared end, "Nothing is running under it.", "It is in the middle of a turn.", or
+  "What is running under it is not known."), then **Shut down**/**Restart** and **Cancel**. The words are text, never markup. The page
+  makes the question again at every refresh and keeps only which project and verb is open, so the refresh neither closes it nor moves it to
+  another entry, and the focus stays on the same button. If the session has gone by then, a line at the top says "NAME: its session has
+  gone: nothing was sent." Nothing is refused because something is running: it is your choice.
+- **Sent at `POST /strip`** (the token in the body, as `/run`): `{"action": {"verb": "stop" | "restart", "project": NAME}}`, answered at
+  once with 202 (`{"started", "project", "command"}`), 400 for what podium will not send (bernstein, a conductor, a feeler's restart, a
+  name not in the last listing, any other key), 409 when podium is already working on that project. `/run` is as it was, and refuses
+  `restart` ("podium sends a restart from the strip only").
+- **At the same time.** The action runs in a thread of its own, `conduct` started with its output read a line at a time, and holds no lock
+  of the page's: the other entries, the Stop and Start buttons on Projects and a second restart of *another* project all work meanwhile.
+  The one rule: a project has **one action at a time**, whether it came from the strip or from Projects; a second is 409 ("podium is
+  already working on NAME (restart): wait for it to finish"), and an action on everything waits for none to be running. `conduct` is
+  stopped, and the entry says so, after 5 minutes (Shut down) or an hour (Restart).
+- **What happened is said on the entry,** under its link: Shut down: "shutting down", "shut down"; Restart: "stopping, waiting for the
+  handover", "handed over, starting the next", "waiting for you to send the form", "restarted"; a failure: "restart failed (exit 5): " and
+  conduct's last line (cut at 140 characters; the whole output is in **Activity** and the log). A success stays for 10 minutes, a failure
+  for 60 or until the next action on that project. While one is under way the entry has no symbols. **An action whose entry has gone**
+  (the usual end of a Shut down) is said in a section "Just now" at the foot of the strip, with the project's name ("NAME: shut down. Its
+  session has gone."), so a failure's words are never lost with the entry. These words are in memory only: a podium that is stopped
+  in the middle of a restart forgets them, but the `conduct restart` it started carries on by itself; look in the project.
+- **Not there:** the symbols on the whole Now page (they would come at little cost; say if you want them), a preview, and a Stop with
+  `--wait` or a dream first (Projects keeps those). The shapes and their place are to be judged by eye in your own podium (restart it).
+
 **Colour (since 19 December 2026, Request 99).** The same four colours on Now and on the strip, on the whole entry (a tint behind it and a
 solid edge at its left) and on the group's heading: **Needs you amber** (the one warm colour, used by nothing else), **Waiting on a project
 blue-violet**, **Working green**, **Idle grey, no fill**. Never colour alone: each group keeps its heading and count. The shades are in a
@@ -2413,6 +2446,17 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Request 104): **podium's strip has Shut down and Restart on each entry, as two small symbols.** (1) On an entry where
+  `conduct` would accept the verb, a square (`conduct stop NAME --no-ring`) and a circular arrow (`conduct restart NAME`), beside the link
+  and not in it; none on bernstein's or a conductor's, none on a dormant session, no Restart on a feeler. (2) A press only opens a question in
+  the entry, with what is running under the session; Shut down/Restart and Cancel; Escape cancels. (3) New `POST /strip` runs it in a
+  thread of its own and answers 202 at once, so a restart that takes minutes holds nothing but its own project: one action at a time per
+  project (409 otherwise), whether from the strip or Projects. `/run` refuses `restart`. (4) The entry says how far it has got ("handed
+  over, starting the next", "waiting for you to send the form", or "restart failed (exit 5): …"), and an entry whose session has gone is
+  said in a "Just now" section at the strip's foot. `conduct` is not changed. **Changed with it:** the strip's entry holds more than the
+  link now (`<li class="sl …">` has the symbols and their questions after the `<a class="slink">`). **To try it:** restart podium, press
+  the square on a session you name and read the question, then Cancel. Nothing is sent until you press Shut down or Restart. The shapes
+  and their place are for you to judge by eye.
 - 19 December 2026 (Request 100, second part): **a session that uses no tokens but is doing something is no longer called idle: podium shows it under
   Working, in a lighter green, "in the background", and `finish` and `restart` say what is under a session before they send.** (1) `conduct status --json`
   gives each live session `live.working`: `background` (true when anything below counts), `kinds` (in this order: `job`, `helpers`, `declared`, `server`,

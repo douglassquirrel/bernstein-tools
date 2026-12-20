@@ -22,7 +22,10 @@ def text(html):
 
 
 def entry(html, project):
-    return re.search(rf'<li class="sl[^"]*" data-project="{re.escape(project)}">(.*?)</li>', html, re.DOTALL).group(1)
+    """The link of the project's entry, with its words. Beside it are the symbols and their questions (Request 104) and what an action says:
+    they are in the entry too, but are not what the entry says of the session."""
+    whole = re.search(rf'<li class="sl[^"]*" data-project="{re.escape(project)}">(.*?)</li>', html, re.DOTALL).group(1)
+    return re.split(r'<span class="sacts">|<p class="says', whole)[0]
 
 
 # --- the page ---
@@ -225,7 +228,7 @@ def test_the_kept_link_of_a_session_that_is_not_a_background_one_is_never_used()
 def test_those_that_need_you_are_on_the_strip_in_the_order_of_the_longest_wait_first():
     rows = [alive("b-late", asked=True, last="2026-10-18T09:30:00Z"), alive("a-early", asked=True, last="2026-10-18T08:00:00Z"),
             alive("c-status", **waits(["user"], since="2026-10-18T08:30:00Z"))]
-    assert re.findall(r'data-project="([^"]+)"', strip(rows)) == ["a-early", "c-status", "b-late"]
+    assert re.findall(r'<li class="sl[^"]*" data-project="([^"]+)"', strip(rows)) == ["a-early", "c-status", "b-late"]
 
 
 def test_the_page_made_for_the_strip_says_so_in_the_tag_of_its_body_and_the_full_page_does_not():

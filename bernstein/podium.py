@@ -200,6 +200,18 @@ def buttons(row):
     return start + (["stop"] if ends_only(row) else [])
 
 
+def strip_verbs(row):
+    """The verbs the strip offers on an entry (Request 104), in the order of their symbols: Stop where the Projects page offers it, and Restart
+    where the session is running and the project is not a feeler's. None on bernstein's or a conductor's, none on a dormant one."""
+    try:
+        offered = buttons(row)
+    except KeyError:
+        return []
+    if "stop" not in offered:
+        return []
+    return ["stop", "restart"] if row.get("state") == "running" and row.get("kind") != "feeler" else ["stop"]
+
+
 def background_alone(row):
     """The one session alive in the row's folder, when it is a background one, or None: conduct stop ends it."""
     found = alive(row)
@@ -1112,6 +1124,28 @@ body[data-strip="1"] .slink .line { display: block; color: var(--muted-on); font
 body[data-strip="1"] .slink .words { color: var(--muted-on); }
 body[data-strip="1"] .slink .when { white-space: nowrap; }
 body[data-strip="1"] .empty { margin: 8px 0; color: var(--muted); }
+body[data-strip="1"] .sl { position: relative; }
+body[data-strip="1"] .sacts { position: absolute; top: 2px; right: 4px; display: flex; gap: 6px; }
+.sact { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border-radius: 5px;
+  color: var(--ink); background: var(--card); border: 1px solid var(--line); cursor: pointer; }
+.sact:hover:not(:disabled) { color: var(--on); }
+.sact:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.askgo:focus-visible, .askno:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+body[data-strip="1"] .slink .name { padding-right: 56px; min-height: 22px; }
+body[data-strip="1"] .ask { margin: 2px 0 0; padding: 4px 5px; font-size: 13px; line-height: 1.25; color: var(--ink); background: var(--card);
+  border: 1px solid var(--g-edge); border-radius: 6px; overflow-wrap: anywhere; }
+.ask[hidden] { display: none; }
+body[data-strip="1"] .ask p { margin: 0 0 3px; }
+body[data-strip="1"] .ask .askrun { color: var(--muted-on); }
+body[data-strip="1"] .ask .askproblem { color: var(--mistake-text); }
+.askbuttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.askgo { background: var(--fill); border-color: var(--fill); color: var(--on); }
+body[data-strip="1"] .says { margin: 2px 0 0; padding: 0 5px; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere; }
+body[data-strip="1"] .says.failed, body[data-strip="1"] li.said.failed { color: var(--mistake-text); }
+body[data-strip="1"] li.said { margin: 0 0 3px; padding: 2px 5px; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere;
+  border: 1px solid var(--line); border-radius: 6px; }
+h2.g-said { color: var(--muted); }
+.stripnote { margin: 0 0 4px; padding: 3px 6px; font-size: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
 </style>
 </head>
 <body%%BODY%%>
@@ -1150,14 +1184,57 @@ body[data-strip="1"] .empty { margin: 8px 0; color: var(--muted); }
   var names = {start: "Start", stop: "Stop", dormant: "Dormant", wake: "Wake", dream: "Dream"};
   var asked = null;      // {verb, project} or {verb, all: true}: what the open dialog is about
   var step = "options";  // options, then done
+  var asking = null;     // {verb, project}: the strip's question that is open. Kept by project, since every refresh makes the entries again
+  var focusKey = null;   // which button had the focus before a refresh, put back after it
+  var stripnote = document.getElementById("stripnote");
+
+  function say(text) {
+    if (stripnote) { stripnote.textContent = text; stripnote.hidden = !text; }
+  }
+
+  function focusOf() {
+    var on = document.activeElement;
+    var button = on && on.closest ? on.closest("button.sact, button.askgo, button.askno") : null;
+    var holder = button ? button.closest("[data-project]") : null;
+    return holder ? {cls: button.className, verb: holder.dataset.verb || "", project: holder.dataset.project} : null;
+  }
+
+  function reask() {
+    // shows the open question again after the entries were made again, wherever its entry now is; drops it if the entry has gone
+    if (asking) {
+      var found = document.querySelector('.ask[data-project="' + CSS.escape(asking.project) + '"][data-verb="' + asking.verb + '"]');
+      if (!found) {
+        say(asking.project + ": its session has gone: nothing was sent.");
+        asking = null;
+      } else {
+        found.hidden = false;
+        if (asking.problem) { add(found, "p", asking.problem, {"class": "askproblem", role: "alert"}); }
+      }
+    }
+    if (focusKey) {
+      Array.prototype.forEach.call(document.querySelectorAll("#view button.sact, #view button.askgo, #view button.askno"), function (button) {
+        var holder = button.closest("[data-project]");
+        if (holder && button.className === focusKey.cls && holder.dataset.project === focusKey.project &&
+            (holder.dataset.verb || "") === focusKey.verb) { button.focus(); }
+      });
+      focusKey = null;
+    }
+  }
+
+  function closeAsk() {
+    Array.prototype.forEach.call(document.querySelectorAll("#view .ask"), function (made) { made.hidden = true; });
+    asking = null;
+  }
 
   function refresh() {
     var named = document.body.dataset.page;
+    focusKey = focusOf();
     return fetch("/view?t=" + encodeURIComponent(token) + (named ? "&page=" + encodeURIComponent(named) : "") + (document.body.dataset.strip ? "&strip=1" : ""), {cache: "no-store"}).then(function (answer) {
       if (!answer.ok) { throw new Error("it answered " + answer.status); }
       return answer.text();
     }).then(function (made) {
       document.getElementById("view").innerHTML = made;
+      reask();
       var marker = document.getElementById("needs");
       var needing = marker ? parseInt(marker.getAttribute("data-needs"), 10) : 0;
       document.title = (needing > 0 ? "(" + needing + ") " : "") + "podium";
@@ -1344,6 +1421,47 @@ body[data-strip="1"] .empty { margin: 8px 0; color: var(--muted); }
       open(pressed.dataset.verb, pressed.dataset.project, pressed.dataset.all === "1", pressed.dataset.note);
     }
   });
+  function askHere(verb, project) {
+    // a symbol of the strip was pressed: its question is shown, with the focus on Cancel and not on what would be sent
+    closeAsk();
+    say("");
+    asking = {verb: verb, project: project};
+    reask();
+    var shownAsk = document.querySelector('.ask[data-project="' + CSS.escape(project) + '"][data-verb="' + verb + '"] button.askno');
+    if (shownAsk) { shownAsk.focus(); }
+  }
+
+  function sendAsk(pressed) {
+    var sent = asking;
+    var buttons = pressed.closest(".ask").querySelectorAll("button");
+    Array.prototype.forEach.call(buttons, function (each) { each.disabled = true; });
+    post("/strip", {action: {verb: asking.verb, project: asking.project}}).then(function (got) {
+      if (!got.ok) {                    // refused, or busy with that project: nothing was started, the question stays with the reason
+        asking = sent;
+        asking.problem = got.said.error || "podium refused that";
+        refresh();
+        return;
+      }
+      asking = null;
+      refresh();                        // the entry now says what is being done
+    });
+  }
+
+  document.getElementById("view").addEventListener("click", function (event) {
+    var symbol = event.target.closest("button.sact");
+    if (symbol) { askHere(symbol.dataset.verb, symbol.dataset.project); return; }
+    var sure = event.target.closest("button.askgo");
+    if (sure && asking) { sendAsk(sure); return; }
+    if (event.target.closest("button.askno")) {
+      var was = asking;
+      closeAsk();
+      var back = was ? document.querySelector('button.sact[data-verb="' + was.verb + '"][data-project="' + CSS.escape(was.project) + '"]') : null;
+      if (back) { back.focus(); }
+    }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && asking) { closeAsk(); }
+  });
   go.addEventListener("click", function () { if (step === "options") { send(); } });
   cancel.addEventListener("click", function () { dialog.close(); });
   dialog.addEventListener("close", function () { refresh(); });
@@ -1389,7 +1507,8 @@ def page(made, current=None, token="", needs=0, strip=False):
     top, links = TOP, nav(current, token) if current else ""
     if strip:
         body += ' data-strip="1"'
-        top, links = "", f'<p class="more"><a class="whole" href="/?t={urllib.parse.quote(token, safe="")}">podium</a></p>\n'
+        top, links = "", (f'<p class="more"><a class="whole" href="/?t={urllib.parse.quote(token, safe="")}">podium</a></p>\n'
+                          '<p id="stripnote" class="stripnote" role="status" hidden></p>\n')
     return (PAGE.replace("%%TITLE%%", title).replace("%%BODY%%", body).replace("%%TOP%%", top)
             .replace("%%NAV%%", links).replace("%%VIEW%%", made))
 
@@ -1452,11 +1571,12 @@ BODY_LIMIT = 200000
 
 
 def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=None, server_idle_warn=60,
-            server_fallback=None, usage=None):
+            server_fallback=None, usage=None, says=None):
     """(status, content type, body) for a request to look. Nothing is answered without the token; fetch,
     which asks conduct, is called only for an address that shows the listing. idle_warn is the minutes at
     which the page marks an idle session; check(rows, top, now) says what became of the Starts podium sent;
-    usage(), when given, says (what conduct usage said, why it could not), for the strip on the page and the view."""
+    usage(), when given, says (what conduct usage said, why it could not), for the strip on the page and the view; says(), when given, gives
+    what the strip's own actions say, by project (Request 104), for the strip alone."""
     parts = urllib.parse.urlsplit(target)
     given = urllib.parse.parse_qs(parts.query, keep_blank_values=True).get("t", [])
     if len(given) != 1 or not hmac.compare_digest(given[0].encode("utf-8"), token.encode("utf-8")):
@@ -1495,7 +1615,7 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     from bernstein import nowpage  # here and not above: nowpage uses what this module defines
     needs = 0 if error else nowpage.needs_count(rows, now)
     if which == "now" and narrow:
-        made = nowpage.strip_view(rows, now, token=token, error=error)
+        made = nowpage.strip_view(rows, now, token=token, error=error, says=says() if says else None)
     elif which == "now":
         made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error)
     else:
@@ -1518,9 +1638,9 @@ def act(target, body, token, panel):
     if not isinstance(given, str) or not hmac.compare_digest(given.encode("utf-8"), token.encode("utf-8")):
         return NO_TOKEN
     path = urllib.parse.urlsplit(target).path
-    if path != "/run":
+    if path not in ("/run", "/strip"):
         return 404, "text/plain", "podium: there is nothing to send to at this address\n"
-    code, said = panel.send(sent.get("action"))
+    code, said = (panel.send_later if path == "/strip" else panel.send)(sent.get("action"))
     return code, "application/json", json.dumps(said) + "\n"
 
 
@@ -1534,7 +1654,7 @@ def answer(method, target, body, token, panel, now):
                        idle_warn=getattr(panel, "idle_warn", 60), check=getattr(panel, "checks", None),
                        server_idle_warn=getattr(panel, "server_idle_warn", 60),
                        server_fallback=getattr(panel, "server_fallback", None),
-                       usage=getattr(panel, "usage", None))
+                       usage=getattr(panel, "usage", None), says=getattr(panel, "says", None))
     except Exception as fault:  # noqa: BLE001 - the last line of defence for a page someone is looking at
         return 500, "text/plain", (f"podium: something went wrong inside podium ({type(fault).__name__}: {fault}); "
                                    "try Refresh\n")
@@ -1709,6 +1829,8 @@ def command_for(action, names):
     if not isinstance(action, dict):
         raise Refused("an action must be a JSON object")
     verb = action.get("verb")
+    if verb == "restart":
+        raise Refused("podium sends a restart from the strip only")
     if not isinstance(verb, str) or verb not in OPTIONS:
         raise Refused(f"podium does not offer the verb {verb!r}")
     for key in action:
@@ -1766,6 +1888,45 @@ def command_for(action, names):
     return argv, brief
 
 
+LATER = ("stop", "restart")        # the verbs the strip sends (Request 104), each in a thread of its own
+LATER_LIMITS = {"stop": 300, "restart": 3600}       # seconds before conduct is stopped: a stop waits up to 180 for the handover; a restart waits for it,
+                                                    # for the old session to leave and for him to send the form
+SAYS_MINUTES = {False: 10, True: 60}                # how long an ended action stays said on its entry: a success, a failure
+CUT = 140
+STEPS = ((re.compile(r"step 1 of 3", re.IGNORECASE), "stopping, waiting for the handover"),
+         (re.compile(r"step 2 of 3", re.IGNORECASE), "handed over, starting the next"),
+         (re.compile(r"step 3 of 3", re.IGNORECASE), "waiting for you to send the form"))
+STARTS = {"stop": "shutting down", "restart": "stopping, waiting for the handover"}
+ENDS = {"stop": ("shut down", "shut down"), "restart": ("restarted", "restart")}      # how it ended well, and its word for a failure
+
+
+def later_command(action, names, kinds):
+    """conduct's arguments for an action the strip sent (Request 104): Stop or Restart for one project in the listing podium last showed,
+    never bernstein's or a conductor's, never a feeler's Restart. Anything else is Refused."""
+    if not isinstance(action, dict):
+        raise Refused("an action must be a JSON object")
+    verb = action.get("verb")
+    if not isinstance(verb, str) or verb not in LATER:
+        raise Refused("the strip offers Shut down and Restart only")
+    for key in action:
+        if key not in ("verb", "project", "all"):
+            raise Refused(f"{verb} does not take {key}")
+    project = action.get("project")
+    if "all" in action or not isinstance(project, str):
+        raise Refused("name one project: the strip acts on one at a time")
+    if project == "bernstein":
+        raise Refused("podium does not act on bernstein's own session")
+    if project not in names:
+        raise Refused(f"{project!r} is not a mailbox in the listing podium last showed")
+    if project.startswith("-"):
+        raise Refused(f"{project!r} cannot be given to conduct as a project: it starts with a dash")
+    if kinds.get(project) == "conductor":
+        raise Refused(f"{project} is a conductor: podium does not stop or restart it")
+    if verb == "restart" and kinds.get(project) == "feeler":
+        raise Refused(f"{project} is a feeler: it is finished, not restarted")
+    return [verb, project, "--no-ring"] if verb == "stop" else [verb, project]
+
+
 def shown(argv, brief):
     """The command as it could be typed, for the page and the log. A brief is shown by its length."""
     text = "conduct " + " ".join(shlex.quote(a) for a in argv)
@@ -1794,12 +1955,17 @@ class Panel:
     file and the log."""
 
     def __init__(self, conduct, env, clock, log_path, run=subprocess.run, idle_warn=60, server_every=None,
-                 server_idle_warn=60, usage_every=None):
+                 server_idle_warn=60, usage_every=None, popen=subprocess.Popen):
         self.conduct, self.env, self.clock, self.log_path, self.run = conduct, env, clock, log_path, run
         self.idle_warn = idle_warn      # the minutes at which the page marks an idle session (IDLE_WARN)
         self.starts = {}                # the Starts that worked, by project, for start_checks: in memory only
         self.names, self.entries = None, []
         self.lock = threading.Lock()
+        # the strip's actions (Request 104): each runs in a thread of its own with conduct started by popen, and holds no lock but its project's
+        self.popen, self.kinds, self.threads = popen, {}, []
+        self.active = {}                # project (or "*" for everything) -> the verb being run on it; one at a time, whoever sent it
+        self.guard = threading.Lock()   # for active, said and entries
+        self.said = {}                  # project -> what the last strip action there says (verb, text, failed, done, when it ended)
         # the server (Settled 194): None, not looked at; 0, not set up; else the minutes between looks (SERVER_EVERY)
         self.server_every, self.server_idle_warn = server_every, server_idle_warn
         self.server_fallback = {"set_up": False} if server_every == 0 else None     # for the page alone, not /status
@@ -1819,6 +1985,7 @@ class Panel:
         if error:
             return rows, raw, error
         self.names = {r["mailbox"] for r in rows}
+        self.kinds = {r["mailbox"]: r.get("kind") for r in rows}
         top = json.loads(raw)
         if due and isinstance(top.get("server"), dict):
             self.server, self.server_seen = top["server"], now
@@ -1859,6 +2026,40 @@ class Panel:
             if path:
                 os.remove(path)
 
+    def take(self, project, verb):
+        """None once project (None: everything) is taken for verb, or the 409 that says why not. A project has one action at a time, whoever
+        sent it, and an action on everything has none beside it."""
+        with self.guard:
+            if project is None:
+                if self.active:
+                    name, doing = next(iter(self.active.items()))
+                    return 409, {"error": f"podium is already working on {name} ({doing}): wait for it to finish"}
+            elif "*" in self.active:
+                return BUSY
+            elif project in self.active:
+                return 409, {"error": f"podium is already working on {project} ({self.active[project]}): wait for it to finish"}
+            self.active[project or "*"] = verb
+        return None
+
+    def let_go(self, project):
+        with self.guard:
+            self.active.pop(project or "*", None)
+
+    def record(self, argv, brief, code, output, error):
+        """The run as Activity and the log keep it, made when it ends."""
+        entry = {"time": f"{self.clock():%Y-%m-%dT%H:%M:%SZ}", "command": shown(argv, brief), "exit": code,
+                 "output": output, "error": error,
+                 "reminder": REMINDER if argv[0] == "start" and code == 0 else None, "log_error": None}
+        with self.guard:
+            try:
+                os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+                with open(self.log_path, "a", encoding="utf-8") as log:
+                    log.write(log_text(entry))
+            except OSError as why:
+                entry["log_error"] = f"the log {self.log_path} could not be written ({why.strerror})"
+            self.entries.append(entry)
+        return entry
+
     def send(self, action):
         """(status, the run as recorded) for an action the page sent: it is run for real, at once."""
         if not self.lock.acquire(blocking=False):
@@ -1870,25 +2071,102 @@ class Panel:
                 argv, brief = command_for(action, self.names or set())
             except Refused as why:
                 return 400, {"error": str(why)}
-            began = self.clock() if argv[0] == "start" else None      # a new session can only be later than this
-            code, output, error = self.call(argv, brief)
-            if began is not None and code == 0:
-                self.starts.pop(argv[1], None)                          # a later Start takes the earlier one's place
-                self.starts[argv[1]] = {"at": began.replace(microsecond=0), "entry": len(self.entries),
-                                        "right": None}
-            entry = {"time": f"{self.clock():%Y-%m-%dT%H:%M:%SZ}", "command": shown(argv, brief), "exit": code,
-                     "output": output, "error": error,
-                     "reminder": REMINDER if argv[0] == "start" and code == 0 else None, "log_error": None}
+            project = None if "--all" in argv else argv[1]
+            busy = self.take(project, argv[0])
+            if busy:
+                return busy
             try:
-                os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
-                with open(self.log_path, "a", encoding="utf-8") as log:
-                    log.write(log_text(entry))
-            except OSError as why:
-                entry["log_error"] = f"the log {self.log_path} could not be written ({why.strerror})"
-            self.entries.append(entry)
-            return 200, entry
+                began = self.clock() if argv[0] == "start" else None      # a new session can only be later than this
+                code, output, error = self.call(argv, brief)
+                if began is not None and code == 0:
+                    self.starts.pop(argv[1], None)                          # a later Start takes the earlier one's place
+                    self.starts[argv[1]] = {"at": began.replace(microsecond=0), "entry": len(self.entries),
+                                            "right": None}
+                return 200, self.record(argv, brief, code, output, error)
+            finally:
+                self.let_go(project)
         finally:
             self.lock.release()
+
+    def say(self, project, verb, text, failed=False, done=False):
+        with self.guard:
+            self.said[project] = {"verb": verb, "text": text, "failed": failed, "done": done, "at": self.clock()}
+
+    def says(self):
+        """What the strip's actions say, by project: those under way, and those that ended lately (a success for ten minutes, a failure for an
+        hour, or until the next action on that project). In memory only: a podium that is restarted has forgotten them."""
+        now = self.clock()
+        with self.guard:
+            for project in [p for p, s in self.said.items()
+                            if s["done"] and now - s["at"] >= datetime.timedelta(minutes=SAYS_MINUTES[s["failed"]])]:
+                del self.said[project]
+            return {p: {k: s[k] for k in ("verb", "text", "failed", "done")} for p, s in self.said.items()}
+
+    def send_later(self, action):
+        """(status, the answer) for a Shut down or a Restart the strip sent (Request 104). It is started in a thread of its own and answered at
+        once with 202: the Panel's lock is not taken, so that nothing else waits for a restart that may take many minutes. Only the project
+        itself is held: a second action on it, from here or from the Projects page, is 409."""
+        if self.names is None:
+            self.listing()
+        try:
+            argv = later_command(action, self.names or set(), self.kinds)
+        except Refused as why:
+            return 400, {"error": str(why)}
+        verb, project = argv[0], argv[1]
+        busy = self.take(project, verb)
+        if busy:
+            return busy
+        self.say(project, verb, STARTS[verb])
+        thread = threading.Thread(target=self.run_later, args=(verb, project, argv), daemon=True)
+        self.threads = [t for t in self.threads if t.is_alive()] + [thread]
+        thread.start()
+        return 202, {"started": verb, "project": project, "command": shown(argv, None)}
+
+    def run_later(self, verb, project, argv):
+        """The thread of a strip action: conduct is read a line at a time, so that the entry can say how far it has got, and stopped at its limit."""
+        lines, code, error, expired = [], None, "", []
+        try:
+            try:
+                proc = self.popen([self.conduct, *argv], env=dict(self.env, PYTHONUNBUFFERED="1"), stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, bufsize=1)
+            except OSError as why:
+                error = f"{self.conduct} could not be run ({why.strerror})"
+            else:
+                limit = LATER_LIMITS[verb]
+
+                def stop_it():
+                    expired.append(True)
+                    proc.kill()
+                timer = threading.Timer(limit, stop_it)
+                timer.daemon = True
+                timer.start()
+                try:
+                    for line in proc.stdout:
+                        lines.append(line)
+                        for step, words in STEPS if verb == "restart" else ():
+                            if step.search(line):
+                                self.say(project, verb, words)
+                    code = proc.wait()
+                finally:
+                    timer.cancel()
+                if expired:
+                    code, error = None, (f"conduct was stopped after {limit:g} seconds without finishing; some of it may have been done: "
+                                         "look at the project")
+            well, noun = ENDS[verb]
+            if code == 0:
+                self.say(project, verb, well, done=True)
+            else:
+                reason = error or next((x.strip() for x in reversed(lines) if x.strip()), "conduct printed nothing")
+                reason = reason if len(reason) <= CUT else reason[:CUT] + "…"
+                self.say(project, verb, f"{noun} failed" + (f" (exit {code})" if code is not None else "") + f": {reason}", failed=True, done=True)
+            self.record(argv, None, code, "".join(lines), error)
+        finally:
+            self.let_go(project)
+
+    def idle(self, seconds=None):
+        """Wait for the strip's actions that are under way to end (for the tests and for nothing else)."""
+        for thread in list(self.threads):
+            thread.join(seconds)
 
     def usage(self):
         """(what conduct usage --json says, None), or (None, why it could not say), or (None, None) when podium is not to

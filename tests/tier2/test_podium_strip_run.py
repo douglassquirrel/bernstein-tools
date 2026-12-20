@@ -5,10 +5,7 @@ is in Activity and the log. No real session is stopped or restarted."""
 import os
 import time
 
-import pytest
 from test_podium import RAW, acted, get, post, serving
-
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def until(check, seconds=10):
