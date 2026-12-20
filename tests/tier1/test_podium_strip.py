@@ -182,11 +182,12 @@ def test_the_strip_link_quotes_the_token_and_is_left_out_when_there_is_none():
     assert "stripopen" not in nowpage.now_view([], NOW, token=TOKEN, error="x")
 
 
-def test_the_script_opens_the_strip_in_a_window_of_its_own_about_184_wide_at_the_right_edge_and_the_same_one_twice():
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_script_opens_the_strip_in_a_window_of_its_own_about_184_wide_at_the_left_edge_and_the_same_one_twice():
     html = podium.page("x", current="now", token="s")
-    assert 'window.open(link.href, "podium-strip"' in html and "popup=yes" in html and "width=184" in html
-    assert "screen.availWidth - 184" in html and "screen.availHeight" in html and 'top=0' in html
-    assert html.count('"podium-strip"') == 1
+    call = html[html.index('window.open(link.href, "podium-strip"'):].split(");")[0]
+    assert "popup=yes" in call and "width=184" in call and 'height=" + screen.availHeight + ",left=" + (screen.availLeft || 0) + ",top=0"' in call
+    assert "availWidth" not in html and "right edge" not in html and html.count('"podium-strip"') == 1
 
 
 def test_the_four_links_of_the_navigation_are_still_four_with_the_strip_link_beside_them():
