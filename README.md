@@ -1560,6 +1560,15 @@ behind its turn") when it has rung, and **"shut down" only when `conduct` says t
 ended). "had handed over already: nothing was sent" where it had; "nothing was sent: …" with `conduct`'s words where `conduct` sent nothing;
 "asked to stop 10 minutes ago, has not handed over" at exit 5; "the Stop was sent and nobody was told (exit 6): …" where the ring failed. The
 last three are shown as failures. The Projects page is as it was (open question 157).
+
+**An action's words are inside its card, and short (since 20 December 2026, Request 106).** The card (the tint, the coloured edge, the rounded
+corners) is the whole entry's, not the link's: the name and words, the two symbols, the question a symbol opens and what an action says are all inside
+it, so it is clear which card they belong to. Pressing the name or its line opens the session; pressing a symbol, the question or the words does not. The
+thermometer is the card's bottom edge, outside the link. An action that is **under way** says little on the card: "asked to stop, waiting for its
+handover · 2 min" (the minutes since it was sent, from one minute on, moving on at each refresh; the same minutes on a restart's steps and on "sending
+the Stop"), and the whole sentence (that it was rung, the line, the 10 minutes) is on the hover (the `title` of the words). What **has ended** and
+what is **wrong** is said in full, with no minutes ("shut down", "nothing was sent: …", "asked to stop 10 minutes ago, has not handed over"). A
+line under **Just now** at the foot is a card of its own, with an edge and tint no group has.
 - **Nothing is sent at one press.** A press opens a small question inside the entry (Escape or Cancel closes it; the focus starts on
   Cancel): what will be done to which project, **what is running under the session** as `conduct status` says it (`live.working`: the job
   and its own description, helper agents writing, a declared end, "Nothing is running under it.", "It is in the middle of a turn.", or
@@ -2462,6 +2471,12 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Request 106): **podium's strip: an action's words are inside the card they belong to, and are shorter.** (1) The box (tint, edge, corners)
+  moves from the link to the whole entry, so the symbols, the question and the words are inside it; the thermometer is its bottom edge, outside the link;
+  pressing the name opens the session, pressing the symbols, the question or the words does not. (2) An action under way says "asked to stop, waiting for its
+  handover · 2 min" in place of the long sentence (the minutes since it was sent, from a minute on); the ring and the 10-minute limit are on the hover. A restart's
+  steps and "sending the Stop" get the minutes too. What is wrong, and what has ended, is said in full as before. (3) A line under "Just now" is a card of its
+  own. Nothing in `conduct` changed. The panel's record of an action under way has a new key `since` (when it was sent). **To try it, restart podium.**
 - 20 December 2026 (Request 107): **the app's account of a keep-warm turn is passed over, and the account of the real reply before it is shown instead.** The
   desktop app keeps one short account of the turn that has just ended; half an hour after a session asked you something, its keep-warm check answers "warm" and the
   app's account is then about the "warm" ("last message truncated, unclear what's pending"). Now (1) `conduct status --json` reads the session's transcript (as
