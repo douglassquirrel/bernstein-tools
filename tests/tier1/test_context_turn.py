@@ -13,7 +13,6 @@ CLI = "11111111-1111-4111-8111-111111111111"
 WARM = "Keep-warm check (set at an invented notice). Look back over this conversation; use no tool to decide."
 PRIVATE = "private words that must never leave the transcript"
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def reply(uuid, text="Shall I build it?", side=False):
@@ -68,9 +67,9 @@ def test_a_sub_agent_s_reply_after_the_last_reply_is_not_the_last_reply(tmp_path
     assert turn(tmp_path, *lines) == {"passed_over": False, "real": "u-1"}
 
 
-def test_a_half_written_last_line_is_passed_over(tmp_path):
+def test_a_half_written_last_line_is_not_read_so_the_reply_before_it_is_the_last(tmp_path):
     half = json.dumps(reply("u-3", "warm"))[:50]
-    assert turn(tmp_path, prompt(), reply("u-1"), prompt(WARM), half, end="") == {"passed_over": True, "real": "u-1"}
+    assert turn(tmp_path, prompt(), reply("u-1"), prompt(WARM), half, end="") == {"passed_over": False, "real": "u-1"}
 
 
 def test_a_transcript_that_cannot_be_found_or_is_not_one_gives_none(tmp_path):
@@ -101,3 +100,7 @@ def test_a_transcript_that_cannot_be_read_gives_none(tmp_path, which):
         assert context.turn_of(root, CLI) is None
     finally:
         os.chmod(os.path.join(root, "-invented-folder", CLI + ".jsonl"), 0o644)
+
+
+def test_a_transcript_with_no_reply_yet_has_nothing_passed_over_and_no_real_reply(tmp_path):
+    assert turn(tmp_path, prompt()) == {"passed_over": False, "real": None}

@@ -21,6 +21,7 @@ import urllib.parse
 from types import SimpleNamespace
 
 from bernstein import (
+    accounts,
     background,
     bell,
     facts,
@@ -40,7 +41,7 @@ from bernstein import (
     watches,
     working,
 )
-from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of
+from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of, turn_of
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings
 from bernstein.usage import span
@@ -996,11 +997,13 @@ def app_summary(data):
             "asks_user": found.get("asks_user") is True, "newest": isinstance(about, str) and about != "" and about == newest}
 
 
-def app_sessions(store):
+def app_sessions(store, transcripts=None):
     """The newest Claude Code session that is not archived, for each folder one was opened in, from the
     desktop app's own store: {real folder: {id, link, app, last_activity, focused, summary}}. The store is the app's, not ours:
     it is only read, anything in it that is not a session as expected is passed over, and a store that
-    is missing or unreadable gives nothing rather than an error."""
+    is missing or unreadable gives nothing rather than an error. With the folder of transcripts, a summary also says whether its
+    newest reply answers a keep-warm prompt (`passed_over`) and which reply is the newest real one (`real`, a uuid or None), as
+    `context.turn_of` tells; where the transcript cannot be read the summary is as it was (Request 107)."""
     newest = {}
     for path in glob.glob(os.path.join(glob.escape(store), "*", "*", "local_*.json")):
         try:
@@ -1018,8 +1021,14 @@ def app_sessions(store):
         if folder not in newest or last > newest[folder][0]:
             newest[folder] = (last, {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "app": "code",
                                      "last_activity": f"{when:%Y-%m-%dT%H:%M:%SZ}",
-                                     "focused": app_stamp(data.get("lastFocusedAt")), "summary": app_summary(data)})
-    return {folder: found for folder, (_, found) in newest.items()}
+                                     "focused": app_stamp(data.get("lastFocusedAt")), "summary": app_summary(data)},
+                              data.get("cliSessionId"))
+    if transcripts is not None:         # only the newest session of each folder: a transcript can be many megabytes
+        for _, found, cli in newest.values():
+            turn = turn_of(transcripts, cli) if found["summary"] is not None else None
+            if turn is not None:
+                found["summary"].update(turn)
+    return {folder: found for folder, (_, found, _cli) in newest.items()}
 
 
 COWORK_ID = re.compile(r"session_[A-Za-z0-9]{8,64}")
@@ -2668,7 +2677,7 @@ def status(a, s, env, now, out, err, sleep):
         found = tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]))
         return figure if found is None else dict(figure, budget=found)
     rows = status_rows(boxes, lambda name: find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"]),
-                       sessions=app_sessions(s["APP_SESSIONS"]), folder_of=folder_of,
+                       sessions=app_sessions(s["APP_SESSIONS"], s["APP_TRANSCRIPTS"]), folder_of=folder_of,
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
                        context=context_of,
                        alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]), reply=lambda ident: dict(
@@ -2685,6 +2694,9 @@ def status(a, s, env, now, out, err, sleep):
             processes, {name: {session["pid"] for session in there if session["pid"]} for name, there in looked.items()},
             set(boxes), now)
         jobs_of, said_of = {}, {}
+        problem = accounts.settle(s["LOOKS"], [row["session"] for row in rows])      # Request 107: a keep-warm turn's account is passed over
+        if problem is not None:
+            err.write(f"conduct status: {problem}\n")
         for row in rows:
             row["server_waits"] = None if processes is None else waits.get(row["mailbox"], [])
             if row["live"] is not None:

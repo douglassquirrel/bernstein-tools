@@ -15,7 +15,7 @@ import os
 import re
 import subprocess
 
-from bernstein import ownjobs
+from bernstein import accounts, ownjobs
 
 REFERENCE = 15          # seconds: the figures are for two looks this far apart; longer gaps are scaled down, shorter ones are not scaled up
 CPU_TIME = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
@@ -164,7 +164,7 @@ def save(path, state):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         part = path + ".part"
         with open(part, "w", encoding="utf-8") as f:
-            json.dump(state, f)
+            json.dump(accounts.carry(path, state), f)
         os.replace(part, path)
     except OSError as why:
         return f"the last look could not be kept in {path} ({why.strerror})"

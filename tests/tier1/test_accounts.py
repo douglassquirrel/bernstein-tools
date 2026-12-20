@@ -10,8 +10,6 @@ import pytest
 
 from bernstein import accounts, moving
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 SID = "local_11111111-1111-4111-8111-111111111111"
 OTHER = "local_22222222-2222-4222-8222-222222222222"
 
@@ -64,7 +62,7 @@ def test_an_account_about_a_keep_warm_turn_with_nothing_kept_is_not_used_at_all(
     warm = one(found=summary(passed_over=True, detail="tail cut off", asks=False))
     assert accounts.settle(path, [warm]) is None
     assert warm["summary"] is None
-    assert kept(path)["accounts"] == {}
+    assert not os.path.exists(path)
 
 
 def test_a_new_real_reply_after_a_keep_warm_turn_makes_the_account_kept_stale(path):
@@ -114,14 +112,34 @@ def test_what_is_kept_is_kept_when_a_look_cannot_read_the_transcript(path):
 
 @pytest.mark.parametrize("text", ["", "not json {", "[1, 2]", '"words"', '{"accounts": 5}', '{"accounts": [1]}',
                                   '{"accounts": {"x": 5, "' + SID + '": {"for": 1}}}'])
-def test_a_file_that_is_missing_damaged_or_not_the_shape_is_nothing_kept_and_is_written_afresh(path, text):
+def test_a_file_that_is_damaged_or_not_the_shape_is_nothing_kept(path, text):
     os.makedirs(os.path.dirname(path))
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     warm = one(found=summary(passed_over=True, detail="tail cut off", asks=False))
     assert accounts.settle(path, [warm]) is None
     assert warm["summary"] is None
-    assert kept(path)["accounts"] == {}
+
+
+@pytest.mark.parametrize("text", ['{"accounts": 5}', '{"accounts": [1]}', '{"accounts": {"x": 5, "' + SID + '": {"for": 1}}}'])
+def test_accounts_that_are_not_the_shape_are_written_over_with_what_is_kept(path, text):
+    os.makedirs(os.path.dirname(path))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    accounts.settle(path, [one()])
+    assert list(kept(path)["accounts"]) == [SID]
+
+
+def test_with_nothing_to_keep_and_no_accounts_in_the_file_nothing_is_written(path):
+    warm = one(found=summary(passed_over=True, detail="tail cut off", asks=False))
+    assert accounts.settle(path, [warm]) is None and warm["summary"] is None
+    assert not os.path.exists(path)
+    os.makedirs(os.path.dirname(path))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("not json {")
+    accounts.settle(path, [warm])
+    with open(path, encoding="utf-8") as f:
+        assert f.read() == "not json {"
 
 
 def test_nothing_is_written_when_nothing_changed(path):
@@ -151,5 +169,15 @@ def test_saving_a_look_at_the_jobs_keeps_the_accounts(path):
 def test_a_file_that_cannot_be_written_is_a_problem_in_words_and_never_an_error(tmp_path):
     blocked = tmp_path / "file"
     blocked.write_text("x")
-    problem = accounts.settle(str(blocked / "looks.json"), [one(found=summary(passed_over=True, asks=False))])
+    problem = accounts.settle(str(blocked / "looks.json"), [one()])
     assert isinstance(problem, str) and "could not be kept" in problem
+
+
+def test_an_entry_with_only_what_it_is_about_is_no_account_and_is_not_used(path):
+    os.makedirs(os.path.dirname(path))
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"accounts": {SID: {"for": "u-1"}}}, f)
+    warm = one(found=summary(passed_over=True, detail="tail cut off", asks=False))
+    assert accounts.settle(path, [warm]) is None
+    assert warm["summary"] is None
+    assert kept(path)["accounts"] == {}

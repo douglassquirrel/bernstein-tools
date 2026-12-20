@@ -2462,6 +2462,18 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Request 107): **the app's account of a keep-warm turn is passed over, and the account of the real reply before it is shown instead.** The
+  desktop app keeps one short account of the turn that has just ended; half an hour after a session asked you something, its keep-warm check answers "warm" and the
+  app's account is then about the "warm" ("last message truncated, unclear what's pending"). Now (1) `conduct status --json` reads the session's transcript (as
+  `last_reply` and `asked` already do) and, in `session.summary`, says **`passed_over`** (the newest reply answers a keep-warm prompt) and **`real`** (the id of the
+  newest real reply); the keys are absent where the transcript cannot be read. (2) For a session whose account is about a keep-warm turn, `session.summary` is
+  **the account that was about the real reply before it** (marked `"remembered": true`) if conduct saw it, else `null`; so a "warm" never puts an idle session
+  under Needs you or gives the card its words. (3) What is remembered is only the few fields podium uses, per session, in the file `LOOKS`
+  (`~/.bernstein/looks.json`, under `"accounts"`, beside the last look at the jobs, which it does not disturb); it goes when its session has gone from the app's store
+  or a newer real reply has come, and is written only by `conduct status --json` (which podium runs), only when it changes. Where it cannot be written, one line says so on
+  stderr and the status is still given. With none remembered (conduct not looking when the account was written), the card says "its last reply ends in a question" or
+  "waiting for you", as before. "Idle: still needed?" is a real question and stays. **The remembering is conduct's, not podium's as the proposal said:** conduct is
+  where `LOOKS` is already written and podium's refreshes call it; podium only ignores an account flagged `passed_over`. **To try it, restart podium.**
 - 20 December 2026 (Request 105): **the strip's Shut down rings and waits and says "shut down" only after the handover, and the symbols show wherever `conduct`
   can reach; `conduct status --json` has a new key, `offers`.** (1) Each row of `conduct status --json` whose session runs on the Mac has **`offers`**: `{"stop":
   {"ok", "why"}, "restart": {"ok", "why"}}`, made by the rule `conduct stop` and `conduct restart` themselves follow (`null` for any other row); nothing else of the

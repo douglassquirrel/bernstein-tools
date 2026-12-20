@@ -99,7 +99,8 @@ def session_of(row, now):
     last, status = text_of(live, "last_reply"), live.get("status")
     said_since = text_of(row, "waiting_since")
     record = row.get("session") if isinstance(row.get("session"), dict) else {}
-    app = record.get("summary") if isinstance(record.get("summary"), dict) and record["summary"].get("newest") is True else {}
+    app = record.get("summary") if (isinstance(record.get("summary"), dict) and record["summary"].get("newest") is True
+                                    and record["summary"].get("passed_over") is not True) else {}      # Request 107: not about a keep-warm turn
     wanted = text_of(app, "needs_action") or ""
     app_asks = bool(app) and (app.get("asks_user") is True or (app.get("category") == "blocked" and wanted != ""))     # Request 102
     if status == "waiting" or (status == "idle" and (live.get("asked") is True or user or (app_asks and not others))):

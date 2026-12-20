@@ -6,11 +6,8 @@ is in the file of the last look at the jobs (the setting LOOKS), nowhere else. T
 import json
 import os
 
-import pytest
 from test_conduct_status import SID, a_pair, app_store, entry
 from test_status_now import WARM
-
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 CLI = "00000000-0000-4000-8000-000000000000"
 ASKED = {"status_category": "blocked", "status_detail": "Two proposals put", "needs_action": "Say yes to each", "asks_user": True}
@@ -53,7 +50,6 @@ def summary_of(world):
     return rows["recipes-tools"]["session"]["summary"], out
 
 
-@waiting
 def test_the_account_about_the_question_is_shown_and_kept(world):
     setup(world, lines(("said", None), ("reply", ("u-1", "Shall I?"))), ASKED, about="u-1", last="u-1")
     found, _out = summary_of(world)
@@ -63,7 +59,6 @@ def test_the_account_about_the_question_is_shown_and_kept(world):
         assert json.load(f)["accounts"][SID]["for"] == "u-1"
 
 
-@waiting
 def test_after_a_keep_warm_turn_the_account_about_the_question_is_still_what_is_shown(world):
     setup(world, lines(("said", None), ("reply", ("u-1", "Shall I?"))), ASKED, about="u-1", last="u-1")
     summary_of(world)
@@ -74,14 +69,12 @@ def test_after_a_keep_warm_turn_the_account_about_the_question_is_still_what_is_
     assert "tail cut off" not in out and "check session" not in out
 
 
-@waiting
 def test_with_none_kept_the_account_about_the_keep_warm_turn_is_not_passed_on(world):
     setup(world, lines(("said", None), ("reply", ("u-1", "Shall I?")), ("warm", None), ("reply", ("u-2", "warm"))), TAIL, about="u-2")
     found, out = summary_of(world)
     assert found is None and "tail cut off" not in out
 
 
-@waiting
 def test_the_account_is_passed_on_by_the_looks_file_only_and_a_look_at_the_jobs_leaves_it(world):
     setup(world, lines(("said", None), ("reply", ("u-1", "Shall I?"))), ASKED, about="u-1", last="u-1")
     summary_of(world)
@@ -90,7 +83,6 @@ def test_the_account_is_passed_on_by_the_looks_file_only_and_a_look_at_the_jobs_
     assert list(kept) == ["accounts"] and list(kept["accounts"][SID]) == ["for", "category", "detail", "needs_action", "asks_user"]
 
 
-@waiting
 def test_a_session_whose_record_is_gone_is_forgotten(world):
     setup(world, lines(("said", None), ("reply", ("u-1", "Shall I?"))), ASKED, about="u-1", last="u-1")
     summary_of(world)
@@ -105,3 +97,14 @@ def test_a_status_without_json_writes_nothing(world):
     setup(world, lines(("said", None), ("reply", ("u-1", "Shall I?"))), ASKED, about="u-1", last="u-1")
     world.conduct("status")
     assert not os.path.exists(world.looks)
+
+
+def test_accounts_that_cannot_be_kept_are_said_on_stderr_and_the_status_is_still_given(world):
+    setup(world, lines(("said", None), ("reply", ("u-1", "Shall I?"))), ASKED, about="u-1", last="u-1")
+    blocker = os.path.join(world.home, "a file")
+    with open(blocker, "w", encoding="utf-8") as f:
+        f.write("x")
+    world.write_conf(f"LOOKS={blocker}/looks.json\n")
+    code, out, err = world.conduct("status", "--json")
+    assert code == 0 and "conduct status: the accounts of the app's turns could not be kept in " in err
+    assert json.loads(out)["mailboxes"][1]["session"]["summary"]["detail"] == "Two proposals put"

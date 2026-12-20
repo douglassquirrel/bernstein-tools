@@ -4,13 +4,10 @@ transcripts, `conduct.app_sessions` adds to a session's `summary` `passed_over` 
 
 import os
 
-import pytest
 from test_conduct_sessions import A, session
 from test_context_turn import CLI, WARM, folder, prompt, reply
 
 from bernstein import conduct
-
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 GOOD = {"status_category": "blocked", "status_detail": "tail cut off", "needs_action": "check session", "asks_user": False}
 

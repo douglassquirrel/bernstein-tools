@@ -175,6 +175,36 @@ def newest_reply(path, block=BLOCK, reach=REACH):
     return found
 
 
+def last_reply(path, block=BLOCK):
+    """The last reply in a transcript that is not a sub-agent's, as the line holds it, keep-warm turns included, or None."""
+    for line in lines_from_the_end(path, block):
+        if b"assistant" in line and b'"assistant"' in line:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("type") == "assistant" and not row.get("isSidechain"):
+                return row
+    return None
+
+
+def turn_of(transcripts, transcript_id, block=BLOCK):
+    """Whether the newest reply of the transcript of that name answers a keep-warm prompt, and which reply is the newest real one
+    (Request 107): {"passed_over": bool, "real": the real reply's uuid or None}. The rule is `newest_reply`'s: the last reply of
+    all is passed over when it is not the newest real one. None when there is not one transcript of that name or it cannot be read."""
+    if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
+        return None
+    found = glob.glob(os.path.join(glob.escape(transcripts), "*", transcript_id + ".jsonl"))
+    if len(found) != 1:
+        return None
+    try:
+        last, real = last_reply(found[0], block), newest_reply(found[0], block)
+    except OSError:
+        return None
+    uuid = real.get("uuid") if real is not None else None
+    return {"passed_over": last is not None and real != last, "real": uuid if isinstance(uuid, str) else None}
+
+
 def stamp(when):
     """A transcript's time as lobster-mail's UTC stamp, to the second, or None when it is not one."""
     if not isinstance(when, str):
