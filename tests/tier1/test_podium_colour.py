@@ -116,7 +116,7 @@ def test_the_entry_has_the_tint_behind_it_and_a_solid_edge_at_its_left_and_the_h
 # --- the words wrap ---
 
 def test_the_strip_s_words_wrap_with_no_ellipsis_and_no_nowrap_but_on_how_long():
-    lines = [line for line in css().splitlines() if line.startswith('body[data-strip="1"]')]
+    lines = [line for line in css().splitlines() if line.startswith('body[data-strip="1"]') and ".words.doing" not in line]       # Request 111: the one line of what a session at work is at is cut
     found = "\n".join(lines)
     assert "text-overflow" not in found
     assert [line for line in lines if "nowrap" in line and ".when" not in line] == []
