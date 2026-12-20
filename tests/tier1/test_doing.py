@@ -67,14 +67,12 @@ TURN = user(at(30))
 
 # --- the plan ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_plan_made_in_this_turn_says_the_step_under_way_and_the_task_and_the_place_in_it(tmp_path):
     got = doing_of(tmp_path, TURN, made(at(31), "Building the export, tests first", STEPS))
     assert got == {"words": "Write the code", "kind": "plan", "task": "Building the export, tests first", "step": 2, "of": 3,
                    "step_words": "Write the code", "call": None, "reported": None}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_plan_moved_on_by_the_short_forms_says_the_step_then_under_way(tmp_path):
     base = [TURN, made(at(31), "The task", STEPS)]
     assert doing_of(tmp_path, *base, moved(at(32), advance=True))["words"] == "Run the suite"
@@ -83,7 +81,6 @@ def test_a_plan_moved_on_by_the_short_forms_says_the_step_then_under_way(tmp_pat
     assert doing_of(tmp_path, *base, moved(at(32), done=[1, 2]))["step"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_done_and_start_at_once_and_numbers_that_name_no_item_are_taken_as_far_as_they_go(tmp_path):
     base = [TURN, made(at(31), "The task", STEPS)]
     got = doing_of(tmp_path, *base, moved(at(32), done=[5, 6, 2], start=3))
@@ -92,52 +89,44 @@ def test_done_and_start_at_once_and_numbers_that_name_no_item_are_taken_as_far_a
     assert (far["step"], far["words"]) == (2, "Write the code")           # nothing named an item: the plan stays as it was
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_plan_made_anew_in_the_same_turn_is_the_plan(tmp_path):
     new = made(at(33), "A new task", [("Only step", "in_progress")])
     got = doing_of(tmp_path, TURN, made(at(31), "The task", STEPS), moved(at(32), advance=True), new)
     assert (got["task"], got["words"], got["step"], got["of"]) == ("A new task", "Only step", 1, 1)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_plan_whose_steps_are_all_done_while_the_session_works_says_the_task(tmp_path):
     done = [("One", "completed"), ("Two", "completed")]
     got = doing_of(tmp_path, TURN, made(at(31), "Wrapping the task up", done))
     assert (got["words"], got["kind"], got["step"], got["of"]) == ("Wrapping the task up", "plan", None, 2)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_plan_with_no_intro_and_no_step_under_way_says_nothing_of_itself(tmp_path):
     got = doing_of(tmp_path, TURN, made(at(31), None, [("One", "pending")]), bash(at(32), "Run the tests"))
     assert (got["kind"], got["words"]) == ("call", "Run the tests")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_plan_of_an_earlier_turn_is_not_shown_for_new_work(tmp_path):
     old = [user(at(10)), made(at(11), "Yesterday's task", STEPS), user(at(30)), bash(at(31), "Reading the new request")]
     got = doing_of(tmp_path, *old)
     assert got["kind"] == "call" and got["task"] is None and got["step"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_plan_made_in_an_earlier_turn_and_moved_on_in_this_one_is_shown(tmp_path):
     rows = [user(at(10)), made(at(11), "The long task", STEPS), result(at(12)), user(at(30)), moved(at(31), advance=True)]
     got = doing_of(tmp_path, *rows)
     assert (got["kind"], got["task"], got["words"], got["step"]) == ("plan", "The long task", "Run the suite", 3)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_short_form_with_no_plan_to_move_is_nothing_not_an_error(tmp_path):
     assert doing_of(tmp_path, user(at(30)), moved(at(31), advance=True)) is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_helper_agents_plan_and_calls_are_not_the_sessions(tmp_path):
     rows = [TURN, made(at(31), "The helper's task", STEPS, side=True), bash(at(32), "The helper's call", side=True)]
     assert doing_of(tmp_path, *rows) is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_plan_tool_of_another_name_or_shape_falls_to_the_next_source_and_never_raises(tmp_path):
     odd = [call(at(31), PLAN, {"intro": 7, "items": "no"}), call(at(32), PLAN, {"items": [1, {"content": 3, "status": None}]}),
            call(at(33), "some_other_update_plan", {"items": [{"content": "x", "status": "in_progress"}]}),
@@ -147,20 +136,17 @@ def test_a_plan_tool_of_another_name_or_shape_falls_to_the_next_source_and_never
 
 # --- the call ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_plan_the_description_of_the_newest_call_is_the_words_and_never_its_command(tmp_path):
     got = doing_of(tmp_path, TURN, bash(at(31), "Run the whole suite and lint"), result(at(32)), bash(at(33), "Check the diff"))
-    assert got["kind"] == "call" and got["words"] == "Run the whole suite and lint" and got["call"] == "Check the diff"
+    assert got["kind"] == "call" and got["words"] == "Check the diff" and got["call"] == "Check the diff"          # both are over a minute old
     assert SECRET not in json.dumps(got) and "private" not in json.dumps(got)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_call_with_no_description_gives_nothing_not_its_command(tmp_path):
     assert doing_of(tmp_path, TURN, bash(at(31), None)) is None
     assert doing_of(tmp_path, TURN, bash(at(31), "   ")) is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_are_held_to_the_newest_call_a_minute_old_so_that_they_do_not_change_at_every_refresh(tmp_path):
     rows = [TURN, bash(at(31), "Older one"), bash(at(37, 30), "A minute old"), bash(at(39, 10), "Newer"), bash(at(39, 50), "Newest")]
     got = doing_of(tmp_path, *rows)
@@ -173,19 +159,16 @@ def test_the_words_are_held_to_the_newest_call_a_minute_old_so_that_they_do_not_
     assert edge["words"] == "Exactly a minute"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_turn_that_has_just_begun_and_has_called_nothing_has_nothing_to_say(tmp_path):
     assert doing_of(tmp_path, user(at(39, 55))) is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_calls_of_an_earlier_turn_are_not_this_turns(tmp_path):
     assert doing_of(tmp_path, user(at(10)), bash(at(11), "Yesterday's work"), user(at(39, 55))) is None
 
 
 # --- what the session reported ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_status_the_session_reported_about_work_in_this_turn_comes_first(tmp_path):
     rows = [TURN, made(at(31), "The task", STEPS), bash(at(32), "Run the tests")]
     said = {"status": "running: the nightly build", "set": "2026-10-18T09:35:00Z"}
@@ -194,7 +177,6 @@ def test_a_status_the_session_reported_about_work_in_this_turn_comes_first(tmp_p
     assert (got["step"], got["task"], got["call"]) == (2, "The task", "Run the tests")          # the rest is for the hover
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("said", [
     {"status": "waiting for user: a yes", "set": "2026-10-18T09:35:00Z"},
     {"status": "waiting on the card", "set": "2026-10-18T09:35:00Z", "waiting_for": ["bernstein"]},
@@ -210,14 +192,12 @@ def test_a_status_that_waits_is_old_or_is_not_the_shape_is_not_used(tmp_path, sa
 
 # --- the turn ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_keep_warm_turn_says_nothing_whatever_the_session_did_before(tmp_path):
     warm = user(at(39), "Keep-warm check (set at bernstein's notice). Look back over this conversation")
     rows = [user(at(10)), made(at(11), "The task", STEPS), bash(at(12), "Real work"), warm]
     assert doing_of(tmp_path, *rows, reported={"status": "running: x", "set": "2026-10-18T09:39:30Z"}) is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_tool_result_does_not_begin_a_turn_and_a_helpers_user_line_does_not_either(tmp_path):
     rows = [TURN, made(at(31), "The task", STEPS), result(at(32)), user(at(33), "a helper's brief", side=True), result(at(34))]
     assert doing_of(tmp_path, *rows)["task"] == "The task"
@@ -225,7 +205,6 @@ def test_a_tool_result_does_not_begin_a_turn_and_a_helpers_user_line_does_not_ei
 
 # --- as text ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_are_one_line_as_typed_and_cut_with_an_ellipsis_with_the_whole_kept_apart(tmp_path):
     odd = "Fix <b>the</b> \"quote\" & the\nline   break"
     assert doing_of(tmp_path, TURN, bash(at(31), odd))["words"] == 'Fix <b>the</b> "quote" & the line break'
@@ -237,7 +216,6 @@ def test_the_words_are_one_line_as_typed_and_cut_with_an_ellipsis_with_the_whole
 
 # --- the file ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_line_half_written_or_damaged_is_passed_over(tmp_path):
     got = doing_of(tmp_path, TURN, bash(at(31), "Run the tests"), tail='{"type": "assistant", "message": {"content": [{"type": "tool_use", "inp')
     assert got["words"] == "Run the tests"
@@ -245,7 +223,6 @@ def test_a_line_half_written_or_damaged_is_passed_over(tmp_path):
     assert doing.of(mid, TID, None, NOW)["words"] == "Before"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_transcript_two_of_a_name_a_name_that_is_not_an_id_or_a_folder_that_is_not_there_is_nothing(tmp_path):
     assert doing.of(str(tmp_path / "nothing"), TID, None, NOW) is None
     assert doing.of(written(tmp_path, TURN, bash(at(31), "x")), "not-an-id", None, NOW) is None
@@ -257,7 +234,6 @@ def test_no_transcript_two_of_a_name_a_name_that_is_not_an_id_or_a_folder_that_i
     assert doing.of(str(tmp_path / "projects"), TID, None, NOW) is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_transcript_that_cannot_be_read_is_nothing(tmp_path):
     root = written(tmp_path, TURN, bash(at(31), "x"))
     os.chmod(os.path.join(root, "-an-invented-folder", f"{TID}.jsonl"), 0)
@@ -269,7 +245,6 @@ def test_a_transcript_that_cannot_be_read_is_nothing(tmp_path):
 
 # --- what it costs ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_big_transcript_is_read_from_the_end_and_no_further_than_the_turn_when_there_is_no_plan_to_find(tmp_path, monkeypatch):
     filler = [bash(at(10), "x" * 80) for _ in range(500)]
     read = []
@@ -286,7 +261,6 @@ def test_a_big_transcript_is_read_from_the_end_and_no_further_than_the_turn_when
     assert len(read) <= 4          # the two calls, the turn's first line, and the line before it at the most
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_looking_back_is_bounded_and_a_turn_longer_than_that_is_taken_as_far_as_it_is_read(tmp_path):
     filler = [bash(at(11), f"Filler call {n}") for n in range(300)]
     root = written(tmp_path, made(at(5), "Ancient plan", STEPS), user(at(10)), *filler, moved(at(31), advance=True))
