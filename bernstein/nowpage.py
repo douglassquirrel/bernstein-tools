@@ -417,9 +417,21 @@ def symbols_html(name, verbs):
     return f'<span class="sacts">{buttons}</span>'
 
 
-def says_html(said):
-    """What an action under way, or just ended, says on its entry (Request 104)."""
-    return f'<p class="says{" failed" if said.get("failed") else ""}" role="status">{e(said.get("text") or "")}</p>'
+CARD_STOP = "asked to stop, waiting for its handover"
+SENT_WORDS = re.compile(r"^asked to stop(?: and rung \([^)]*\))?, " + re.escape(podium.WAITING_FOR) + "$")
+
+
+def says_html(said, now):
+    """What an action under way, or just ended, says on its entry (Request 104, 106). An action under way says little on the card: "asked to
+    stop, waiting for its handover · 2 min" (the minutes since it was sent, from a minute on), the whole sentence, the ring and the limit,
+    on the hover; what has ended, and what is wrong, in full."""
+    full, short, waited = said.get("text") or "", said.get("text") or "", None
+    if not said.get("done"):
+        short = CARD_STOP if SENT_WORDS.match(full) else full
+        waited = minutes_since(said.get("since"), now)
+    hover = f' title="{e(full)}"' if short != full else ""
+    return (f'<p class="says{" failed" if said.get("failed") else ""}" role="status"{hover}>{e(short)}'
+            + (f" · {span(waited)}" if waited else "") + "</p>")
 
 
 def strip_entry(found, now, says=None):
@@ -432,15 +444,15 @@ def strip_entry(found, now, says=None):
     words, when = strip_words(found, now)
     bar = thermometer(row)
     inside = (f'<span class="name">{e(name)}</span><span class="line"><span class="words">{e(words)}</span>'
-              + (f'<span class="when">{e(when)}</span>' if when else "") + f"</span>{bar}")
+              + (f'<span class="when">{e(when)}</span>' if when else "") + "</span>")
     entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
-             else f'<span class="slink" title="link not known">{inside}</span>')
+             else f'<span class="slink" title="link not known">{inside}</span>') + bar      # the bar is the card's bottom edge, not the link's
     said = (says or {}).get(name)
     verbs = [] if said and not said.get("done") else podium.strip_verbs(row)
     if verbs:
         entry += symbols_html(name, verbs) + "".join(ask_html(name, found["live"], v, now) for v in verbs)
     if said:
-        entry += says_html(said)
+        entry += says_html(said, now)
     marks = (" bg" if found["group"] == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return f'<li class="sl g-{found["group"]}{marks}" data-project="{e(name)}">{entry}</li>'
 

@@ -265,7 +265,6 @@ def test_with_no_actions_there_is_no_section_at_the_foot():
 
 # --- /strip: the action ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_dry_run_and_is_answered_at_once(panel, popens):
     popens.script = [HOLD]
     code, said = panel.send_later({"verb": "stop", "project": "soups"})
@@ -446,7 +445,6 @@ def test_a_success_is_shown_for_ten_minutes_and_a_failure_for_an_hour(panel, pop
     assert panel.says() == {}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_action_on_the_project_takes_the_place_of_what_the_last_one_said(panel, popens):
     popens.code = 5
     panel.send_later({"verb": "restart", "project": "soups"})
@@ -839,7 +837,6 @@ def test_the_question_for_a_shut_down_says_it_is_rung_and_how_long_podium_waits(
 
 # --- Request 106: when an action was sent, for the minutes on its card ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_an_action_says_carries_when_it_was_sent_and_keeps_it_through_its_steps_and_its_end(panel, popens, clock):
     popens.script = ["Sent the Stop message to soups.\n", HOLD, "Rang soups's session: the line was delivered.\n", HOLD, "soups has handed over.\n"]
     panel.send_later({"verb": "stop", "project": "soups"})
@@ -856,7 +853,6 @@ def test_what_an_action_says_carries_when_it_was_sent_and_keeps_it_through_its_s
     assert panel.says()["soups"] == {"verb": "stop", "text": "shut down", "failed": False, "done": True}          # the time of sending goes with the end
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_action_on_the_project_has_its_own_time_of_sending(panel, popens, clock):
     popens.code, popens.script = 5, [HOLD]
     panel.send_later({"verb": "stop", "project": "soups"})

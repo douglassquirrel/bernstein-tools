@@ -1078,7 +1078,7 @@ main, .page { max-width: 100%; }
 .g-new { --g-tint: var(--new-tint); --g-edge: var(--new-edge); --g-head: var(--new-head); }
 h2.g-needs, h2.g-project, h2.g-working, h2.g-idle { color: var(--g-head); }
 h2.g-new { color: var(--g-head); }
-.sess, body[data-strip="1"] .slink { background: var(--g-tint); border: 1px solid var(--line); border-left: 5px solid var(--g-edge); border-radius: 6px; color: var(--ink); }
+.sess, body[data-strip="1"] .sl { background: var(--g-tint); border: 1px solid var(--line); border-left: 5px solid var(--g-edge); border-radius: 6px; color: var(--ink); }
 .sess { margin: 0 0 6px; padding: 5px 10px; position: relative; }
 .sess.therm-on { padding-bottom: 22px; }
 .thermrow { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 16px; padding-right: 38px; display: flex; align-items: center; }
@@ -1119,15 +1119,15 @@ body[data-strip="1"] .lost, body[data-strip="1"] .error { padding: 4px 6px; font
 body[data-strip="1"] .strip h2 { margin: 8px 0 3px; font-size: 11px; letter-spacing: 0.06em; }
 body[data-strip="1"] .strip ul { list-style: none; margin: 0; padding: 0; }
 body[data-strip="1"] .strip .sl { margin: 0 0 3px; }
-body[data-strip="1"] .slink { display: block; position: relative; padding: 2px 5px; text-decoration: none; overflow-wrap: anywhere; }
-body[data-strip="1"] .therm-on .slink { padding-bottom: 22px; }
-body[data-strip="1"] a.slink:hover { border-color: var(--g-edge); }
+body[data-strip="1"] .slink { display: block; text-decoration: none; overflow-wrap: anywhere; }
+body[data-strip="1"] .sl.therm-on { padding-bottom: 22px; }
+body[data-strip="1"] .sl:hover { border-color: var(--g-edge); }
 body[data-strip="1"] .slink .name { display: block; font-weight: 600; }
 body[data-strip="1"] .slink .line { display: block; color: var(--muted-on); font-size: 13px; }
 body[data-strip="1"] .slink .words { color: var(--muted-on); }
 body[data-strip="1"] .slink .when { white-space: nowrap; }
 body[data-strip="1"] .empty { margin: 8px 0; color: var(--muted); }
-body[data-strip="1"] .sl { position: relative; }
+body[data-strip="1"] .sl { position: relative; padding: 2px 5px; }
 body[data-strip="1"] .sacts { position: absolute; top: 2px; right: 4px; display: flex; gap: 6px; }
 .sact { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border-radius: 5px;
   color: var(--ink); background: var(--card); border: 1px solid var(--line); cursor: pointer; }
@@ -1143,10 +1143,11 @@ body[data-strip="1"] .ask .askrun { color: var(--muted-on); }
 body[data-strip="1"] .ask .askproblem { color: var(--mistake-text); }
 .askbuttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .askgo { background: var(--fill); border-color: var(--fill); color: var(--on); }
-body[data-strip="1"] .says { margin: 2px 0 0; padding: 0 5px; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere; }
+body[data-strip="1"] .says { margin: 2px 0 0; padding: 0; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere; }
 body[data-strip="1"] .says.failed, body[data-strip="1"] li.said.failed { color: var(--mistake-text); }
-body[data-strip="1"] li.said { margin: 0 0 3px; padding: 2px 5px; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere;
-  border: 1px solid var(--line); border-radius: 6px; }
+body[data-strip="1"] li.said { margin: 0 0 3px; padding: 2px 5px; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere; background: var(--g-tint);
+  border: 1px solid var(--line); border-left: 5px solid var(--g-edge); border-radius: 6px; }
+body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(--muted); }
 h2.g-said { color: var(--muted); }
 .stripnote { margin: 0 0 4px; padding: 3px 6px; font-size: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
 </style>
@@ -2101,7 +2102,9 @@ class Panel:
 
     def say(self, project, verb, text, failed=False, done=False):
         with self.guard:
-            self.said[project] = {"verb": verb, "text": text, "failed": failed, "done": done, "at": self.clock()}
+            before = self.said.get(project)
+            sent = before["since"] if before and not before["done"] and before["verb"] == verb else self.clock()     # a step is not a new sending
+            self.said[project] = {"verb": verb, "text": text, "failed": failed, "done": done, "at": self.clock(), "since": sent}
 
     def says(self):
         """What the strip's actions say, by project: those under way, and those that ended lately (a success for ten minutes, a failure for an
@@ -2111,7 +2114,9 @@ class Panel:
             for project in [p for p, s in self.said.items()
                             if s["done"] and now - s["at"] >= datetime.timedelta(minutes=SAYS_MINUTES[s["failed"]])]:
                 del self.said[project]
-            return {p: {k: s[k] for k in ("verb", "text", "failed", "done")} for p, s in self.said.items()}
+            return {p: dict({k: s[k] for k in ("verb", "text", "failed", "done")},
+                            **({} if s["done"] else {"since": f"{s['since']:%Y-%m-%dT%H:%M:%SZ}"}))      # Request 106: for the minutes on its card
+                    for p, s in self.said.items()}
 
     def send_later(self, action):
         """(status, the answer) for a Shut down or a Restart the strip sent (Request 104). It is started in a thread of its own and answered at
