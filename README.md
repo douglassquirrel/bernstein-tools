@@ -1390,21 +1390,30 @@ conduct usage [--json]
   at every refresh; a new reading shows within that time) and kept between; a failure of `conduct usage` is said on the strip and
   is not kept; the rest of the page goes on. With no reading it says "no usage reading yet: bernstein records one when it reads
   the usage tool". It never records a reading and has no button that does.
-- **The Fuel block on podium's strip** (Requests 109 and 110): the first thing on the strip, above every group and above the page's own small link, always (no
-  session open, `conduct status` failing, a question open on an entry), and it scrolls with the strip. Three small pictures, each with a few words, made from
-  the same `conduct usage --json`: (1) **a gauge** of what is left of the week's allowance ("78% left"), with a mark where an even week would be, and "fuel in
-  hand", "about even" (within 5 points of the mark) or "ahead of budget"; (2) **the burn**: a column for each of the last 24 hours, the dashed line at the rate
-  that lasts to the reset (`budget_line.median`), the columns over it drawn dark with an outline, and "$23 an hour · $304 a day" (the last 3 hours; the sum of
-  the 24; list prices, not a bill); (3) **the road to the reset**: a dot for now, a post for the reset, a thick line to the post, or to a cross where the
-  allowance runs out at the last 24 hours' rate, and "Lasts to the reset" or "Runs out Thu about 02:00" (UTC, to the half hour); when only the last 3 hours'
-  rate would end it early one small line says so. Quiet grey while it lasts; red when the 24 hour rate ends it before the reset; a heavier red edge when that is
-  within a day, or when the allowance is used up (then it says credits are being drawn, and what is left under the cap if known). Never the amber of Needs you,
-  and never colour alone: every state has its words, and the columns over the line differ by outline. A reading that is old says how old ("reading 9 h old");
-  no reading, no dollar figures, a failing `conduct usage` or a week that has ended is said in words, never an empty gauge or a row of columns that could read
-  as "none". The whole block is one link to Fuel and server (in a window of its own, so the strip stays), its hover gives each picture's figures in words, and a
-  screen reader is told each picture once. No library, nothing fetched. With `USAGE_CACHE` not given, or on any other page, there is no block. **New in
-  `conduct usage --json`:** `hours`, the dollars of each of the last 24 hours counted back from now (oldest first, `{"start", "dollars"}`; `null` when there are no
-  dollar figures).
+- **The Fuel block on podium's strip** (Requests 109 and 110, said in less and in a bigger font by 112 and 114): the first thing on the strip, above every
+  group and above the page's own small link, always (no session open, `conduct status` failing, a question open on an entry), and it scrolls with the strip.
+  From the same `conduct usage --json`, one under another: (1) **the per cent left**, the largest thing in the block ("77%" at 32 px, bold, with a smaller
+  "left"), and beside it one state: **"under budget"** (more left than an even week would have), **"on budget"** (within 5 points of it) or **"over budget"**
+  (less); where the state does not fit beside the figure it goes on a line of its own, and nothing is made smaller; at 100% used it says "Used up" instead,
+  with "Credits: £43 left" (or "Using credits"); (2) **a gauge** with a mark where an even week would be; (3) **"$24/hr · $316/day"** (the last 3 hours; the
+  sum of the 24; list prices, not a bill) over **a column for each of the last 24 hours**, the dashed line at the rate that lasts to the reset
+  (`budget_line.median`), the columns over it drawn dark with an outline; (4) **a burn-down chart**, 50 points high: across, the week from one reset to the
+  next, with **the first letter of each of its seven days** under it ("W T F S S M T" for a week that began on a Wednesday; a day runs from the time of the
+  reset to the same time next day, which the hover says); up, the share of the allowance left; **a thin straight line** for an even week; **a thick line** for
+  what was really left, from 100% at the reset through each reading of this week to now; and **a dashed line on from now at the average usage** (what has been
+  used since the reset over the time since it) to where it meets the bottom axis, or to the right-hand edge when it lasts. Where it meets the axis the day's
+  letter is bold and a short tick stands on the axis; the hover names that day in full. In a week's first 12 hours the average says too little and no dashed
+  line is drawn. The two lines differ in colour (grey for the even week, a teal for what was left and its projection, in light and dark) and in thickness,
+  and neither is the red of the warning or the amber of Needs you. **One rule gives the word and the colour:** quiet grey under or on budget; red over budget;
+  a heavier red edge when the average ends it within a day, or when the allowance is used up. Never colour alone: the state is in words. No size is under
+  12 px; a line too long wraps and is never cut. A reading that is old says how old ("9 h old"); no reading, no dollar figures, a failing `conduct usage` or a
+  week that has ended is said in a few words, never an empty gauge or a row of columns that could read as "none". The whole block is one link to Fuel and
+  server (in a window of its own, so the strip stays); its hover and its name for a screen reader give every figure in full, with no abbreviation: the per
+  cent (and when it is an estimate), the even week, what each line of the chart is, when the average runs out to the half hour (UTC), the last 24 hours'
+  rate and the last 3 hours', the dollars at list prices, a stale reading and the credits. No library, nothing fetched. With `USAGE_CACHE` not given, or on any
+  other page, there is no block. **In `conduct usage --json`:** `hours`, the dollars of each of the last 24 hours counted back from now (oldest first,
+  `{"start", "dollars"}`; `null` when there are no dollar figures); and `week`, this week's readings (`{"time", "weekly"}`, oldest first, at most the newest 60,
+  only those whose reset time is within an hour of the newest reading's; `null` with no reading).
 - **Credits** (17 December 2026, Request 88; nothing new to type): when the newest reading has `--spent` and `--credits` or `--cap`,
   in GBP or USD, `conduct usage` (and `--json`, under `credits`, and the strip) also says: the credits left (`credits - spent`) and
   the room under the cap, the smaller being the one that stops sessions first; the **spend an hour** between the newest reading and the
@@ -2486,6 +2495,7 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Requests 112 and 114): **the Fuel block on podium's strip says less, in a bigger font, with a burn-down chart.** The per cent left is the largest thing (32 px, bold) with one state beside it, "under budget", "on budget" or "over budget" (within 5 points of an even week); the dollars are "$24/hr · $316/day"; the road to the reset is gone, and a burn-down chart takes its place (an even week, what was really left through this week's readings, the average usage carried on to the day it runs out, with the seven days' first letters under it); "Fuel", "Lasts to the reset", "Runs out", "about" and "≈" are gone from the block, and stay in the hover, which says everything in full. **The colour is now the budget's:** red when over budget (heavier within a day of the average's end), not when the last 24 hours' rate would end it. **New in `conduct usage --json`:** `week`, this week's readings as `{"time", "weekly"}`, oldest first, at most 60 (`null` with no reading); nothing else of `conduct`'s output or exit codes changes. **To try it, restart podium.**
 - 20 December 2026 (Request 111): **a card under Working says in a few words what the session is working on, in place of "working".** `conduct status --json` gives each
   live session `live.doing`: `null` unless it is busy, else `{words, kind, task, step, of, step_words, call, reported}` from the **end of the session's own transcript, one
   turn only** (it starts at the newest user line that is not a tool result and not a helper agent's; a keep-warm turn says nothing). `words` (one line, cut to 90

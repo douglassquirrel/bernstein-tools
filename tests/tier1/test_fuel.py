@@ -50,7 +50,6 @@ def found(weekly=22, resets_in=84.0, hours=None, line=6.0, out24=None, out3=None
 
 # --- the gauge: what is left, and where an even week would be ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_gauge_says_what_is_left_and_where_an_even_week_would_be():
     gauge = fuel.model(found(weekly=22, resets_in=84.0), NOW)["gauge"]
     assert (gauge["left"], gauge["even"], gauge["text"], gauge["words"]) == (78.0, 50.0, "78% left", "under budget")
@@ -62,7 +61,6 @@ def test_the_gauge_says_what_is_left_and_where_an_even_week_would_be():
     (1, 167.9, "on budget"),          # just after a reset: 99 left, an even week 99.9
     (97, 1.0, "on budget"),         # an hour before one: 3 left, an even week 0.6: within the 5 points
     (3, 1.0, "under budget")])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_say_whether_it_is_under_budget_on_budget_or_over_budget(weekly, resets_in, words):
     assert fuel.model(found(weekly=weekly, resets_in=resets_in), NOW)["gauge"]["words"] == words
 
@@ -96,7 +94,6 @@ def test_a_reading_of_a_week_that_has_ended_has_no_gauge_and_no_road_but_says_so
 
 # --- the burn: a column for each of the last 24 hours ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_burn_has_24_columns_the_two_figures_and_a_dashed_line_at_the_rate_that_lasts():
     burn = fuel.model(found(hours=[4.0] * 21 + [20.0, 20.0, 20.0], line=6.0), NOW)["burn"]
     assert len(burn["hours"]) == 24 and burn["line"] == 6.0
@@ -106,7 +103,6 @@ def test_the_burn_has_24_columns_the_two_figures_and_a_dashed_line_at_the_rate_t
 
 @pytest.mark.parametrize("hours, words", [([0.0] * 24, "$0/hr · $0/day"), ([0.1] * 24, "$0.10/hr · $2.40/day"),
                                           ([9.99] * 24, "$9.99/hr · $240/day"), ([23.4] * 24, "$23/hr · $562/day")])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_figures_are_dollars_with_cents_only_under_ten(hours, words):
     assert fuel.model(found(hours=hours), NOW)["burn"]["words"] == words
 
@@ -128,7 +124,6 @@ def test_with_no_line_no_hour_is_over_and_none_is_drawn():
     assert burn["line"] is None and burn["line_at"] is None and not any(burn["over"])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_all_24_hours_quiet_is_a_row_of_columns_that_says_what_it_is():
     got = fuel.model(found(hours=[0.0] * 24), NOW)["burn"]
     assert got["heights"] == [0.0] * 24 and got["words"].startswith("$0/hr")
@@ -194,7 +189,6 @@ def test_there_is_no_small_line_when_both_last_when_only_the_long_rate_ends_it_o
     assert fuel.model(found(resets_in=84.0, out24=out24, out3=out3), NOW)["road"]["small"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_projection_the_road_has_the_dot_and_the_post_and_no_thick_line_and_says_why():
     got = fuel.model(found(projection=None, projection_why="no rate yet"), NOW)
     assert got["road"]["end"] is None and got["road"]["ends"] is None and got["road"]["words"] == "no projection yet"
@@ -213,7 +207,6 @@ def test_quiet_while_under_or_on_budget_even_when_the_average_would_end_it_and_u
 @pytest.mark.parametrize("kw, state", [({"weekly": 55.1}, "out"), ({"weekly": 70}, "out"), ({"weekly": 77.7}, "out"),
                                        ({"weekly": 77.8}, "soon"), ({"weekly": 85}, "soon"), ({"weekly": 99}, "soon"),
                                        ({"weekly": 22, "out24": 5.0}, "lasts"), ({"weekly": 22, "projection": None}, "lasts")])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_warning_when_over_budget_and_stronger_when_the_average_ends_it_within_a_day_and_the_24_hour_rate_is_not_the_colour(kw, state):
     assert fuel.model(found(resets_in=84.0, **kw), NOW)["state"] == state
 
@@ -259,7 +252,6 @@ def test_at_100_percent_it_says_credits_are_being_drawn_with_what_is_left_under_
 
 # --- the week worked out by hand in test_usage.py ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_week_worked_out_by_hand_runs_out_before_the_reset_in_under_a_day():
     got = fuel.model(week(), NOW)           # weekly 96 at 08:40, resets 20 Oct 02:00: 40 h 20 min to go; 24 h rate runs out Sun 23:38
     assert got["state"] == "soon" and got["gauge"]["words"] == "over budget"
@@ -274,23 +266,20 @@ def drawn(thing=None, **kw):
     return fuel.html(found(**kw) if thing is None else thing, NOW, "tok/en")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_block_is_one_link_to_fuel_and_server_with_the_token_quoted_and_a_class_for_its_state():
     html = drawn(weekly=70)
     assert html.count("<a ") == 1 and 'href="/fuel?t=tok%2Fen"' in html and 'class="fuel fuel-out"' in html
     assert html.endswith(fuel.MARK) is False and "<script" not in html and "http" not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_there_are_three_pictures_each_once_and_hidden_from_a_screen_reader_that_is_told_by_the_words():
     html = drawn()
     for picture in ("gauge", "burn", "down"):
         assert html.count(f'data-picture="{picture}"') == 1
     assert html.count("<svg") == len(re.findall(r"<svg[^>]*aria-hidden=\"true\"", html)) == 2 and "role=" not in html
-    assert html.count("aria-hidden=\"true\"") == 3             # the burn's and the burn-down's svg, and the gauge's bar
+    assert html.count("aria-hidden=\"true\"") == 4             # the burn's and the burn-down's svg, the gauge's bar and the days' letters
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_of_each_picture_are_in_the_markup():
     html = drawn(weekly=22, out24=30.0, hours=[4.0] * 24)
     for said in ("78%", "left", "under budget", "$4.00/hr · $96/day"):
@@ -303,7 +292,6 @@ def test_the_burn_has_24_columns_and_the_columns_over_the_line_are_marked_apart_
     assert html.count('class="line"') == 1 and "stroke-dasharray" in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_gauge_has_its_fill_and_its_mark_in_percent_and_the_road_is_no_longer_drawn():
     html = drawn(weekly=22, resets_in=84.0, out24=30.0)
     assert 'data-left="78"' in html and 'data-even="50"' in html
@@ -315,7 +303,6 @@ def test_the_words_are_escaped():
     assert "&lt;b&gt;" in fuel.html("<b>why</b>", NOW, "t") and "<b>" not in fuel.html("<b>why</b>", NOW, "t")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_hover_gives_each_pictures_figures_says_list_prices_and_the_clock():
     html = drawn(weekly=22, resets_in=84.0, out24=30.0, hours=[4.0] * 21 + [20.0, 20.0, 20.0], line=6.0)
     title = unescape(html.split('title="')[1].split('"')[0])
@@ -324,7 +311,6 @@ def test_the_hover_gives_each_pictures_figures_says_list_prices_and_the_clock():
         assert said in title, said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stale_reading_and_missing_figures_are_in_the_block_in_words():
     html = drawn(age=9.0, stale=True)
     visible = re.sub(r' title="[^"]*"', "", html)
@@ -332,7 +318,7 @@ def test_a_stale_reading_and_missing_figures_are_in_the_block_in_words():
     thing = found(rates=None)
     thing["hours"] = None
     none = fuel.html(thing, NOW, "t")
-    assert "no dollar figures" in none and '<svg' not in none
+    assert "no dollar figures" in none and 'class="cols"' not in none
     assert "not known: " in fuel.html("conduct usage failed", NOW, "t") and 'href="/fuel?t=t"' in fuel.html("conduct usage failed", NOW, "t")
 
 

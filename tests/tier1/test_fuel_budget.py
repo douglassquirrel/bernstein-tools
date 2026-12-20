@@ -3,8 +3,8 @@ largest thing; one state beside it, "under budget", "on budget" or "over budget"
 dollars as "$24/hr · $316/day" over the 24 columns; and in place of the road a burn-down chart: the even week as a thin line, what was really left
 as a thick one through this week's readings to now, a dashed line on from now at the average usage since the reset to where it meets the bottom
 axis, and the seven days' first letters under it. Now is Sunday 18 October 2026 09:40 UTC. With 84 hours to the reset (the default here) the week
-began Thursday 15 October 21:40 and 84 hours are gone: an even week has 50 left, and the average ends it after 100 * 84 / weekly hours from the start
-(weekly 70: 120 hours in, Tuesday 20 October 21:40; weekly 50: at the reset; weekly 50.3: 166.99 hours in). Every figure is invented."""
+began Wednesday 14 October 21:40 and 84 hours are gone: an even week has 50 left, and the average ends it after 100 * 84 / weekly hours from the start
+(weekly 70: 120 hours in, Monday 19 October 21:40; weekly 50: at the reset; weekly 50.3: 166.998 hours in, Wednesday 21 October 20:39). Every figure is invented."""
 
 import datetime
 import re
@@ -17,8 +17,6 @@ from bernstein import fuel, podium
 
 LETTERS = {"Sunday": "SMTWTFS", "Monday": "MTWTFSS", "Tuesday": "TWTFSSM", "Wednesday": "WTFSSMT", "Thursday": "TFSSMTW",
            "Friday": "FSSMTWT", "Saturday": "SSMTWTF"}
-XFAIL = pytest.mark.xfail(strict=True, reason="waiting for the code")
-pytestmark = XFAIL
 
 
 def readings(*pairs, resets_in=84.0):
@@ -164,7 +162,7 @@ def test_a_reading_of_100_is_a_left_of_nothing_and_never_below_it():
 def test_the_dashed_line_goes_on_from_now_at_the_average_since_the_reset_to_where_it_meets_the_bottom_axis():
     got = down(weekly=70)
     assert flat(got["projection"]) == pytest.approx([84, 30, 120, 0]) and got["lands"] == pytest.approx(120.0)
-    assert got["land_day"] == 5 and got["letters"][5] == "T" and got["land_name"] == "Tuesday"
+    assert got["land_day"] == 5 and got["letters"][5] == "M" and got["land_name"] == "Monday"
 
 
 def test_a_line_that_lasts_goes_on_to_the_right_hand_edge_and_lands_nowhere():
@@ -177,7 +175,7 @@ def test_an_average_that_ends_it_exactly_at_the_reset_lands_nowhere_and_one_an_h
     at = down(weekly=50)
     assert at["lands"] is None and flat(at["projection"]) == pytest.approx([84, 50, 168, 0])
     early = down(weekly=50.3)
-    assert early["lands"] == pytest.approx(166.99, abs=0.01) and early["land_day"] == 6 and early["names"][6] == "Wednesday" and early["land_name"] == "Thursday"   # 22 h 59 min into Wednesday's segment
+    assert early["lands"] == pytest.approx(166.99, abs=0.01) and early["land_day"] == 6 and early["names"][6] == "Tuesday" and early["land_name"] == "Wednesday"   # 22 h 59 min into Tuesday's segment, which began Tuesday 21:40
 
 
 def test_a_landing_on_the_first_day_names_the_day_by_the_calendar_and_marks_the_first_letter():
@@ -209,7 +207,7 @@ def test_the_hover_says_the_state_what_each_line_of_the_chart_is_and_when_the_av
     title = fuel.model(found(weekly=70, out3=20.0, out24=30.0), NOW)["title"]
     for said in ("30% of the week's allowance is left", "an even week would have 50% left (over budget)",
                  "the thin line is an even week", "the thick line what was really left", "the dashed line this week's average carried on",
-                 "At this week's average usage the allowance runs out on Tuesday about 21:30 UTC",
+                 "At this week's average usage the allowance runs out on Monday about 21:30 UTC",
                  "Runs out Mon about 15:30 at the last 24 hours' rate", "over the last 3 hours", "list prices"):
         assert said in title, said
     for gone in ("ahead of budget", "fuel in hand", "about even"):
@@ -281,7 +279,7 @@ def test_a_line_that_lasts_is_drawn_to_the_right_hand_edge_and_has_no_tick_and_n
 def test_the_seven_letters_are_in_order_and_the_day_it_runs_out_is_bold_and_has_a_tick_where_the_line_lands():
     html = drawn(weekly=70)
     letters = re.findall(r'<span class="day( land)?">(.)</span>', html)
-    assert "".join(c for _, c in letters) == "TFSSMTW" and [bool(flag) for flag, _ in letters] == [False] * 5 + [True, False]
+    assert "".join(c for _, c in letters) == "WTFSSMT" and [bool(flag) for flag, _ in letters] == [False] * 5 + [True, False]
     assert '<span class="tick" style="left:71.4%"></span>' in html
 
 
@@ -295,7 +293,7 @@ def test_the_block_stays_one_link_whose_name_for_a_screen_reader_is_the_hover_in
     html = drawn(weekly=70)
     label = unescape(html.split(' aria-label="')[1].split('"')[0])
     assert html.count("<a ") == 1 and label.startswith("Fuel and server. ") and title_of(html) in label
-    assert "over budget" in label and "the thin line is an even week" in label and "Tuesday" in label
+    assert "over budget" in label and "the thin line is an even week" in label and "Monday" in label
 
 
 # --- the colour and the word, never apart ---
@@ -320,16 +318,19 @@ def css():
 
 
 def fuel_rules():
-    return [line for line in css().splitlines() if re.search(r"\.fuel|\.fnum|\.fleft|\.fstate|\.fsay|\.fsmall|\.fnote|\.gbar|\.gfill|\.gmark|\.day|\.tick|"
-                                                              r"\.down|\.even|\.real|\.proj|\.cols|\.col\b", line)]
+    return [rule for _, rule in rules() if re.search(r"\.fuel|\.fnum|\.fleft|\.fstate|\.fsay|\.fsmall|\.fnote|\.gbar|\.gfill|\.gmark|\.day\b|\.tick|"
+                                                      r"\.down\b|\.cols|\.col\b|\.dwrap|\.fpct|\.fpic", rule.split("{")[0])]
+
+
+def rules():
+    """The page's style as (selectors, the whole rule), comments taken out."""
+    bare = re.sub(r"/\*.*?\*/", "", css(), flags=re.DOTALL)
+    return [([s.strip() for s in m.group(1).split(",")], " ".join(m.group(0).split())) for m in re.finditer(r"([^{}]+)\{[^{}]*\}", bare)]
 
 
 def declared(selector):
-    """The line of the rule one of whose selectors is this one, or the empty string."""
-    for line in css().splitlines():
-        if " {" in line and selector in [s.strip() for s in line.split(" {")[0].split(",")]:
-            return line
-    return ""
+    """The first rule one of whose selectors is this one, as one line, or the empty string."""
+    return next((rule for selectors, rule in rules() if selector in selectors), "")
 
 
 def px(selector, prop="font-size"):
