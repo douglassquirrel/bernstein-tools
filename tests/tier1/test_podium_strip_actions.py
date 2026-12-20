@@ -629,7 +629,7 @@ def test_the_full_pages_and_the_strip_share_one_script_and_the_whole_page_has_no
 def test_the_symbols_are_big_enough_to_hit_apart_from_each_other_and_the_entry_leaves_them_room():
     css = SCRIPT
     assert re.search(r'body\[data-strip="1"\] \.sl \{[^}]*position: relative', css)
-    assert re.search(r'body\[data-strip="1"\] \.acts \{[^}]*position: absolute[^}]*gap: 6px', css)
+    assert re.search(r'body\[data-strip="1"\] \.sacts \{[^}]*position: absolute[^}]*gap: 6px', css)
     assert re.search(r'\.sact \{[^}]*width: 22px; height: 22px', css)
     assert re.search(r'\.slink \.name \{[^}]*padding-right: 56px', css)
     assert re.search(r'body\[data-strip="1"\] \.ask \{[^}]*overflow-wrap: anywhere', css)
