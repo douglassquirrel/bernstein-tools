@@ -8,8 +8,10 @@ in the file the last look at the jobs is kept in (the setting LOOKS, under the k
 gone from the app's store or a newer real reply has come. The words of the app's accounts hold real work: they are kept nowhere else.
 """
 
+import copy
 import json
-import os
+
+from bernstein import keeping
 
 FIELDS = ("category", "detail", "needs_action", "asks_user")
 
@@ -43,11 +45,7 @@ def write(path, whole, found):
     """Keep the accounts beside whatever else the file holds: written whole to a file beside it and moved into place. The problem as
     words, or None."""
     try:
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        part = path + ".part"
-        with open(part, "w", encoding="utf-8") as f:
-            json.dump(dict(whole, accounts=found), f)
-        os.replace(part, path)
+        keeping.write_whole(path, json.dumps(dict(whole, accounts=found)))
     except OSError as why:
         return f"the accounts of the app's turns could not be kept in {path} ({why.strerror})"
     return None
@@ -65,7 +63,27 @@ def settle(path, sessions):
 
     What is kept for a session that is not in `sessions` is dropped. Returns the problem as words when the file could not be written, or None.
     A file that is missing, damaged or of another shape is no accounts kept; with nothing to keep, a file with no accounts in it is not written.
+
+    What is kept is read again and changed under the lock (`keeping.locked`, Request 108), so that two runs at once keep each other's accounts.
+    A run that has nothing to change takes no lock and makes no file or folder. When another run holds the lock for the whole of the wait, the
+    sessions are still settled from what the file holds, nothing is kept and nothing is said: that is no fault. A folder or a lock file that
+    cannot be made is.
     """
+    if not _decide(path, copy.deepcopy(sessions))[2]:
+        _decide(path, sessions)
+        return None
+    try:
+        with keeping.locked(path) as got:
+            whole, now, changed = _decide(path, sessions)
+            return write(path, whole, now) if got and changed else None
+    except OSError as why:
+        _decide(path, sessions)
+        return f"the accounts of the app's turns could not be kept in {path} ({why.strerror})"
+
+
+def _decide(path, sessions):
+    """What `settle` works out from the file as it is now: (the whole file, the accounts to keep, whether they differ from what is kept).
+    The summaries of `sessions` are changed as `settle` says."""
     whole, before = kept_in(path)
     now = {}
     for session in sessions:
@@ -87,6 +105,5 @@ def settle(path, sessions):
                 session["summary"] = None
         elif old is not None:
             now[sid] = old
-    if whole.get("accounts") == now or (not now and "accounts" not in whole):          # nothing to keep, nothing there to forget: no file is made
-        return None
-    return write(path, whole, now)
+    changed = not (whole.get("accounts") == now or (not now and "accounts" not in whole))      # nothing to keep, nothing to forget: no file is made
+    return whole, now, changed

@@ -11,7 +11,7 @@ import glob
 import json
 import os
 
-from bernstein import tokenbudget
+from bernstein import keeping, tokenbudget
 from bernstein.context import BLOCK, TRANSCRIPT_ID, newest_reply, stamp
 
 WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
@@ -341,9 +341,4 @@ def load(path):
 
 def save(path, said):
     """Write the state whole, through a file beside it and a rename. OSError when it cannot be."""
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    beside = path + ".new"
-    with open(beside, "w", encoding="utf-8") as f:
-        json.dump({"said": said}, f, indent=1, ensure_ascii=False)
-        f.write("\n")
-    os.replace(beside, path)
+    keeping.write_whole(path, json.dumps({"said": said}, indent=1, ensure_ascii=False) + "\n")

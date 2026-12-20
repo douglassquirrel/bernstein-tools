@@ -2471,6 +2471,17 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Request 108): **two runs of `conduct status` at once no longer lose what `LOOKS` keeps, and no longer say the file could not be kept.**
+  (1) The last look at the jobs and the accounts of the app's turns, which share `LOOKS` (`~/.bernstein/looks.json`), are now read, changed and written
+  under a lock (`fcntl.flock` on `looks.json.lock` beside it, held for that alone), and each run writes through a temporary file of its own name, where all
+  runs used `looks.json.part`. A run that cannot have its turn within 2 seconds (`keeping.LOCK_WAIT`) gives its status as it always does and keeps nothing,
+  **saying nothing**: that is no fault. The line `conduct status: the last look could not be kept in …` stays for a real fault (no room, no permission, a
+  folder that cannot be made). (2) A run with no account to keep and none to forget takes no lock and makes no folder or file, as before. (3) The lock is the
+  system's: it goes with its process, so a `looks.json.lock` left by a killed run hinders no one (the file itself is empty and may be left). (4) `conduct watch`'s
+  `WATCH_STATE` is written through a temporary of its own name too; `BACKGROUND_LINKS` already was, and is written only when a background session is started.
+  Not mended: two `conduct watch` runs at once may still lose each other's "already said", since each reads its state at the start and writes it as it changes,
+  over minutes. New: a file `looks.json.lock` beside `looks.json`; `.looks.json.….tmp` files exist for a moment during a write. Nothing else in `conduct`'s output
+  or exit codes changes. **To try it:** restart podium (a running one holds the old code).
 - 20 December 2026 (Request 106): **podium's strip: an action's words are inside the card they belong to, and are shorter.** (1) The box (tint, edge, corners)
   moves from the link to the whole entry, so the symbols, the question and the words are inside it; the thermometer is its bottom edge, outside the link;
   pressing the name opens the session, pressing the symbols, the question or the words does not. (2) An action under way says "asked to stop, waiting for its

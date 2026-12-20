@@ -15,7 +15,7 @@ import os
 import re
 import subprocess
 
-from bernstein import accounts, ownjobs
+from bernstein import accounts, keeping, ownjobs
 
 REFERENCE = 15          # seconds: the figures are for two looks this far apart; longer gaps are scaled down, shorter ones are not scaled up
 CPU_TIME = re.compile(r"^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$")
@@ -159,13 +159,13 @@ def load(path):
 
 def save(path, state):
     """Keep the look: written whole to a file beside it and moved into place, so that a reader never sees half of it. An error is
-    returned as its words, never raised: a look that cannot be kept only means the next run has none before it."""
+    returned as its words, never raised: a look that cannot be kept only means the next run has none before it. The accounts the file holds
+    are read and the file written under the lock (`keeping.locked`, Request 108): when another run holds it for the whole of the wait, nothing
+    is kept and nothing is said, since that is no fault."""
     try:
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        part = path + ".part"
-        with open(part, "w", encoding="utf-8") as f:
-            json.dump(accounts.carry(path, state), f)
-        os.replace(part, path)
+        with keeping.locked(path) as got:
+            if got:
+                keeping.write_whole(path, json.dumps(accounts.carry(path, state)))
     except OSError as why:
         return f"the last look could not be kept in {path} ({why.strerror})"
     return None
@@ -189,12 +189,21 @@ def look(s, env, jobs, now, run=subprocess.run):
     if cpu_text is None:
         return ([{"pid": one["pid"], "command": one["command"], "moving": None, "cpu": None, "bytes": None, "still_minutes": None}
                  for one in jobs], net_why, f"the processor time of the jobs could not be read ({cpu_why}): they count as working")
-    state = load(s["LOOKS"])
-    report, kept = step(jobs, cpu_of(cpu_text), net, state, now, limits)
-    problem = None
-    if state is None or kept.get("at") != state.get("at"):
-        problem = save(s["LOOKS"], kept)
-    return report, net_why, problem
+    path = s["LOOKS"]
+
+    def turn(held):
+        state = load(path)
+        report, kept = step(jobs, cpu_of(cpu_text), net, state, now, limits)
+        problem = None
+        if held and (state is None or kept.get("at") != state.get("at")):
+            problem = save(path, kept)
+        return report, net_why, problem
+
+    try:
+        with keeping.locked(path) as got:       # the look kept is read, compared and replaced in one turn (Request 108)
+            return turn(got)
+    except OSError as why:
+        return turn(False)[0], net_why, f"the last look could not be kept in {path} ({why.strerror})"
 
 
 def said(report, limits):

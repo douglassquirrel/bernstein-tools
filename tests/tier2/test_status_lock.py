@@ -25,7 +25,6 @@ def held(world, monkeypatch):
     other.close()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_accounts_are_shown_and_not_kept_while_the_lock_is_held(world, held):
     setup(world, lines(("said", None), ("reply", ("u-1", "Shall I?"))), ASKED, about="u-1", last="u-1")
     found, _out = summary_of(world)
@@ -33,7 +32,6 @@ def test_the_accounts_are_shown_and_not_kept_while_the_lock_is_held(world, held)
     assert not os.path.exists(world.looks)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_verdicts_are_given_and_the_look_is_not_replaced_while_the_lock_is_held(world, held):
     alive(world)
     kept(world)
@@ -44,7 +42,6 @@ def test_the_verdicts_are_given_and_the_look_is_not_replaced_while_the_lock_is_h
         assert json.load(f)["at"] == FIFTEEN_BEFORE
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_one_holding_the_lock_the_look_is_kept_and_the_lock_file_is_the_only_other_thing_there(world):
     alive(world)
     kept(world)

@@ -3,12 +3,14 @@
 temporary of the run's own. Two runs meeting never lose what the other has just kept and never leave the file damaged; a run that cannot have its turn
 gives its answer all the same and keeps nothing, saying nothing. Folders, sessions and words are invented."""
 
+import datetime
 import fcntl
 import json
 import os
 import subprocess
 import sys
 import threading
+import types
 
 import pytest
 
@@ -73,14 +75,12 @@ def kept(path):
 
 # --- the lock ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_lock_is_a_file_beside_the_file_and_the_folder_is_made(path):
     with keeping.locked(path) as got:
         assert got is True
         assert os.path.isfile(path + ".lock") and not free(path)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_lock_is_let_go_at_the_end_of_the_block_and_when_the_block_fails(path):
     with keeping.locked(path):
         pass
@@ -90,7 +90,6 @@ def test_the_lock_is_let_go_at_the_end_of_the_block_and_when_the_block_fails(pat
     assert free(path)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_lock_another_run_holds_is_tried_for_the_wait_and_then_not_had(path):
     held = hold(path)
     time = Clock()
@@ -100,7 +99,6 @@ def test_a_lock_another_run_holds_is_tried_for_the_wait_and_then_not_had(path):
     held.close()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_wait_is_the_modules_own_when_none_is_given(path, monkeypatch):
     monkeypatch.setattr(keeping, "LOCK_WAIT", 0.5)
     held = hold(path)
@@ -111,7 +109,6 @@ def test_the_wait_is_the_modules_own_when_none_is_given(path, monkeypatch):
     held.close()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_wait_of_nothing_tries_once_and_never_sleeps(path):
     held = hold(path)
 
@@ -123,7 +120,6 @@ def test_a_wait_of_nothing_tries_once_and_never_sleeps(path):
     held.close()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_lock_let_go_while_waiting_is_had(path):
     held = hold(path)
     time = Clock(on_sleep=lambda n: held.close() if n == 3 else None)
@@ -132,7 +128,6 @@ def test_a_lock_let_go_while_waiting_is_had(path):
     assert len(time.slept) == 3
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_run_holding_the_lock_shares_it_with_itself_and_keeps_it_to_the_end(path):
     with keeping.locked(path) as outer:
         with keeping.locked(path, wait=0) as inner:
@@ -141,7 +136,6 @@ def test_a_run_holding_the_lock_shares_it_with_itself_and_keeps_it_to_the_end(pa
     assert free(path)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_another_thread_does_not_share_it(path):
     found = []
 
@@ -156,7 +150,6 @@ def test_another_thread_does_not_share_it(path):
     assert found == [False]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_lock_file_left_behind_is_no_hindrance(path):
     os.makedirs(os.path.dirname(path))
     with open(path + ".lock", "w") as f:
@@ -168,7 +161,6 @@ def test_a_lock_file_left_behind_is_no_hindrance(path):
 HOLDER = "import fcntl, sys\nf = open(sys.argv[1], 'w')\nfcntl.flock(f, fcntl.LOCK_EX)\nprint('held', flush=True)\nsys.stdin.read()\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_lock_held_by_a_process_that_is_killed_is_let_go_with_it(path):
     os.makedirs(os.path.dirname(path))
     run = subprocess.Popen([sys.executable, "-I", "-c", HOLDER, path + ".lock"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -187,7 +179,6 @@ def test_a_lock_held_by_a_process_that_is_killed_is_let_go_with_it(path):
         run.stdout.close()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_folder_that_cannot_be_made_is_an_error_to_be_said_not_a_lost_lock(tmp_path):
     blocked = tmp_path / "a file"
     blocked.write_text("x")
@@ -197,7 +188,6 @@ def test_a_folder_that_cannot_be_made_is_an_error_to_be_said_not_a_lost_lock(tmp
 
 # --- the writing ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_file_is_written_whole_and_nothing_is_left_beside_it(path):
     os.makedirs(os.path.dirname(path))
     keeping.write_whole(path, '{"a": "café\\n"}')
@@ -206,7 +196,6 @@ def test_a_file_is_written_whole_and_nothing_is_left_beside_it(path):
     assert os.listdir(os.path.dirname(path)) == ["looks.json"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_file_written_over_is_replaced_whole(path):
     os.makedirs(os.path.dirname(path))
     with open(path, "w") as f:
@@ -216,7 +205,6 @@ def test_a_file_written_over_is_replaced_whole(path):
         assert f.read() == "new"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_old_part_files_name_is_no_longer_used(path):
     """A run no longer writes to `looks.json.part`: a folder of that name does not hinder it, and is left as it is."""
     os.makedirs(path + ".part")
@@ -224,7 +212,6 @@ def test_the_old_part_files_name_is_no_longer_used(path):
     assert kept(path) == {} and os.path.isdir(path + ".part") and os.listdir(path + ".part") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_write_that_fails_is_an_error_and_leaves_no_temporary(path):
     os.makedirs(os.path.join(path, "inside"))
     with pytest.raises(OSError):
@@ -232,7 +219,6 @@ def test_a_write_that_fails_is_an_error_and_leaves_no_temporary(path):
     assert os.listdir(os.path.dirname(path)) == ["looks.json"] and os.listdir(path) == ["inside"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_folder_is_made_when_it_is_not_there(path):
     keeping.write_whole(path, "{}")
     assert kept(path) == {}
@@ -240,7 +226,6 @@ def test_the_folder_is_made_when_it_is_not_there(path):
 
 # --- what the others keep with it ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_look_of_the_jobs_is_kept_through_a_temporary_of_its_own_and_the_old_part_file_name_is_free(path):
     os.makedirs(path + ".part")
     look = {"at": "2026-10-18T09:30:00Z", "procs": {}, "moved": {}, "verdicts": {}}
@@ -248,14 +233,12 @@ def test_the_look_of_the_jobs_is_kept_through_a_temporary_of_its_own_and_the_old
     assert kept(path)["at"] == "2026-10-18T09:30:00Z"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_accounts_are_kept_through_a_temporary_of_its_own_and_the_old_part_file_name_is_free(path):
     os.makedirs(path + ".part")
     assert accounts.settle(path, [one(SID)]) is None
     assert kept(path)["accounts"][SID]["for"] == "u-1"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_watch_state_is_kept_through_a_temporary_of_its_own(tmp_path):
     state = str(tmp_path / "watch-state.json")
     os.makedirs(state + ".new")
@@ -263,7 +246,6 @@ def test_the_watch_state_is_kept_through_a_temporary_of_its_own(tmp_path):
     assert stuck.load(state)[1] is None and stuck.load(state)[0]["recipes"]["needs"] == ["a handover"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_look_that_meets_another_in_the_middle_of_keeping_it_is_not_kept_and_says_nothing(path, monkeypatch, request):
     """The first run is held between reading the accounts and writing; the second comes then and finds the file in use. With the lock it waits its
     turn (here: not at all) and keeps nothing, where it used to write at once, so that the first run's move failed for want of its part file."""
@@ -292,7 +274,6 @@ def test_a_look_that_meets_another_in_the_middle_of_keeping_it_is_not_kept_and_s
     assert sorted(os.listdir(os.path.dirname(path))) == ["looks.json", "looks.json.lock"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_account_kept_by_a_run_that_has_not_finished_is_not_lost_to_one_that_comes_in_the_middle(path, monkeypatch, request):
     """The first run is held between deciding what to keep and writing it; the second, which sees the first's session as it was, must wait for the
     first to finish and then keep its own account and the first's, where it used to read before the first had written and write over it."""
@@ -310,7 +291,7 @@ def test_an_account_kept_by_a_run_that_has_not_finished_is_not_lost_to_one_that_
     first = threading.Thread(target=accounts.settle, args=(path, [one(SID)]), name="first", daemon=True)
     first.start()
     assert reached.wait(10)
-    second = threading.Thread(target=accounts.settle, args=(path, [one(OTHER), one(SID, real="u-0", newest=False)]), name="second", daemon=True)
+    second = threading.Thread(target=accounts.settle, args=(path, [one(OTHER), one(SID, real="u-1", newest=False)]), name="second", daemon=True)
     second.start()
     second.join(0.3)
     assert second.is_alive()
@@ -320,7 +301,6 @@ def test_an_account_kept_by_a_run_that_has_not_finished_is_not_lost_to_one_that_
     assert sorted(kept(path)["accounts"]) == sorted([SID, OTHER]) and kept(path)["accounts"][SID]["for"] == "u-1"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_accounts_not_kept_for_want_of_the_lock_are_not_an_error_nor_a_word(path, monkeypatch):
     monkeypatch.setattr(keeping, "LOCK_WAIT", 0)
     held = hold(path)
@@ -352,3 +332,131 @@ def test_a_folder_that_is_not_writable_is_still_a_fault_said_in_words(path):
         os.chmod(os.path.dirname(path), 0o700)
     assert "could not be kept in" in problem and "Permission denied" in problem
     assert "the last look could not be kept in" in saved and "Permission denied" in saved
+
+
+def test_twenty_runs_at_once_each_keeping_another_account_keep_all_twenty(path):
+    ids = [f"local_{n:08d}-0000-4000-8000-000000000000" for n in range(20)]
+
+    def run(mine):
+        accounts.settle(path, [one(sid, newest=sid == mine) for sid in ids])
+
+    threads = [threading.Thread(target=run, args=(sid,), daemon=True) for sid in ids]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    assert sorted(kept(path)["accounts"]) == sorted(ids)
+    assert sorted(os.listdir(os.path.dirname(path))) == ["looks.json", "looks.json.lock"]
+
+
+def test_a_run_with_nothing_to_change_takes_no_lock_and_makes_no_file(path, monkeypatch):
+    sessions = [one(SID)]
+    assert accounts.settle(path, sessions) is None
+
+    def never(*_args, **_kwargs):
+        raise AssertionError("took the lock")
+
+    monkeypatch.setattr(keeping, "locked", never)
+    assert accounts.settle(path, [one(SID)]) is None
+    warm = one(SID)
+    warm["summary"]["passed_over"] = True
+    assert accounts.settle(path, [warm]) is None and warm["summary"]["remembered"] is True
+    assert sorted(os.listdir(os.path.dirname(path))) == ["looks.json", "looks.json.lock"]
+
+
+def test_a_run_with_nothing_to_keep_and_no_file_makes_neither_folder_nor_lock(tmp_path):
+    path = str(tmp_path / "never" / "looks.json")
+    warm = one(SID)
+    warm["summary"]["passed_over"] = True
+    assert accounts.settle(path, [warm]) is None and warm["summary"] is None
+    assert os.listdir(str(tmp_path)) == []
+
+
+def test_the_lock_is_not_thought_held_once_the_block_is_over(path):
+    with keeping.locked(path):
+        pass
+    held = hold(path)
+    with keeping.locked(path, wait=0) as got:
+        assert got is False
+    held.close()
+
+
+def test_a_run_that_waits_and_finds_what_it_would_write_already_written_does_not_write_again(path, monkeypatch, request):
+    reached, go, writes = threading.Event(), threading.Event(), []
+    request.addfinalizer(go.set)
+    real = accounts.write
+
+    def counting(where, whole, found):
+        writes.append(threading.current_thread().name)
+        if threading.current_thread().name == "first":
+            reached.set()
+            assert go.wait(10)
+        return real(where, whole, found)
+
+    monkeypatch.setattr(accounts, "write", counting)
+    first = threading.Thread(target=accounts.settle, args=(path, [one(SID)]), name="first", daemon=True)
+    first.start()
+    assert reached.wait(10)
+    second = threading.Thread(target=accounts.settle, args=(path, [one(SID)]), name="second", daemon=True)
+    second.start()
+    second.join(0.3)
+    assert second.is_alive()
+    go.set()
+    first.join(10)
+    second.join(10)
+    assert writes == ["first"] and kept(path)["accounts"][SID]["for"] == "u-1"
+
+
+def test_when_the_folder_cannot_be_made_the_sessions_are_still_settled_and_the_fault_is_said(tmp_path):
+    blocked = tmp_path / "a file"
+    blocked.write_text("x")
+    warm = one(SID)
+    warm["summary"]["passed_over"] = True
+    problem = accounts.settle(str(blocked / "looks.json"), [one(OTHER), warm])
+    assert "could not be kept in" in problem and warm["summary"] is None
+
+
+T0 = datetime.datetime(2026, 10, 18, 9, 40, 0, tzinfo=datetime.timezone.utc)
+
+
+def test_a_look_at_the_jobs_waits_for_a_look_being_kept_and_is_made_against_it(tmp_path, monkeypatch, request):
+    """The first look is held between reading the look before and keeping its own; the second, which comes then, waits and is made against the
+    first's, where it used to read the look before at once and keep a look of its own over the first's."""
+    path = str(tmp_path / "home" / "looks.json")
+    s = {"LOOKS": path, "PS": "ps", "NETTOP": "nettop", "MOVE_CPU": "0.1", "MOVE_BYTES": "100000", "STILL_MINUTES": "5"}
+    jobs = [{"pid": 200, "tree": [200], "command": "sleep 100", "commands": {200: "sleep 100"}}]
+
+    def run(command, **_kwargs):
+        return types.SimpleNamespace(returncode=0 if command[0] == "ps" else 1, stdout=" 200 0:05.00\n", stderr="")
+
+    reached, go, seen = threading.Event(), threading.Event(), []
+    request.addfinalizer(go.set)
+    real = moving.step
+
+    def stopped(jobs, cpu, net, state, now, limits):
+        seen.append((threading.current_thread().name, None if state is None else state.get("at")))
+        if threading.current_thread().name == "first":
+            reached.set()
+            assert go.wait(10)
+        return real(jobs, cpu, net, state, now, limits)
+
+    monkeypatch.setattr(moving, "step", stopped)
+    first = threading.Thread(target=moving.look, args=(s, {}, jobs, T0, run), name="first", daemon=True)
+    first.start()
+    assert reached.wait(10)
+    second = threading.Thread(target=moving.look, args=(s, {}, jobs, T0 + datetime.timedelta(seconds=60), run), name="second", daemon=True)
+    second.start()
+    second.join(0.3)
+    assert second.is_alive()
+    go.set()
+    first.join(10)
+    second.join(10)
+    assert seen == [("first", None), ("second", "2026-10-18T09:40:00Z")]
+    assert kept(path)["at"] == "2026-10-18T09:41:00Z"
+
+
+def test_a_file_that_cannot_be_written_over_is_a_fault_said_with_the_lock_had(path):
+    os.makedirs(os.path.join(path, "inside"))
+    problem = accounts.settle(path, [one(SID)])
+    assert "the accounts of the app's turns could not be kept in" in problem and path in problem
+    assert sorted(os.listdir(os.path.dirname(path))) == ["looks.json", "looks.json.lock"]
