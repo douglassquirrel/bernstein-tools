@@ -378,9 +378,11 @@ SQUARE = ('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fo
 ARROW = ('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">'
          '<path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
          '<path d="M13 2.5v3.3H9.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+STOP_ASKS = ("Its session is rung if it is not watching its mail and asked to hand over, and is then ended: podium waits up to "
+            f"{podium.STOP_WAIT // 60} minutes for the handover.")
 RESTART_ASKS = ("Its session is asked to hand over, then a new one is started and a form opens in the app for you to send: "
                 "this can take many minutes.")
-STRIP_VERBS = {"stop": ("Shut down", "Shutting down", SQUARE, "Its session is asked to hand over and is then ended."),
+STRIP_VERBS = {"stop": ("Shut down", "Shutting down", SQUARE, STOP_ASKS),
                "restart": ("Restart", "Restarting", ARROW, RESTART_ASKS)}
 
 

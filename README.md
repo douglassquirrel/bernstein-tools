@@ -1072,7 +1072,7 @@ the line is always:
   words, the wrong session or more than one send is reported as "rung wrongly". That finds a wrong ring; it cannot prevent
   one. The one-shot may decline: then "the one-shot made no call and said: …" gives its first line, and nothing is tried again.
   A ring that failed says why and what to do. In each of these cases the message was sent, and the exit code is 6.
-- **`--no-ring`** does exactly what these verbs did before. podium's buttons use it, so nothing is rung from the page.
+- **`--no-ring`** does exactly what these verbs did before. podium's buttons on the Projects page use it, so nothing is rung from there; the strip's Shut down does not (Request 105).
 - **`--dry-run`** prints "Would ring …" with the session and the line. It reads the listing and runs nothing else.
 
 ```
@@ -1215,6 +1215,12 @@ until you next talk to it.
   - `runs_in` says which kind of session the project runs in: `code` (a Claude Code session on the Mac:
     the projects that are looked at) or `cowork`; `null` for a mailbox with no project and a project
     `start` would refuse. It does not depend on the listing.
+  - `offers` (Request 105) says what a Stop and a Restart would do for a project on the Mac, by the rules `conduct stop` and `conduct restart` follow
+    themselves: `{"stop": {"ok": true|false, "why": null|"words"}, "restart": {...}}`; `null` for any other row. A Stop is `ok` where it would be sent
+    (a fresh duty, or the one session alive is to be rung: a stale or quiet duty, or none with no handover waiting) or would end the one background
+    session that has handed over; not where two or more are alive and the duty is stale, none is alive, the listing could not be read (a fresh duty
+    is sent all the same), or for bernstein's own and a conductor's. A Restart is `ok` where its Stop is, and not for a feeler, a dormant session or a
+    project with nobody on duty and no session alive. podium draws the strip's symbols from it.
   - `live_listing`, beside `root`: `{"read": true, "why": null}`, or `false` with the reason.
   - `live_elsewhere`, beside `root`: the sessions alive in a folder that is no listed mailbox's folder,
     oldest first, each `{"folder", "name", "status", "kind", "started", "pid"}`; `[]` when there is none,
@@ -1539,11 +1545,21 @@ What stops a browser window being narrower is the browser's own least width, not
 
 **Shut down and Restart on the strip (since 20 December 2026, Request 104).** Each entry of the strip on which `conduct` would accept the
 verb has two small symbols at its top right, **beside the link and not in it** (pressing one never opens the session): a square, **Shut
-down** (`conduct stop NAME --no-ring`), and a circular arrow, **Restart** (`conduct restart NAME`), each 22 points square with a gap
-between, each with its words ("Shut down NAME", "Restart NAME") on hover and for a screen reader, and reachable and pressed by keyboard.
-**Which entries:** Shut down where the Projects page offers Stop (a running session, or a handed-over background one); Restart on a
-running session that is not a feeler's; none on bernstein's or a conductor's entry, none on a dormant one. Where an entry cannot have one,
-no dead symbol is drawn.
+down** (`conduct stop NAME --wait 600`, which rings; see Request 105 below), and a circular arrow, **Restart** (`conduct restart NAME`), each 22
+points square with a gap between, each with its words ("Shut down NAME", "Restart NAME") on hover and for a screen reader, and reachable and
+pressed by keyboard. **Which entries (since 20 December 2026, Request 105):** those for which `conduct status --json` says the verb is `ok` in
+the row's `offers` (see "conduct status"): a running, quiet or stale session with one session alive has both; none where `conduct` would send
+nothing (two sessions alive with a stale duty, none alive, bernstein's own, a conductor's), no Restart on a feeler or a dormant session. Where
+an entry cannot have one, no dead symbol is drawn. With an older `conduct` that gives no `offers`, the earlier rule holds (a running session).
+
+**Shut down rings, waits and says what is true (since 20 December 2026, Request 105).** The strip's Shut down is `conduct stop NAME --wait 600`:
+a session that is not watching its mail is rung, and podium waits up to 10 minutes (a session in the middle of a turn may take that long; the
+limit before `conduct` is stopped is 15) for the handover. The question says so. The entry says: "sending the Stop", then **"asked to stop,
+waiting up to 10 minutes for the handover"** when `conduct` has sent it, "asked to stop and rung (the line was delivered)…" (or "is queued
+behind its turn") when it has rung, and **"shut down" only when `conduct` says the project has handed over** (or its background session was
+ended). "had handed over already: nothing was sent" where it had; "nothing was sent: …" with `conduct`'s words where `conduct` sent nothing;
+"asked to stop 10 minutes ago, has not handed over" at exit 5; "the Stop was sent and nobody was told (exit 6): …" where the ring failed. The
+last three are shown as failures. The Projects page is as it was (open question 157).
 - **Nothing is sent at one press.** A press opens a small question inside the entry (Escape or Cancel closes it; the focus starts on
   Cancel): what will be done to which project, **what is running under the session** as `conduct status` says it (`live.working`: the job
   and its own description, helper agents writing, a declared end, "Nothing is running under it.", "It is in the middle of a turn.", or
@@ -2446,6 +2462,15 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Request 105): **the strip's Shut down rings and waits and says "shut down" only after the handover, and the symbols show wherever `conduct`
+  can reach; `conduct status --json` has a new key, `offers`.** (1) Each row of `conduct status --json` whose session runs on the Mac has **`offers`**: `{"stop":
+  {"ok", "why"}, "restart": {"ok", "why"}}`, made by the rule `conduct stop` and `conduct restart` themselves follow (`null` for any other row); nothing else of the
+  JSON, and nothing in the text of `conduct status`, changed. The doorbell's decision is now one function used by both (`look_for`); its behaviour is unchanged.
+  (2) podium's strip draws Shut down and Restart where `offers` says `ok`: so a **quiet** or **stale** session, with one session alive, has them again.
+  (3) The strip's Shut down is **`conduct stop NAME --wait 600`** (no `--no-ring`): rung if it is not watching its mail, then up to 10 minutes for the handover.
+  The entry says "asked to stop" from the sending and **"shut down" only after the handover**; exit 5, exit 6 and "nothing sent" are said as what they are (see the
+  strip). (4) The Projects page is as it was: its Stop, Dormant, Wake and Dream still pass `--no-ring`, and say "Done" at the sending (open question 157).
+  **To try it, restart podium** (and `conduct status --json` once, to see `offers`); nothing is sent until you press Shut down or Restart.
 - 20 December 2026 (Request 104): **podium's strip has Shut down and Restart on each entry, as two small symbols.** (1) On an entry where
   `conduct` would accept the verb, a square (`conduct stop NAME --no-ring`) and a circular arrow (`conduct restart NAME`), beside the link
   and not in it; none on bernstein's or a conductor's, none on a dormant session, no Restart on a feeler. (2) A press only opens a question in

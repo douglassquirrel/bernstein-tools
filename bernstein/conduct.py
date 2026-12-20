@@ -1099,7 +1099,7 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
                "duty": entry.get("duty"), "pace": entry.get("pace") or "normal",
                "new": entry.get("new", 0), "open": entry.get("open", 0),
                "handover_waiting": bool(entry.get("handover_waiting")), "reported": entry.get("reported"),
-               "session": None, "context": None, "live": None, "live_note": None, "runs_in": None}
+               "session": None, "context": None, "live": None, "live_note": None, "runs_in": None, "offers": None}
         row["waiting_for"], row["waiting_since"] = waiting_for(row["reported"])
         in_cowork, read = False, False
         try:
@@ -1117,6 +1117,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             real = os.path.realpath(row["folder"])
             first, second = (cowork, sessions) if in_cowork else (sessions, cowork)
             row["session"] = (first or {}).get(real) or (second or {}).get(real)
+        if read and not in_cowork:      # what a Stop and a Restart would do (Request 105); alive None: the listing was not read
+            row["offers"] = offers_for(entry, name, row["kind"], None if alive is None else live.there(alive, row["folder"]), alive is None)
         if alive is not None and read and not in_cowork:
             there = live.there(alive, row["folder"])
             row["live"] = live.of(alive, row["folder"], links)
@@ -1727,6 +1729,68 @@ def stale_words(name, entry, there, message, then):
 RING, SEVERAL, UNREAD, PLAIN = "ring", "several", "unread", "plain"
 
 
+def look_for(entry, mine, off, get):
+    """(what is to be done, the sessions alive there) for a mailbox: the doorbell's rule, of the entry and of what is alive alone, so that the
+    verbs that ring (Bells) and what `conduct status --json` offers (stop_offer) are one rule. mine: bernstein's or a conductor's; off: --no-ring;
+    get() gives (the sessions alive in its folder, or None, why the listing could not be read) and is called only when it is needed."""
+    resting = fresh(entry) and entry.get("pace") == "relaxed" and holder_of(entry) == ON_THE_MAC and (
+        state_of(entry) != "dormant")
+    handed = entry.get("duty") is None and entry.get("handover_waiting")
+    if off or mine or handed or (fresh(entry) and not resting):
+        return PLAIN, []
+    there, unread = get()
+    if there is None:
+        return (UNREAD, []) if unread and entry.get("duty") is not None else (PLAIN, [])
+    if len(there) > 1:
+        return SEVERAL, there
+    if not there or (resting and there[0]["status"] != "idle"):
+        return PLAIN, there
+    return RING, there
+
+
+NEVER = "bernstein's own session and a conductor's are never stopped or restarted"
+NOTHING_TO_STOP = "nobody is watching its mail and no session is alive in its folder: there is nothing to stop"
+
+
+def stop_offer(entry, mine, there, unread):
+    """What a Stop would do for a row (Request 105), by the rule `conduct stop` itself follows: {"ok": True, "why": None} where it would be sent
+    (the duty is fresh, or the one session alive is to be rung) or would end the one background session that has handed over; else
+    {"ok": False, "why": words}. there: the sessions alive in the folder, or None when the listing could not be read, and then unread says why."""
+    if mine:
+        return {"ok": False, "why": NEVER}
+    what = look_for(entry, False, False, lambda: (there, unread))[0]
+    if what == RING or fresh(entry):
+        return {"ok": True, "why": None}
+    if handed_over(entry):
+        ends = there is not None and len(there) == 1 and there[0]["kind"] == "background" and background.usable(there[0].get("short"))
+        return {"ok": True, "why": None} if ends else {"ok": False, "why": "its session has handed over already: there is nothing to stop"}
+    if what == SEVERAL:
+        return {"ok": False, "why": f"{len(there)} sessions are alive in its folder: which to ring is not clear"}
+    if what == UNREAD:
+        return {"ok": False, "why": "whether a session is alive is not known (the listing of live sessions could not be read)"}
+    return {"ok": False, "why": NOTHING_TO_STOP}
+
+
+def restart_offer(entry, mine, kind, there, stop):
+    """What a Restart would do for a row (Request 105): conduct restart's own refusals, then its Stop's rule (stop is stop_offer's answer)."""
+    if mine:
+        return {"ok": False, "why": NEVER}
+    if kind == "feeler":
+        return {"ok": False, "why": "a feeler is finished with conduct finish, not restarted"}
+    if state_of(entry) == "dormant":
+        return {"ok": False, "why": "it is dormant: speak to its session in the app first"}
+    if entry.get("duty") is None and not there:
+        return {"ok": False, "why": "nobody is on duty and no session is alive in its folder: there is nothing to restart"}
+    return stop
+
+
+def offers_for(entry, name, kind, there, unread):
+    """The `offers` of a row of `conduct status --json`: what a Stop and a Restart would do (Request 105)."""
+    mine = name == "bernstein" or kind == "conductor"
+    stop = stop_offer(entry, mine, there, unread)
+    return {"stop": stop, "restart": restart_offer(entry, mine, kind, there, stop)}
+
+
 def login_state(owner, out):
     """Why claude cannot ring ("" when it can), asked once for the whole run (open question 138, Request 89); when it can,
     and its login ends within LOGIN_WARN days, say so once, with the fix."""
@@ -1771,19 +1835,7 @@ class Bells:
         return self.looked[name]
 
     def _look(self, name, entry):
-        resting = fresh(entry) and entry.get("pace") == "relaxed" and holder_of(entry) == ON_THE_MAC and (
-            state_of(entry) != "dormant")
-        handed = entry.get("duty") is None and entry.get("handover_waiting")
-        if self.off or own(name, self.s) or handed or (fresh(entry) and not resting):
-            return PLAIN, []
-        there = self.alive.there(name)
-        if there is None:
-            return (UNREAD, []) if self.alive.unread and entry.get("duty") is not None else (PLAIN, [])
-        if len(there) > 1:
-            return SEVERAL, there
-        if not there or (resting and there[0]["status"] != "idle"):
-            return PLAIN, there
-        return RING, there
+        return look_for(entry, own(name, self.s), self.off, lambda: (self.alive.there(name), self.alive.unread))
 
     def wants(self, name, entry, otherwise):
         """Whether the message is sent to a mailbox: to one that is rung; not to several sessions, nor where the listing

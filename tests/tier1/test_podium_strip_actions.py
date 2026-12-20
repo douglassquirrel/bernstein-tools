@@ -782,8 +782,10 @@ def test_exit_0_with_nothing_sent_is_not_shut_down_it_says_what_conduct_said(pan
     finish(panel)
     found = panel.says()["soups"]
     assert found["failed"] is True and found["done"] is True
-    assert found["text"] == ("nothing was sent: Nobody is on duty for soups and 2 sessions are alive in its folder: which to ring is not clear, "
-                             "and no Stop was sent. Speak to them in the app first.")
+    said = ("Nobody is on duty for soups and 2 sessions are alive in its folder: which to ring is not clear, and no Stop was sent. "
+            "Speak to them in the app first.")
+    assert found["text"] == "nothing was sent: " + said[:140] + "…"          # cut to a few words; the whole of it is in Activity
+    assert said in panel.entries[0]["output"]
 
 
 def test_no_handover_within_the_wait_is_said_as_such_and_is_not_a_success(panel, popens):
@@ -831,29 +833,3 @@ def test_the_question_for_a_shut_down_says_it_is_rung_and_how_long_podium_waits(
     assert "rung" not in ask_text(html, "soups", "restart")
 
 
-# Marks of the commit of the tests alone: removed with the code. The tests of this file that wait for Request 105 (the others guard what already held).
-WAITING = {
-    "test_a_busy_session_s_ring_is_said_as_queued_behind_its_turn",
-    "test_a_new_action_on_the_project_takes_the_place_of_what_the_last_one_said",
-    "test_a_restart_under_way_stops_nothing_else_another_entry_and_the_projects_page_work_meanwhile",
-    "test_a_ring_that_failed_is_said_as_the_stop_sent_and_nobody_told",
-    "test_a_session_that_had_handed_over_already_is_said_so_and_is_not_a_failure",
-    "test_a_shut_down_ends_with_shut_down_and_both_runs_go_to_activity_and_the_log",
-    "test_a_shut_down_from_the_strip_is_answered_at_once_runs_conduct_stop_for_the_project_and_is_logged",
-    "test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_dry_run_and_is_answered_at_once",
-    "test_a_shut_down_says_asked_to_stop_from_the_sending_and_shut_down_only_after_the_handover",
-    "test_exit_0_with_nothing_sent_is_not_shut_down_it_says_what_conduct_said",
-    "test_no_handover_within_the_wait_is_said_as_such_and_is_not_a_success",
-    "test_offers_with_a_missing_or_odd_verb_offer_nothing_for_that_verb",
-    "test_one_verb_alone_is_drawn_where_conduct_offers_that_one_alone",
-    "test_the_limit_for_a_stop_is_over_its_wait_so_that_a_busy_session_s_handover_is_not_cut_off",
-    "test_the_limits_are_fifteen_minutes_for_a_shut_down_and_an_hour_for_a_restart",
-    "test_the_question_for_a_shut_down_says_it_is_rung_and_how_long_podium_waits",
-    "test_the_question_says_what_will_be_done_to_which_project_and_the_buttons",
-    "test_the_strip_s_shut_down_rings_and_waits_so_it_is_conduct_stop_with_wait_600_and_no_no_ring",
-    "test_the_symbols_are_those_conduct_says_it_would_accept_for_a_session_that_is_only_quiet",
-    "test_what_conduct_offers_is_drawn_for_every_state_and_not_what_podium_would_work_out",
-}
-for _name, _test in list(globals().items()):
-    if _name in WAITING:
-        globals()[_name] = pytest.mark.xfail(strict=True, reason="waiting for the code")(_test)

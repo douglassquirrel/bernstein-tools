@@ -203,6 +203,9 @@ def buttons(row):
 def strip_verbs(row):
     """The verbs the strip offers on an entry (Request 104), in the order of their symbols: Stop where the Projects page offers it, and Restart
     where the session is running and the project is not a feeler's. None on bernstein's or a conductor's, none on a dormant one."""
+    said = row.get("offers")
+    if isinstance(said, dict):          # what `conduct status --json` says each verb would do (Request 105): drawn as it is, never worked out here
+        return [verb for verb in ("stop", "restart") if isinstance(said.get(verb), dict) and said[verb].get("ok") is True]
     try:
         offered = buttons(row)
     except KeyError:
@@ -1889,15 +1892,23 @@ def command_for(action, names):
 
 
 LATER = ("stop", "restart")        # the verbs the strip sends (Request 104), each in a thread of its own
-LATER_LIMITS = {"stop": 300, "restart": 3600}       # seconds before conduct is stopped: a stop waits up to 180 for the handover; a restart waits for it,
-                                                    # for the old session to leave and for him to send the form
+STOP_WAIT = 600                     # seconds the strip's Shut down waits for the handover (conduct stop --wait), as conduct restart's own wait: a session in the
+                                    # middle of a turn may take many minutes (Request 105)
+LATER_LIMITS = {"stop": 900, "restart": 3600}       # seconds before conduct is stopped: a stop waits STOP_WAIT and then the listing; a restart waits for the
+                                                    # handover, for the old session to leave and for him to send the form
 SAYS_MINUTES = {False: 10, True: 60}                # how long an ended action stays said on its entry: a success, a failure
 CUT = 140
 STEPS = ((re.compile(r"step 1 of 3", re.IGNORECASE), "stopping, waiting for the handover"),
          (re.compile(r"step 2 of 3", re.IGNORECASE), "handed over, starting the next"),
          (re.compile(r"step 3 of 3", re.IGNORECASE), "waiting for you to send the form"))
-STARTS = {"stop": "shutting down", "restart": "stopping, waiting for the handover"}
+STARTS = {"stop": "sending the Stop", "restart": "stopping, waiting for the handover"}
 ENDS = {"stop": ("shut down", "shut down"), "restart": ("restarted", "restart")}      # how it ended well, and its word for a failure
+WAITING_FOR = f"waiting up to {STOP_WAIT // 60} minutes for the handover"
+SENT = re.compile(r"^Sent the Stop message to ")
+RANG = re.compile(r"^Rang .*: the line (was|is) (.+)\.$")
+HANDED = re.compile(r"^\S+ has handed over\.$")
+HANDED_ALREADY = re.compile(r"has handed over already: no Stop was sent\.$")
+ENDED = re.compile(r"^Ended .* background session ")
 
 
 def later_command(action, names, kinds):
@@ -1924,7 +1935,7 @@ def later_command(action, names, kinds):
         raise Refused(f"{project} is a conductor: podium does not stop or restart it")
     if verb == "restart" and kinds.get(project) == "feeler":
         raise Refused(f"{project} is a feeler: it is finished, not restarted")
-    return [verb, project, "--no-ring"] if verb == "stop" else [verb, project]
+    return [verb, project, "--wait", str(STOP_WAIT)] if verb == "stop" else [verb, project]     # a Stop rings and waits (Request 105)
 
 
 def shown(argv, brief):
@@ -2125,6 +2136,7 @@ class Panel:
     def run_later(self, verb, project, argv):
         """The thread of a strip action: conduct is read a line at a time, so that the entry can say how far it has got, and stopped at its limit."""
         lines, code, error, expired = [], None, "", []
+        saw = {"handed": False, "already": False, "ended": False}      # what conduct stop said of the handover
         try:
             try:
                 proc = self.popen([self.conduct, *argv], env=dict(self.env, PYTHONUNBUFFERED="1"), stdout=subprocess.PIPE,
@@ -2143,9 +2155,7 @@ class Panel:
                 try:
                     for line in proc.stdout:
                         lines.append(line)
-                        for step, words in STEPS if verb == "restart" else ():
-                            if step.search(line):
-                                self.say(project, verb, words)
+                        self.hear(verb, project, line.rstrip("\n"), saw)
                     code = proc.wait()
                 finally:
                     timer.cancel()
@@ -2153,15 +2163,45 @@ class Panel:
                     code, error = None, (f"conduct was stopped after {limit:g} seconds without finishing; some of it may have been done: "
                                          "look at the project")
             well, noun = ENDS[verb]
-            if code == 0:
+            reason = error or next((x.strip() for x in reversed(lines) if x.strip()), "conduct printed nothing")
+            reason = reason if len(reason) <= CUT else reason[:CUT] + "…"
+            if verb == "stop" and code == 0 and not (saw["handed"] or saw["ended"]):
+                # conduct ended well and the project has not handed over in this run: it was sent nothing, or had handed over before
+                if saw["already"]:
+                    self.say(project, verb, "had handed over already: nothing was sent", done=True)
+                else:
+                    self.say(project, verb, f"nothing was sent: {reason}", failed=True, done=True)
+            elif code == 0:
                 self.say(project, verb, well, done=True)
+            elif verb == "stop" and code == 5:
+                self.say(project, verb, f"asked to stop {STOP_WAIT // 60} minutes ago, has not handed over", failed=True, done=True)
+            elif verb == "stop" and code == 6:
+                self.say(project, verb, f"the Stop was sent and nobody was told (exit 6): {reason}", failed=True, done=True)
             else:
-                reason = error or next((x.strip() for x in reversed(lines) if x.strip()), "conduct printed nothing")
-                reason = reason if len(reason) <= CUT else reason[:CUT] + "…"
                 self.say(project, verb, f"{noun} failed" + (f" (exit {code})" if code is not None else "") + f": {reason}", failed=True, done=True)
             self.record(argv, None, code, "".join(lines), error)
         finally:
             self.let_go(project)
+
+    def hear(self, verb, project, line, saw):
+        """What one line of conduct's output tells of how far a strip action has got (Request 104, 105): a restart's three steps; a stop's
+        sending, its ring and, only when conduct says so, the handover. Nothing is said to be done that conduct has not said is done."""
+        if verb == "restart":
+            for step, words in STEPS:
+                if step.search(line):
+                    self.say(project, verb, words)
+            return
+        rang = RANG.match(line)
+        if SENT.match(line):
+            self.say(project, verb, f"asked to stop, {WAITING_FOR}")
+        elif rang:
+            self.say(project, verb, f"asked to stop and rung (the line {rang.group(1)} {rang.group(2)}), {WAITING_FOR}")
+        elif HANDED.match(line):
+            saw["handed"] = True
+        elif HANDED_ALREADY.search(line):
+            saw["already"] = True
+        elif ENDED.match(line):
+            saw["ended"] = True
 
     def idle(self, seconds=None):
         """Wait for the strip's actions that are under way to end (for the tests and for nothing else)."""

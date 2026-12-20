@@ -5,7 +5,6 @@ is in Activity and the log. No real session is stopped or restarted."""
 import os
 import time
 
-import pytest
 from test_podium import RAW, acted, get, post, serving
 
 
@@ -20,7 +19,6 @@ def until(check, seconds=10):
     return check()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_from_the_strip_is_answered_at_once_runs_conduct_stop_for_the_project_and_is_logged(world):
     world.status(RAW)
     log = os.path.join(world.home, ".bernstein", "podium.log")

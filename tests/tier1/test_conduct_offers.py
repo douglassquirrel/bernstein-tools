@@ -128,4 +128,3 @@ def test_the_key_is_in_every_row_of_status_json_and_nothing_else_of_the_row_is_c
                                   "new", "open", "handover_waiting", "reported", "session", "context", "live", "live_note", "runs_in",
                                   "waiting_for", "waiting_since", "offers"])
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
