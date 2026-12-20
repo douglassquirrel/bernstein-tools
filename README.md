@@ -2486,6 +2486,19 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Request 111): **a card under Working says in a few words what the session is working on, in place of "working".** `conduct status --json` gives each
+  live session `live.doing`: `null` unless it is busy, else `{words, kind, task, step, of, step_words, call, reported}` from the **end of the session's own transcript, one
+  turn only** (it starts at the newest user line that is not a tool result and not a helper agent's; a keep-warm turn says nothing). `words` (one line, cut to 90
+  characters with an ellipsis) is the first of: **`reported`**, a status the session reported with lobster-mail that is about work (not starting "waiting", "dormant", "idle"
+  or "handed", with no `waiting_for`) and was set in this turn; **`plan`**, the step under way of the plan the app's `update_plan` calls make (the newest full call, then the short
+  ones `advance`, `done`, `start`; numbers that name no step are passed over), or, with no step under way, the task (its `intro`); a plan counts only if it was made or moved on in this
+  turn; **`call`**, the `description` of its own newest call in the turn, held steady: the newest one at least a minute old, else the first of the turn (so the card does not change at every
+  refresh). `task`, `step`, `of`, `step_words`, `call` and `reported` (each cut to 400 characters) are for the hover: "It reported: …", "Task: …", "Step 2 of 6: …", "Newest call: …".
+  Only text leaves `conduct`: no command line, no path, nothing a call was given but its `description` (a call without one gives nothing); nothing is kept on disk. **Cost:** one
+  1 MiB block from the transcript's end in the usual case (only busy sessions are read, at each `--json` run, every 15 seconds under podium); a plan moved on in this turn reads back to
+  the plan's own call, at most 8 MiB. The app documents none of the plan's shape: anything that does not fit falls to the next source, never an error. podium shows `words` on the strip
+  and the Now page on one line with an ellipsis (**the strip's style no longer cuts nothing: this one line is cut**), bernstein's own card too; "4 of 6" is on the hover only. A background job
+  is as it was. **A new key in `live`** (after `working`), so a reader that lists its keys sees `doing`. **To try it, restart podium.**
 - 20 December 2026 (Requests 109 and 110): **podium's strip has a Fuel block at the very top: three small pictures of the week's allowance.** A gauge of what is
   left with a mark for an even week; a column for each of the last 24 hours with a dashed line at the rate that lasts; the road to the reset with a cross where
   the allowance runs out at the last 24 hours' rate. It is above every group and above the page's own "podium" link, whatever the strip holds, and scrolls with

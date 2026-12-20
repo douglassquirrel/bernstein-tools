@@ -95,3 +95,10 @@ def test_the_style_keeps_the_words_to_one_line_with_an_ellipsis():
 
 def test_a_project_with_no_session_has_no_card_and_so_no_words():
     assert 'class="words doing"' not in strip_of(without("n"))
+
+
+def test_on_the_now_page_too_the_words_and_the_hover_are_text_never_markup():
+    odd = dict(DOING, words='Fix <b>the</b> "quote" & more', task="<i>t</i>", step_words="<u>s</u>", call="<script>x</script>")
+    html = nowpage.now_view([busy(doing=odd)], NOW, token=TOKEN)
+    assert "<b>" not in html and "<i>t" not in html and "<u>" not in html and "<script>x" not in html
+    assert "Fix &lt;b&gt;the&lt;/b&gt; &quot;quote&quot; &amp; more" in html and "Newest call: &lt;script&gt;x&lt;/script&gt;" in html

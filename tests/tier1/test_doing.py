@@ -211,7 +211,7 @@ def test_the_words_are_one_line_as_typed_and_cut_with_an_ellipsis_with_the_whole
     long = "word " * 200
     got = doing_of(tmp_path, TURN, made(at(31), long, [("Step " + long, "in_progress")]))
     assert len(got["words"]) == doing.WORDS + 1 and got["words"].endswith("…") and got["words"].startswith("Step word word")
-    assert len(got["task"]) <= doing.WHOLE + 1 and len(got["step_words"]) <= doing.WHOLE + 1 and got["task"].endswith("…")
+    assert len(got["task"]) == 401 and len(got["step_words"]) == 401 and got["task"].endswith("…")
 
 
 # --- the file ---
@@ -267,3 +267,19 @@ def test_looking_back_is_bounded_and_a_turn_longer_than_that_is_taken_as_far_as_
     short = doing.of(root, TID, None, NOW, block=4096, look_back=2048)          # neither the turn nor the plan's own call is in reach
     assert (short["kind"], short["task"], short["step"], short["words"]) == ("call", None, None, "Filler call 299")
     assert doing.of(root, TID, None, NOW, block=4096)["task"] == "Ancient plan"
+
+
+def test_a_start_puts_the_step_numbered_under_way_and_any_other_that_was_goes_back_to_waiting(tmp_path):
+    got = doing_of(tmp_path, TURN, made(at(31), "The task", STEPS), moved(at(32), start=3))
+    assert (got["step"], got["words"]) == (3, "Run the suite")
+
+
+def test_calls_of_an_earlier_turn_are_not_this_turns_even_when_a_plan_was_moved_on_in_it(tmp_path):
+    rows = [user(at(10)), made(at(11), "The task", STEPS), bash(at(12), "Earlier work"), user(at(30)), moved(at(31), advance=True)]
+    got = doing_of(tmp_path, *rows)
+    assert (got["kind"], got["words"], got["call"]) == ("plan", "Run the suite", None)
+
+
+def test_a_status_that_waits_for_someone_is_not_work_whatever_its_words(tmp_path):
+    said = {"status": "blocked on the card", "set": "2026-10-18T09:35:00Z", "waiting_for": ["bernstein"]}
+    assert doing_of(tmp_path, TURN, bash(at(32), "Run the tests"), reported=said)["kind"] == "call"
