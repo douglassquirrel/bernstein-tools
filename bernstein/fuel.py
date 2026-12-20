@@ -187,6 +187,7 @@ def model(usage, now):
     got["credits"] = credits_of(usage, newest)
     road = got["road"]
     if got["gauge"]["used"]:
+        road.update(end=None, ends=None, small=None, runs_out=None, words="Used up before the reset")      # nothing is left to run out
         got["state"] = "used"
     elif road["end"] is None:
         got["state"] = "unknown"
@@ -247,7 +248,7 @@ def burn_html(burn, why):
         y = f"{HIGH - burn['line_at'] * HIGH:.2f}"
         line = f'<line class="line" x1="0" x2="96" y1="{y}" y2="{y}" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>'
     return (f'<span class="fpic" data-picture="burn"><span class="fsay">{e(burn["words"])}</span>'
-            f'<svg class="cols" viewBox="0 0 96 {HIGH}" preserveAspectRatio="none" width="100%" height="28" aria-hidden="true" '
+            f'<svg class="cols" viewBox="0 0 96 {HIGH}" preserveAspectRatio="none" width="100%" height="24" aria-hidden="true" '
             f'focusable="false">{cols}{line}</svg></span>')
 
 

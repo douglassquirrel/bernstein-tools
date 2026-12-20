@@ -1149,7 +1149,7 @@ body[data-strip="1"] li.said { margin: 0 0 3px; padding: 2px 5px; font-size: 12p
   border: 1px solid var(--line); border-left: 5px solid var(--g-edge); border-radius: 6px; }
 body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(--muted); }
 /* the Fuel block (Requests 109, 110): first on the strip; quiet grey while the allowance lasts, red when it does not, stronger within a day */
-.fuel { --fuel-edge: var(--idle-edge); --fuel-fill: var(--muted-on); display: block; margin: 0 0 6px; padding: 3px 6px 5px; color: var(--ink);
+.fuel { --fuel-edge: var(--idle-edge); --fuel-fill: var(--muted-on); display: block; margin: 0 0 6px; padding: 2px 6px 3px; color: var(--ink);
   text-decoration: none; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--fuel-edge); border-radius: 6px;
   font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
 .fuel:hover, .fuel:focus-visible { border-color: var(--fuel-edge); outline: none; }
@@ -1158,15 +1158,15 @@ body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(
 .fuel-soon, .fuel-used { --fuel-edge: var(--mistake-text); --fuel-fill: var(--mistake-text); border-width: 2px; border-left-width: 7px; }
 .fuel-soon .fsay, .fuel-used .fsay { font-weight: 600; }
 .fhead { display: block; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--small-accent); }
-.fpic { display: block; margin: 3px 0 0; }
+.fpic { display: block; margin: 2px 0 0; }
 .fsay { display: block; font-size: 12px; }
 .fsmall, .fnote { display: block; font-size: 11px; color: var(--muted-on); }
-.fnote { margin-top: 2px; }
+.fnote { margin-top: 1px; }
 .fnote.strong { color: var(--mistake-text); font-weight: 600; }
 .gbar { position: relative; display: block; height: 9px; margin: 3px 2px 2px; background: var(--line); border-radius: 2px; }
 .gfill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fuel-fill); border-radius: 2px; }
 .gmark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
-.cols { display: block; width: 100%; height: 28px; margin-top: 2px; }
+.cols { display: block; width: 100%; height: 24px; margin-top: 1px; }
 .col { fill: var(--fuel-fill); opacity: 0.75; }
 .col.over { fill: var(--mistake-text); opacity: 1; stroke: var(--ink); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .cols .line { stroke: var(--ink); stroke-width: 1px; }
