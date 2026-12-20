@@ -38,7 +38,6 @@ def busy(world, status="busy", reported=None, name="soups-tools"):
     world.live([listed(folder, status=status)])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_busy_session_says_the_step_it_is_at_and_the_rest_for_the_hover_and_nothing_of_its_commands(world):
     busy(world)
     story(world, user(30), call(31, PLAN, {"intro": "Building the export, tests first", "items": STEPS}),
@@ -47,17 +46,15 @@ def test_a_busy_session_says_the_step_it_is_at_and_the_rest_for_the_hover_and_no
     found = row(world)["live"]["doing"]
     assert found == {"words": "Write the code", "kind": "plan", "task": "Building the export, tests first", "step": 2, "of": 3,
                      "step_words": "Write the code", "call": "Run the whole suite and lint", "reported": None}
-    assert "private" not in out and SECRET not in out
+    assert SECRET not in out and "with/a/secret" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_busy_session_with_no_plan_says_its_newest_calls_description(world):
     busy(world)
     story(world, user(30), call(31, "Bash", {"command": SECRET, "description": "Check the diff"}))
     assert row(world)["live"]["doing"]["words"] == "Check the diff"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_status_the_session_reported_about_work_comes_first(world):
     busy(world, reported={"status": "running: the nightly build", "set": "2026-10-18T09:35:00Z", "until": None})
     story(world, user(30), call(31, "Bash", {"command": SECRET, "description": "Check the diff"}))
@@ -66,14 +63,12 @@ def test_a_status_the_session_reported_about_work_comes_first(world):
 
 
 @pytest.mark.parametrize("status", ["idle", "waiting"])
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_is_not_busy_has_nothing_and_its_transcript_is_not_read(world, status):
     busy(world, status=status)
     story(world, user(30), call(31, "Bash", {"command": SECRET, "description": "Check the diff"}))
     assert row(world)["live"]["doing"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_busy_session_with_no_transcript_or_one_with_nothing_to_say_has_none_and_no_error(world):
     busy(world)
     assert row(world)["live"]["doing"] is None

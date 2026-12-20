@@ -24,6 +24,7 @@ from bernstein import (
     accounts,
     background,
     bell,
+    doing,
     facts,
     globalfiles,
     hook,
@@ -2734,6 +2735,9 @@ def status(a, s, env, now, out, err, sleep):
         for row in rows:        # Request 100, slice 2: whether a session that uses no tokens is working in the background
             if row["live"] is not None:
                 row["live"]["working"] = working_of(row, jobs_of.get(row["mailbox"], []), said_of.get(row["mailbox"], []), s, now)
+                # Request 111: what a session at work is working on, for one that is busy (the transcript is read from its end, one turn)
+                row["live"]["doing"] = (doing.of(s["APP_TRANSCRIPTS"], row["live"].get("id"), row.get("reported"), now)
+                                        if row["live"].get("status") == "busy" else None)
         out.write(json.dumps(top, indent=1) + "\n")
     elif not rows:
         out.write(f"No mailboxes in {s['MAIL_ROOT']}.\n")

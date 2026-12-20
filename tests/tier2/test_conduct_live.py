@@ -22,7 +22,7 @@ NO_REPLY = {"id": CLI, "model": None, "effort": None, "last_reply": None, "asked
             "own_jobs": {"count": 0, "seconds": None},
             "background": {"jobs": [], "moving": False, "unknown": False, "network": True, "network_why": None},
             "working": {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False,
-                        "declared": None, "helpers": 0}}
+                        "declared": None, "helpers": 0}, "doing": None}
 
 
 def listed(cwd, name=NAME, status="idle", started=1792051200000, pid=4242, kind="interactive", sid=CLI, short=None):
@@ -328,7 +328,7 @@ def test_live_says_the_model_the_effort_and_the_time_of_the_session_s_newest_rep
     assert (found["id"], found["model"], found["effort"], found["last_reply"]) == (
         CLI, "invented-model-7", "xhigh", "2026-10-18T09:12:00Z")
     assert list(found) == ["name", "status", "kind", "started", "pid", "count", "id", "model", "effort", "last_reply", "asked",
-                          "tool", "own_jobs", "background", "working"]
+                          "tool", "own_jobs", "background", "working", "doing"]
     with open(path, "rb") as f:
         assert f.read() == before
     assert "private words" not in world.conduct("status", "--json")[1]
