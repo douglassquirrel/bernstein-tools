@@ -162,7 +162,7 @@ def rules():
 
 
 def test_the_strip_s_style_forces_no_width_cuts_nothing_and_scrolls_nowhere():
-    found = "\n".join(rules())
+    found = "\n".join(line for line in rules() if ".words.doing" not in line)        # Request 111: what a session at work is at is one line, cut, with the rest on the hover
     assert found and "text-overflow" not in found and "overflow-x: hidden" in podium.page("x")
     assert "min-width" not in found and not re.search(r"(?<!max-)(?<!-)width:\s*\d", found)
 
