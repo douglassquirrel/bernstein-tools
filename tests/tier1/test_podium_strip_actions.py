@@ -468,6 +468,7 @@ def test_a_second_action_on_the_same_project_is_refused_whichever_it_is_and_the_
     assert len(popens.procs) == 1 and not [c for c in conduct.calls if c[1:2] == ["stop"]]
     popens.procs[0].release()
     finish(panel)
+    popens.script = []
     assert panel.send_later({"verb": "stop", "project": "soups"})[0] == 202      # it is free again
     finish(panel)
 
