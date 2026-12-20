@@ -97,10 +97,11 @@ def test_the_block_links_to_fuel_and_server_with_the_pages_token():
     assert re.findall(r'<a class="fuel[^"]*" href="([^"]+)"', body) == ["/fuel?t=secret"]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_usage_that_conduct_gave_to_the_page_is_what_the_block_is_made_from():
     assert USAGE["newest"]["weekly"] == 41
     body = asked("/?strip=1")[2]
-    assert "59% left" in body
+    assert '<b class="fnum">59%</b>' in body
 
 
 def test_the_style_has_a_rule_for_each_state_and_picture_and_none_uses_the_colour_of_needs_you():
