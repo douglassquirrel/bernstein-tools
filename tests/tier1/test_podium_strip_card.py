@@ -138,3 +138,10 @@ def test_what_is_wrong_and_what_has_ended_are_said_in_full_with_no_minutes_and_n
 def test_words_with_html_in_them_are_text_on_the_card_and_on_the_hover():
     found = words_of(strip([alive("soups")], says=said('asked to stop, waiting up to 10 minutes for the "<b>"', stamp(2))))
     assert "<b>" not in found
+
+
+def test_the_hover_is_text_too_where_conduct_s_own_words_in_the_ring_have_a_quote_or_a_tag_in_them():
+    odd = 'asked to stop and rung (the line is "<b>" & more), waiting up to 10 minutes for the handover'
+    found = words_of(strip([alive("soups")], says=said(odd, stamp(2))))
+    assert "<b>" not in found and 'title="asked to stop and rung (the line is &quot;&lt;b&gt;&quot; &amp; more), waiting up to' in found
+    assert found.endswith(f">{SHORT} · 2 min</p>")
