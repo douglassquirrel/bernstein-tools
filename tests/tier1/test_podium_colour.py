@@ -107,9 +107,10 @@ def test_one_rule_for_each_class_gives_the_same_colours_to_both_pages_and_amber_
     assert not [line for line in strips if "--accent" in line]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_entry_has_the_tint_behind_it_and_a_solid_edge_at_its_left_and_the_heading_its_own_colour():
     text = css()
-    assert re.search(r"\.sess, body\[data-strip=\"1\"\] \.slink \{[^}]*background: var\(--g-tint\)[^}]*border-left: 5px solid var\(--g-edge\)", text)
+    assert re.search(r"\.sess, body\[data-strip=\"1\"\] \.sl \{[^}]*background: var\(--g-tint\)[^}]*border-left: 5px solid var\(--g-edge\)", text)
     assert re.search(r"h2\.g-needs, h2\.g-project, h2\.g-working, h2\.g-idle \{ color: var\(--g-head\); \}", text)
 
 
