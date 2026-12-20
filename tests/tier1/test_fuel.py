@@ -110,7 +110,7 @@ def test_the_figures_are_dollars_with_cents_only_under_ten(hours, words):
 def test_an_hour_far_dearer_than_the_rest_does_not_hide_the_others():
     burn = fuel.model(found(hours=[4.0] * 23 + [400.0], line=6.0), NOW)["burn"]
     assert burn["heights"][-1] == 1.0
-    assert all(h >= fuel.LEAST for h in burn["heights"][:-1])           # a sliver at least: the others are seen
+    assert all(h >= 0.05 for h in burn["heights"][:-1])           # a sliver at least: the others are seen
     assert burn["line_at"] > 0 and burn["line_at"] < 0.1
 
 
@@ -170,7 +170,7 @@ def test_the_half_hour_rounds_to_the_nearest_and_the_clock_is_utc():
 
 def test_a_few_minutes_before_the_reset_the_cross_and_the_post_do_not_cover_each_other():
     road = fuel.model(found(resets_in=10.0, out24=9.9), NOW)["road"]
-    assert road["ends"] == "cross" and road["end"] <= 1.0 - fuel.GAP and road["post"] == 1.0
+    assert road["ends"] == "cross" and road["end"] <= 0.97 and road["post"] == 1.0           # the cross is short of the post
 
 
 @pytest.mark.parametrize("resets_in, now_at", [(168.0, 0.0), (167.0, 1 / 168), (84.0, 0.5), (1.0, 167 / 168), (0.001, 1.0)])
@@ -320,3 +320,9 @@ def test_when_the_allowance_is_used_up_the_road_says_so_and_has_no_thick_line_or
     road = fuel.model(found(weekly=100, resets_in=84.0, out24=3.0, out3=2.0), NOW)["road"]
     assert (road["words"], road["end"], road["ends"], road["small"]) == ("Used up before the reset", None, None, None)
     assert road["now"] == 0.5 and 'class="cross"' not in drawn(weekly=100, out24=3.0) and 'class="thick"' not in drawn(weekly=100, out24=3.0)
+
+
+def test_a_run_out_that_is_after_the_reset_is_no_run_out_and_neither_is_a_3_hour_one():
+    road = fuel.model(found(resets_in=10.0, out24=12.0, out3=11.0), NOW)["road"]
+    assert (road["ends"], road["words"], road["small"]) == ("post", "Lasts to the reset", None)
+    assert fuel.model(found(resets_in=10.0, out24=12.0), NOW)["state"] == "lasts"

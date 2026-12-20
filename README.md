@@ -1390,6 +1390,21 @@ conduct usage [--json]
   at every refresh; a new reading shows within that time) and kept between; a failure of `conduct usage` is said on the strip and
   is not kept; the rest of the page goes on. With no reading it says "no usage reading yet: bernstein records one when it reads
   the usage tool". It never records a reading and has no button that does.
+- **The Fuel block on podium's strip** (Requests 109 and 110): the first thing on the strip, above every group and above the page's own small link, always (no
+  session open, `conduct status` failing, a question open on an entry), and it scrolls with the strip. Three small pictures, each with a few words, made from
+  the same `conduct usage --json`: (1) **a gauge** of what is left of the week's allowance ("78% left"), with a mark where an even week would be, and "fuel in
+  hand", "about even" (within 5 points of the mark) or "ahead of budget"; (2) **the burn**: a column for each of the last 24 hours, the dashed line at the rate
+  that lasts to the reset (`budget_line.median`), the columns over it drawn dark with an outline, and "$23 an hour · $304 a day" (the last 3 hours; the sum of
+  the 24; list prices, not a bill); (3) **the road to the reset**: a dot for now, a post for the reset, a thick line to the post, or to a cross where the
+  allowance runs out at the last 24 hours' rate, and "Lasts to the reset" or "Runs out Thu about 02:00" (UTC, to the half hour); when only the last 3 hours'
+  rate would end it early one small line says so. Quiet grey while it lasts; red when the 24 hour rate ends it before the reset; a heavier red edge when that is
+  within a day, or when the allowance is used up (then it says credits are being drawn, and what is left under the cap if known). Never the amber of Needs you,
+  and never colour alone: every state has its words, and the columns over the line differ by outline. A reading that is old says how old ("reading 9 h old");
+  no reading, no dollar figures, a failing `conduct usage` or a week that has ended is said in words, never an empty gauge or a row of columns that could read
+  as "none". The whole block is one link to Fuel and server (in a window of its own, so the strip stays), its hover gives each picture's figures in words, and a
+  screen reader is told each picture once. No library, nothing fetched. With `USAGE_CACHE` not given, or on any other page, there is no block. **New in
+  `conduct usage --json`:** `hours`, the dollars of each of the last 24 hours counted back from now (oldest first, `{"start", "dollars"}`; `null` when there are no
+  dollar figures).
 - **Credits** (17 December 2026, Request 88; nothing new to type): when the newest reading has `--spent` and `--credits` or `--cap`,
   in GBP or USD, `conduct usage` (and `--json`, under `credits`, and the strip) also says: the credits left (`credits - spent`) and
   the room under the cap, the smaller being the one that stops sessions first; the **spend an hour** between the newest reading and the
@@ -2471,6 +2486,12 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Requests 109 and 110): **podium's strip has a Fuel block at the very top: three small pictures of the week's allowance.** A gauge of what is
+  left with a mark for an even week; a column for each of the last 24 hours with a dashed line at the rate that lasts; the road to the reset with a cross where
+  the allowance runs out at the last 24 hours' rate. It is above every group and above the page's own "podium" link, whatever the strip holds, and scrolls with
+  the strip; one link to Fuel and server (it opens in a window of its own); the hover has the figures in words. **New in `conduct usage --json`:** `hours`, 24
+  entries `{"start", "dollars"}`, oldest first (`null` with no dollar figures); nothing else of `conduct`'s output or exit codes changes, and `conduct usage`'s
+  text is as it was. The block exists only where podium is asked to say usage (`USAGE_CACHE`, as the line on Fuel and server). **To try it, restart podium.**
 - 20 December 2026 (Request 108): **two runs of `conduct status` at once no longer lose what `LOOKS` keeps, and no longer say the file could not be kept.**
   (1) The last look at the jobs and the accounts of the app's turns, which share `LOOKS` (`~/.bernstein/looks.json`), are now read, changed and written
   under a lock (`fcntl.flock` on `looks.json.lock` beside it, held for that alone), and each run writes through a temporary file of its own name, where all
