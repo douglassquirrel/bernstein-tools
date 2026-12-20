@@ -26,13 +26,11 @@ def strip_of(*rows):
     return strip(list(rows))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_busy_session_says_what_it_is_working_on_on_the_strip_in_place_of_working():
     assert text(entry(strip_of(busy()), "b")) == "b Write the code"
     assert text(entry(strip_of(busy(doing=None)), "b")) == "b working"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_are_one_line_with_an_ellipsis_and_carry_the_hover_with_the_rest():
     html = strip_of(busy())
     found = entry(html, "b")
@@ -43,7 +41,6 @@ def test_the_words_are_one_line_with_an_ellipsis_and_carry_the_hover_with_the_re
     assert "It reported" not in title
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_the_session_reported_is_on_the_hover_too_and_a_card_with_only_a_call_has_only_that():
     reported = dict(DOING, kind="reported", words="running: the nightly build", reported="running: the nightly build")
     assert "It reported: running: the nightly build" in entry(strip_of(busy(doing=reported)), "b")
@@ -53,7 +50,6 @@ def test_what_the_session_reported_is_on_the_hover_too_and_a_card_with_only_a_ca
     assert title == "Newest call: Check the diff"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_words_and_the_hover_are_text_never_markup():
     odd = dict(DOING, words='Fix <b>the</b> "quote" & more', task="<i>t</i>", step_words="<u>s</u>", call="<script>x</script>")
     html = strip_of(busy(doing=odd))
@@ -67,7 +63,6 @@ def test_words_that_are_not_words_are_working_as_before_and_never_an_error(odd):
     assert "working" in nowpage.now_view([busy(doing=odd)], NOW, token=TOKEN)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_now_page_says_the_words_too_with_the_hover_and_bernsteins_own_card_the_same():
     html = nowpage.now_view([busy("bernstein"), busy("other", doing=dict(DOING, words="Reading the request"))], NOW, token=TOKEN)
     assert html.count('class="said doing"') == 2 and "Write the code" in html and "Reading the request" in html
@@ -83,16 +78,14 @@ def test_only_a_session_at_work_has_words_one_that_waits_or_is_idle_says_what_it
     assert "Write the code" not in html and "doing" not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_background_job_of_a_session_that_is_not_busy_is_as_it_was_and_a_busy_one_with_words_has_them_first():
-    job = alive("j", status="idle", working={"background": True, "kinds": ["job"], "label": "tonight's seven items", "seconds": 120})
-    job["live"] = dict(job["live"], doing=DOING)
-    assert "in the background: tonight's seven items" in text(entry(strip_of(job), "j"))
+    job = alive("j", status="idle")
+    job["live"] = dict(job["live"], doing=DOING, working={"background": True, "kinds": ["job"], "label": "the seven items", "seconds": 120})
+    assert "in the background: the seven items" in text(entry(strip_of(job), "j"))
     assert "Write the code" not in text(entry(strip_of(job), "j"))
     assert text(entry(strip_of(busy()), "b")).startswith("b Write the code")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_style_keeps_the_words_to_one_line_with_an_ellipsis():
     from bernstein import podium
     css = podium.page("x", current="now", token="s", strip=True).split("</style>")[0]

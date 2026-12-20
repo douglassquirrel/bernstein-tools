@@ -127,7 +127,28 @@ def session_of(row, now):
         group, why, since = "idle", "idle", last
     return {"row": row, "group": group, "since": since, "words": words if words and group != "idle" else None,
             "why": why, "others": others, "last": last, "live": live,
-            "background": background_of(live) if status != "busy" else None}
+            "background": background_of(live) if status != "busy" else None, "doing": doing_of(live, group)}
+
+
+def doing_of(live, group):
+    """What conduct says a session at work is working on (`live.doing`, Request 111) when it is a card under Working and says it as words, or None."""
+    found = live.get("doing")
+    ok = group == "working" and live.get("status") == "busy" and isinstance(found, dict)
+    return found if ok and isinstance(found.get("words"), str) and found["words"].strip() else None
+
+
+def doing_title(found):
+    """The rest of what a session at work is working on, for the hover: what it reported, the task, the step and its place in the plan, and its
+    newest call, each only where conduct gave it (plain text; the page escapes it)."""
+    lines = []
+    for key, label in (("reported", "It reported: "), ("task", "Task: ")):
+        if isinstance(found.get(key), str) and found[key].strip():
+            lines.append(label + found[key])
+    if podium.count(found.get("step")) and podium.count(found.get("of")) and isinstance(found.get("step_words"), str) and found["step_words"].strip():
+        lines.append(f"Step {found['step']} of {found['of']}: {found['step_words']}")
+    if isinstance(found.get("call"), str) and found["call"].strip():
+        lines.append("Newest call: " + found["call"])
+    return "\n".join(lines)
 
 
 def background_of(live):
@@ -235,6 +256,13 @@ def project_link(name, by_name, now):
     return plain
 
 
+def said_span(found, said):
+    """What a card says after the name: one line cut with an ellipsis, with the rest of what it is working on on the hover, where conduct said it."""
+    if found["doing"] and found["group"] == "working" and not found["background"]:
+        return f'<span class="said doing" title="{e(doing_title(found["doing"]))}">{said}</span>'
+    return f'<span class="said">{said}</span>'
+
+
 def session_html(found, by_name, now):
     row, live = found["row"], found["live"]
     waited = minutes_since(found["since"], now)
@@ -253,7 +281,7 @@ def session_html(found, by_name, now):
     elif group == "working" and found["background"]:
         said = "in the background: " + e(background_said(found["background"], now))
     elif group == "working":
-        said = "working"
+        said = e(found["doing"]["words"]) if found["doing"] else "working"
     else:
         replied = minutes_since(found["last"], now)
         said = "idle" + (f" {span(replied)}" if replied is not None else "")
@@ -278,7 +306,7 @@ def session_html(found, by_name, now):
     bar = thermometer(row)
     marks = (" bg" if group == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return (f'<li class="sess g-{group}{marks}" data-project="{e(row["mailbox"])}"><div class="head">'
-            f'<span class="name">{e(row["mailbox"])}</span><span class="said">{said}</span>{link}</div>{small}{more}{bar}</li>')
+            f'<span class="name">{e(row["mailbox"])}</span>{said_span(found, said)}{link}</div>{small}{more}{bar}</li>')
 
 
 def foot(rows, top, usage, token, now):
@@ -364,7 +392,7 @@ def strip_words(found, now):
         return ("in the background: " + work_words(found["background"]) + work_still(found["background"]),
                 work_time(found["background"], now))
     if group == "working":
-        return "working", ""
+        return (found["doing"]["words"] if found["doing"] else "working"), ""
     if group == "idle":
         replied = minutes_since(found["last"], now)
         return "idle", (f" {span(replied)}" if replied is not None else "")
@@ -443,7 +471,9 @@ def strip_entry(found, now, says=None):
     link = link_of(row, found["live"])
     words, when = strip_words(found, now)
     bar = thermometer(row)
-    inside = (f'<span class="name">{e(name)}</span><span class="line"><span class="words">{e(words)}</span>'
+    hover = (f'class="words doing" title="{e(doing_title(found["doing"]))}"' if found["doing"] and found["group"] == "working"
+             and not found["background"] else 'class="words"')           # Request 111: the rest of what it is working on, on the hover
+    inside = (f'<span class="name">{e(name)}</span><span class="line"><span {hover}>{e(words)}</span>'
               + (f'<span class="when">{e(when)}</span>' if when else "") + "</span>")
     entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
              else f'<span class="slink" title="link not known">{inside}</span>') + bar      # the bar is the card's bottom edge, not the link's

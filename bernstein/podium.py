@@ -1092,6 +1092,8 @@ h2.g-new { color: var(--g-head); }
 .pct.hot { color: var(--mistake-text); }
 .sess .head { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
 .sess .said { color: var(--muted-on); font-size: 15px; }
+.sess .said.doing { flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }     /* Request 111: one line, cut */
+.words.doing { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a.to, button.to { font: inherit; color: var(--link-on); text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
 button.to:hover:not(:disabled) { background: none; color: var(--ink); }
 .sess .said i.to { font-style: normal; }
