@@ -29,6 +29,7 @@ DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 FULL = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 NO_FIGURES = "no dollar figures (no prices file, or no transcripts to count)"
 NO_READING = "no usage reading yet: bernstein records one when it reads the usage tool"
+SHADING = "The shading is what was really left so far, and the dot is now."
 CHART = "the thin line is an even week, the thick line what was really left"        # what the hover says of the chart's lines
 COLUMNS, HIGH = 24, 40              # the burn's drawing: columns, and the height of its viewBox
 
@@ -258,11 +259,11 @@ def model(usage, now):
 def chart_words(down, gauge):
     """What the hover says of the burn-down chart: its lines, when the average ends the allowance, and the time its days run from."""
     if down["projection"] is None:
-        said = [f"In the chart, {CHART}."]
+        said = [f"In the chart, {CHART}.", SHADING]
         if not gauge["used"]:
             said.append(f"It is too early in the week to say what its average will do (under {whole(MIN_AVERAGE)} hours of it have gone).")
     else:
-        said = [f"In the chart, {CHART}, and the dashed line this week's average carried on."]
+        said = [f"In the chart, {CHART}, and the dashed line this week's average carried on.", SHADING]
         said.append("At this week's average usage the allowance " + (f"runs out on {day_time(down['land_at'], full=True)} UTC."
                                                                     if down["lands"] is not None else "lasts to the reset."))
     said.append(f"The chart's days run from {down['starts']} UTC, the time of the reset.")
@@ -333,12 +334,15 @@ def polyline(kind, points):
 def down_html(down):
     """The burn-down chart: x is the hours from the reset (0 to 168), y the share used (0 at the top, so what is left is 100 minus it)."""
     days = "".join(f'<line class="div" x1="{24 * k}" x2="{24 * k}" y1="0" y2="100" vector-effect="non-scaling-stroke"/>' for k in range(1, 7))
+    now_x, now_left = down["real"][-1]
+    shade = ('<polygon class="shade" points="0,100 ' + " ".join(f"{g(x)},{g(100.0 - y)}" for x, y in down["real"]) + f' {g(now_x)},100"/>')
     lines = polyline("even", down["even"]) + polyline("real", down["real"]) + (polyline("proj", down["projection"]) if down["projection"] else "")
     axis = '<line class="axis" x1="0" x2="168" y1="100" y2="100" vector-effect="non-scaling-stroke"/>'
     tick = (f'<span class="tick" style="left:{g(down["lands"] / WEEK * 100)}%"></span>' if down["lands"] is not None else "")
+    dot = f'<span class="fnow" style="{style(left=g(now_x / WEEK * 100), top=g(100.0 - now_left))}"></span>'
     letters = "".join(f'<span class="day{" land" if k == down["land_day"] else ""}">{e(c)}</span>' for k, c in enumerate(down["letters"]))
     return (f'<span class="fpic" data-picture="down"><span class="dwrap"><svg class="down" viewBox="0 0 168 100" preserveAspectRatio="none" '
-            f'width="100%" height="50" aria-hidden="true" focusable="false">{days}{axis}{lines}</svg>{tick}</span>'
+            f'width="100%" height="72" aria-hidden="true" focusable="false">{shade}{days}{axis}{lines}</svg>{tick}{dot}</span>'
             f'<span class="days" aria-hidden="true">{letters}</span></span>')
 
 

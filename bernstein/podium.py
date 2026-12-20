@@ -1179,12 +1179,15 @@ body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(
 .col.over { fill: var(--mistake-text); opacity: 1; stroke: var(--ink); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .cols .line { stroke: var(--ink); stroke-width: 1px; }
 .dwrap { position: relative; display: block; margin-top: 2px; }
-.down { display: block; width: 100%; height: 50px; }
+.down { display: block; width: 100%; height: 72px; }
+.fuel .shade { fill: var(--fuel-real); fill-opacity: 0.25; stroke: none; }
 .fuel .axis { stroke: var(--ink); stroke-width: 1px; }
 .fuel .div { stroke: var(--line); stroke-width: 1px; }
 .fuel .even { fill: none; stroke: var(--fuel-even); stroke-width: 1px; }
 .fuel .real { fill: none; stroke: var(--fuel-real); stroke-width: 3px; stroke-linejoin: round; }
 .fuel .proj { fill: none; stroke: var(--fuel-real); stroke-width: 2px; stroke-dasharray: 5 3; }
+.fnow { position: absolute; width: 9px; height: 9px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--fuel-real);
+  border: 1.5px solid var(--card); box-sizing: content-box; }
 .tick { position: absolute; bottom: -2px; width: 2px; height: 9px; margin-left: -1px; background: var(--ink); }
 .days { display: flex; }
 .day { flex: 1 1 0; min-width: 0; text-align: center; font-size: 12px; color: var(--muted-on); }
