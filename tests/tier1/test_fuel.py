@@ -314,3 +314,10 @@ def test_a_stale_reading_and_missing_figures_are_in_the_block_in_words():
     none = fuel.html(thing, NOW, "t")
     assert "no dollar figures" in none and '<svg' not in none
     assert "not known: " in fuel.html("conduct usage failed", NOW, "t") and 'href="/fuel?t=t"' in fuel.html("conduct usage failed", NOW, "t")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_when_the_allowance_is_used_up_the_road_says_so_and_has_no_thick_line_or_cross():
+    road = fuel.model(found(weekly=100, resets_in=84.0, out24=3.0, out3=2.0), NOW)["road"]
+    assert (road["words"], road["end"], road["ends"], road["small"]) == ("Used up before the reset", None, None, None)
+    assert road["now"] == 0.5 and 'class="cross"' not in drawn(weekly=100, out24=3.0) and 'class="thick"' not in drawn(weekly=100, out24=3.0)
