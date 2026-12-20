@@ -385,3 +385,27 @@ def test_an_average_that_ends_it_at_the_reset_to_within_the_rounding_of_the_figu
 def test_a_line_that_lasts_ends_at_what_is_left_when_the_rest_of_the_week_has_gone_at_the_average_not_at_the_hours_gone():
     got = down(weekly=10, resets_in=120.0)            # 48 hours in: 10 used, so 0.2083 a hour; 120 hours more use 25
     assert flat(got["projection"]) == pytest.approx([48, 90, 168, 65])
+
+
+# --- the two lines must not look the same colour (Squirrel, 20 December 2026, after looking at the block in his own podium) ---
+
+def lightness(hexcolour):
+    parts = [int(hexcolour[k:k + 2], 16) / 255 for k in (1, 3, 5)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def contrast(a, b):
+    high, low = sorted((lightness(a), lightness(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("mode", [0, 1], ids=["light", "dark"])
+def test_the_even_week_and_what_was_left_are_two_colours_that_differ_in_lightness_too_in_light_and_dark(mode):
+    block = css().split(":root {")[1 + mode].split("}")[0]
+    value = lambda name: re.search(name + r": (#[0-9A-Fa-f]{6})", block).group(1)
+    even, real, card = value("--fuel-even"), value("--fuel-real"), value("--card")
+    assert contrast(even, real) >= 2.0, (even, real)
+    assert contrast(even, card) >= 3.0 and contrast(real, card) >= 3.0
+    assert "stroke: var(--fuel-even)" in declared(".fuel .even") and "stroke: var(--fuel-real)" in declared(".fuel .real")
