@@ -168,8 +168,9 @@ def ask_text(html, project, verb):
 
 def test_the_question_says_what_will_be_done_to_which_project_and_the_buttons():
     html = strip([bg("soups", OFF)])
-    assert ask_text(html, "soups", "stop") == ("Shut down soups? Its session is asked to hand over and is then ended. "
-                                               "Nothing is running under it. Shut down Cancel")
+    assert ask_text(html, "soups", "stop") == (
+        "Shut down soups? Its session is rung if it is not watching its mail and asked to hand over, and is then ended: podium waits up to "
+        "10 minutes for the handover. Nothing is running under it. Shut down Cancel")
     assert ask_text(html, "soups", "restart") == (
         "Restart soups? Its session is asked to hand over, then a new one is started and a form opens in the app for you to send: "
         "this can take many minutes. Nothing is running under it. Restart Cancel")
@@ -267,12 +268,12 @@ def test_with_no_actions_there_is_no_section_at_the_foot():
 def test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_dry_run_and_is_answered_at_once(panel, popens):
     popens.script = [HOLD]
     code, said = panel.send_later({"verb": "stop", "project": "soups"})
-    assert (code, said["started"], said["project"], said["command"]) == (202, "stop", "soups", "conduct stop soups --no-ring")
+    assert (code, said["started"], said["project"], said["command"]) == (202, "stop", "soups", "conduct stop soups --wait 600")
     proc = popens.procs[0]
-    assert proc.argv == ["/x/conduct", "stop", "soups", "--no-ring"] and "--dry-run" not in proc.argv
+    assert proc.argv == ["/x/conduct", "stop", "soups", "--wait", "600"] and "--dry-run" not in proc.argv
     assert proc.kwargs["env"] == {"HOME": "/h", "PYTHONUNBUFFERED": "1"}
     assert proc.kwargs["stdout"] == subprocess.PIPE and proc.kwargs["stderr"] == subprocess.STDOUT and proc.kwargs["text"] is True
-    assert panel.says() == {"soups": {"verb": "stop", "text": "shutting down", "failed": False, "done": False}}
+    assert panel.says() == {"soups": {"verb": "stop", "text": "sending the Stop", "failed": False, "done": False}}
     proc.release()
     finish(panel)
 
@@ -353,16 +354,16 @@ def test_a_restart_says_each_step_on_its_entry_as_conduct_reaches_it_and_ends_wi
 
 
 def test_a_shut_down_ends_with_shut_down_and_both_runs_go_to_activity_and_the_log(panel, popens, clock):
-    popens.script = ["Sent the Stop to soups.\n", "Its session handed over.\n"]
+    popens.script = ["Sent the Stop message to soups.\n", "soups has handed over.\n"]
     panel.send_later({"verb": "stop", "project": "soups"})
     finish(panel)
     assert panel.says()["soups"] == {"verb": "stop", "text": "shut down", "failed": False, "done": True}
-    assert panel.entries == [{"time": "2026-10-18T09:40:05Z", "command": "conduct stop soups --no-ring", "exit": 0,
-                              "output": "Sent the Stop to soups.\nIts session handed over.\n", "error": "", "reminder": None,
+    assert panel.entries == [{"time": "2026-10-18T09:40:05Z", "command": "conduct stop soups --wait 600", "exit": 0,
+                              "output": "Sent the Stop message to soups.\nsoups has handed over.\n", "error": "", "reminder": None,
                               "log_error": None}]
     with open(panel.log_path, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:05Z  conduct stop soups --no-ring  (exit 0)\n"
-                            "  Sent the Stop to soups.\n  Its session handed over.\n")
+        assert f.read() == ("2026-10-18T09:40:05Z  conduct stop soups --wait 600  (exit 0)\n"
+                            "  Sent the Stop message to soups.\n  soups has handed over.\n")
 
 
 def test_a_failure_is_said_with_the_exit_and_conduct_s_last_line_and_goes_to_activity_whole(panel, popens):
@@ -424,12 +425,12 @@ def test_conduct_that_does_not_finish_is_stopped_at_its_limit_and_the_entry_says
                                              "been done: look at the project")
 
 
-def test_the_limits_are_five_minutes_for_a_shut_down_and_an_hour_for_a_restart():
-    assert podium.LATER_LIMITS == {"stop": 300, "restart": 3600}
+def test_the_limits_are_fifteen_minutes_for_a_shut_down_and_an_hour_for_a_restart():
+    assert podium.LATER_LIMITS == {"stop": 900, "restart": 3600}
 
 
 def test_a_success_is_shown_for_ten_minutes_and_a_failure_for_an_hour(panel, popens, clock):
-    popens.script = ["done\n"]
+    popens.script = ["soups has handed over.\n"]
     panel.send_later({"verb": "stop", "project": "soups"})
     finish(panel)
     popens.code = 5
@@ -451,10 +452,10 @@ def test_a_new_action_on_the_project_takes_the_place_of_what_the_last_one_said(p
     assert panel.says()["soups"]["failed"] is True
     popens.code, popens.script = 0, [HOLD]
     panel.send_later({"verb": "stop", "project": "soups"})
-    assert panel.says()["soups"] == {"verb": "stop", "text": "shutting down", "failed": False, "done": False}
+    assert panel.says()["soups"] == {"verb": "stop", "text": "sending the Stop", "failed": False, "done": False}
     popens.procs[-1].release()
     finish(panel)
-    assert [entry["command"] for entry in panel.entries] == ["conduct restart soups", "conduct stop soups --no-ring"]
+    assert [entry["command"] for entry in panel.entries] == ["conduct restart soups", "conduct stop soups --wait 600"]
 
 
 # --- at the same time ---
@@ -484,7 +485,7 @@ def test_a_restart_under_way_stops_nothing_else_another_entry_and_the_projects_p
     for proc in popens.procs:
         proc.release()
     finish(panel)
-    assert {"conduct restart soups", "conduct stop stews --no-ring"} <= {e["command"] for e in panel.entries}
+    assert {"conduct restart soups", "conduct stop stews --wait 600"} <= {e["command"] for e in panel.entries}
 
 
 def test_the_projects_page_does_not_hold_the_strip_up_either(panel, popens, conduct):
@@ -665,3 +666,194 @@ def test_the_symbols_are_not_on_the_whole_now_page():
 def test_a_row_conduct_gave_too_few_facts_of_has_no_symbols_and_is_no_fault():
     assert podium.strip_verbs({"mailbox": "soups", "state": "off"}) == []
     assert podium.strip_verbs({}) == []
+
+
+# --- Request 105: the symbols follow conduct's offers, Shut down rings and waits, and the entry says what is true ---
+
+def offered(row, stop=True, restart=True):
+    """The row as an `offers`-giving conduct says it."""
+    return dict(row, offers={"stop": {"ok": stop, "why": None if stop else "conduct would send nothing"},
+                             "restart": {"ok": restart, "why": None if restart else "conduct would send nothing"}})
+
+
+def verbs_of(html):
+    return re.findall(r'class="sact" data-verb="(\w+)"', html)
+
+
+def test_the_symbols_are_those_conduct_says_it_would_accept_for_a_session_that_is_only_quiet():
+    quiet = alive("soups", state="quiet")
+    assert verbs_of(strip([quiet])) == []                                       # what the earlier rule said: conduct was not asked
+    assert verbs_of(strip([offered(quiet)])) == ["stop", "restart"]
+    assert verbs_of(strip([offered(alive("soups", state="stale"))])) == ["stop", "restart"]
+
+
+def test_one_verb_alone_is_drawn_where_conduct_offers_that_one_alone():
+    assert verbs_of(strip([offered(alive("soups"), restart=False)])) == ["stop"]
+    assert verbs_of(strip([offered(alive("soups"), stop=False)])) == ["restart"]
+    assert verbs_of(strip([offered(alive("soups"), stop=False, restart=False)])) == []
+    assert 'class="sacts"' not in strip([offered(alive("soups"), stop=False, restart=False)])
+
+
+def test_what_conduct_offers_is_drawn_for_every_state_and_not_what_podium_would_work_out():
+    for state in ("running", "quiet", "stale", "dormant", "handed-over", "off"):
+        assert verbs_of(strip([offered(alive("soups", state=state), restart=False)])) == ["stop"]
+        assert verbs_of(strip([offered(alive("soups", state=state), stop=False, restart=False)])) == []
+
+
+def test_a_row_with_offers_null_or_none_falls_back_to_the_earlier_rule():
+    assert verbs_of(strip([dict(alive("soups"), offers=None)])) == ["stop", "restart"]
+    assert podium.strip_verbs(dict(alive("soups"), offers=None)) == ["stop", "restart"]
+    assert podium.strip_verbs(dict(alive("soups", state="quiet"), offers=None)) == []
+
+
+def test_offers_with_a_missing_or_odd_verb_offer_nothing_for_that_verb():
+    assert podium.strip_verbs(dict(alive("soups"), offers={"stop": {"ok": True, "why": None}})) == ["stop"]
+    assert podium.strip_verbs(dict(alive("soups"), offers={"stop": "yes", "restart": {"ok": "yes"}})) == []
+
+
+def test_the_strip_s_shut_down_rings_and_waits_so_it_is_conduct_stop_with_wait_600_and_no_no_ring(panel, popens):
+    assert podium.STOP_WAIT == 600
+    popens.script = [HOLD]
+    code, said = panel.send_later({"verb": "stop", "project": "soups"})
+    assert (code, said["command"]) == (202, "conduct stop soups --wait 600")
+    assert popens.procs[0].argv == ["/x/conduct", "stop", "soups", "--wait", "600"] and "--no-ring" not in popens.procs[0].argv
+    popens.procs[0].release()
+    finish(panel)
+
+
+def test_the_limit_for_a_stop_is_over_its_wait_so_that_a_busy_session_s_handover_is_not_cut_off():
+    assert podium.LATER_LIMITS["stop"] > podium.STOP_WAIT + 120
+
+
+def test_the_projects_page_is_not_changed_it_still_asks_for_no_ring(panel, conduct):
+    assert panel.send({"verb": "stop", "project": "soups"})[0] == 200
+    assert [c for c in conduct.calls if c[1:2] == ["stop"]] == [["/x/conduct", "stop", "soups", "--no-ring"]]
+
+
+STOP = ["Sent the Stop message to soups.\n",
+        HOLD,
+        "Rang soups's session (\"soups · 20 December\", idle): the line was delivered.\n",
+        HOLD,
+        "soups has handed over.\n"]
+
+
+def test_a_shut_down_says_asked_to_stop_from_the_sending_and_shut_down_only_after_the_handover(panel, popens):
+    popens.script = STOP
+    panel.send_later({"verb": "stop", "project": "soups"})
+    proc = popens.procs[0]
+    assert panel.says()["soups"]["text"] in ("sending the Stop", "asked to stop, waiting up to 10 minutes for the handover")
+    assert proc.held.wait(10)
+    assert said_now(panel) == "asked to stop, waiting up to 10 minutes for the handover"
+    proc.release()
+    assert proc.held.wait(10)
+    assert said_now(panel) == "asked to stop and rung (the line was delivered), waiting up to 10 minutes for the handover"
+    assert panel.says()["soups"]["done"] is False
+    proc.release()
+    finish(panel)
+    assert panel.says()["soups"] == {"verb": "stop", "text": "shut down", "failed": False, "done": True}
+
+
+def test_a_busy_session_s_ring_is_said_as_queued_behind_its_turn():
+    popens = Popens()
+    popens.script = ["Sent the Stop message to soups.\n", "Rang soups's session (\"x\", busy): the line is queued behind its turn.\n", HOLD]
+    panel = podium.Panel("/x/conduct", {}, Clock(), "/nonexistent/podium.log", run=Conduct(), popen=popens)
+    panel.send_later({"verb": "stop", "project": "soups"})
+    assert popens.procs[0].held.wait(10)
+    assert said_now(panel) == "asked to stop and rung (the line is queued behind its turn), waiting up to 10 minutes for the handover"
+    popens.procs[0].release()
+    panel.idle(10)
+
+
+def test_a_session_that_had_handed_over_already_is_said_so_and_is_not_a_failure(panel, popens):
+    popens.script = ["soups has handed over already: no Stop was sent.\n", "Ended soups's background session abcd1234: the conversation is kept.\n"]
+    panel.send_later({"verb": "stop", "project": "soups"})
+    finish(panel)
+    assert panel.says()["soups"] == {"verb": "stop", "text": "shut down", "failed": False, "done": True}
+    popens.script = ["soups has handed over already: no Stop was sent.\n"]
+    panel.send_later({"verb": "stop", "project": "stews"})
+    finish(panel)
+    assert panel.says()["stews"] == {"verb": "stop", "text": "had handed over already: nothing was sent", "failed": False, "done": True}
+
+
+def test_exit_0_with_nothing_sent_is_not_shut_down_it_says_what_conduct_said(panel, popens):
+    popens.script = [("Nobody is on duty for soups and 2 sessions are alive in its folder: which to ring is not clear, and no Stop was sent. "
+                      "Speak to them in the app first.\n")]
+    panel.send_later({"verb": "stop", "project": "soups"})
+    finish(panel)
+    found = panel.says()["soups"]
+    assert found["failed"] is True and found["done"] is True
+    assert found["text"] == ("nothing was sent: Nobody is on duty for soups and 2 sessions are alive in its folder: which to ring is not clear, "
+                             "and no Stop was sent. Speak to them in the app first.")
+
+
+def test_no_handover_within_the_wait_is_said_as_such_and_is_not_a_success(panel, popens):
+    popens.script = ["Sent the Stop message to soups.\n", "Rang soups's session (\"x\", busy): the line is queued behind its turn.\n",
+                     "conduct: after 600 seconds, still on duty: soups\n"]
+    popens.code = 5
+    panel.send_later({"verb": "stop", "project": "soups"})
+    finish(panel)
+    assert panel.says()["soups"] == {"verb": "stop", "text": "asked to stop 10 minutes ago, has not handed over", "failed": True, "done": True}
+    assert "still on duty: soups" in panel.entries[0]["output"] and panel.entries[0]["exit"] == 5
+
+
+def test_a_ring_that_failed_is_said_as_the_stop_sent_and_nobody_told(panel, popens):
+    popens.script = ["Sent the Stop message to soups.\n", "soups has handed over.\n",
+                     "conduct: soups was not rung: claude is not signed in\n"]
+    popens.code = 6
+    panel.send_later({"verb": "stop", "project": "soups"})
+    finish(panel)
+    assert panel.says()["soups"] == {"verb": "stop", "failed": True, "done": True,
+                                     "text": "the Stop was sent and nobody was told (exit 6): conduct: soups was not rung: claude is not signed in"}
+
+
+def test_a_restart_is_said_as_before_and_does_not_borrow_the_stop_s_words(panel, popens):
+    popens.script = ["10:00Z Restart of soups, step 1 of 3: stop its session.\n", "Sent the Stop message to soups.\n", HOLD]
+    panel.send_later({"verb": "restart", "project": "soups"})
+    assert popens.procs[0].held.wait(10)
+    assert said_now(panel) == "stopping, waiting for the handover"
+    popens.procs[0].release()
+    finish(panel)
+
+
+def test_a_shut_down_whose_entry_has_gone_when_the_handover_comes_is_still_said_under_just_now():
+    html = strip([], says=says("soups", "stop", "shut down", done=True))
+    assert '<li class="said" data-project="soups">soups: shut down. Its session has gone.</li>' in html
+
+
+def test_a_podium_that_was_stopped_during_the_wait_has_nothing_to_say_when_it_is_started_again(conduct, popens, clock, tmp_path):
+    again = podium.Panel("/x/conduct", {"HOME": "/h"}, clock, str(tmp_path / "again.log"), run=conduct, popen=popens)
+    assert again.says() == {} and "says" not in strip([alive("soups")])
+
+
+def test_the_question_for_a_shut_down_says_it_is_rung_and_how_long_podium_waits():
+    html = strip([alive("soups")])
+    assert "rung if it is not watching its mail" in ask_text(html, "soups", "stop") and "waits up to 10 minutes" in ask_text(html, "soups", "stop")
+    assert "rung" not in ask_text(html, "soups", "restart")
+
+
+# Marks of the commit of the tests alone: removed with the code. The tests of this file that wait for Request 105 (the others guard what already held).
+WAITING = {
+    "test_a_busy_session_s_ring_is_said_as_queued_behind_its_turn",
+    "test_a_new_action_on_the_project_takes_the_place_of_what_the_last_one_said",
+    "test_a_restart_under_way_stops_nothing_else_another_entry_and_the_projects_page_work_meanwhile",
+    "test_a_ring_that_failed_is_said_as_the_stop_sent_and_nobody_told",
+    "test_a_session_that_had_handed_over_already_is_said_so_and_is_not_a_failure",
+    "test_a_shut_down_ends_with_shut_down_and_both_runs_go_to_activity_and_the_log",
+    "test_a_shut_down_from_the_strip_is_answered_at_once_runs_conduct_stop_for_the_project_and_is_logged",
+    "test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_dry_run_and_is_answered_at_once",
+    "test_a_shut_down_says_asked_to_stop_from_the_sending_and_shut_down_only_after_the_handover",
+    "test_exit_0_with_nothing_sent_is_not_shut_down_it_says_what_conduct_said",
+    "test_no_handover_within_the_wait_is_said_as_such_and_is_not_a_success",
+    "test_offers_with_a_missing_or_odd_verb_offer_nothing_for_that_verb",
+    "test_one_verb_alone_is_drawn_where_conduct_offers_that_one_alone",
+    "test_the_limit_for_a_stop_is_over_its_wait_so_that_a_busy_session_s_handover_is_not_cut_off",
+    "test_the_limits_are_fifteen_minutes_for_a_shut_down_and_an_hour_for_a_restart",
+    "test_the_question_for_a_shut_down_says_it_is_rung_and_how_long_podium_waits",
+    "test_the_question_says_what_will_be_done_to_which_project_and_the_buttons",
+    "test_the_strip_s_shut_down_rings_and_waits_so_it_is_conduct_stop_with_wait_600_and_no_no_ring",
+    "test_the_symbols_are_those_conduct_says_it_would_accept_for_a_session_that_is_only_quiet",
+    "test_what_conduct_offers_is_drawn_for_every_state_and_not_what_podium_would_work_out",
+}
+for _name, _test in list(globals().items()):
+    if _name in WAITING:
+        globals()[_name] = pytest.mark.xfail(strict=True, reason="waiting for the code")(_test)

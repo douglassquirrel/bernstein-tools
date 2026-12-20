@@ -5,6 +5,7 @@ is in Activity and the log. No real session is stopped or restarted."""
 import os
 import time
 
+import pytest
 from test_podium import RAW, acted, get, post, serving
 
 
@@ -19,6 +20,7 @@ def until(check, seconds=10):
     return check()
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_from_the_strip_is_answered_at_once_runs_conduct_stop_for_the_project_and_is_logged(world):
     world.status(RAW)
     log = os.path.join(world.home, ".bernstein", "podium.log")
@@ -26,18 +28,19 @@ def test_a_shut_down_from_the_strip_is_answered_at_once_runs_conduct_stop_for_th
 
     def talk(base):
         got["post"] = post(base + "/strip", t="tok-en", action={"verb": "stop", "project": "lone-tools"})
-        got["activity"] = until(lambda: "conduct stop lone-tools --no-ring" in get(base + "/view?t=tok-en&page=activity")[2])
+        got["activity"] = until(lambda: "conduct stop lone-tools --wait 600" in get(base + "/view?t=tok-en&page=activity")[2])
         got["strip"] = get(base + "/view?t=tok-en&page=now&strip=1")[2]
 
     assert serving(world, talk) == (0, "")
     code, said = got["post"]
-    assert code == 202 and said["started"] == "stop" and said["command"] == "conduct stop lone-tools --no-ring"
+    assert code == 202 and said["started"] == "stop" and said["command"] == "conduct stop lone-tools --wait 600"
     assert got["activity"] is True
-    assert acted(world) == [["stop", "lone-tools", "--no-ring"]]
+    assert acted(world) == [["stop", "lone-tools", "--wait", "600"]]
     with open(log, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --no-ring  (exit 0)\n"
+        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --wait 600  (exit 0)\n"
                             "  conduct stub: stop lone-tools\n")
     assert 'class="strip"' in got["strip"]
+    assert "lone-tools: nothing was sent: conduct stub: stop lone-tools. Its session has gone" in got["strip"]     # exit 0 and no handover is not shut down
 
 
 def test_a_restart_from_the_strip_runs_conduct_restart_and_not_a_stop(world):
