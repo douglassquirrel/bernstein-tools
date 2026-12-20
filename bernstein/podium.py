@@ -926,7 +926,7 @@ PAGE = """<!doctype html>
   --accent: #D15727; --small-accent: #A6451F; --fill: #A6451F; --tint: #F3D2C2; --on: #FFFFFF;
   --mistake: #A51E22; --mistake-text: #A51E22; --correct: #3B7A55; --gold: #A6904B;
   --muted-on: #5C534E; --link-on: #8A3512;
-  --fuel-real: #0B6E7A;
+  --fuel-real: #0F4BB5; --fuel-even: #8E857F;
   --needs-tint: #FDEDC8; --needs-edge: #CC7A00; --needs-head: #7A4300;
   --project-tint: #E2E6FA; --project-edge: #4452B5; --project-head: #3340A0;
   --working-tint: #BBDDC8; --working-edge: #125A2E; --working-head: #125A2E;
@@ -940,7 +940,7 @@ PAGE = """<!doctype html>
     --bg: #211D1B; --card: #2B2623; --ink: #F4F0EE; --muted: #B8ADA5; --line: #4A413B;
     --small-accent: #F0A283; --tint: #5A3324; --mistake-text: #F2A0A3;
     --muted-on: #C4BAB2; --link-on: #FFC2A1;
-    --fuel-real: #6FD3DD;
+    --fuel-real: #8CBBFF; --fuel-even: #7C726C;
     --needs-tint: #5C4614; --needs-edge: #F5BE55; --needs-head: #F5BE55;
     --project-tint: #2B3160; --project-edge: #A3AEF5; --project-head: #A3AEF5;
     --working-tint: #173222; --working-edge: #3C9A66; --working-head: #6CCB96;
@@ -1182,7 +1182,7 @@ body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(
 .down { display: block; width: 100%; height: 50px; }
 .fuel .axis { stroke: var(--ink); stroke-width: 1px; }
 .fuel .div { stroke: var(--line); stroke-width: 1px; }
-.fuel .even { fill: none; stroke: var(--muted-on); stroke-width: 1px; }
+.fuel .even { fill: none; stroke: var(--fuel-even); stroke-width: 1px; }
 .fuel .real { fill: none; stroke: var(--fuel-real); stroke-width: 3px; stroke-linejoin: round; }
 .fuel .proj { fill: none; stroke: var(--fuel-real); stroke-width: 2px; stroke-dasharray: 5 3; }
 .tick { position: absolute; bottom: -2px; width: 2px; height: 9px; margin-left: -1px; background: var(--ink); }

@@ -400,7 +400,6 @@ def contrast(a, b):
     return (high + 0.05) / (low + 0.05)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("mode", [0, 1], ids=["light", "dark"])
 def test_the_even_week_and_what_was_left_are_two_colours_that_differ_in_lightness_too_in_light_and_dark(mode):
     block = css().split(":root {")[1 + mode].split("}")[0]

@@ -1403,7 +1403,7 @@ conduct usage [--json]
   what was really left, from 100% at the reset through each reading of this week to now; and **a dashed line on from now at the average usage** (what has been
   used since the reset over the time since it) to where it meets the bottom axis, or to the right-hand edge when it lasts. Where it meets the axis the day's
   letter is bold and a short tick stands on the axis; the hover names that day in full. In a week's first 12 hours the average says too little and no dashed
-  line is drawn. The two lines differ in colour (grey for the even week, a teal for what was left and its projection, in light and dark) and in thickness,
+  line is drawn. The two lines differ in colour (a light warm grey for the even week, a blue for what was left and its projection, in light and dark; they differ in lightness as well as hue, a test reads the contrast) and in thickness,
   and neither is the red of the warning or the amber of Needs you. **One rule gives the word and the colour:** quiet grey under or on budget; red over budget;
   a heavier red edge when the average ends it within a day, or when the allowance is used up. Never colour alone: the state is in words. No size is under
   12 px; a line too long wraps and is never cut. A reading that is old says how old ("9 h old"); no reading, no dollar figures, a failing `conduct usage` or a
