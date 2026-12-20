@@ -18,7 +18,8 @@ UTC = datetime.timezone.utc
 FAMILIES = ("haiku", "sonnet", "opus", "fable")
 FIELDS = ("time", "weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source")
 TIME_FORM = "give YYYY-MM-DDTHH:MMZ or YYYY-MM-DD (UTC)"
-NEWEST = 20                    # the readings that make pairs: the newest this many
+WEEK_READINGS = 60             # the most readings of this week that `week` gives, the newest
+NEWEST = 20                   # the readings that make pairs: the newest this many
 SAME_WEEK = datetime.timedelta(hours=1)
 WEEK_HOURS = 168
 HOUR = datetime.timedelta(hours=1)
@@ -378,7 +379,7 @@ def report(readings, bad, timeline, now, stale_hours=6, usd_per_gbp=1.33, figure
     rep = {"now": iso(now), "readings": len(readings), "bad_lines": [{"line": n, "why": why} for n, why in bad],
            "newest": None, "rates": None, "per_point": None, "skipped_pairs": 0, "budget_line": None, "estimate": None,
            "estimate_error": None, "projection": None, "projection_why": None, "pace": None, "credits": None,
-           "credits_why": None, "hours": None}
+           "credits_why": None, "hours": None, "week": None}
     dollars = Dollars(timeline)
     hour = datetime.timedelta(hours=1)
     if figures:
@@ -399,6 +400,8 @@ def report(readings, bad, timeline, now, stale_hours=6, usd_per_gbp=1.33, figure
     age = (now - taken) / hour
     rep["newest"] = dict(latest, age_hours=age, stale=age > stale_hours, stale_after_hours=stale_hours,
                          resets_in_hours=(resets - now) / hour)
+    # this week's readings, for the burn-down chart (Requests 112 and 114, PLAN.md questions 164 and 165): the newest reading's week only
+    rep["week"] = [{"time": r["time"], "weekly": r["weekly"]} for r in readings if one_week(r, latest)][-WEEK_READINGS:]
     rep["credits"], rep["credits_why"] = credits(readings, dollars, now, usd_per_gbp, figures)
     if not figures:
         return rep
