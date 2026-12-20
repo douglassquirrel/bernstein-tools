@@ -129,7 +129,7 @@ def test_an_entry_that_conduct_would_accept_has_a_square_and_an_arrow_beside_its
     found = li(strip([alive("soups")]), "soups")
     link = re.search(r'<a class="slink".*?</a>', found, re.DOTALL).group(0)
     assert "<button" not in link and "<svg" not in link                  # pressing a symbol never opens the session
-    acts = re.search(r'<span class="acts">(.*?)</span>\s*(?=<div class="ask")', found, re.DOTALL).group(1)
+    acts = re.search(r'<span class="sacts">(.*?)</span>\s*(?=<div class="ask")', found, re.DOTALL).group(1)
     assert re.findall(r'<button type="button" class="sact" data-verb="(\w+)" data-project="soups" aria-label="([^"]+)" title="([^"]+)">',
                       acts) == [("stop", "Shut down soups", "Shut down soups"), ("restart", "Restart soups", "Restart soups")]
     assert acts.count("<svg") == 2 and acts.count('aria-hidden="true"') == 2 and text(acts) == ""      # symbols alone
@@ -148,7 +148,7 @@ def test_which_entries_have_which_symbols(name, row, verbs):
     assert re.findall(r'class="sact" data-verb="(\w+)"', html) == verbs
     assert re.findall(r'<div class="ask" data-verb="(\w+)"', html) == verbs
     assert podium.strip_verbs(row) == verbs
-    assert ('class="acts"' in html) == bool(verbs)                        # no empty group, no dead symbol
+    assert ('class="sacts"' in html) == bool(verbs)                        # no empty group, no dead symbol
 
 
 def test_each_entry_has_its_own_questions_for_its_own_project_hidden_until_a_symbol_is_pressed():
