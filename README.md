@@ -1559,7 +1559,7 @@ seconds (from `/view?page=now`, `projects`, `fuel` or `activity`; `/view` alone 
 place and any dialog that is open, and the tab's title starts with the count when someone needs you: `(2) podium`.
 
 **The strip (since 19 December 2026, Request 97).** The **Strip** link at the foot of Now opens Now as a page for a window about 184
-points wide, in a window of its own at the right edge of the screen, full height (`window.open`, the same window if you click it twice;
+points wide, in a window of its own at the left edge of the screen, full height (`window.open`, the same window if you click it twice;
 without script the link opens an ordinary tab). The page is `/?t=TOKEN&strip=1` (its refresh `/view?t=TOKEN&page=now&strip=1`; `strip` is
 Now's alone and is `1` or absent, else 404). It has the same four groups, and for each session one entry that is wholly a link to it
 (plain text with "link not known" on hover where the app's link is not known): the name, a few words that wrap onto as many lines as they
@@ -2495,6 +2495,7 @@ real ones.
 
 ## Notes for users
 
+- 20 December 2026 (Request 113): **podium's strip opens at the left edge of the screen, not the right.** The same window (narrow, full height, `podium-strip`) is opened with `left` the screen's own left edge (`screen.availLeft`, so a Dock on the left or a second screen is allowed for; 0 where the browser has none) instead of `screen.availWidth - 184`. A strip that is already open is not moved: close it and open it again from the page's small link. Width, height and top as before; no setting for the place. **To try it, restart podium.**
 - 20 December 2026 (Requests 112 and 114): **the Fuel block on podium's strip says less, in a bigger font, with a burn-down chart.** The per cent left is the largest thing (32 px, bold) with one state beside it, "under budget", "on budget" or "over budget" (within 5 points of an even week); the dollars are "$24/hr · $316/day"; the road to the reset is gone, and a burn-down chart takes its place (an even week, what was really left through this week's readings, the average usage carried on to the day it runs out, with the seven days' first letters under it); "Fuel", "Lasts to the reset", "Runs out", "about" and "≈" are gone from the block, and stay in the hover, which says everything in full. **The colour is now the budget's:** red when over budget (heavier within a day of the average's end), not when the last 24 hours' rate would end it. **New in `conduct usage --json`:** `week`, this week's readings as `{"time", "weekly"}`, oldest first, at most 60 (`null` with no reading); nothing else of `conduct`'s output or exit codes changes. **To try it, restart podium.**
 - 20 December 2026 (Request 111): **a card under Working says in a few words what the session is working on, in place of "working".** `conduct status --json` gives each
   live session `live.doing`: `null` unless it is busy, else `{words, kind, task, step, of, step_words, call, reported}` from the **end of the session's own transcript, one
@@ -2640,7 +2641,7 @@ real ones.
   text any more (one with no link keeps "link not known"). No setting, no new command, no change to `conduct`. Try: `./podium`, then Strip on Now.
 - 19 December 2026 (Request 97): **podium's strip, and a session that waits for a project as one sentence.** (1) Now has a small **Strip**
   link at its foot that opens Now as a narrow page (`/?t=TOKEN&strip=1`) in a window of its own, about 184 points wide, full height, at the
-  right edge of the screen; one entry per session, the whole entry the link to it, no header, Refresh, Open button or foot, one small
+  left edge of the screen; one entry per session, the whole entry the link to it, no header, Refresh, Open button or foot, one small
   "podium" link to the whole Now page. A new `strip=1` on Now's address and on `/view?page=now`; anything else with `strip` is a 404.
   (2) On Now, a session that waits for a project is now one sentence, `waiting for stews-tools: the new spoon · 40 min`, with each project's
   name a small link (Open where a session is alive there, Start where none is, plain where it cannot be started); the bold name with its

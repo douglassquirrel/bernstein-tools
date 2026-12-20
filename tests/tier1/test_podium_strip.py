@@ -182,7 +182,6 @@ def test_the_strip_link_quotes_the_token_and_is_left_out_when_there_is_none():
     assert "stripopen" not in nowpage.now_view([], NOW, token=TOKEN, error="x")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_script_opens_the_strip_in_a_window_of_its_own_about_184_wide_at_the_left_edge_and_the_same_one_twice():
     html = podium.page("x", current="now", token="s")
     call = html[html.index('window.open(link.href, "podium-strip"'):].split(");")[0]

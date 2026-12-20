@@ -1522,8 +1522,8 @@ h2.g-said { color: var(--muted); }
   document.getElementById("view").addEventListener("click", function (event) {
     var link = event.target.closest ? event.target.closest("a.stripopen") : null;
     if (!link) { return; }
-    event.preventDefault();      // a window of its own, narrow and at the right edge of the screen, the same one each time
-    window.open(link.href, "podium-strip", "popup=yes,width=184,height=" + screen.availHeight + ",left=" + (screen.availWidth - 184) + ",top=0");
+    event.preventDefault();      // a window of its own, narrow and at the left edge of the screen, the same one each time
+    window.open(link.href, "podium-strip", "popup=yes,width=184,height=" + screen.availHeight + ",left=" + (screen.availLeft || 0) + ",top=0");
   });
   setInterval(function () { if (!dialog.open) { refresh(); } }, 15000);
 })();
