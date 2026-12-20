@@ -381,7 +381,6 @@ def test_a_pair_across_a_reset_is_left_out_said_and_counted_in_the_text_and_the_
     assert got["skipped_pairs"] == 1 and got["rates"] == {"last_pair": None, "longer": None} and got["per_dollar"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_json_gives_the_dollars_of_each_of_the_last_24_hours(world):
     week(world)
     code, out, err = world.conduct("usage", "--json")
@@ -391,7 +390,6 @@ def test_the_json_gives_the_dollars_of_each_of_the_last_24_hours(world):
     assert hours[0]["start"] == "2026-10-17T09:40:00Z"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_json_has_no_hours_where_there_are_no_figures(world):
     week(world)
     os.remove(os.path.join(world.home, ".bernstein", "token-prices.conf"))

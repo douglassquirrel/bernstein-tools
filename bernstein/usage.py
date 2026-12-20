@@ -378,10 +378,14 @@ def report(readings, bad, timeline, now, stale_hours=6, usd_per_gbp=1.33, figure
     rep = {"now": iso(now), "readings": len(readings), "bad_lines": [{"line": n, "why": why} for n, why in bad],
            "newest": None, "rates": None, "per_point": None, "skipped_pairs": 0, "budget_line": None, "estimate": None,
            "estimate_error": None, "projection": None, "projection_why": None, "pace": None, "credits": None,
-           "credits_why": None}
+           "credits_why": None, "hours": None}
     dollars = Dollars(timeline)
     hour = datetime.timedelta(hours=1)
     if figures:
+        # the cost of each of the last 24 hours counted back from now (the windows the 24 h rate is worked out over), oldest first: an hour
+        # in which nothing was said is $0, and with no figures at all there are none (Request 109, PLAN.md question 161)
+        rep["hours"] = [{"start": iso(now - hour * (24 - k)), "dollars": dollars.between(now - hour * (24 - k), now - hour * (23 - k))}
+                        for k in range(24)]
         rep["rates"] = {}
         for key, hours in ((k, h) for k, h, _ in WINDOWS):
             window = (now - hour * hours, now)
