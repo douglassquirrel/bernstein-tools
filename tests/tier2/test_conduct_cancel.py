@@ -3,6 +3,7 @@ session the Stop is withdrawn (PLAN.md, Settled 238, open question 168; Request 
 are the stand-ins and the signals are a fake `os.kill`. Every name, folder, id and process is invented."""
 
 import datetime
+import errno
 import json
 import os
 import signal
@@ -42,16 +43,22 @@ def claw(world, duty="fresh", sessions=1, status="idle", **how):
 class Signals:
     """A fake os.kill: the signals sent, by process number; a process listed as stubborn stays alive after a SIGTERM."""
 
-    def __init__(self, stubborn=()):
-        self.sent, self.dead, self.stubborn = [], set(), set(stubborn)
+    def __init__(self, stubborn=(), slow=0, refuse=False):
+        self.sent, self.dead, self.stubborn, self.slow, self.refuse, self.looks = [], set(), set(stubborn), slow, refuse, 0
 
     def __call__(self, pid, sig):
+        if self.refuse:
+            raise PermissionError(errno.EPERM, "Operation not permitted")
         if pid in self.dead:
             raise ProcessLookupError(pid)
         if sig == 0:
+            self.looks += 1
+            if self.sent and self.looks > self.slow and pid not in self.stubborn:
+                self.dead.add(pid)
+                raise ProcessLookupError(pid)
             return
         self.sent.append((pid, sig))
-        if pid not in self.stubborn:
+        if pid not in self.stubborn and not self.slow:
             self.dead.add(pid)
 
 
@@ -101,7 +108,7 @@ def test_only_a_process_that_is_a_stop_or_a_restart_of_that_project_is_ended(wor
     world.processes(
         "  100 /usr/bin/python3 /x/conduct stop soups --wait 600\n"                        # a project of a shorter name
         "  101 /usr/bin/python3 /x/conduct stop soups-tools-more\n"                         # of a longer one
-        "  102 /usr/bin/python3 /x/conduct stop --all\n"
+        "  102 /usr/bin/python3 /x/myconduct stop soups-tools\n"                              # a program that only ends in the word
         "  103 /usr/bin/python3 /x/conduct start soups-tools\n"                             # not a stop or a restart
         "  104 /usr/bin/python3 /x/conduct status soups-tools --json\n"
         "  105 /Users/x/lobster-mail wait --as soups-tools --timeout 2700\n"                # a watch
@@ -261,3 +268,56 @@ def test_a_withdrawal_that_cannot_be_sent_is_a_failure_and_nobody_is_rung(world,
     assert code != 0 and "send" in err and rings(world) == []
     assert signals.sent == [(4242, signal.SIGTERM)]       # the process had been ended: that stands, and is said
     assert "Ended conduct stop soups-tools (process 4242).\n" in out
+
+
+def test_a_process_that_takes_two_seconds_to_go_is_waited_for_a_second_at_a_time_and_one_that_never_goes_for_three(world, monkeypatch):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28))
+    world.processes(WORKING)
+    slow = Signals(slow=2)
+    monkeypatch.setattr(os, "kill", slow)
+    naps = []
+    code, out, err = world.conduct("cancel", BOX, sleep=naps.append)
+    assert (code, err) == (0, "") and naps == [1, 1] and "Sent the withdrawal" in out
+    stuck = Signals(stubborn=[4242])
+    monkeypatch.setattr(os, "kill", stuck)
+    naps.clear()
+    assert world.conduct("cancel", BOX, sleep=naps.append)[0] == 5 and naps == [1, 1, 1]
+
+
+def test_a_process_that_cannot_be_signalled_is_said_so_and_nothing_is_sent(world, monkeypatch):
+    claw(world)
+    mail(world, ("m1", 28))
+    world.processes(WORKING)
+    refused = Signals(refuse=True)
+    monkeypatch.setattr(os, "kill", refused)
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, out) == (5, "")
+    assert err == ("conduct: conduct stop soups-tools (process 4242) could not be signalled (Operation not permitted): nothing was sent; "
+                   "look at it, and cancel again\n")
+    assert sends(world) == [] and rings(world) == []
+
+
+def test_a_ring_that_failed_is_said_at_the_end_after_the_withdrawal_was_sent(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28))
+    world.fail("claude:-p")
+    code, out, err = world.conduct("cancel", BOX)
+    assert code == 6 and len(sends(world)) == 1
+    assert err.startswith("conduct: the withdrawal message was sent to soups-tools, but ")
+    assert "Sent the withdrawal of the Stop of 09:12Z (m1) to soups-tools.\n" in out
+
+
+def test_a_message_of_bernsteins_that_is_not_a_stop_is_no_stop(world, signals):
+    claw(world)
+    mail(world, extra=[("x1", "bernstein", "Wake: carry on", 5), ("x2", "bernstein", "Request 1: a thing", 6)])
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, out) == (3, "") and "nothing was sent to soups-tools by a Stop or a Restart in the last hour" in err
+    nothing_done(world, signals)
+
+
+def test_a_stop_dated_later_than_now_is_not_counted(world, signals):
+    claw(world)
+    mail(world, ("m1", -5))
+    assert world.conduct("cancel", BOX)[0] == 3
+    nothing_done(world, signals)

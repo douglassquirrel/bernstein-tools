@@ -26,9 +26,12 @@ def panel(conduct, popens, tmp_path):
     return podium.Panel("/x/conduct", {"HOME": "/h"}, Clock(), str(tmp_path / "logs" / "podium.log"), run=conduct, popen=popens)
 
 
-def terminated(proc, conduct):
-    """Make the stand-in conduct's next ordinary run (conduct cancel) end the held process by SIGTERM, as the real one does."""
+def terminated(proc, conduct, panel=None, seen=None):
+    """Make the stand-in conduct's next ordinary run (conduct cancel) end the held process by SIGTERM, as the real one does; what the entry says
+    meanwhile is kept in seen."""
     def during():
+        if seen is not None:
+            seen.append(panel.says()["soups"]["text"])
         proc.code = -15
         proc.release()
     conduct.during = during
@@ -39,10 +42,12 @@ def test_cancel_runs_conduct_cancel_for_the_project_and_the_entry_then_says_canc
     assert panel.send_later({"verb": "stop", "project": "soups"})[0] == 202
     proc = popens.procs[0]
     assert proc.held.wait(10)
-    terminated(proc, conduct)
+    meanwhile = []
+    terminated(proc, conduct, panel, meanwhile)
     code, said = panel.send_later({"verb": "cancel", "project": "soups"})
     assert (code, said) == (202, {"started": "cancel", "project": "soups", "command": "conduct cancel soups"})
     finish(panel)
+    assert meanwhile == ["cancelling, telling its session"]                 # what the entry said while conduct cancel ran
     assert ["/x/conduct", "cancel", "soups"] in conduct.calls
     assert not [c for c in conduct.calls if "--dry-run" in c or "--no-ring" in c]
     assert panel.says()["soups"] == {"verb": "stop", "text": "cancelled", "failed": False, "done": True}
@@ -142,8 +147,19 @@ def test_a_cancel_conduct_refuses_is_said_on_the_entry_as_a_failure_in_its_words
     said = panel.says()["soups"]
     assert said["verb"] == "cancel" and said["failed"] is True and said["done"] is True
     assert said["text"] == "cancel failed (exit 3): conduct: soups's session has handed over already: a Stop cannot be taken back"
+    again = panel.send_later({"verb": "cancel", "project": "soups"})                       # the first is let go: this is not "already cancelling"
+    assert again[0] == 409 and again[1]["error"].startswith("nothing of podium's is under way for soups")
     proc.release()
     finish(panel)
+
+
+def test_a_stop_that_failed_for_another_reason_is_logged_with_its_exit(panel, popens):
+    popens.script = ["Sent the Stop message to soups.\n"]
+    popens.code = 5
+    panel.send_later({"verb": "stop", "project": "soups"})
+    finish(panel)
+    with open(panel.log_path, encoding="utf-8") as f:
+        assert f.read().splitlines()[0].endswith("  conduct stop soups --wait 600  (exit 5)")
 
 
 # --- the entry and the script ---
@@ -166,6 +182,7 @@ def test_an_entry_whose_shut_down_or_restart_is_under_way_has_a_cancel_button_an
     {"verb": "stop", "text": "cancelling, telling its session", "failed": False, "done": False, "since": "2026-10-18T09:40:05Z"},
     {"verb": "stop", "text": "shut down", "failed": False, "done": True},
     {"verb": "stop", "text": "cancelled", "failed": False, "done": True},
+    {"verb": "cancel", "text": "asked to stop, waiting for its handover", "failed": False, "done": False, "since": "2026-10-18T09:40:05Z"},
     {"verb": "cancel", "text": "cancel failed (exit 3): refused", "failed": True, "done": True}])
 def test_an_entry_has_no_cancel_after_the_handover_while_cancelling_or_when_the_action_has_ended(said):
     assert "scancel" in li(strip([alive("soups")], says=under_way("sending the Stop")), "soups")      # the button is drawn where it is to be
@@ -180,6 +197,8 @@ def test_the_cancel_button_posts_cancel_for_its_project_at_once_with_no_question
     assert 'closest("button.scancel")' in SCRIPT
     assert 'post("/strip", {action: {verb: "cancel", project: ' in SCRIPT
     assert ".scancel" in SCRIPT.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert 'if (!got.ok) { say(project + ": " + (got.said.error || "podium refused that")); }' in SCRIPT      # a refusal is said at the top, not lost
+    assert "button.disabled = true;" in SCRIPT.split("function cancelThat", 1)[1].split("function ", 1)[0]    # one press, one cancel
 
 
 def test_the_cancel_button_is_big_enough_to_hit_and_has_a_visible_focus():

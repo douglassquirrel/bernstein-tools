@@ -2330,9 +2330,9 @@ def cancel(a, s, env, today, out, err, sleep):
         out.write("Dry run: nothing was ended, sent or rung.\n")
         return
     for pid, verb in found:
-        if not cancelling.end(pid, sleep):
-            raise Stop(5, f"conduct {verb} {name} (process {pid}) was sent SIGTERM and is still there after {cancelling.WAIT} seconds: "
-                          "nothing was sent; look at it, and cancel again")
+        why_not = cancelling.end(pid, sleep)
+        if why_not:
+            raise Stop(5, f"conduct {verb} {name} (process {pid}) {why_not}: nothing was sent; look at it, and cancel again")
         out.write(f"Ended conduct {verb} {name} (process {pid}).\n")
     if text is not None and not found:
         out.write(f"No conduct stop or restart for {name} is running.\n")

@@ -30,7 +30,7 @@ def running(text, name):
         for i, word in enumerate(words[:-1]):
             if word == "conduct" or word.endswith("/conduct"):
                 rest = words[i + 2:]
-                if words[i + 1] in VERBS and name in rest and "--all" not in rest:
+                if words[i + 1] in VERBS and name in rest:
                     found.append((int(parts[0]), words[i + 1]))
                 break
     return found
@@ -59,21 +59,21 @@ def withdrawal(stop):
 
 
 def end(pid, sleep, wait=WAIT):
-    """True once the process is gone: it is sent SIGTERM and looked at once a second for `wait` seconds. False if it is still there, or
-    could not be signalled (the reason is not kept: the caller says what it knows)."""
+    """None once the process is gone: it is sent SIGTERM and looked at once a second for `wait` seconds. Otherwise the words that say why
+    not, to follow the process in a sentence: that it is still there, or could not be signalled."""
     try:
         os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:
-        return True
-    except OSError:
-        return False
+        return None
+    except OSError as why:
+        return f"could not be signalled ({why.strerror})"
     for step in range(wait + 1):
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
-            return True
+            return None
         except OSError:
             pass
         if step < wait:
             sleep(1)
-    return False
+    return f"was sent SIGTERM and is still there after {wait} seconds"
