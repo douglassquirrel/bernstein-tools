@@ -321,3 +321,45 @@ def test_a_stop_dated_later_than_now_is_not_counted(world, signals):
     mail(world, ("m1", -5))
     assert world.conduct("cancel", BOX)[0] == 3
     nothing_done(world, signals)
+
+
+# --- a Stop already withdrawn is not withdrawn twice (found by the by-hand check, Tier 3) ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_stop_that_was_withdrawn_already_is_not_withdrawn_again_and_a_process_still_ends(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28), extra=[("w1", "bernstein", "Stop withdrawn: carry on", 20)])
+    world.processes(WORKING)
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, err) == (0, "") and signals.sent == [(4242, signal.SIGTERM)]
+    assert out == ("Ended conduct stop soups-tools (process 4242).\n"
+                   "The Stop of 09:12Z (m1) was withdrawn already (w1): no second withdrawal was sent.\n")
+    assert sends(world) == [] and rings(world) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_repeated_cancel_with_nothing_running_says_it_was_withdrawn_already_and_sends_nothing(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28), extra=[("w1", "bernstein", "Stop withdrawn: carry on", 20)])
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, err) == (0, "")
+    assert out == ("No conduct stop or restart for soups-tools is running.\n"
+                   "The Stop of 09:12Z (m1) was withdrawn already (w1): no second withdrawal was sent.\n")
+    nothing_done(world, signals)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_of_a_cancel_of_a_stop_withdrawn_already_says_so_and_would_send_nothing(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28), extra=[("w1", "bernstein", "Stop withdrawn: carry on", 20)])
+    code, out, err = world.conduct("cancel", "--dry-run", BOX)
+    assert (code, err) == (0, "") and "was withdrawn already (w1): no second withdrawal would be sent." in out
+    assert "Would send" not in out and out.endswith("Dry run: nothing was ended, sent or rung.\n")
+
+
+def test_a_withdrawal_older_than_the_stop_or_from_another_sender_is_no_withdrawal_of_it(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28), extra=[("w0", "bernstein", "Stop withdrawn: carry on", 40), ("w9", "someone", "Stop withdrawn: carry on", 10)])
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, err) == (0, "") and "Sent the withdrawal of the Stop of 09:12Z (m1) to soups-tools.\n" in out
+    assert len(sends(world)) == 1
