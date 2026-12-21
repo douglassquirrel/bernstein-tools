@@ -5,6 +5,9 @@ makes the claw half of a pair, the folder, the mailbox, Claude Code's history fo
 the project's lobster.conf, and the lines in other projects' lobster.conf that name it. Each lobster.conf changed is kept
 first in its project's own _to_delete/; nothing is committed or sent. The project's own files and its results are only
 carried with the folder; its global files and hooks are brought by its next conduct start, which the dry run describes.
+
+With NEW-NAME the same as FEELER (Request 120, PLAN.md Settled 237) the feeler is promoted in place: only the claw is made
+and the project's own lobster.conf changed (KIND, SISTER); the folder, mailbox, history and other projects' lines stay.
 """
 
 import argparse
@@ -32,9 +35,12 @@ def parser():
                description="Turn a feeler that runs on the Mac into a ganglion with a sister claw NEW-NAME-tools, in "
                "place: its folder is renamed, its mailbox moved, Claude Code's history for it moved, its lobster.conf "
                "made a ganglion's, the lines in other projects that name it changed, and the claw made. Its own files "
-               f"and its results are only carried with the folder.\n\n  {FORM}")
+               "and its results are only carried with the folder. With NEW-NAME the same as FEELER it is promoted in "
+               "place under its own name: the claw is made and its lobster.conf made a ganglion's, and nothing is "
+               f"renamed or moved.\n\n  {FORM}")
     p.add_argument("feeler", metavar="FEELER", help="the feeler's name now")
-    p.add_argument("new", metavar="NEW-NAME", help="the ganglion's new name; its claw is NEW-NAME-tools")
+    p.add_argument("new", metavar="NEW-NAME", help="the ganglion's new name (the same as FEELER to keep its name); "
+                   "its claw is NEW-NAME-tools")
     p.add_argument("--public", action="store_true", help="make the claw's repository public, as new-lobster --public: "
                    "its checkout inside its folder (the default is private, the folder being the checkout)")
     p.add_argument("--facts-to", metavar="FILE", help=facts.HELP)
@@ -72,11 +78,11 @@ def claw_options(a, s, home):
 def plan(a, s, env, today):
     """Every check, in order; the promotion as it would be made. Stop when any fails, with nothing changed."""
     old, new, claw, home = a.feeler, a.new, a.new + "-tools", env["HOME"]
+    in_place = new == old
+    would = "would refuse: " if a.dry_run else ""
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, f"{facts.refusal(a.facts_to)}; {NOTHING}")
-    if new == old:
-        raise Stop(2, f"{old} is its name already; {NOTHING}")
-    for name, is_claw in ((new, False), (claw, True)):
+    for name, is_claw in (((new, False),) if not in_place else ()) + ((claw, True),):
         try:
             check_name(name, claw=is_claw)
         except NameRefused as why:
@@ -105,10 +111,10 @@ def plan(a, s, env, today):
     o = claw_options(a, s, home)
     outer = os.path.join(s["CODE_DIR"], claw + "-code") if a.public else os.path.join(s["CODE_DIR"], claw)
     repo = os.path.join(outer, claw) if a.public else outer
-    for there in (new_folder, outer):
+    for there in ((outer,) if in_place else (new_folder, outer)):
         if os.path.lexists(there):
             raise Stop(3, f"{there} is there already; {NOTHING}")
-    for box in (new, claw):
+    for box in ((claw,) if in_place else (new, claw)):
         if os.path.lexists(os.path.join(s["MAIL_ROOT"], box)):
             raise Stop(3, f"a mailbox {box} is there already ({os.path.join(s['MAIL_ROOT'], box)}); {NOTHING}")
         try:
@@ -118,25 +124,26 @@ def plan(a, s, env, today):
         if taken is not None:
             raise Stop(3, f"a project {box} is there already ({taken[0]}); {NOTHING}")
     old_history, new_history = history_folder(folder, s), history_folder(new_folder, s)
-    if os.path.lexists(new_history):
-        raise Stop(3, f"{new_history} is there already (Claude Code's history for a folder of that name): move it "
-                      f"away first; {NOTHING}")
+    for stray in ((history_folder(outer, s),) if in_place else (new_history,)):    # in place the feeler's own is not in the way
+        if os.path.lexists(stray):
+            raise Stop(3, f"{stray} is there already (Claude Code's history for a folder of that name): move it "
+                          f"away first; {NOTHING}")
     try:
         boxes = conduct.listing(s, env, lambda seconds: None)
     except conduct.Stop as stopped:
         raise Stop(5, f"{stopped.message}; {NOTHING}")
     duty = (boxes.get(old) or {}).get("duty")
     if duty is not None:
-        raise Stop(3, f"{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with conduct stop "
-                      f"first; {NOTHING}")
+        raise Stop(3, f"{would}{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with "
+                      f"conduct stop first; {NOTHING}")
     alive, why = live.read(s["CLAUDE"], env)
     if alive is None:
         raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its "
                       f"folder is not known; {NOTHING}")
     there = live.there(alive, folder)
     if there:
-        raise Stop(3, f"{conduct.sessions_alive(there)}: stop it first (conduct stop {old}); {NOTHING}")
-    others = rename.others_naming(old, new, folder, new_folder, s, boxes, home)
+        raise Stop(3, f"{would}{conduct.sessions_alive(there)}: stop it first (conduct stop {old}); {NOTHING}")
+    others = [] if in_place else rename.others_naming(old, new, folder, new_folder, s, boxes, home)
     further = list(project.claw_names)
     claw_paths = {name: pair[0] for name, pair in zip(further, project.claws)}
     claw_paths[claw] = repo
@@ -158,7 +165,7 @@ def plan(a, s, env, today):
                            others=others, o=o, outer=outer, repo=repo, claw=claw, claw_files=claw_files,
                            states=globalfiles.state(rendered, folder), ganglion=ganglion, headings=headings,
                            wording=wording, old_history=old_history, new_history=new_history,
-                           has_history=os.path.isdir(old_history), further=further)
+                           has_history=os.path.isdir(old_history), further=further, in_place=in_place)
 
 
 def left_lines(r, a, s):
@@ -183,7 +190,7 @@ def left_lines(r, a, s):
     absent = [line for line in dict.fromkeys(wanted) if line not in have]
     if absent:
         lines.append(f".gitignore lacks, for its own session to add: {', '.join(absent)}")
-    for name in sorted(os.listdir(r.folder)):
+    for name in () if r.in_place else sorted(os.listdir(r.folder)):         # in place nothing names the feeler anew
         path = os.path.join(r.folder, name)
         if name in rename.NOT_SCANNED or not name.endswith(rename.SCANNED) or not os.path.isfile(path):
             continue
@@ -194,7 +201,8 @@ def left_lines(r, a, s):
             continue
         if count:
             lines.append(f"{os.path.join(r.new_folder, name)} names {old} on {count} line{'s' if count != 1 else ''}")
-    lines.append("Claude Code keeps the trust of a folder by its path: it will ask again at the first session")
+    if not r.in_place:
+        lines.append("Claude Code keeps the trust of a folder by its path: it will ask again at the first session")
     return lines
 
 
@@ -225,47 +233,11 @@ def make_claw(a, s, r, env, today, out):
     out.write(f"Made the claw {r.claw}: {r.outer}\nMailbox {r.claw} in {s['MAIL_ROOT']}\n")
 
 
-def run(a, s, env, today, out):
-    old, new = a.feeler, a.new
-    r = plan(a, s, env, today)
-    stamp = f"{today:%Y-%m-%d-%H%M}"
-    self_conf = os.path.join(r.new_folder, "lobster.conf")
-    data, mode = rename.read_text(os.path.join(r.folder, "lobster.conf"))
-    self_text, self_said = rename.line_changes(data.decode("utf-8"), {"SELF": new, "KIND": "non-code",
-                                                                      "SISTER": r.claw})
-    left = left_lines(r, a, s)
-    history = (f"{r.old_history} -> {r.new_history}" if r.has_history else None)
-    nothing_to_move = f"No Claude Code history for {old} under {s['APP_TRANSCRIPTS']}: nothing to move.\n"
-    if a.dry_run:
-        for line in newlobster.claw_plan(r.o, r.outer, r.repo):
-            out.write(line + "\n")
-        out.write(f"Would rename the folder: {r.folder} -> {r.new_folder}\n")
-        out.write(f"Would move the mailbox: {r.old_box} -> {r.new_box}\n")
-        out.write(f"Would move Claude Code's history: {history}\n" if history else nothing_to_move)
-        for key, was, now in self_said:
-            out.write(f"Would change {new}: {was} -> {now} in {self_conf}\n")
-        out.write(f"Would keep the file as it is now in {rename.kept_place(r.new_folder, stamp, 'promote')}\n")
-        for other in r.others:
-            for key, was, now in other.said:
-                out.write(f"Would change {other.name}: {was} -> {now} in {other.conf}\n")
-            out.write(f"Would keep the file as it is now in {rename.kept_place(other.folder, stamp)}\n")
-        out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
-        out.write(f"Dry run: {NOTHING}.\n")
-        return
-    steps = ["the claw", "the folder", "the mailbox"] + (["Claude Code's history"] if history else []) + [
-        "its lobster.conf", "the lines in other projects"]
-    done = []
+SAME_NAME = "No other project's lobster.conf needs to change: the name is the same.\n"
 
-    def failed(code, what):
-        rest = steps[len(done):]
-        raise Stop(code, f"{what}. Done: {' '.join(done) if done else 'nothing'}. Left: "
-                         f"{rename.joined(rest + ['what its own session does'])}.")
 
-    try:
-        make_claw(a, s, r, env, today, out)
-    except newlobster.Stop as stopped:
-        raise Stop(stopped.code, stopped.message)
-    done.append(f"the claw {r.claw} made.")
+def move_all(r, history, nothing_to_move, out, done, failed):
+    """Rename the folder, move the mailbox and Claude Code's history, as far as each is there (never in place)."""
     try:
         os.rename(r.folder, r.new_folder)
     except OSError as why:
@@ -287,6 +259,55 @@ def run(a, s, env, today, out):
         done.append("Claude Code's history moved.")
     else:
         out.write(nothing_to_move)
+
+
+def run(a, s, env, today, out):
+    old, new = a.feeler, a.new
+    r = plan(a, s, env, today)
+    stamp = f"{today:%Y-%m-%d-%H%M}"
+    self_conf = os.path.join(r.new_folder, "lobster.conf")
+    data, mode = rename.read_text(os.path.join(r.folder, "lobster.conf"))
+    self_text, self_said = rename.line_changes(data.decode("utf-8"), {"SELF": new, "KIND": "non-code",
+                                                                      "SISTER": r.claw})
+    left = left_lines(r, a, s)
+    history = (f"{r.old_history} -> {r.new_history}" if r.has_history else None)
+    nothing_to_move = f"No Claude Code history for {old} under {s['APP_TRANSCRIPTS']}: nothing to move.\n"
+    if a.dry_run:
+        for line in newlobster.claw_plan(r.o, r.outer, r.repo):
+            out.write(line + "\n")
+        if not r.in_place:
+            out.write(f"Would rename the folder: {r.folder} -> {r.new_folder}\n")
+            out.write(f"Would move the mailbox: {r.old_box} -> {r.new_box}\n")
+            out.write(f"Would move Claude Code's history: {history}\n" if history else nothing_to_move)
+        for key, was, now in self_said:
+            out.write(f"Would change {new}: {was} -> {now} in {self_conf}\n")
+        out.write(f"Would keep the file as it is now in {rename.kept_place(r.new_folder, stamp, 'promote')}\n")
+        for other in r.others:
+            for key, was, now in other.said:
+                out.write(f"Would change {other.name}: {was} -> {now} in {other.conf}\n")
+            out.write(f"Would keep the file as it is now in {rename.kept_place(other.folder, stamp)}\n")
+        if r.in_place:
+            out.write(SAME_NAME)
+        out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
+        out.write(f"Dry run: {NOTHING}.\n")
+        return
+    steps = (["the claw"] if r.in_place else ["the claw", "the folder", "the mailbox"] + (
+        ["Claude Code's history"] if history else [])) + ["its lobster.conf"] + (
+        [] if r.in_place else ["the lines in other projects"])
+    done = []
+
+    def failed(code, what):
+        rest = steps[len(done):]
+        raise Stop(code, f"{what}. Done: {' '.join(done) if done else 'nothing'}. Left: "
+                         f"{rename.joined(rest + ['what its own session does'])}.")
+
+    try:
+        make_claw(a, s, r, env, today, out)
+    except newlobster.Stop as stopped:
+        raise Stop(stopped.code, stopped.message)
+    done.append(f"the claw {r.claw} made.")
+    if not r.in_place:
+        move_all(r, history, nothing_to_move, out, done, failed)
     kept = rename.kept_place(r.new_folder, stamp, "promote")
     try:
         setconf.write(self_conf, self_conf + ".promote-new", kept, data, self_text.encode("utf-8"), mode)
@@ -309,7 +330,10 @@ def run(a, s, env, today, out):
                               "WAS": "; ".join(w for _k, w, _n in other.said),
                               "NOW": "; ".join(n for _k, _w, n in other.said), "KEPT": other_kept,
                               "WHEN": facts.when(today)}
-    done.append("the lines in other projects changed.")
+    if r.in_place:
+        out.write(SAME_NAME)
+    else:
+        done.append("the lines in other projects changed.")
     out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
     if a.facts_to:
         block["LEFT"] = "; ".join(left)
@@ -318,7 +342,8 @@ def run(a, s, env, today, out):
             if why:
                 raise Stop(4, why)
         out.write(f"The facts for the notices are in {a.facts_to}.\n")
-    out.write(f"Nothing was committed or sent: {new}, {r.claw} and each project changed are owed a notice.\n")
+    owed = f"{new} and {r.claw} are" if r.in_place else f"{new}, {r.claw} and each project changed are"
+    out.write(f"Nothing was committed or sent: {owed} owed a notice.\n")
 
 
 def main(argv, env, today, out, err, sleep):

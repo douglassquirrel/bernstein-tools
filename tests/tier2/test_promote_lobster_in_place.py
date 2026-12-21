@@ -11,14 +11,12 @@ from test_promote_lobster import NEW, STAMP, a_feeler, calls, conf, history_of
 from test_rename_lobster import mailbox
 
 CLAW = "trial-tools"
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def inodes(*paths):
     return [os.stat(p).st_ino for p in paths]
 
 
-@WAITING
 def test_a_feeler_promoted_under_its_own_name_is_changed_in_place(world):
     folder = a_feeler(world)
     box = os.path.join(world.mail, "trial")
@@ -39,7 +37,7 @@ def test_a_feeler_promoted_under_its_own_name_is_changed_in_place(world):
     assert tree(box) == boxes and tree(history) == hist
     claw = os.path.join(world.code, CLAW)
     assert tree(claw)["lobster.conf"] == b"KIND=code\nSELF=trial-tools\nSISTER=trial\nMODEL=opus\nEFFORT=high\n"
-    assert os.path.isdir(os.path.join(world.mail, CLAW))
+    assert ["init", "--root", world.mail, "trial-tools"] in calls(world, "lobster-mail")
     assert f"Made the claw trial-tools: {claw}\n" in out
     assert "Renamed" not in out and "Moved" not in out and "No Claude Code history" not in out
     assert f"trial: KIND=feeler -> KIND=non-code in {folder}/lobster.conf" in out
@@ -49,7 +47,6 @@ def test_a_feeler_promoted_under_its_own_name_is_changed_in_place(world):
     assert not [a for a in calls(world, "git") if a[:1] == ["push"]]
 
 
-@WAITING
 def test_the_dry_run_of_a_promotion_under_its_own_name_changes_nothing_and_says_what_it_would_do(world):
     folder = a_feeler(world, extra={"notes.md": "trial one\n"})
     history_of(world, folder)
@@ -75,7 +72,6 @@ def test_the_dry_run_of_a_promotion_under_its_own_name_changes_nothing_and_says_
     assert out.endswith("Dry run: nothing was changed.\n")
 
 
-@WAITING
 @pytest.mark.parametrize("make, said", [
     ("claw folder", "is there already"), ("claw mailbox", "a mailbox trial-tools is there already"),
     ("claw project", "a project trial-tools is there already"),
@@ -98,7 +94,6 @@ def test_a_promotion_under_its_own_name_is_refused_when_the_claws_name_is_taken(
     assert not [a for a in calls(world, "git") if a[:1] in (["init"], ["commit"])]
 
 
-@WAITING
 @pytest.mark.parametrize("kind, said", [("non-code", "is a non-code project"), ("code", "is a tools project")])
 def test_only_a_feeler_is_promoted_under_its_own_name_too(world, kind, said):
     a_feeler(world)
@@ -113,7 +108,6 @@ def test_only_a_feeler_is_promoted_under_its_own_name_too(world, kind, said):
         assert tree(world.home) == before
 
 
-@WAITING
 @pytest.mark.parametrize("new", ["trial", NEW])
 def test_a_dry_run_says_it_would_refuse_for_a_session_alive_or_on_duty_and_the_real_run_refuses(world, new):
     folder = a_feeler(world)
@@ -142,7 +136,6 @@ def test_a_dry_run_that_is_refused_for_another_reason_does_not_say_would_refuse(
     assert code == 3 and "would refuse" not in err and "commit them first" in err
 
 
-@WAITING
 def test_a_promotion_under_its_own_name_gives_notice_facts_for_the_ganglion_alone(world, tmp_path):
     a_feeler(world)
     world.project("film", "non-code", claws=("trial",))
@@ -157,7 +150,6 @@ def test_a_promotion_under_its_own_name_gives_notice_facts_for_the_ganglion_alon
     assert data["trial"]["KEPT"].endswith(f"before-promote-{STAMP}/lobster.conf") and "LEFT" in data["trial"]
 
 
-@WAITING
 def test_after_a_promotion_under_its_own_name_conduct_sees_a_non_code_project_with_its_claw(world):
     from bernstein import conduct
     folder = a_feeler(world)
@@ -167,7 +159,6 @@ def test_after_a_promotion_under_its_own_name_conduct_sees_a_non_code_project_wi
     assert conf(folder).count("SISTER=trial-tools\n") == 1
 
 
-@WAITING
 def test_a_promotion_under_its_own_name_with_a_public_claw_has_its_checkout_inside_its_folder(world):
     a_feeler(world)
     code, out, err = world.promote("--public", "trial", "trial")
