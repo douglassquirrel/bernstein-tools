@@ -52,6 +52,20 @@ def newest_stop(mail, now):
     return best
 
 
+def withdrawn(mail, stop):
+    """The id of the notice from bernstein that already takes this Stop back (sent at or after it), or None."""
+    for sender, message in mail:
+        if sender != "bernstein" or message["subject"] != SUBJECT:
+            continue
+        try:
+            sent = datetime.datetime.strptime(message["sent"], STAMP).replace(tzinfo=datetime.timezone.utc)
+        except ValueError:
+            continue
+        if sent >= stop[1]:
+            return message["id"]
+    return None
+
+
 def withdrawal(stop):
     """The body of the notice that takes a Stop back; stop is what newest_stop gave."""
     return (f"The Stop of {stop[1]:%H:%M}Z ({stop[0]}) is withdrawn at Squirrel's word: do not hand over because of it; carry on as "

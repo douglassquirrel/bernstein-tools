@@ -325,7 +325,6 @@ def test_a_stop_dated_later_than_now_is_not_counted(world, signals):
 
 # --- a Stop already withdrawn is not withdrawn twice (found by the by-hand check, Tier 3) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_that_was_withdrawn_already_is_not_withdrawn_again_and_a_process_still_ends(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28), extra=[("w1", "bernstein", "Stop withdrawn: carry on", 20)])
@@ -337,7 +336,6 @@ def test_a_stop_that_was_withdrawn_already_is_not_withdrawn_again_and_a_process_
     assert sends(world) == [] and rings(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_repeated_cancel_with_nothing_running_says_it_was_withdrawn_already_and_sends_nothing(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28), extra=[("w1", "bernstein", "Stop withdrawn: carry on", 20)])
@@ -348,7 +346,6 @@ def test_a_repeated_cancel_with_nothing_running_says_it_was_withdrawn_already_an
     nothing_done(world, signals)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_of_a_cancel_of_a_stop_withdrawn_already_says_so_and_would_send_nothing(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28), extra=[("w1", "bernstein", "Stop withdrawn: carry on", 20)])

@@ -2342,15 +2342,20 @@ def cancel(a, s, env, today, out, err, sleep):
                       "A Start is the way on")
     text, why = watches.read(s["PS"], env)
     found = cancelling.running(text, name) if text is not None else []
-    stop = cancelling.newest_stop(listed_mail(s, env, name), today)
+    mail = listed_mail(s, env, name)
+    stop = cancelling.newest_stop(mail, today)
     if stop is None and not found:
         raise Stop(3, f"nothing was sent to {name} by a Stop or a Restart in the last hour: there is nothing to cancel")
     bells = Bells(s, env, "withdrawal", a.no_ring)
     body = cancelling.withdrawal(stop) if stop else None
+    already = cancelling.withdrawn(mail, stop) if stop else None            # a second cancel does not withdraw the Stop twice
+    said_already = f"The Stop of {stop[1]:%H:%M}Z ({stop[0]}) was withdrawn already ({already}): no second withdrawal " if already else ""
     if a.dry_run:
         for pid, verb in found:
             out.write(f"Would end conduct {verb} {name} (process {pid}).\n")
-        if body:
+        if already:
+            out.write(said_already + "would be sent.\n")
+        elif body:
             out.write(f"Would send to {name}, as bernstein, subject \"{cancelling.SUBJECT}\":\n\n{body}\n")
             bells.would(name, entry, out)
         out.write("Dry run: nothing was ended, sent or rung.\n")
@@ -2365,10 +2370,13 @@ def cancel(a, s, env, today, out, err, sleep):
     if stop is None:
         out.write(f"Nothing was sent to {name} by a Stop or a Restart in the last hour, so no withdrawal was sent.\n")
         return
-    send(s, env, name, cancelling.SUBJECT, body, err)
-    out.write(f"Sent the withdrawal of the Stop of {stop[1]:%H:%M}Z ({stop[0]}) to {name}.\n")
-    bells.ring(name, entry, out)
-    bells.finish()
+    if already:
+        out.write(said_already + "was sent.\n")
+    else:
+        send(s, env, name, cancelling.SUBJECT, body, err)
+        out.write(f"Sent the withdrawal of the Stop of {stop[1]:%H:%M}Z ({stop[0]}) to {name}.\n")
+        bells.ring(name, entry, out)
+        bells.finish()
     if text is None:
         raise Stop(4, f"the processes on this Mac could not be listed ({why}), so nothing was ended: if a conduct stop or restart for "
                       f"{name} is still running, end it yourself")
