@@ -29,6 +29,11 @@ def claw(world, duty="stale", sessions=1, status="idle", **how):
     return folder
 
 
+def watching(*names):
+    """What `ps` lists for sessions whose mail watch is running (Request 116, part 3: a fresh duty alone no longer says a session is watching)."""
+    return "".join(f"  {300 + i} /Users/x/lobster-mail wait --as {name} --session mac --timeout 2700\n" for i, name in enumerate(names))
+
+
 def ran(world, *first):
     return [c for c in world.calls() if c["prog"] == "claude" and c["args"][: len(first)] == list(first)]
 
@@ -128,6 +133,7 @@ def test_all_rings_each_session_not_watching_and_sends_to_the_rest_as_before(wor
     world.listing([entry("pies-tools", "fresh"), entry("soups-tools", "stale"), entry("stews-tools", None),
                    entry("jams-tools", "stale"), entry("bernstein", "stale")])
     world.live([listed(folders[0], name="p"), listed(folders[1], name="s1"), listed(folders[2], name="s2")])
+    world.processes(watching("pies-tools"))                    # the fresh one is watching
     code, out, err = world.conduct("stop", "--all", "--keep")
     assert (code, err) == (0, "")
     assert sent(world) == [("pies-tools", "Stop"), ("soups-tools", "Stop"), ("stews-tools", "Stop")]
@@ -143,9 +149,10 @@ def test_all_rings_each_session_not_watching_and_sends_to_the_rest_as_before(wor
 def test_a_fresh_duty_at_another_pace_is_sent_to_and_claude_is_not_run(world, verb):
     for pace in ("normal", "eager"):
         claw(world, "fresh", pace=pace)
+        world.processes(watching("soups-tools"))               # a session at its own pace is watching: nothing to ring
         code, out, err = world.conduct(verb, "soups-tools", *(["--keep"] if verb == "stop" else []))
         assert (code, err) == (0, "") and "Rang" not in out
-    assert ran(world) == [] and len(sent(world)) == 2
+    assert ran(world, "-p") == [] and len(sent(world)) == 2           # nobody is rung (the listing of sessions is read to look)
 
 
 @pytest.mark.parametrize("verb", VERBS)

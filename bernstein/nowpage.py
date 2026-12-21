@@ -430,17 +430,22 @@ def under_it(live, verb, now):
 ASK_CUT = 240       # characters of a status line or a job the question gives; the whole is on the card and on the Projects page
 
 
-def asks_more(row, live):
+def asks_more(row):
     """The lines the question gives besides what runs under the session (Request 116, part 2): the session's own status line, as
-    lobster-mail holds it for the mailbox ("It reported: ..."), and the card job conduct says it holds ("It holds: ..."); each only where
-    it was given as words. Plain text, cut at ASK_CUT characters."""
+    lobster-mail holds it for the mailbox ("It reported: ..."), and the jobs it holds on the server's card, in the Projects page's words
+    ("It holds: job 241 on the card; job 244 2nd in the queue"); each only where conduct gave it and it is understood. Plain text, the
+    status line cut at ASK_CUT characters."""
     lines = []
-    reported = row.get("reported") if isinstance(row, dict) and isinstance(row.get("reported"), dict) else {}
-    doing = live.get("doing") if isinstance(live, dict) and isinstance(live.get("doing"), dict) else {}
-    for label, words in (("It reported: ", text_of(reported, "status")), ("It holds: ", text_of(doing, "words"))):
-        if words and words.strip():
-            words = " ".join(words.split())
-            lines.append(label + (words if len(words) <= ASK_CUT else words[:ASK_CUT] + "…"))
+    row = row if isinstance(row, dict) else {}
+    reported = row.get("reported") if isinstance(row.get("reported"), dict) else {}
+    words = " ".join((text_of(reported, "status") or "").split())
+    if words:
+        lines.append("It reported: " + (words if len(words) <= ASK_CUT else words[:ASK_CUT] + "…"))
+    held = [f"job {found['job']} " + ("on the card" if found["place"] == 0 else f"{podium.ordinal(found['place'])} in the queue")
+            for found in (row.get("card_places") if isinstance(row.get("card_places"), list) else [])
+            if isinstance(found, dict) and podium.an_int(found.get("job")) and podium.an_int(found.get("place")) and found["place"] >= 0]
+    if held:
+        lines.append("It holds: " + "; ".join(held))
     return lines
 
 
@@ -449,7 +454,7 @@ def ask_html(name, live, verb, now, row=None):
     refresh from the same listing as the entry, so that what runs under the session is what is true when it is sent."""
     word, _ing, _symbol, what = STRIP_VERBS[verb]
     mine = f'data-verb="{verb}" data-project="{e(name)}"'
-    more = "".join(f'<p class="askrun">{e(line)}</p>' for line in asks_more(row, live))
+    more = "".join(f'<p class="askrun">{e(line)}</p>' for line in asks_more(row))
     return (f'<div class="ask" {mine} role="group" aria-label="{word} {e(name)}?" hidden>'
             f'<p class="asktext">{word} {e(name)}? {what}</p>{more}<p class="askrun">{e(under_it(live, verb, now))}</p>'
             f'<div class="askbuttons"><button type="button" class="askgo" {mine}>{word}</button>'

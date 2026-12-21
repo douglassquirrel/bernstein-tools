@@ -7,6 +7,7 @@ import os
 import pytest
 from conftest import tree, write_tree
 from test_conduct_live import DORMANT, listed
+from test_conduct_ring import watching
 from test_conduct_status import entry
 from test_session_setting import ganglion
 
@@ -26,6 +27,8 @@ def claw(world, duty="fresh", session=True, name="soups-tools", **how):
     folder = world.project(name, "code", sister="")
     world.listing([entry(name, duty, **how)])
     world.live([one(folder)] if session else [])
+    if duty == "fresh":
+        world.processes(watching(name))                 # a fresh duty is a session that watches its mail: its watch is running
     return folder
 
 
@@ -119,6 +122,7 @@ def test_all_ends_each_in_its_turn(world):
     sessions = [one(folders["pies-tools"], "aaaa1111"), one(folders["soups-tools"], "bbbb2222"),
                 one(folders["stews-tools"], "cccc3333"), one(folders["jams-tools"], None, kind="interactive")]
     world.live(sessions)
+    world.processes(watching("pies-tools", "soups-tools", "jams-tools"))     # the fresh ones are watching
     write_tree(world.bin, {"live-stopped-cccc3333.json": json.dumps([sessions[0], sessions[1], sessions[3]]),
                            "live-stopped-aaaa1111.json": json.dumps([sessions[1], sessions[3]]),
                            "live-stopped-bbbb2222.json": json.dumps([sessions[3]])})
@@ -428,6 +432,7 @@ def test_all_says_nothing_of_a_project_that_has_handed_over_with_no_background_s
     folders = {n: world.project(n, "code", sister="") for n in ("soups-tools", "stews-tools", "pies-tools")}
     world.listing([entry("soups-tools", "fresh"), entry("stews-tools", None, handover=True), entry("pies-tools", None, handover=True)])
     world.live([one(folders["soups-tools"]), one(folders["stews-tools"], None, kind="interactive")])
+    world.processes(watching("soups-tools"))
     gone(world, one(folders["stews-tools"], None, kind="interactive"))
 
     def over():
@@ -447,7 +452,7 @@ def test_a_session_on_duty_with_an_earlier_handover_still_waiting_has_not_handed
 def test_the_sessions_are_not_looked_at_again_until_the_handover_has_come(world):
     claw(world)
     world.conduct("stop", "soups-tools", sleep=after(world))
-    assert len(ran(world, "agents")) == 1
+    assert len(ran(world, "agents")) == 2           # once for the doorbell's look (Request 116, part 3), once for the ending's: none for each wait
 
 
 def test_a_listing_lost_just_after_claude_stop_is_not_taken_for_the_session_gone(world):
