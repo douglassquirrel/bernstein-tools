@@ -2134,6 +2134,35 @@ CLAUDE.md lacks as a ganglion's, the template's `.gitignore` lines it lacks, the
 will ask to trust the folder again. Nothing is committed or sent. **No `--github`** (the request names it): give the ganglion and
 its claw their repositories afterwards with `new-lobster --github-only NEW-NAME` (private).
 
+**Under its own name: `promote-lobster FEELER FEELER`** (NEW-NAME the same as FEELER) promotes the feeler **in place**, keeping its name,
+for a feeler that has become a standing project and whose folder is named by things that cannot be changed (scheduled tasks, other
+projects' readings). It makes the claw `FEELER-tools` (steps 1 and 5 above) and changes its `lobster.conf` to `KIND=non-code` and
+`SISTER=FEELER-tools` (`SELF` and every other line as it was; the old file kept in `_to_delete/before-promote-<time>/`). **Not done:** no
+folder rename, no mailbox move, no move of Claude Code's history (steps 2 to 4), no change to another project's `lobster.conf` (the dry
+run says so: "No other project's lobster.conf needs to change: the name is the same."), and no list of files that name the feeler or
+note about trusting the folder again (the path is the same). The checks are the same, and a feeler only (a ganglion, a tools project or a
+conductor `gamma gamma` is refused, exit 3); the claw's name `FEELER-tools` must be free as a folder, a mailbox, a project **and as Claude
+Code history** (the last is checked only in this form). The feeler's own folder, mailbox and history are of course not "taken". With a
+different NEW-NAME nothing changes from what is described above.
+
+**The dry run says when the real run would refuse** for a session alive or on duty, for both forms: the message then begins "would
+refuse: " (`promote-lobster: would refuse: mac is on duty for quartermaster (last beat …): stop it with conduct stop first; nothing was
+changed.`), exit 3. The real run's message is the same without those words. Other refusals read as before.
+
+```
+$ ./promote-lobster --dry-run driftwood driftwood
+Make the claw driftwood-tools: …/code/driftwood-tools
+Then: git init -b main; lobster-mail init driftwood-tools in …/mail; a first commit; the .venv.
+Would change driftwood: KIND=feeler -> KIND=non-code in …/non-code/driftwood/lobster.conf
+Would change driftwood: SISTER= -> SISTER=driftwood-tools in …/non-code/driftwood/lobster.conf
+Would keep the file as it is now in …/non-code/driftwood/_to_delete/before-promote-2026-12-21-2002/lobster.conf
+No other project's lobster.conf needs to change: the name is the same.
+Left for driftwood's own session:
+  its next conduct start (dry run it first) will: add inbox/README.md; bring LOBSTER-RULES.md, START-HERE.txt up to date; put in …
+  as a ganglion its CLAUDE.md lacks the section "## The pair: driftwood and driftwood-tools" in CLAUDE.md
+Dry run: nothing was changed.
+```
+
 ```
 $ ./promote-lobster --dry-run driftwood qiang
 Make the claw qiang-tools: …/code/qiang-tools
@@ -2497,6 +2526,7 @@ real ones.
 
 ## Notes for users
 
+- 21 December 2026 (Request 120): **`promote-lobster FEELER FEELER` promotes a feeler under its own name, in place; and its dry run says "would refuse".** With NEW-NAME the same as FEELER it makes the claw `FEELER-tools` and changes the feeler's `lobster.conf` (`KIND=non-code`, `SISTER=FEELER-tools`; the old file kept in `_to_delete/before-promote-<time>/`) and does nothing else: no folder rename, no mailbox move, no move of Claude Code's history, no change to another project (it says so). It refuses what it refuses now, a same-name promotion of anything but a feeler too, and a claw whose name is taken as a folder, mailbox, project **or Claude Code history** (the history check is new, in this form only). `promote-lobster FEELER OTHER` is exactly as before, **but the message for a different name that was "FEELER is its name already" (exit 2) is gone: that form is now the in-place one.** In both forms the dry run refuses for a feeler on duty or with a session alive, saying "would refuse: " first (exit 3, as the real run); nothing else in a refusal's words changed. Exit codes as before. **To try it:** `promote-lobster --dry-run FEELER FEELER`, and when it is clean `promote-lobster FEELER FEELER`, then `conduct start FEELER --dry-run`.
 - 20 December 2026 (Request 115): **the Fuel block's burn-down chart shades what was really left, has a dot at now and is taller.** The area under the thick line (from the reset to now, down to the bottom axis) is tinted a quarter of the line's blue and nothing is shaded under the dashed projection; a round dot of the same blue, 9 points across with an edge in the card's colour, stands where the solid line ends and the dashed one begins; the chart is 72 points high (50 before); the hover says what the shading and the dot are. The grey line, the day lines and the axis are drawn over the shading and show through it. Nothing of `conduct`'s output changes. **To try it, restart podium.**
 - 20 December 2026 (Request 113): **podium's strip opens at the left edge of the screen, not the right.** The same window (narrow, full height, `podium-strip`) is opened with `left` the screen's own left edge (`screen.availLeft`, so a Dock on the left or a second screen is allowed for; 0 where the browser has none) instead of `screen.availWidth - 184`. A strip that is already open is not moved: close it and open it again from the page's small link. Width, height and top as before; no setting for the place. **To try it, restart podium.**
 - 20 December 2026 (Requests 112 and 114): **the Fuel block on podium's strip says less, in a bigger font, with a burn-down chart.** The per cent left is the largest thing (32 px, bold) with one state beside it, "under budget", "on budget" or "over budget" (within 5 points of an even week); the dollars are "$24/hr · $316/day"; the road to the reset is gone, and a burn-down chart takes its place (an even week, what was really left through this week's readings, the average usage carried on to the day it runs out, with the seven days' first letters under it); "Fuel", "Lasts to the reset", "Runs out", "about" and "≈" are gone from the block, and stay in the hover, which says everything in full. **The colour is now the budget's:** red when over budget (heavier within a day of the average's end), not when the last 24 hours' rate would end it. **New in `conduct usage --json`:** `week`, this week's readings as `{"time", "weekly"}`, oldest first, at most 60 (`null` with no reading); nothing else of `conduct`'s output or exit codes changes. **To try it, restart podium.**

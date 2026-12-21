@@ -81,6 +81,7 @@ def test_a_promotion_under_its_own_name_is_refused_when_the_claws_name_is_taken(
     before = tree(folder)
     if make == "claw folder":
         os.makedirs(os.path.join(world.code, CLAW))
+        said = f"{os.path.join(world.code, CLAW)} is there already; nothing was changed"
     if make == "claw mailbox":
         mailbox(world, CLAW)
     if make == "claw project":
@@ -128,6 +129,27 @@ def test_a_dry_run_says_it_would_refuse_for_a_session_alive_or_on_duty_and_the_r
     code, out, err = world.promote("trial", new)
     assert (code, out) == (3, "") and err.startswith("promote-lobster: ") and "would refuse" not in err
     assert "stop it first" in err and tree(world.home) == before
+
+
+def test_a_feeler_whose_name_is_too_long_for_its_claw_is_refused_under_its_own_name_too(world):
+    name = "a" + "b" * 35                                         # 36 characters: a name, but its claw is 42
+    a_feeler(world, name=name)
+    before = tree(world.home)
+    for argv in ((name, name), ("--dry-run", name, name)):
+        code, out, err = world.promote(*argv)
+        assert (code, out) == (2, "") and err == (f"promote-lobster: {name}-tools cannot be a name: the name must be 2 to "
+                                                  "40 characters long; nothing was changed\n"), (argv, err)
+        assert tree(world.home) == before
+
+
+def test_a_lobster_conf_that_cannot_be_kept_first_says_the_claw_was_made_and_nothing_else(world):
+    folder = a_feeler(world, extra={"_to_delete": "a file where the folder for kept copies goes\n"})
+    code, _out, err = world.promote("trial", "trial")
+    assert code == 4 and err.startswith("promote-lobster: ")
+    done, left = err.split(" Done: ")[1].split(" Left: ")
+    assert done == "the claw trial-tools made.." and left == "its lobster.conf, and what its own session does.\n"
+    assert conf(folder).startswith("KIND=feeler\n")                                  # the file was not touched
+    assert os.path.isdir(os.path.join(world.code, CLAW))
 
 
 def test_a_dry_run_that_is_refused_for_another_reason_does_not_say_would_refuse(world):

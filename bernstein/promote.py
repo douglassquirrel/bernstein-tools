@@ -82,7 +82,7 @@ def plan(a, s, env, today):
     would = "would refuse: " if a.dry_run else ""
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, f"{facts.refusal(a.facts_to)}; {NOTHING}")
-    for name, is_claw in (((new, False),) if not in_place else ()) + ((claw, True),):
+    for name, is_claw in ((new, False), (claw, True)):
         try:
             check_name(name, claw=is_claw)
         except NameRefused as why:
