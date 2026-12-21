@@ -16,6 +16,7 @@ import os
 import re
 import secrets
 import shlex
+import signal
 import subprocess
 import tempfile
 import threading
@@ -1137,6 +1138,11 @@ body[data-strip="1"] .sacts { position: absolute; top: 2px; right: 4px; display:
   color: var(--ink); background: var(--card); border: 1px solid var(--line); cursor: pointer; }
 .sact:hover:not(:disabled) { color: var(--on); }
 .sact:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.scancel { margin: 3px 0 0; min-height: 22px; padding: 0 10px; font-size: 12px; color: var(--ink); background: var(--card);
+  border: 1px solid var(--line); border-radius: 5px; cursor: pointer; }
+.scancel:hover:not(:disabled) { color: var(--on); }
+.scancel:disabled { cursor: default; opacity: 0.6; }
+.scancel:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .askgo:focus-visible, .askno:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 body[data-strip="1"] .slink .name { padding-right: 56px; min-height: 22px; }
 body[data-strip="1"] .ask { margin: 2px 0 0; padding: 4px 5px; font-size: 13px; line-height: 1.25; color: var(--ink); background: var(--card);
@@ -1502,7 +1508,19 @@ h2.g-said { color: var(--muted); }
     });
   }
 
+  function cancelThat(button) {
+    // Cancel (Request 116): no question, for it takes back what he has just pressed; conduct cancel ends the action and tells the session
+    var project = button.dataset.project;
+    button.disabled = true;
+    post("/strip", {action: {verb: "cancel", project: button.dataset.project}}).then(function (got) {
+      if (!got.ok) { say(project + ": " + (got.said.error || "podium refused that")); }
+      refresh();
+    });
+  }
+
   document.getElementById("view").addEventListener("click", function (event) {
+    var undo = event.target.closest("button.scancel");
+    if (undo) { cancelThat(undo); return; }
     var symbol = event.target.closest("button.sact");
     if (symbol) { askHere(symbol.dataset.verb, symbol.dataset.project); return; }
     var sure = event.target.closest("button.askgo");
@@ -1945,6 +1963,9 @@ def command_for(action, names):
     return argv, brief
 
 
+CANCEL = "cancel"                   # the strip's third verb (Request 116): it ends a Shut down or a Restart under way, and is no Panel action of its own
+CANCELLED = "cancelled"             # what an entry and the log say of a conduct that was ended by SIGTERM, whoever sent it
+CANCELLING = "cancelling, telling its session"
 LATER = ("stop", "restart")        # the verbs the strip sends (Request 104), each in a thread of its own
 STOP_WAIT = 600                     # seconds the strip's Shut down waits for the handover (conduct stop --wait), as conduct restart's own wait: a session in the
                                     # middle of a turn may take many minutes (Request 105)
@@ -1963,6 +1984,14 @@ RANG = re.compile(r"^Rang .*: the line (was|is) (.+)\.$")
 HANDED = re.compile(r"^\S+ has handed over\.$")
 HANDED_ALREADY = re.compile(r"has handed over already: no Stop was sent\.$")
 ENDED = re.compile(r"^Ended .* background session ")
+AFTER_HANDOVER = tuple(words for _step, words in STEPS[1:])         # a restart's words once the session has handed over: nothing to cancel then
+
+
+def cancellable(said):
+    """Whether an entry that says this (what Panel.says gave for it) is to have Cancel: a Shut down or a Restart under way, not yet handed
+    over and not being cancelled."""
+    return (isinstance(said, dict) and not said.get("done") and said.get("verb") in LATER
+            and said.get("text") not in AFTER_HANDOVER + (CANCELLING,))
 
 
 def later_command(action, names, kinds):
@@ -1971,7 +2000,7 @@ def later_command(action, names, kinds):
     if not isinstance(action, dict):
         raise Refused("an action must be a JSON object")
     verb = action.get("verb")
-    if not isinstance(verb, str) or verb not in LATER:
+    if not isinstance(verb, str) or verb not in LATER + (CANCEL,):
         raise Refused("the strip offers Shut down and Restart only")
     for key in action:
         if key not in ("verb", "project", "all"):
@@ -1989,7 +2018,7 @@ def later_command(action, names, kinds):
         raise Refused(f"{project} is a conductor: podium does not stop or restart it")
     if verb == "restart" and kinds.get(project) == "feeler":
         raise Refused(f"{project} is a feeler: it is finished, not restarted")
-    return [verb, project, "--wait", str(STOP_WAIT)] if verb == "stop" else [verb, project]     # a Stop rings and waits (Request 105)
+    return [verb, project, "--wait", str(STOP_WAIT)] if verb == "stop" else [verb, project]     # a Stop rings and waits (Request 105); cancel: as is
 
 
 def shown(argv, brief):
@@ -2008,7 +2037,7 @@ REMINDER = ("Now in the desktop app: confirm the folder or folders it shows, the
 
 def log_text(entry):
     """One run as the log file keeps it: a line saying when, what and how it ended, then what it printed."""
-    ended = f"exit {entry['exit']}" if entry["exit"] is not None else "not run"
+    ended = CANCELLED if entry["exit"] == -signal.SIGTERM else f"exit {entry['exit']}" if entry["exit"] is not None else "not run"
     printed = "".join("  " + line + "\n" for line in (entry["output"] + entry["error"]).splitlines())
     return f"{entry['time']}  {entry['command']}  ({ended})\n{printed}"
 
@@ -2031,6 +2060,7 @@ class Panel:
         self.active = {}                # project (or "*" for everything) -> the verb being run on it; one at a time, whoever sent it
         self.guard = threading.Lock()   # for active, said and entries
         self.said = {}                  # project -> what the last strip action there says (verb, text, failed, done, when it ended)
+        self.cancelling = set()         # the projects whose Shut down or Restart a Cancel is ending now (Request 116)
         # the server (Settled 194): None, not looked at; 0, not set up; else the minutes between looks (SERVER_EVERY)
         self.server_every, self.server_idle_warn = server_every, server_idle_warn
         self.server_fallback = {"set_up": False} if server_every == 0 else None     # for the page alone, not /status
@@ -2182,6 +2212,8 @@ class Panel:
         except Refused as why:
             return 400, {"error": str(why)}
         verb, project = argv[0], argv[1]
+        if verb == CANCEL:
+            return self.start_cancel(project, argv)
         busy = self.take(project, verb)
         if busy:
             return busy
@@ -2190,6 +2222,43 @@ class Panel:
         self.threads = [t for t in self.threads if t.is_alive()] + [thread]
         thread.start()
         return 202, {"started": verb, "project": project, "command": shown(argv, None)}
+
+    def start_cancel(self, project, argv):
+        """(status, the answer) for a Cancel (Request 116): conduct cancel for a project whose Shut down or Restart podium is running and that has
+        not handed over, in a thread of its own. It holds nothing: the action it ends holds the project. The entry says it is cancelling; the
+        action's own thread says "cancelled" when its conduct ends, and a refusal by conduct cancel is said here as a failure."""
+        with self.guard:
+            doing = self.said.get(project)
+            if project in self.cancelling:
+                return 409, {"error": f"podium is already cancelling {project}"}
+            if doing is not None and not doing["done"] and doing["text"] in AFTER_HANDOVER:
+                return 409, {"error": f"{project}'s session has handed over already: a Stop cannot be taken back, and there is nothing to "
+                                      "cancel; a Start is the way on"}
+            if doing is None or doing["done"] or doing["verb"] not in LATER or project not in self.active:
+                return 409, {"error": f"nothing of podium's is under way for {project}: there is nothing to cancel here (conduct cancel "
+                                      f"{project} from Terminal ends one sent from there)"}
+            self.cancelling.add(project)
+            verb = doing["verb"]
+        self.say(project, verb, CANCELLING)
+        thread = threading.Thread(target=self.run_cancel, args=(project, argv), daemon=True)
+        self.threads = [t for t in self.threads if t.is_alive()] + [thread]
+        thread.start()
+        return 202, {"started": CANCEL, "project": project, "command": shown(argv, None)}
+
+    def run_cancel(self, project, argv):
+        """The thread of a Cancel: conduct cancel is run to its end and recorded; if it refused or failed, that is said on the entry."""
+        try:
+            code, output, error = self.call(argv, None)
+            self.record(argv, None, code, output, error)
+            if code != 0:
+                reason = error if code is None else next((x.strip() for x in reversed((output + error).splitlines()) if x.strip()),
+                                                         "conduct printed nothing")
+                reason = reason if len(reason) <= CUT else reason[:CUT] + "…"
+                self.say(project, CANCEL, "cancel failed" + (f" (exit {code})" if code is not None else "") + f": {reason}", failed=True,
+                         done=True)
+        finally:
+            with self.guard:
+                self.cancelling.discard(project)
 
     def run_later(self, verb, project, argv):
         """The thread of a strip action: conduct is read a line at a time, so that the entry can say how far it has got, and stopped at its limit."""
@@ -2223,7 +2292,9 @@ class Panel:
             well, noun = ENDS[verb]
             reason = error or next((x.strip() for x in reversed(lines) if x.strip()), "conduct printed nothing")
             reason = reason if len(reason) <= CUT else reason[:CUT] + "…"
-            if verb == "stop" and code == 0 and not (saw["handed"] or saw["ended"]):
+            if code == -signal.SIGTERM:
+                self.say(project, verb, CANCELLED, done=True)       # ended by SIGTERM, which conduct cancel sends (Request 116)
+            elif verb == "stop" and code == 0 and not (saw["handed"] or saw["ended"]):
                 # conduct ended well and the project has not handed over in this run: it was sent nothing, or had handed over before
                 if saw["already"]:
                     self.say(project, verb, "had handed over already: nothing was sent", done=True)

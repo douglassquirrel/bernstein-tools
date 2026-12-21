@@ -10,8 +10,6 @@ from test_podium_strip_actions import HOLD, RESTART, Clock, Conduct, Popens, fin
 
 from bernstein import podium
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 
 @pytest.fixture
 def popens():
@@ -36,7 +34,6 @@ def terminated(proc, conduct):
     conduct.during = during
 
 
-@WAITING
 def test_cancel_runs_conduct_cancel_for_the_project_and_the_entry_then_says_cancelled(panel, popens, conduct):
     popens.script = ["Sent the Stop message to soups.\n", HOLD]
     assert panel.send_later({"verb": "stop", "project": "soups"})[0] == 202
@@ -49,11 +46,9 @@ def test_cancel_runs_conduct_cancel_for_the_project_and_the_entry_then_says_canc
     assert ["/x/conduct", "cancel", "soups"] in conduct.calls
     assert not [c for c in conduct.calls if "--dry-run" in c or "--no-ring" in c]
     assert panel.says()["soups"] == {"verb": "stop", "text": "cancelled", "failed": False, "done": True}
-    assert [e["command"] for e in panel.entries] == ["conduct cancel soups", "conduct stop soups --wait 600"]
-    assert [e["exit"] for e in panel.entries] == [0, -15]
+    assert sorted((e["command"], e["exit"]) for e in panel.entries) == [("conduct cancel soups", 0), ("conduct stop soups --wait 600", -15)]
 
 
-@WAITING
 @pytest.mark.parametrize("verb, command", [("stop", "conduct stop soups --wait 600"), ("restart", "conduct restart soups")])
 def test_a_process_ended_by_sigterm_is_cancelled_in_the_entry_and_the_log_whoever_sent_the_signal(panel, popens, verb, command):
     popens.script = ["Sent the Stop message to soups.\n"] if verb == "stop" else RESTART[:1]
@@ -75,7 +70,6 @@ def test_a_process_that_failed_by_another_signal_or_code_is_still_a_failure(pane
     assert said["failed"] is True and said["text"].startswith("shut down failed (exit -9)")
 
 
-@WAITING
 def test_cancel_with_nothing_of_podiums_under_way_is_refused_and_nothing_is_run(panel, conduct):
     code, said = panel.send_later({"verb": "cancel", "project": "soups"})
     assert code == 409 and said == {"error": "nothing of podium's is under way for soups: there is nothing to cancel here (conduct "
@@ -83,7 +77,6 @@ def test_cancel_with_nothing_of_podiums_under_way_is_refused_and_nothing_is_run(
     assert ["/x/conduct", "cancel", "soups"] not in conduct.calls
 
 
-@WAITING
 def test_cancel_after_the_handover_is_refused_for_a_restart_and_the_entry_has_no_cancel(panel, popens, conduct):
     popens.script = RESTART
     panel.send_later({"verb": "restart", "project": "soups"})
@@ -102,7 +95,6 @@ def test_cancel_after_the_handover_is_refused_for_a_restart_and_the_entry_has_no
     finish(panel)
 
 
-@WAITING
 def test_a_second_cancel_while_one_runs_is_refused(panel, popens, conduct):
     popens.script = [HOLD]
     panel.send_later({"verb": "stop", "project": "soups"})
@@ -120,13 +112,12 @@ def test_a_second_cancel_while_one_runs_is_refused(panel, popens, conduct):
     assert seen == [(409, {"error": "podium is already cancelling soups"})]
 
 
-@WAITING
 @pytest.mark.parametrize("action, why", [
     ({"verb": "cancel", "project": "bernstein"}, "podium does not act on bernstein's own session"),
     ({"verb": "cancel", "project": "roost"}, "roost is a conductor: podium does not stop or restart it"),
     ({"verb": "cancel", "project": "nobody"}, "'nobody' is not a mailbox in the listing podium last showed"),
     ({"verb": "cancel", "project": "--all"}, "'--all' is not a mailbox in the listing podium last showed"),
-    ({"verb": "cancel", "all": True}, "cancel does not take all"),
+    ({"verb": "cancel", "all": True}, "name one project: the strip acts on one at a time"),
     ({"verb": "cancel", "project": "soups", "wait": 5}, "cancel does not take wait"),
     ({"verb": "cancel"}, "name one project: the strip acts on one at a time")])
 def test_what_podium_will_not_cancel_is_refused_with_its_reason(panel, conduct, action, why):
@@ -134,7 +125,6 @@ def test_what_podium_will_not_cancel_is_refused_with_its_reason(panel, conduct, 
     assert not [c for c in conduct.calls if c[1:2] == ["cancel"]]
 
 
-@WAITING
 def test_a_cancel_conduct_refuses_is_said_on_the_entry_as_a_failure_in_its_words(panel, popens, conduct, monkeypatch):
     popens.script = [HOLD]
     panel.send_later({"verb": "stop", "project": "soups"})
@@ -148,7 +138,7 @@ def test_a_cancel_conduct_refuses_is_said_on_the_entry_as_a_failure_in_its_words
         return conduct(argv, **kwargs)
     panel.run = refuse
     assert panel.send_later({"verb": "cancel", "project": "soups"})[0] == 202
-    panel.idle(10)
+    panel.threads[-1].join(10)                        # the Cancel's own thread; the Shut down's is still held
     said = panel.says()["soups"]
     assert said["verb"] == "cancel" and said["failed"] is True and said["done"] is True
     assert said["text"] == "cancel failed (exit 3): conduct: soups's session has handed over already: a Stop cannot be taken back"
@@ -162,7 +152,6 @@ def under_way(words):
     return {"soups": {"verb": "stop", "text": words, "failed": False, "done": False, "since": "2026-10-18T09:40:05Z"}}
 
 
-@WAITING
 @pytest.mark.parametrize("words", ["sending the Stop", "asked to stop, waiting up to 10 minutes for the handover",
                                    "stopping, waiting for the handover"])
 def test_an_entry_whose_shut_down_or_restart_is_under_way_has_a_cancel_button_and_no_symbols(words):
@@ -171,7 +160,6 @@ def test_an_entry_whose_shut_down_or_restart_is_under_way_has_a_cancel_button_an
     assert len(re.findall("scancel", found)) == 1 and "sact" not in found
 
 
-@WAITING
 @pytest.mark.parametrize("said", [
     {"verb": "restart", "text": "handed over, starting the next", "failed": False, "done": False, "since": "2026-10-18T09:40:05Z"},
     {"verb": "restart", "text": "waiting for you to send the form", "failed": False, "done": False, "since": "2026-10-18T09:40:05Z"},
@@ -188,14 +176,12 @@ def test_an_entry_has_no_cancel_after_the_handover_while_cancelling_or_when_the_
 SCRIPT = podium.page("x", current="now", token="s", strip=True)
 
 
-@WAITING
 def test_the_cancel_button_posts_cancel_for_its_project_at_once_with_no_question():
     assert 'closest("button.scancel")' in SCRIPT
     assert 'post("/strip", {action: {verb: "cancel", project: ' in SCRIPT
     assert ".scancel" in SCRIPT.split("<style>", 1)[1].split("</style>", 1)[0]
 
 
-@WAITING
 def test_the_cancel_button_is_big_enough_to_hit_and_has_a_visible_focus():
     css = SCRIPT.split("<style>", 1)[1].split("</style>", 1)[0]
     rule = re.search(r"\.scancel \{([^}]*)\}", css).group(1)

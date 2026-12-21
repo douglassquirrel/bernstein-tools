@@ -445,6 +445,11 @@ def symbols_html(name, verbs):
     return f'<span class="sacts">{buttons}</span>'
 
 
+def cancel_html(name):
+    """Cancel (Request 116): under an action that is under way and has not handed over, to take it back; no question, it runs conduct cancel."""
+    return f'<button type="button" class="scancel" data-verb="cancel" data-project="{e(name)}">Cancel</button>'
+
+
 CARD_STOP = "asked to stop, waiting for its handover"
 SENT_WORDS = re.compile(r"^asked to stop(?: and rung \([^)]*\))?, " + re.escape(podium.WAITING_FOR) + "$")
 
@@ -483,6 +488,8 @@ def strip_entry(found, now, says=None):
         entry += symbols_html(name, verbs) + "".join(ask_html(name, found["live"], v, now) for v in verbs)
     if said:
         entry += says_html(said, now)
+    if podium.cancellable(said):
+        entry += cancel_html(name)
     marks = (" bg" if found["group"] == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return f'<li class="sl g-{found["group"]}{marks}" data-project="{e(name)}">{entry}</li>'
 
