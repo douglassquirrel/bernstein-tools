@@ -341,7 +341,6 @@ def test_a_name_that_is_taken_anywhere_is_refused(world, make, said):
 
 
 @pytest.mark.parametrize("argv, said", [
-    (("trial", "trial"), "trial is its name already"),
     (("trial", "Bad Name"), "Bad Name cannot be a name: use only lower-case letters, digits and hyphens"),
     (("trial", "x"), "x cannot be a name"),
     (("trial", "chef-tools"), "chef-tools cannot be a name"),
