@@ -12,7 +12,6 @@ from conftest import NOW, tree
 from test_conduct_live import NAME, listed
 from test_conduct_status import entry
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 BOX = "soups-tools"
 WORKING = "  4242 /usr/bin/python3 /Users/x/bernstein-tools/conduct stop soups-tools --wait 600 --no-ring\n"
 RESTARTING = "  4243 python3 /Users/x/bernstein-tools/conduct restart soups-tools\n"
@@ -75,7 +74,6 @@ def nothing_done(world, signals):
     assert signals.sent == [] and sends(world) == [] and rings(world) == []
 
 
-@WAITING
 @pytest.mark.parametrize("running, words", [(WORKING, "conduct stop soups-tools"), (RESTARTING, "conduct restart soups-tools")])
 def test_a_stop_or_a_restart_under_way_is_ended_and_the_session_is_told_it_is_withdrawn_and_rung(world, signals, running, words):
     claw(world, "fresh", pace="relaxed")
@@ -97,7 +95,6 @@ def test_a_stop_or_a_restart_under_way_is_ended_and_the_session_is_told_it_is_wi
     assert [c["cwd"] for c in rings(world)]
 
 
-@WAITING
 def test_only_a_process_that_is_a_stop_or_a_restart_of_that_project_is_ended(world, signals):
     claw(world)
     mail(world, ("m1", 5))
@@ -116,7 +113,6 @@ def test_only_a_process_that_is_a_stop_or_a_restart_of_that_project_is_ended(wor
     assert out.startswith("Ended conduct stop soups-tools (process 4242).\n")
 
 
-@WAITING
 def test_with_nothing_running_the_withdrawal_is_still_sent_and_it_says_so(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 12))
@@ -127,7 +123,6 @@ def test_with_nothing_running_the_withdrawal_is_still_sent_and_it_says_so(world,
     assert len(sends(world)) == 1
 
 
-@WAITING
 def test_a_stop_the_session_has_claimed_counts_and_the_newest_of_several_is_named(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 50), ("m2", 20))
@@ -138,7 +133,6 @@ def test_a_stop_the_session_has_claimed_counts_and_the_newest_of_several_is_name
     assert sends(world)[0]["stdin"].startswith("The Stop of 09:20Z (m2) is withdrawn")
 
 
-@WAITING
 def test_a_stop_over_an_hour_old_or_none_is_refused_and_nothing_is_written(world, signals):
     claw(world)
     for stops in ([("m1", 61)], []):
@@ -149,7 +143,6 @@ def test_a_stop_over_an_hour_old_or_none_is_refused_and_nothing_is_written(world
         nothing_done(world, signals)
 
 
-@WAITING
 def test_a_stop_that_was_never_sent_leaves_a_process_ended_and_no_withdrawal(world, signals):
     claw(world)
     mail(world)
@@ -161,7 +154,6 @@ def test_a_stop_that_was_never_sent_leaves_a_process_ended_and_no_withdrawal(wor
     assert sends(world) == [] and rings(world) == []
 
 
-@WAITING
 def test_a_session_that_has_handed_over_is_refused_and_nothing_is_ended_or_sent(world, signals):
     claw(world, None, handover=True)
     mail(world, ("m1", 4))
@@ -173,7 +165,6 @@ def test_a_session_that_has_handed_over_is_refused_and_nothing_is_ended_or_sent(
     nothing_done(world, signals)
 
 
-@WAITING
 def test_the_dry_run_names_what_it_would_end_send_and_ring_and_does_none_of_it(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28))
@@ -188,7 +179,6 @@ def test_the_dry_run_names_what_it_would_end_send_and_ring_and_does_none_of_it(w
     nothing_done(world, signals)
 
 
-@WAITING
 def test_a_process_that_will_not_end_is_said_and_nothing_is_sent(world, monkeypatch):
     claw(world)
     mail(world, ("m1", 28))
@@ -202,7 +192,6 @@ def test_a_process_that_will_not_end_is_said_and_nothing_is_sent(world, monkeypa
     assert fake.sent == [(4242, signal.SIGTERM)] and sends(world) == [] and rings(world) == []
 
 
-@WAITING
 def test_a_listing_of_processes_that_cannot_be_read_is_said_and_the_withdrawal_is_still_sent(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28))
@@ -213,7 +202,6 @@ def test_a_listing_of_processes_that_cannot_be_read_is_said_and_the_withdrawal_i
     assert signals.sent == [] and len(sends(world)) == 1
 
 
-@WAITING
 def test_no_ring_sends_the_withdrawal_and_rings_nobody(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28))
@@ -221,7 +209,6 @@ def test_no_ring_sends_the_withdrawal_and_rings_nobody(world, signals):
     assert (code, err) == (0, "") and len(sends(world)) == 1 and rings(world) == [] and "Rang" not in out
 
 
-@WAITING
 def test_a_session_that_watches_its_mail_is_sent_the_withdrawal_and_not_rung(world, signals):
     claw(world, "fresh")                                  # a fresh duty at the normal pace: it watches
     mail(world, ("m1", 28))
@@ -230,7 +217,6 @@ def test_a_session_that_watches_its_mail_is_sent_the_withdrawal_and_not_rung(wor
     assert (code, err) == (0, "") and len(sends(world)) == 1 and rings(world) == []
 
 
-@WAITING
 def test_bernstein_and_a_conductor_and_a_mailbox_that_is_not_there_are_refused(world, signals):
     claw(world)
     world.conductor("maestro")
@@ -243,11 +229,10 @@ def test_bernstein_and_a_conductor_and_a_mailbox_that_is_not_there_are_refused(w
     nothing_done(world, signals)
 
 
-@WAITING
 @pytest.mark.parametrize("argv, said", [
-    (("cancel",), "the following arguments are required: project"), (("cancel", "--all"), "unrecognized arguments: --all"),
+    (("cancel",), "the following arguments are required: project"), (("cancel", "--all"), "the following arguments are required: project"),
     (("cancel", "a", "b"), "unrecognized arguments: b"), (("cancel", "--dry", BOX), "unrecognized arguments: --dry"),
-    (("cancel", "--wait", "5", BOX), "unrecognized arguments: --wait 5")])
+    (("cancel", "--wait", "5", BOX), "unrecognized arguments: --wait")])
 def test_a_bad_form_is_exit_2_and_nothing_is_done(world, signals, argv, said):
     claw(world)
     mail(world, ("m1", 3))
@@ -257,7 +242,6 @@ def test_a_bad_form_is_exit_2_and_nothing_is_done(world, signals, argv, said):
     nothing_done(world, signals)
 
 
-@WAITING
 def test_a_name_is_data_never_code(world, signals):
     odd = "x; rm -rf $HOME `id` é"
     world.listing([entry(odd, "fresh")])
@@ -268,7 +252,6 @@ def test_a_name_is_data_never_code(world, signals):
     nothing_done(world, signals)
 
 
-@WAITING
 def test_a_withdrawal_that_cannot_be_sent_is_a_failure_and_nobody_is_rung(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28))

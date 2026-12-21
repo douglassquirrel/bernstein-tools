@@ -24,6 +24,7 @@ from bernstein import (
     accounts,
     background,
     bell,
+    cancelling,
     doing,
     facts,
     globalfiles,
@@ -711,6 +712,7 @@ def parser():
                       "conduct waiting [--json]\n"
                       "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
                       "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]\n"
+                      "conduct cancel <project> [--no-ring] [--dry-run]\n"
                       "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
                       "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check\n"
                       "conduct usage [--json]\n"
@@ -802,6 +804,11 @@ def parser():
     q.add_argument("--wait", type=int, default=RESTART_WAIT, metavar="SECONDS", help="how long to wait for the handover "
                    f"(default {RESTART_WAIT})")
     q.add_argument("--dry-run", action="store_true", help="say what each step would do; send and open nothing")
+    c = verbs.add_parser("cancel", help="end a conduct stop or conduct restart still running for a project, and tell its session "
+                         "the Stop is withdrawn (Request 116): for a Stop sent by mistake")
+    c.add_argument("project")
+    c.add_argument("--no-ring", action="store_true", help="send the withdrawal and ring no one")
+    c.add_argument("--dry-run", action="store_true", help="say what it would end, send and ring; do none of it")
     k = verbs.add_parser("tokens", help="add up the tokens of a project's sessions over a period, with their cost "
                          "estimated in dollars; reads only")
     k.add_argument("projects", nargs="*", metavar="PROJECT")
@@ -2293,6 +2300,54 @@ def stop(a, s, env, today, out, err, sleep):
         waited += WAIT_STEP
 
 
+def cancel(a, s, env, today, out, err, sleep):
+    """conduct cancel (PLAN.md, Settled 238; Request 116, part 1): end the `conduct stop` or `conduct restart` still running for a project,
+    and send its session the notice that the Stop is withdrawn, and ring it as a Stop does. Refused where the session has handed over
+    (a Stop cannot be taken back then), and where nothing was sent in the last hour and nothing runs."""
+    name = a.project
+    boxes = listing(s, env, sleep)
+    if own(name, s):
+        raise Stop(3, f"{NEVER}: there is nothing to cancel")
+    if name not in boxes:
+        raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}: nothing was ended or sent")
+    entry = boxes[name]
+    if handed_over(entry):
+        raise Stop(3, f"{name}'s session has handed over already: a Stop cannot be taken back, and nothing was ended or sent. "
+                      "A Start is the way on")
+    text, why = watches.read(s["PS"], env)
+    found = cancelling.running(text, name) if text is not None else []
+    stop = cancelling.newest_stop(listed_mail(s, env, name), today)
+    if stop is None and not found:
+        raise Stop(3, f"nothing was sent to {name} by a Stop or a Restart in the last hour: there is nothing to cancel")
+    bells = Bells(s, env, "withdrawal", a.no_ring)
+    body = cancelling.withdrawal(stop) if stop else None
+    if a.dry_run:
+        for pid, verb in found:
+            out.write(f"Would end conduct {verb} {name} (process {pid}).\n")
+        if body:
+            out.write(f"Would send to {name}, as bernstein, subject \"{cancelling.SUBJECT}\":\n\n{body}\n")
+            bells.would(name, entry, out)
+        out.write("Dry run: nothing was ended, sent or rung.\n")
+        return
+    for pid, verb in found:
+        if not cancelling.end(pid, sleep):
+            raise Stop(5, f"conduct {verb} {name} (process {pid}) was sent SIGTERM and is still there after {cancelling.WAIT} seconds: "
+                          "nothing was sent; look at it, and cancel again")
+        out.write(f"Ended conduct {verb} {name} (process {pid}).\n")
+    if text is not None and not found:
+        out.write(f"No conduct stop or restart for {name} is running.\n")
+    if stop is None:
+        out.write(f"Nothing was sent to {name} by a Stop or a Restart in the last hour, so no withdrawal was sent.\n")
+        return
+    send(s, env, name, cancelling.SUBJECT, body, err)
+    out.write(f"Sent the withdrawal of the Stop of {stop[1]:%H:%M}Z ({stop[0]}) to {name}.\n")
+    bells.ring(name, entry, out)
+    bells.finish()
+    if text is None:
+        raise Stop(4, f"the processes on this Mac could not be listed ({why}), so nothing was ended: if a conduct stop or restart for "
+                      f"{name} is still running, end it yourself")
+
+
 def not_gone(name, duty, s, env):
     """Why a fresh duty cannot be taken for a session that is gone (PLAN.md, "`conduct reset` for a fresh duty whose
     session is gone", Settled 189), or None when it can: held by the Mac, the project's session a Claude Code one,
@@ -3477,7 +3532,7 @@ def main(argv, env, today, out, err, sleep, clock=None):
                           "the form)")
         verbs = {"start": start, "stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
                  "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb,
-                 "tokens": tokens_report, "usage": usage_verb}
+                 "tokens": tokens_report, "usage": usage_verb, "cancel": cancel}
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")
