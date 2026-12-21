@@ -1764,7 +1764,7 @@ def look_for(entry, mine, off, get, waits=None):
     if unwatched:
         there, _unread = get()
         if not there or len(there) != 1 or there[0]["status"] != "idle" or waits():
-            return PLAIN, there or []
+            return PLAIN, []
         return RING, there
     there, unread = get()
     if there is None:

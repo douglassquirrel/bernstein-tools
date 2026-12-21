@@ -76,8 +76,8 @@ def test_a_long_status_line_is_cut_to_a_few_hundred_characters():
 
 
 def test_a_status_line_over_several_lines_is_one_line_of_words():
-    said = ask_text(strip([with_status(alive("soups"), words="waiting for user:\n  which\tspoon\n")]), "soups", "stop")
-    assert "It reported: waiting for user: which spoon" in said
+    html = strip([with_status(alive("soups"), words="waiting for user:\n  which\tspoon\n")])
+    assert '<p class="askrun">It reported: waiting for user: which spoon</p>' in html              # in the markup itself, not as a page would show it
 
 
 def test_the_new_lines_are_in_the_hidden_question_and_nothing_else_of_the_entry_changes():

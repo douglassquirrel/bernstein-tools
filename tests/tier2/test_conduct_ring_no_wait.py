@@ -114,3 +114,20 @@ def test_conduct_status_offers_stop_for_a_fresh_session_with_no_watch_as_it_did(
     import json
     (row,) = [r for r in json.loads(out)["mailboxes"] if r["mailbox"] == "soups-tools"]
     assert row["offers"]["stop"] == {"ok": True, "why": None}
+
+
+def test_the_processes_are_listed_once_for_a_whole_run_whatever_the_number_of_projects(world):
+    folders = [world.project(name, "code", sister="") for name in ("soups-tools", "stews-tools", "pies-tools")]
+    world.listing([entry(name, "fresh") for name in ("soups-tools", "stews-tools", "pies-tools")])
+    world.live([listed(folder, name=f"s{n}") for n, folder in enumerate(folders)])
+    world.processes("")
+    code, out, err = world.conduct("stop", "--all", "--keep")
+    assert (code, err) == (0, "") and out.count("Rang") == 3
+    assert len([c for c in world.calls() if c["prog"] == "ps" and c["args"] == ["-axo", "pid=,command="]]) == 1
+
+
+def test_a_dry_run_with_a_listing_of_processes_that_can_be_read_does_not_say_it_could_not(world):
+    claw(world, "fresh")
+    world.processes("")
+    out = world.conduct("stop", "--dry-run", "soups-tools")[1]
+    assert "Would ring soups-tools's session" in out and "could not be listed" not in out
