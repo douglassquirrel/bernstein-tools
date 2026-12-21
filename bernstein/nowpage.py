@@ -427,13 +427,31 @@ def under_it(live, verb, now):
     return "It is in the middle of a turn." if live.get("status") == "busy" else "Nothing is running under it."
 
 
-def ask_html(name, live, verb, now):
+ASK_CUT = 240       # characters of a status line or a job the question gives; the whole is on the card and on the Projects page
+
+
+def asks_more(row, live):
+    """The lines the question gives besides what runs under the session (Request 116, part 2): the session's own status line, as
+    lobster-mail holds it for the mailbox ("It reported: ..."), and the card job conduct says it holds ("It holds: ..."); each only where
+    it was given as words. Plain text, cut at ASK_CUT characters."""
+    lines = []
+    reported = row.get("reported") if isinstance(row, dict) and isinstance(row.get("reported"), dict) else {}
+    doing = live.get("doing") if isinstance(live, dict) and isinstance(live.get("doing"), dict) else {}
+    for label, words in (("It reported: ", text_of(reported, "status")), ("It holds: ", text_of(doing, "words"))):
+        if words and words.strip():
+            words = " ".join(words.split())
+            lines.append(label + (words if len(words) <= ASK_CUT else words[:ASK_CUT] + "…"))
+    return lines
+
+
+def ask_html(name, live, verb, now, row=None):
     """The question for one verb on one entry: hidden until its symbol is pressed (the page's script shows it), and made again at every
     refresh from the same listing as the entry, so that what runs under the session is what is true when it is sent."""
     word, _ing, _symbol, what = STRIP_VERBS[verb]
     mine = f'data-verb="{verb}" data-project="{e(name)}"'
+    more = "".join(f'<p class="askrun">{e(line)}</p>' for line in asks_more(row, live))
     return (f'<div class="ask" {mine} role="group" aria-label="{word} {e(name)}?" hidden>'
-            f'<p class="asktext">{word} {e(name)}? {what}</p><p class="askrun">{e(under_it(live, verb, now))}</p>'
+            f'<p class="asktext">{word} {e(name)}? {what}</p>{more}<p class="askrun">{e(under_it(live, verb, now))}</p>'
             f'<div class="askbuttons"><button type="button" class="askgo" {mine}>{word}</button>'
             f'<button type="button" class="askno">Cancel</button></div></div>')
 
@@ -485,7 +503,7 @@ def strip_entry(found, now, says=None):
     said = (says or {}).get(name)
     verbs = [] if said and not said.get("done") else podium.strip_verbs(row)
     if verbs:
-        entry += symbols_html(name, verbs) + "".join(ask_html(name, found["live"], v, now) for v in verbs)
+        entry += symbols_html(name, verbs) + "".join(ask_html(name, found["live"], v, now, row) for v in verbs)
     if said:
         entry += says_html(said, now)
     if podium.cancellable(said):

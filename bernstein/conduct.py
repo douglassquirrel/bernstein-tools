@@ -1746,15 +1746,26 @@ def stale_words(name, entry, there, message, then):
 RING, SEVERAL, UNREAD, PLAIN = "ring", "several", "unread", "plain"
 
 
-def look_for(entry, mine, off, get):
+def look_for(entry, mine, off, get, waits=None):
     """(what is to be done, the sessions alive there) for a mailbox: the doorbell's rule, of the entry and of what is alive alone, so that the
     verbs that ring (Bells) and what `conduct status --json` offers (stop_offer) are one rule. mine: bernstein's or a conductor's; off: --no-ring;
-    get() gives (the sessions alive in its folder, or None, why the listing could not be read) and is called only when it is needed."""
+    get() gives (the sessions alive in its folder, or None, why the listing could not be read) and is called only when it is needed.
+    waits, where given (Request 116, part 3), is called only for a fresh duty on the Mac at the normal pace and says the mail watches running
+    for the mailbox, or None when the processes could not be listed: an idle session alone in its folder with none running is rung, as a
+    relaxed one is (its watch has ended, and a fresh duty does not say so); one with a watch running, a busy one, one of several, a
+    dormant one and a Cowork one are not."""
     resting = fresh(entry) and entry.get("pace") == "relaxed" and holder_of(entry) == ON_THE_MAC and (
         state_of(entry) != "dormant")
     handed = entry.get("duty") is None and entry.get("handover_waiting")
-    if off or mine or handed or (fresh(entry) and not resting):
+    unwatched = (waits is not None and fresh(entry) and not resting and holder_of(entry) == ON_THE_MAC
+                 and state_of(entry) != "dormant")
+    if off or mine or handed or (fresh(entry) and not resting and not unwatched):
         return PLAIN, []
+    if unwatched:
+        there, _unread = get()
+        if not there or len(there) != 1 or there[0]["status"] != "idle" or waits():
+            return PLAIN, there or []
+        return RING, there
     there, unread = get()
     if there is None:
         return (UNREAD, []) if unread and entry.get("duty") is not None else (PLAIN, [])
@@ -1842,6 +1853,17 @@ class Bells:
     def __init__(self, s, env, kind, off):
         self.s, self.env, self.kind, self.off = s, env, kind, off
         self.alive, self.looked, self.failures, self.signed_out = Alive(s, env), {}, [], None
+        self.processes, self.unlisted = None, set()     # the processes on the Mac, read once; the mailboxes whose watch could not be looked for
+
+    def waits(self, name):
+        """The mail watches running for a mailbox (watches.found), or None when the processes could not be listed (Request 116, part 3)."""
+        if self.processes is None:
+            self.processes = watches.read(self.s["PS"], self.env)
+        text, _why = self.processes
+        if text is None:
+            self.unlisted.add(name)
+            return None
+        return watches.found(text, name)
 
     def look(self, name, entry):
         """(what is to be done, the sessions alive there) for a mailbox. RING: one session, and it is not watching its
@@ -1852,7 +1874,8 @@ class Bells:
         return self.looked[name]
 
     def _look(self, name, entry):
-        return look_for(entry, own(name, self.s), self.off, lambda: (self.alive.there(name), self.alive.unread))
+        return look_for(entry, own(name, self.s), self.off, lambda: (self.alive.there(name), self.alive.unread),
+                        lambda: self.waits(name))
 
     def wants(self, name, entry, otherwise):
         """Whether the message is sent to a mailbox: to one that is rung; not to several sessions, nor where the listing
@@ -1887,6 +1910,9 @@ class Bells:
         """The dry run's line."""
         what, there = self.look(name, entry)
         if what == RING:
+            if name in self.unlisted:
+                out.write(f"The processes on this Mac could not be listed, so whether {name} is watching its mail is not known: it would "
+                          "be rung all the same.\n")
             out.write(f"Would ring {name}'s session ({live.shown(there[0])}) with this line: {bell.LINE}\n")
 
     def ring(self, name, entry, out):

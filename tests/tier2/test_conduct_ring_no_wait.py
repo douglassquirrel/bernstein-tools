@@ -8,13 +8,11 @@ from test_conduct_live import NAME, listed
 from test_conduct_ring import RANG, VERBS, WORD, claw, ran, sent
 from test_conduct_status import entry
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 WATCH = "  300 /Users/x/lobster-mail wait --as soups-tools --session mac --timeout 2700 --root /Users/x/mail\n"
 OTHER = "  301 /Users/x/lobster-mail wait --as stews --session mac --timeout 2700\n"
 CHECKIN = "  302 /Users/x/lobster-mail checkin --as soups-tools --session mac\n"
 
 
-@WAITING
 @pytest.mark.parametrize("verb", VERBS)
 def test_an_idle_session_with_a_fresh_duty_and_no_watch_running_is_rung(world, verb):
     claw(world, "fresh")
@@ -35,14 +33,12 @@ def test_a_session_with_a_watch_running_is_not_rung(world, verb, running):
     assert ran(world, "-p") == []
 
 
-@WAITING
 def test_the_control_is_that_the_same_session_with_no_watch_is_rung(world):
     claw(world, "fresh")
     world.processes("")
     assert world.conduct("stop", "soups-tools")[1].endswith(RANG)
 
 
-@WAITING
 def test_a_busy_session_with_no_watch_is_not_rung_for_it_will_end_its_turn_and_start_one(world):
     claw(world, "fresh", status="busy")
     world.processes("")
@@ -53,7 +49,6 @@ def test_a_busy_session_with_no_watch_is_not_rung_for_it_will_end_its_turn_and_s
     assert world.conduct("stop", "soups-tools")[1].endswith(RANG)                    # the control: idle is rung
 
 
-@WAITING
 def test_one_of_several_sessions_is_not_rung_for_which_is_not_clear(world):
     claw(world, "fresh", sessions=2)
     world.processes("")
@@ -63,7 +58,6 @@ def test_one_of_several_sessions_is_not_rung_for_which_is_not_clear(world):
     assert world.conduct("stop", "soups-tools")[1].endswith(RANG)                    # the control
 
 
-@WAITING
 def test_a_dormant_session_and_one_held_by_cowork_are_not_rung_for_their_own_reasons(world):
     folder = world.project("soups-tools", "code", sister="")
     world.live([listed(folder, name=NAME)])
@@ -78,7 +72,6 @@ def test_a_dormant_session_and_one_held_by_cowork_are_not_rung_for_their_own_rea
     assert world.conduct("stop", "soups-tools")[1].endswith(RANG)                    # the control
 
 
-@WAITING
 def test_a_listing_of_processes_that_cannot_be_read_rings_the_idle_session_all_the_same_and_the_dry_run_says_so(world):
     claw(world, "fresh")
     world.fail("ps")
@@ -91,7 +84,6 @@ def test_a_listing_of_processes_that_cannot_be_read_rings_the_idle_session_all_t
     assert (code, err) == (0, "") and out.endswith(RANG)
 
 
-@WAITING
 def test_the_dry_run_says_it_would_ring_and_rings_nobody(world):
     claw(world, "fresh")
     world.processes("")
@@ -99,7 +91,6 @@ def test_the_dry_run_says_it_would_ring_and_rings_nobody(world):
     assert (code, err) == (0, "") and "Would ring soups-tools's session" in out and ran(world, "-p") == [] and sent(world) == []
 
 
-@WAITING
 def test_no_ring_still_rings_nobody(world):
     claw(world, "fresh")
     world.processes("")
@@ -108,7 +99,6 @@ def test_no_ring_still_rings_nobody(world):
     assert (code, err) == (0, "") and "Rang" not in out and len(ran(world, "-p")) == 1                 # and the one ring is the first's
 
 
-@WAITING
 def test_a_restart_rings_a_session_whose_watch_has_ended(world):
     claw(world, "fresh")
     world.processes("")
