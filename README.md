@@ -669,6 +669,7 @@ conduct waiting [--json]
 conduct ring    <project> [<project> ...] | --all  [--dry-run]
 conduct watch   <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]
 conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]
+conduct cancel  <project> [--no-ring] [--dry-run]
 ```
 
 `conduct` talks to a lobster project's session by mail, as `bernstein`; each project's guidance
@@ -1292,6 +1293,17 @@ from the desktop app's, and that login has a fixed end date (about four weeks af
 - A login ending within **`LOGIN_WARN`** days (3; 1 to 60) is said once at the start of any run that rings (`stop`, `dormant`, `wake`,
   `dream`, `restart`, `ring`), with the fix. A dry run asks nothing and says nothing of it.
 
+**A session whose mail watch has ended is rung too** (21 December 2026, Request 116). `conduct stop`, `dormant`, `wake`, `dream` (and so
+`restart`) used to ring only a session that was not on duty, or one at the relaxed pace; a session with a **fresh duty at the normal pace** was
+taken to be watching, and was not. On 20 December a session read its mail, ended its turn and never started another `lobster-mail wait`: its
+duty stayed fresh, the Stop was sent and not rung, and nobody saw it. Now such a session (on the Mac, not dormant, **alone in its folder and idle**)
+is rung when **no `lobster-mail wait` or `checkin` for its mailbox is running** in the process listing (`ps`, read once for the whole run). One with a
+watch running, a busy one (it will end its turn and start one), one of several sessions, a dormant one and one held by Cowork are not rung, as
+before. If the processes cannot be listed, the session is rung all the same, and the dry run says so ("The processes on this Mac could not be
+listed, so whether NAME is watching its mail is not known: it would be rung all the same."). `conduct status --json`'s `offers` are unchanged
+(a fresh duty is still sent the Stop). **One effect to know:** a session whose watch is a `lobster-mail wait` that names its mailbox only in
+`LOBSTER_MAIL_AS`, not with `--as`, cannot be seen, so it is rung once more than it need be (one fixed line, no instruction).
+
 ### conduct restart: a fresh session that carries on
 
 `conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]` restarts a project's session, when its context window
@@ -1322,6 +1334,51 @@ It refuses (exit 3, nothing sent) a conductor, a feeler (finished with `conduct 
 (speak to it first), and a project with nobody on duty and no session alive in its folder (that is a plain `conduct
 start`); exit 2 for a `--wait` under 1 or a brief that cannot be read. `--dry-run` says what each step would do, sends
 nothing and opens nothing.
+
+### conduct cancel: take back a Stop or a Restart that was not wanted
+
+`conduct cancel <project> [--no-ring] [--dry-run]` (Request 116) is for a Shut down or a Restart pressed by mistake, from podium's strip or from
+Terminal. It does three things, in this order, and each only if it applies:
+
+1. **Ends** a `conduct stop` or `conduct restart` still running for the project: found in the process listing as a program called `conduct`,
+   then `stop` or `restart`, then the project's name as a word of its own (another project's name, a longer or shorter one, `conduct start`,
+   `conduct status`, a watch and any other process are never touched). It sends SIGTERM and looks once a second for three seconds; one that is
+   still there, or that cannot be signalled, is said (exit 5) and **nothing is sent**.
+2. **Sends** the project's mailbox, as `bernstein`, **"Stop withdrawn: carry on"**: "The Stop of 09:12Z (ID) is withdrawn at Squirrel's word: do
+   not hand over because of it; carry on as before it came; close both with `done`; keep your timer and your mail watch." (the Stop is the
+   newest message from `bernstein` in its mailbox, unread or claimed, beginning "Stop: hand over", sent in the last hour; a Restart's Stop is
+   one). **Not twice:** a Stop that a notice of this kind already takes back (sent at or after it) is said to be withdrawn already, and
+   nothing more is sent (a process still running is still ended).
+3. **Rings** the session as `conduct stop` does (`--no-ring` sends and rings no one; see "the doorbell" and, since Request 116, a session
+   whose mail watch has ended).
+
+It refuses, exit 3 and nothing done: bernstein's own session and a conductor's; a mailbox that is not there; **a session that has handed over
+already** (a Stop cannot be taken back then: "A Start is the way on"); and a project to which no Stop or Restart was sent in the last hour and
+for which none runs. With a process running but no Stop sent, the process is ended and no withdrawal is sent (exit 0). A process listing that
+cannot be read is said, the withdrawal is still sent, and the exit is 4 (nothing was ended: end it yourself). A ring that failed is exit 6 after
+the withdrawal was sent. Exit 2 for a bad form (no project, `--all`, a second project, a shortened flag). `--dry-run` says each process it would
+end, the notice it would send (whole) and whether it would ring, and does none of it. A real run, by hand, against scratch folders:
+
+```
+$ conduct stop cancel-tools --wait 60 --no-ring &       # a Stop is sent and the wait begins
+$ conduct cancel --dry-run cancel-tools
+Would end conduct stop cancel-tools (process 36200).
+Would send to cancel-tools, as bernstein, subject "Stop withdrawn: carry on":
+
+The Stop of 20:45Z (2026-12-21-2045-bernstein-stop-hand-over) is withdrawn at Squirrel's word: do not hand over because of it; carry on as before it came; close both with `done`; keep your timer and your mail watch.
+
+Dry run: nothing was ended, sent or rung.
+$ conduct cancel cancel-tools
+Ended conduct stop cancel-tools (process 36200).
+Sent the withdrawal of the Stop of 20:45Z (2026-12-21-2045-bernstein-stop-hand-over) to cancel-tools.
+```
+
+**On podium's strip** (see "podium"): while a Shut down or a Restart that podium sent is under way, and until the session has handed over, its
+entry has a **Cancel** button (no question: it takes back what was just pressed). It runs `conduct cancel NAME` (with the ring) in a thread of
+its own, the entry says "cancelling, telling its session", and when `conduct stop` or `conduct restart` ends by the signal the entry says
+**"cancelled"** and so does the log: `(cancelled)` where it said `(exit -15)`, **whoever sent the signal** (a `conduct cancel` from Terminal
+too). A refusal by `conduct cancel` is said on the entry as a failure in its own words ("cancel failed (exit 3): ... handed over already ...").
+Once a restart's words are "handed over, starting the next" there is no Cancel.
 
 ### conduct tokens: a project's token use and estimated cost over a period
 
@@ -2526,6 +2583,7 @@ real ones.
 
 ## Notes for users
 
+- 21 December 2026 (Request 116): **`conduct cancel NAME` takes back a Stop or a Restart; the strip has Cancel and says what it is about to end; a session whose mail watch has ended is rung.** **(1) New verb `conduct cancel NAME [--no-ring] [--dry-run]`:** ends a `conduct stop` or `conduct restart` still running for NAME (SIGTERM; found in `ps` as `conduct stop|restart … NAME`, nothing else touched), then sends NAME, as bernstein, "Stop withdrawn: carry on" (the Stop's time and id, "do not hand over because of it; carry on as before it came; close both with `done`; keep your timer and your mail watch") and rings it as a Stop does; not twice for one Stop. Refused (exit 3, nothing done): bernstein's own and a conductor's, no such mailbox, a session that has **handed over already** (a Stop cannot be taken back; a Start is the way on), no Stop or Restart sent in the last hour and none running. Exit 5 when the process will not go (nothing is sent), 4 when `ps` cannot be read (the withdrawal is sent all the same), 6 when the ring failed. **On the strip:** a **Cancel** button on an entry whose Shut down or Restart podium sent, until the handover; it runs `conduct cancel NAME` and the entry says "cancelling, telling its session", then **"cancelled"** (also in the log in place of `(exit -15)`, whoever sent the SIGTERM). **(2) The question before a Shut down or a Restart** says two more lines when there is something to say: **"It reported: <the session's own status line>"** and **"It holds: job 241 on the card; job 244 2nd in the queue"** (its jobs on the server's card), above what runs under it as before; nothing is refused; it did ask before already (Request 104). **(3) The doorbell rings a session alive and idle on the Mac with a fresh duty at the normal pace when no `lobster-mail wait` or `checkin` for it is running** (it was never rung before): for `conduct stop`, `dormant`, `wake`, `dream` and `restart`. A busy one, one of several, a dormant one, a Cowork one and one with a watch running are not; if `ps` cannot be read it is rung all the same (the dry run says so). `conduct status --json` is unchanged. **To try it:** `conduct cancel --dry-run NAME` while a Shut down is waiting; restart podium for the strip.
 - 21 December 2026 (Request 120): **`promote-lobster FEELER FEELER` promotes a feeler under its own name, in place; and its dry run says "would refuse".** With NEW-NAME the same as FEELER it makes the claw `FEELER-tools` and changes the feeler's `lobster.conf` (`KIND=non-code`, `SISTER=FEELER-tools`; the old file kept in `_to_delete/before-promote-<time>/`) and does nothing else: no folder rename, no mailbox move, no move of Claude Code's history, no change to another project (it says so). It refuses what it refuses now, a same-name promotion of anything but a feeler too, and a claw whose name is taken as a folder, mailbox, project **or Claude Code history** (the history check is new, in this form only). `promote-lobster FEELER OTHER` is exactly as before, **but the message for a different name that was "FEELER is its name already" (exit 2) is gone: that form is now the in-place one.** In both forms the dry run refuses for a feeler on duty or with a session alive, saying "would refuse: " first (exit 3, as the real run); nothing else in a refusal's words changed. Exit codes as before. **To try it:** `promote-lobster --dry-run FEELER FEELER`, and when it is clean `promote-lobster FEELER FEELER`, then `conduct start FEELER --dry-run`.
 - 20 December 2026 (Request 115): **the Fuel block's burn-down chart shades what was really left, has a dot at now and is taller.** The area under the thick line (from the reset to now, down to the bottom axis) is tinted a quarter of the line's blue and nothing is shaded under the dashed projection; a round dot of the same blue, 9 points across with an edge in the card's colour, stands where the solid line ends and the dashed one begins; the chart is 72 points high (50 before); the hover says what the shading and the dot are. The grey line, the day lines and the axis are drawn over the shading and show through it. Nothing of `conduct`'s output changes. **To try it, restart podium.**
 - 20 December 2026 (Request 113): **podium's strip opens at the left edge of the screen, not the right.** The same window (narrow, full height, `podium-strip`) is opened with `left` the screen's own left edge (`screen.availLeft`, so a Dock on the left or a second screen is allowed for; 0 where the browser has none) instead of `screen.availWidth - 184`. A strip that is already open is not moved: close it and open it again from the page's small link. Width, height and top as before; no setting for the place. **To try it, restart podium.**
