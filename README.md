@@ -2155,11 +2155,11 @@ Make the claw driftwood-tools: …/code/driftwood-tools
 Then: git init -b main; lobster-mail init driftwood-tools in …/mail; a first commit; the .venv.
 Would change driftwood: KIND=feeler -> KIND=non-code in …/non-code/driftwood/lobster.conf
 Would change driftwood: SISTER= -> SISTER=driftwood-tools in …/non-code/driftwood/lobster.conf
-Would keep the file as it is now in …/non-code/driftwood/_to_delete/before-promote-2026-12-21-2002/lobster.conf
+Would keep the file as it is now in …/non-code/driftwood/_to_delete/before-promote-2026-12-21-1949/lobster.conf
 No other project's lobster.conf needs to change: the name is the same.
 Left for driftwood's own session:
   its next conduct start (dry run it first) will: add inbox/README.md; bring LOBSTER-RULES.md, START-HERE.txt up to date; put in …
-  as a ganglion its CLAUDE.md lacks the section "## The pair: driftwood and driftwood-tools" in CLAUDE.md
+  .gitignore lacks, for its own session to add: ~$*, backlog/.locks/, inbox/*, !inbox/README.md, dreams/, …
 Dry run: nothing was changed.
 ```
 
