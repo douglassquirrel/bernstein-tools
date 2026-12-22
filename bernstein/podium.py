@@ -826,6 +826,11 @@ def usage_strip(found, now):
         said.append(f"Budget line ${line['low']:.2f} to ${line['high']:.2f} an hour.")
     if rate_note(found):
         said.append(rate_note(found))
+    goal = fuel.target_of(found, now)
+    if goal:
+        said.append(f"Target: {fuel.g(goal['percent'])}% used by {when_said(found['target']['reset'])}.")
+    if fuel.source_note(found)[0]:
+        said.append(fuel.source_note(found)[0])
     if projection:
         runs = credits_said(projection)
         said.append(f"Pace: {found['pace']}" + (f"; {runs}" if runs else "."))
@@ -1192,6 +1197,11 @@ body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(
 .fuel .axis { stroke: var(--ink); stroke-width: 1px; }
 .fuel .div { stroke: var(--line); stroke-width: 1px; }
 .fuel .even { fill: none; stroke: var(--fuel-even); stroke-width: 1px; }
+.fuel .even.faint { stroke-opacity: 0.5; stroke-dasharray: 1 3; }
+.fuel .pace { fill: none; stroke: var(--fuel-even); stroke-width: 1px; }
+.fuel .target { stroke: var(--ink); stroke-width: 1px; stroke-dasharray: 2 2; }
+.ftarget { position: absolute; top: 0; width: 0; height: 0; margin-left: -4px; border-left: 4px solid transparent;
+  border-right: 4px solid transparent; border-top: 6px solid var(--ink); }
 .fuel .real { fill: none; stroke: var(--fuel-real); stroke-width: 3px; stroke-linejoin: round; }
 .fuel .proj { fill: none; stroke: var(--fuel-real); stroke-width: 2px; stroke-dasharray: 5 3; }
 .fnow { position: absolute; width: 9px; height: 9px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--fuel-real);
@@ -1642,6 +1652,50 @@ def ask_usage(conduct, env, run=subprocess.run):
     return found, None
 
 
+def ask_source(source, env, run=subprocess.run):
+    """SOURCE --json (the setting USAGE_SOURCE, Request 122): another project's command that works the usage figures out, asked in
+    place of conduct usage --json; as (what it said, None), or (None, why it could not say) in one line. Run as an argument list,
+    never through a shell."""
+    named = f"the usage source {source}"
+    try:
+        done = run([source, "--json"], env=env, capture_output=True, text=True, check=False, timeout=USAGE_SECONDS)
+    except subprocess.TimeoutExpired:
+        return None, f"{named} did not answer within {USAGE_SECONDS} seconds"
+    except OSError as why:
+        return None, f"{named} could not be run ({why.strerror})"
+    if done.returncode != 0:
+        detail = " ".join((done.stderr or done.stdout).split())
+        return None, f"{named} failed (exit {done.returncode})" + (" " + detail if detail else "")
+    try:
+        found = json.loads(done.stdout)
+        if not isinstance(found, dict):
+            raise TypeError("not an object")
+    except (ValueError, TypeError):
+        return None, f"{named} did not print the expected JSON"
+    return found, None
+
+
+def ask_figures(conduct, source, env, run, now, stale_hours):
+    """The usage figures podium shows: conduct usage's with no source set; else the source's, unless it could not say or its
+    figures (its as_of) are older than stale_hours, and then conduct usage's own with source_why and source_age (hours, or None)
+    put in, so that the page says whose they are. (None, why) only when nothing could say."""
+    if not source:
+        return ask_usage(conduct, env, run)
+    found, why = ask_source(source, env, run)
+    age = None
+    if why is None:
+        made = fuel.when_of(found.get("as_of"))
+        hours = None if made is None else (now - made).total_seconds() / 3600
+        if hours is not None and hours > stale_hours:
+            age, why = hours, f"the usage source's figures are {length_said(hours)} old"
+    if why is None:
+        return found, None
+    own, own_why = ask_usage(conduct, env, run)
+    if own_why:
+        return None, f"{why}; and {own_why}"
+    return dict(own, source_why=why, source_age=age), None
+
+
 NO_TOKEN = (403, "text/plain",
             "podium: this address needs the token: open the link podium printed when it started\n")
 BODY_LIMIT = 200000
@@ -1847,7 +1901,8 @@ def main(argv, env, out, err, conduct=None, token=None, serve=None, clock=None, 
         handler = handler_for(token, Panel(conduct, env, clock, s["PODIUM_LOG"], idle_warn=int(s["IDLE_WARN"]),
                                            server_every=int(s["SERVER_EVERY"]) if s["SERVER_TOOLS"] and s["SERVER_SETTINGS"]
                                            else 0, server_idle_warn=int(s["SERVER_IDLE_WARN"]),
-                                           usage_every=int(s["USAGE_CACHE"])),
+                                           usage_every=int(s["USAGE_CACHE"]), usage_source=s["USAGE_SOURCE"],
+                                           usage_stale=int(s["USAGE_STALE"])),
                               clock)
         try:
             server, busy = listen(port, handler, make_server)
@@ -2051,7 +2106,7 @@ class Panel:
     file and the log."""
 
     def __init__(self, conduct, env, clock, log_path, run=subprocess.run, idle_warn=60, server_every=None,
-                 server_idle_warn=60, usage_every=None, popen=subprocess.Popen):
+                 server_idle_warn=60, usage_every=None, popen=subprocess.Popen, usage_source="", usage_stale=6):
         self.conduct, self.env, self.clock, self.log_path, self.run = conduct, env, clock, log_path, run
         self.idle_warn = idle_warn      # the minutes at which the page marks an idle session (IDLE_WARN)
         self.starts = {}                # the Starts that worked, by project, for start_checks: in memory only
@@ -2069,6 +2124,7 @@ class Panel:
         self.server, self.server_seen, self.places = None, None, {}
         # the usage strip (Settled 214): None, not asked; else the minutes between asks of conduct usage (USAGE_CACHE)
         self.usage_every, self.usage_told, self.usage_at = usage_every, None, None
+        self.usage_source, self.usage_stale = usage_source, usage_stale      # Request 122: who is asked, and how old its figures may be
         self.usage_lock = threading.Lock()
 
     def listing(self):
@@ -2350,7 +2406,7 @@ class Panel:
             now = self.clock()
             if self.usage_told is not None and now - self.usage_at < datetime.timedelta(minutes=self.usage_every):
                 return self.usage_told, None
-            found, why = ask_usage(self.conduct, self.env, self.run)
+            found, why = ask_figures(self.conduct, self.usage_source, self.env, self.run, now, self.usage_stale)
             if why:
                 self.usage_told = None
                 return None, why

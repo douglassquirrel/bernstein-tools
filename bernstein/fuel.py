@@ -34,6 +34,7 @@ NO_READING = "no usage reading yet: bernstein records one when it reads the usag
 RATE_SHORT = "budget line predates the rate change"       # the block's line for usage.rate_note, whose sentence the hover says
 SHADING = "The shading is what was really left so far, and the dot is now."
 CHART = "the thin line is an even week, the thick line what was really left"        # what the hover says of the chart's lines
+CHART_TARGET = "the thin line is the pace to the target, the faint line an even week, the thick line what was really left"
 COLUMNS, HIGH = 24, 40              # the burn's drawing: columns, and the height of its viewBox
 
 
@@ -86,8 +87,43 @@ def g(x):
     return f"{round(x, 1):g}"
 
 
-def gauge_of(newest, estimate):
-    """What is left, and where an even week would be, or None when the week has ended or the figures are not numbers."""
+def target_of(usage, now):
+    """The target the figures carry (Request 122), when it counts: {"reset": TIME, "percent": N}, the reset that is meant and the per
+    cent used meant by then, with the time ahead of now and within this week, the per cent from 0 to 100, and no reading of this week
+    lower than the one before it (which says the reset has happened). As x (hours into the week), left (100 less the per cent), the
+    pace line to it, and at_average, which down_of fills in. None otherwise; whatever is in the figures, it does not raise."""
+    newest, given, week = usage.get("newest"), usage.get("target"), usage.get("week")
+    if not isinstance(newest, dict) or not isinstance(given, dict):
+        return None
+    resets_in, when, percent = num(newest.get("resets_in_hours")), when_of(given.get("reset")), num(given.get("percent"))
+    if resets_in is None or when is None or percent is None or not 0 <= percent <= 100:
+        return None
+    elapsed = max(0.0, min(WEEK, WEEK - resets_in))
+    x = elapsed + (when - now).total_seconds() / 3600
+    if not elapsed < x <= WEEK:
+        return None
+    seen = [num(r.get("weekly")) for r in (week if isinstance(week, list) else []) if isinstance(r, dict)]
+    seen = [w for w in seen if w is not None]
+    if any(later < earlier for earlier, later in zip(seen, seen[1:])):
+        return None
+    return {"x": x, "left": 100.0 - percent, "percent": percent, "when": when, "line": [(0.0, 100.0), (x, 100.0 - percent)],
+            "at_average": None}
+
+
+def source_note(usage):
+    """(the sentence, the block's short line) for figures that are conduct usage's own because the usage source could not say or its
+    figures were old (podium puts source_why and source_age into them); (None, None) when nothing is said of the source."""
+    why = usage.get("source_why") if isinstance(usage, dict) else None
+    if not isinstance(why, str) or not why.strip():
+        return None, None
+    age = num(usage.get("source_age"))
+    return (f"Not known from the usage source: {' '.join(why.split())}. These are conduct usage's own figures.",
+            "usage source not known" if age is None else f"usage source {ago(age)} old")
+
+
+def gauge_of(newest, estimate, target=None):
+    """What is left, and where an even week would be (or, with a target, where the pace to it would be), or None when the week has
+    ended or the figures are not numbers."""
     weekly, resets_in = num(newest.get("weekly")), num(newest.get("resets_in_hours"))
     if weekly is None or resets_in is None or resets_in <= 0:
         return None
@@ -95,6 +131,8 @@ def gauge_of(newest, estimate):
     now_at = (low + high) / 2 if low is not None and high is not None else weekly
     left = 0.0 if weekly >= 100 or now_at >= 100 else 100.0 - now_at
     even = max(0.0, min(100.0, resets_in / WEEK * 100.0))
+    if target:
+        even = max(0.0, min(100.0, 100.0 - target["percent"] * max(0.0, min(WEEK, WEEK - resets_in)) / target["x"]))
     used = left <= 0
     about = "about " if estimate and abs(now_at - weekly) >= 0.5 else ""
     if used:
@@ -104,7 +142,7 @@ def gauge_of(newest, estimate):
         figure = percent if left < 1 else about + percent
         text = f"{figure} left"
         words = BUDGET[0] if left - even > EVEN else BUDGET[2] if left - even < -EVEN else BUDGET[1]
-    return {"left": left, "even": even, "figure": figure, "percent": percent, "text": text, "words": words, "used": used}
+    return {"left": left, "even": even, "figure": figure, "percent": percent, "text": text, "words": words, "used": used, "target": target}
 
 
 def burn_of(usage):
@@ -163,7 +201,7 @@ def credits_short(text, usage):
     return "Using credits" if amount is None else f"Credits: {'£' if spend.get('currency') == 'GBP' else '$'}{whole(amount)} left"
 
 
-def down_of(newest, gauge, week, now):
+def down_of(newest, gauge, week, now, target=None):
     """The burn-down chart: hours across from the reset, the share left up (100 at the top), as (hours, left) points: the even week, what was
     really left (the start, each of this week's readings, now), the average carried on (none in a week's first 12 hours or when it is used up),
     where it lands, and the days' letters and names from the day of the reset on."""
@@ -190,9 +228,11 @@ def down_of(newest, gauge, week, now):
     names = [FULL[(first + k) % 7] for k in range(7)]
     land_day = None if lands is None else min(6, int(lands // 24))
     land_at = None if lands is None else start + datetime.timedelta(hours=lands)
+    if target and not gauge["used"] and elapsed >= MIN_AVERAGE:
+        target = dict(target, at_average=min(100.0, used / elapsed * target["x"]))
     return {"even": [(0.0, 100.0), (WEEK, 0.0)], "real": real, "projection": projection, "lands": lands, "land_day": land_day,
             "land_name": None if land_at is None else FULL[land_at.weekday()], "land_at": land_at,
-            "letters": [n[0] for n in names], "names": names, "starts": f"{start:%H:%M}", "elapsed": elapsed}
+            "letters": [n[0] for n in names], "names": names, "starts": f"{start:%H:%M}", "elapsed": elapsed, "target": target or None}
 
 
 def credits_of(usage, newest):
@@ -217,13 +257,14 @@ def model(usage, now):
         return None
     got = {"state": "none", "why": None, "why_short": None, "stale": None, "stale_short": None, "gauge": None, "burn": None, "burn_why": None,
            "burn_why_short": None, "road": None, "down": None, "credits": None, "credits_short": None, "title": "",
-           "rate_note": None, "rate_note_short": None}
+           "rate_note": None, "rate_note_short": None, "source_note": None, "source_note_short": None}
     if isinstance(usage, str):
         got["why"] = got["why_short"] = "not known: " + " ".join(usage.split())
         got["title"] = got["why"]
         return got
     if not isinstance(usage, dict):
         usage = {}
+    got["source_note"], got["source_note_short"] = source_note(usage)
     got["burn"], got["burn_why"] = burn_of(usage)
     if got["burn_why"]:
         got["burn_why_short"] = "no dollar figures" if got["burn_why"] == NO_FIGURES else "no hourly figures"
@@ -236,7 +277,8 @@ def model(usage, now):
         age = num(newest.get("age_hours"))
         got["stale_short"] = (ago(age) + " old" if age is not None else "old")
         got["stale"] = "reading " + got["stale_short"]
-    got["gauge"] = gauge_of(newest, usage.get("estimate"))
+    target = target_of(usage, now)
+    got["gauge"] = gauge_of(newest, usage.get("estimate"), target)
     if got["gauge"] is None:
         got["why"], got["why_short"] = "its week has ended: a new reading is needed", "week ended: needs a new reading"
         got["title"] = got["why"]
@@ -247,7 +289,7 @@ def model(usage, now):
     got["road"] = road_of(newest, projection, now)
     got["credits"] = credits_of(usage, newest)
     got["credits_short"] = credits_short(got["credits"], usage)
-    got["down"] = down_of(newest, got["gauge"], usage.get("week"), now)
+    got["down"] = down_of(newest, got["gauge"], usage.get("week"), now, target)
     road = got["road"]
     if got["gauge"]["used"]:
         road.update(end=None, ends=None, small=None, runs_out=None, words="Used up before the reset")      # nothing is left to run out
@@ -264,14 +306,19 @@ def model(usage, now):
 
 def chart_words(down, gauge):
     """What the hover says of the burn-down chart: its lines, when the average ends the allowance, and the time its days run from."""
+    target, chart = down["target"], CHART_TARGET if down["target"] else CHART
     if down["projection"] is None:
-        said = [f"In the chart, {CHART}.", SHADING]
+        said = [f"In the chart, {chart}.", SHADING]
         if not gauge["used"]:
             said.append(f"It is too early in the week to say what its average will do (under {whole(MIN_AVERAGE)} hours of it have gone).")
     else:
-        said = [f"In the chart, {CHART}, and the dashed line this week's average carried on.", SHADING]
+        said = [f"In the chart, {chart}, and the dashed line this week's average carried on.", SHADING]
         said.append("At this week's average usage the allowance " + (f"runs out on {day_time(down['land_at'], full=True)} UTC."
                                                                     if down["lands"] is not None else "lasts to the reset."))
+    if target:
+        said.append(f"The upright mark is the target: {g(target['percent'])}% used by {day_time(target['when'], full=True)} UTC.")
+        if target["at_average"] is not None:
+            said.append(f"At this week's average usage it will be at about {whole(target['at_average'])}% then.")
     said.append(f"The chart's days run from {down['starts']} UTC, the time of the reset.")
     return said
 
@@ -279,8 +326,10 @@ def chart_words(down, gauge):
 def hover(got, usage, newest):
     """Each picture's figures in words, that the dollars are list prices, and which clock the times are in."""
     gauge, burn, road = got["gauge"], got["burn"], got["road"]
+    goal = gauge["target"]
+    against = (f"the pace to the target ({g(goal['percent'])}% used by {day_time(goal['when'])})" if goal else "an even week")
     said = ["The week's allowance is used up." if gauge["used"] else
-            f"{gauge['figure']} of the week's allowance is left; an even week would have {whole(gauge['even'])}% left ({gauge['words']})."]
+            f"{gauge['figure']} of the week's allowance is left; {against} would have {whole(gauge['even'])}% left ({gauge['words']})."]
     if burn:
         over = sum(burn["over"])
         said.append(f"In the last 24 hours it cost {money(burn['day'])} at list prices (a yardstick, not a bill); {money(burn['hour'])} an hour "
@@ -294,6 +343,8 @@ def hover(got, usage, newest):
                 + ". Times are UTC.")
     if got["rate_note"]:
         said.append(got["rate_note"])
+    if got["source_note"]:
+        said.append(got["source_note"])
     if got["stale"]:
         said.append(got["stale"][0].upper() + got["stale"][1:] + ".")
     if got["credits"]:
@@ -344,13 +395,20 @@ def down_html(down):
     days = "".join(f'<line class="div" x1="{24 * k}" x2="{24 * k}" y1="0" y2="100" vector-effect="non-scaling-stroke"/>' for k in range(1, 7))
     now_x, now_left = down["real"][-1]
     shade = ('<polygon class="shade" points="0,100 ' + " ".join(f"{g(x)},{g(100.0 - y)}" for x, y in down["real"]) + f' {g(now_x)},100"/>')
-    lines = polyline("even", down["even"]) + polyline("real", down["real"]) + (polyline("proj", down["projection"]) if down["projection"] else "")
+    target = down["target"]
+    pace = flag = ""
+    if target:
+        x = g(target["x"])
+        pace = polyline("pace", target["line"]) + f'<line class="target" x1="{x}" x2="{x}" y1="0" y2="100" vector-effect="non-scaling-stroke"/>'
+        flag = f'<span class="ftarget" style="{style(left=g(target["x"] / WEEK * 100))}"></span>'
+    lines = (polyline("even faint" if target else "even", down["even"]) + pace + polyline("real", down["real"])
+             + (polyline("proj", down["projection"]) if down["projection"] else ""))
     axis = '<line class="axis" x1="0" x2="168" y1="100" y2="100" vector-effect="non-scaling-stroke"/>'
     tick = (f'<span class="tick" style="left:{g(down["lands"] / WEEK * 100)}%"></span>' if down["lands"] is not None else "")
     dot = f'<span class="fnow" style="{style(left=g(now_x / WEEK * 100), top=g(100.0 - now_left))}"></span>'
     letters = "".join(f'<span class="day{" land" if k == down["land_day"] else ""}">{e(c)}</span>' for k, c in enumerate(down["letters"]))
     return (f'<span class="fpic" data-picture="down"><span class="dwrap"><svg class="down" viewBox="0 0 168 100" preserveAspectRatio="none" '
-            f'width="100%" height="72" aria-hidden="true" focusable="false">{shade}{days}{axis}{lines}</svg>{tick}{dot}</span>'
+            f'width="100%" height="72" aria-hidden="true" focusable="false">{shade}{days}{axis}{lines}</svg>{tick}{flag}{dot}</span>'
             f'<span class="days" aria-hidden="true">{letters}</span></span>')
 
 
@@ -372,6 +430,8 @@ def html(usage, now, token=""):
         inside += f'<span class="fnote">{e(got["rate_note_short"])}</span>'
     if got["stale_short"]:
         inside += f'<span class="fnote">{e(got["stale_short"])}</span>'
+    if got["source_note_short"]:
+        inside += f'<span class="fnote strong">{e(got["source_note_short"])}</span>'
     if got["credits_short"]:
         inside += f'<span class="fnote strong">{e(got["credits_short"])}</span>'
     link = "/fuel?t=" + urllib.parse.quote(token, safe="")

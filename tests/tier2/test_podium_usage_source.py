@@ -7,6 +7,7 @@ import datetime
 import json
 import os
 import subprocess
+from html import unescape
 
 import pytest
 from conftest import NOW
@@ -15,8 +16,6 @@ from test_podium_usage import found
 
 from bernstein import fuel, podium
 from bernstein.settings import read_settings
-
-MARK = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def source(world):
@@ -45,7 +44,6 @@ def iso(when):
 TARGET = {"reset": "2026-10-19T09:40:00Z", "percent": 97, "deadline": None}
 
 
-@MARK
 def test_with_a_source_set_it_is_asked_in_place_of_conduct_usage_and_its_answer_is_what_podium_has(world):
     told = dict(found(), as_of=iso(NOW), target=TARGET)
     says(world, "figures.json", told)
@@ -54,7 +52,6 @@ def test_with_a_source_set_it_is_asked_in_place_of_conduct_usage_and_its_answer_
     assert asked(world) == [["--json"]] and conducted(world) == []
 
 
-@MARK
 def test_with_no_source_set_conduct_usage_is_asked_as_before(world):
     says(world, "usage.json", found())
     says(world, "figures.json", dict(found(), target=TARGET))
@@ -62,7 +59,6 @@ def test_with_no_source_set_conduct_usage_is_asked_as_before(world):
     assert asked(world) == [] and conducted(world) == [["usage", "--json"]]
 
 
-@MARK
 def test_the_same_figures_from_the_source_make_the_same_block_and_the_same_sentence(world):
     says(world, "usage.json", found())
     says(world, "figures.json", dict(found(), as_of=iso(NOW), target=None))
@@ -70,7 +66,6 @@ def test_the_same_figures_from_the_source_make_the_same_block_and_the_same_sente
     assert fuel.html(sourced, NOW) == fuel.html(own, NOW) and podium.usage_strip(sourced, NOW) == podium.usage_strip(own, NOW)
 
 
-@MARK
 @pytest.mark.parametrize("fails, why", [("figures::3", "the usage source {} failed (exit 3) figures: stub failure"),
                                         ("figures::1", "the usage source {} failed (exit 1) figures: stub failure")])
 def test_a_source_that_fails_is_said_and_conduct_usage_s_own_figures_are_what_podium_has(world, fails, why):
@@ -82,7 +77,6 @@ def test_a_source_that_fails_is_said_and_conduct_usage_s_own_figures_are_what_po
     assert asked(world) == [["--json"]] and conducted(world) == [["usage", "--json"]]
 
 
-@MARK
 @pytest.mark.parametrize("printed", ["this is not json\n", "[1, 2]\n", ""])
 def test_a_source_that_prints_no_object_is_said_and_conduct_usage_is_asked(world, printed):
     says(world, "usage.json", found())
@@ -92,7 +86,6 @@ def test_a_source_that_prints_no_object_is_said_and_conduct_usage_is_asked(world
     assert "target" not in got
 
 
-@MARK
 def test_a_source_that_cannot_be_run_or_takes_too_long_is_said_and_conduct_usage_is_asked(world):
     says(world, "usage.json", found())
     real = subprocess.run
@@ -110,7 +103,6 @@ def test_a_source_that_cannot_be_run_or_takes_too_long_is_said_and_conduct_usage
     assert gone.usage()[0]["source_why"] == "the usage source /no/such/figures could not be run (No such file or directory)"
 
 
-@MARK
 def test_figures_older_than_the_stale_hours_are_not_drawn_conduct_usage_s_are_and_the_age_is_said(world):
     says(world, "usage.json", found())
     old = NOW - datetime.timedelta(hours=7, minutes=12)
@@ -121,7 +113,6 @@ def test_figures_older_than_the_stale_hours_are_not_drawn_conduct_usage_s_are_an
     assert panel(world, stale=8).usage()[0]["target"] == TARGET                  # within the hours: the source's own
 
 
-@MARK
 @pytest.mark.parametrize("as_of", [None, "yesterday", 12, "2026-10-18T09:40:00Z", "2026-10-18T03:40:00Z"])
 def test_figures_with_no_time_of_their_own_or_exactly_at_the_limit_are_the_source_s(world, as_of):
     told = dict(found(), target=TARGET)
@@ -131,7 +122,6 @@ def test_figures_with_no_time_of_their_own_or_exactly_at_the_limit_are_the_sourc
     assert panel(world).usage() == (told, None) and conducted(world) == []
 
 
-@MARK
 def test_when_the_source_and_conduct_usage_both_fail_it_is_not_known_and_both_reasons_are_said(world):
     world.fail("figures::3", "conduct:usage:4")
     p = panel(world)
@@ -142,7 +132,6 @@ def test_when_the_source_and_conduct_usage_both_fail_it_is_not_known_and_both_re
     assert len(asked(world)) == 2                                                # a failure is not kept: the next look asks again
 
 
-@MARK
 def test_a_fallen_back_answer_is_kept_for_the_minutes_of_the_cache_like_any_other(world):
     says(world, "usage.json", found())
     world.fail("figures::3")
@@ -155,14 +144,12 @@ def test_a_fallen_back_answer_is_kept_for_the_minutes_of_the_cache_like_any_othe
     assert len(asked(world)) == 2 and conducted(world) == [["usage", "--json"]] * 2
 
 
-@MARK
 def test_the_setting_is_a_path_with_home_filled_in_and_empty_by_default():
     assert read_settings("", "/home/sq")["USAGE_SOURCE"] == ""
     assert read_settings("USAGE_SOURCE=~/tools/figures\n", "/home/sq")["USAGE_SOURCE"] == "/home/sq/tools/figures"
     assert read_settings("USAGE_SOURCE='/a b/$(x)'\n", "/home/sq")["USAGE_SOURCE"] == "/a b/$(x)"
 
 
-@MARK
 def test_over_the_socket_the_source_named_in_the_settings_is_asked_and_its_target_is_on_the_strip(world):
     world.status(RAW)
     world.write_conf(f"USAGE_SOURCE={source(world)}\n")
@@ -178,7 +165,6 @@ def test_over_the_socket_the_source_named_in_the_settings_is_asked_and_its_targe
     assert asked(world) == [["--json"]] and ["usage", "--json"] not in conducted(world)
 
 
-@MARK
 def test_over_the_socket_a_failing_source_shows_conduct_usage_s_figures_and_says_so(world):
     world.status(RAW)
     world.write_conf(f"USAGE_SOURCE={source(world)}\n")
@@ -192,3 +178,19 @@ def test_over_the_socket_a_failing_source_shows_conduct_usage_s_figures_and_says
     assert serving(world, talk) == (0, "")
     assert "Not known from the usage source: the usage source" in got["fuel"][2] and "Weekly 96%" in got["fuel"][2]
     assert '<span class="fnote strong">usage source not known</span>' in got["strip"][2]
+
+
+@pytest.mark.parametrize("conf, fell_back", [("", False), ("USAGE_STALE=2\n", True)])
+def test_over_the_socket_how_old_the_source_s_figures_may_be_is_the_setting_usage_stale(world, conf, fell_back):
+    world.status(RAW)
+    world.write_conf(f"USAGE_SOURCE={source(world)}\n{conf}")
+    says(world, "usage.json", found())
+    says(world, "figures.json", dict(found(), as_of=iso(NOW - datetime.timedelta(hours=3)), target=TARGET))
+    got = {}
+
+    def talk(base):
+        got["fuel"] = get(base + "/fuel?t=tok-en")
+
+    assert serving(world, talk) == (0, "")
+    assert ("the usage source's figures are 3 h 0 min old" in unescape(got["fuel"][2])) is fell_back
+    assert ("Target: 97% used" in got["fuel"][2]) is not fell_back

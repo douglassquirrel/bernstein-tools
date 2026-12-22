@@ -14,8 +14,6 @@ from test_fuel_budget import declared, readings
 
 from bernstein import fuel, podium
 
-MARK = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 
 def target(hours=24.0, percent=60, **more):
     return dict({"reset": iso(after(hours)), "percent": percent}, **more)
@@ -25,7 +23,6 @@ def text(html):
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
-@MARK
 def test_a_target_is_where_the_pace_line_ends_and_this_weeks_average_is_said_against_it():
     got = fuel.model(found(target=target()), NOW)["down"]["target"]
     assert (got["x"], got["left"], got["percent"], got["when"]) == (108.0, 40.0, 60.0, after(24))
@@ -34,7 +31,6 @@ def test_a_target_is_where_the_pace_line_ends_and_this_weeks_average_is_said_aga
     assert fuel.model(found(), NOW)["down"]["target"] is None
 
 
-@MARK
 @pytest.mark.parametrize("weekly, with_target, without", [
     (22, "under budget", "under budget"), (53, "over budget", "on budget"), (45, "on budget", "on budget"),
     (41, "under budget", "under budget"), (42, "on budget", "under budget"), (52, "over budget", "on budget")])
@@ -45,13 +41,11 @@ def test_under_on_and_over_budget_are_judged_against_the_pace_to_the_target(week
     assert (plain["even"], plain["words"]) == (50.0, without)
 
 
-@MARK
 def test_the_colour_follows_the_same_judgement():
     assert fuel.model(found(weekly=53), NOW)["state"] == "lasts"
     assert fuel.model(found(weekly=53, target=target()), NOW)["state"] == "out"
 
 
-@MARK
 @pytest.mark.parametrize("given", [
     target(hours=-1), target(hours=0), target(hours=84.5), {"reset": "soon", "percent": 60}, {"reset": None, "percent": 60},
     {"percent": 60}, {"reset": iso(after(24))}, target(percent=-1), target(percent=100.5), target(percent="60"),
@@ -62,14 +56,12 @@ def test_a_target_that_is_not_one_or_is_not_ahead_in_this_week_is_no_target_and_
     assert "pace" not in fuel.html(found(target=given), NOW) and "target" not in got["title"]
 
 
-@MARK
 def test_a_target_at_the_week_s_own_reset_or_with_other_keys_counts_and_the_other_keys_are_not_read():
     at_end = fuel.model(found(target=target(hours=84.0, percent=100, deadline=iso(after(30)), note="x")), NOW)["down"]["target"]
     assert (at_end["x"], at_end["left"]) == (168.0, 0.0)
     assert fuel.model(found(target=target(percent=0)), NOW)["down"]["target"]["left"] == 100.0
 
 
-@MARK
 def test_once_a_reading_of_this_week_is_lower_than_the_one_before_the_reset_has_happened_and_the_mark_goes():
     rising = readings((10, 5), (40, 12), (60, 12), (80, 20))
     assert fuel.model(found(target=target(), week=rising), NOW)["down"]["target"] is not None
@@ -80,14 +72,12 @@ def test_once_a_reading_of_this_week_is_lower_than_the_one_before_the_reset_has_
     assert fuel.model(found(target=target(), week=odd), NOW)["down"]["target"] is not None
 
 
-@MARK
 def test_in_a_week_s_first_twelve_hours_there_is_a_target_and_no_word_on_the_average():
     got = fuel.model(found(weekly=3, resets_in=160.0, target=target()), NOW)
     assert got["down"]["target"]["x"] == 32.0 and got["down"]["target"]["at_average"] is None
     assert "it will be at about" not in got["title"]
 
 
-@MARK
 def test_the_chart_draws_the_pace_the_mark_and_the_even_week_faint():
     html = fuel.html(found(target=target()), NOW)
     assert html.count('<polyline class="pace" points="0,0 108,60" fill="none" vector-effect="non-scaling-stroke"/>') == 1
@@ -100,7 +90,6 @@ def test_the_chart_draws_the_pace_the_mark_and_the_even_week_faint():
     assert 'data-even="53.3"' in html and 'data-even="50"' in plain            # the gauge's own mark moves with it
 
 
-@MARK
 def test_the_hover_says_the_target_in_place_of_the_even_week_and_what_each_line_is():
     said = unescape(fuel.model(found(target=target()), NOW)["title"]).splitlines()
     assert said[0] == ("78% of the week's allowance is left; the pace to the target (60% used by Mon about 09:30) would have 53% "
@@ -113,7 +102,6 @@ def test_the_hover_says_the_target_in_place_of_the_even_week_and_what_each_line_
     assert "an even week would have 50% left (under budget)." in plain and "target" not in plain
 
 
-@MARK
 def test_the_styles_have_the_pace_the_mark_and_the_faint_even_week():
     assert "stroke: var(--fuel-even)" in declared(".fuel .pace") and "stroke-width: 1px" in declared(".fuel .pace")
     assert "stroke-opacity" in declared(".fuel .even.faint")
@@ -121,14 +109,12 @@ def test_the_styles_have_the_pace_the_mark_and_the_faint_even_week():
     assert "position: absolute" in declared(".ftarget")
 
 
-@MARK
 def test_the_fuel_page_s_sentence_says_the_target_when_it_counts():
     assert "Target: 60% used by Mon 09:40Z." in podium.usage_strip(found(target=target()), NOW)
     for none in (found(), found(target=target(hours=-1)), found(target=target(), week=readings((10, 30), (40, 8)))):
         assert "Target" not in podium.usage_strip(none, NOW)
 
 
-@MARK
 @pytest.mark.parametrize("why, age, short", [
     ("the usage source /x/figures failed (exit 3)", None, "usage source not known"),
     ("the usage source's figures are 7 h 12 min old", 7.2, "usage source 7 h old"),
@@ -144,7 +130,6 @@ def test_figures_that_are_conduct_usage_s_because_the_source_could_not_say_are_s
     assert sentence in unescape(podium.usage_strip(told, NOW))
 
 
-@MARK
 def test_with_nothing_said_of_the_source_there_is_no_such_line():
     for told in (found(), found(source_why=None, source_age=None), found(source_why=["x"]), found(source_why="")):
         got = fuel.model(told, NOW)

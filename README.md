@@ -1507,7 +1507,26 @@ conduct usage [--json]
   credits are being drawn before the allowance is used up.` At 100% nothing changes, and the forecast of the allowance itself (and the
   credits it would need after it runs out) is as before.
 - **Settings** (all optional, `bernstein.conf.example`): `USAGE_READINGS`, `USAGE_STALE` (hours, 1 to 168, default 6), `USD_PER_GBP`
-  (a number over 0, default 1.33), `USAGE_CACHE` (minutes, 0 to 60, default 5), `RATE_CHANGED` (a time in UTC, empty by default).
+  (a number over 0, default 1.33), `USAGE_CACHE` (minutes, 0 to 60, default 5), `RATE_CHANGED` (a time in UTC, empty by default), `USAGE_SOURCE` (a path, empty by default).
+- **Another command as the source of the figures (`USAGE_SOURCE`).** Where another project works the usage figures out, set
+  `USAGE_SOURCE` to the full path of its command and podium runs `COMMAND --json` (no shell, 120 seconds at most) in place of
+  `conduct usage --json`. It must print one JSON object in the shape `conduct usage --json` prints; it may add `as_of` (when
+  the figures were worked out) and `target` (below). Empty, the default, is `conduct usage --json`, and that is the way back.
+  When the command fails, prints something else, takes too long, or its `as_of` is older than `USAGE_STALE` hours, podium
+  asks `conduct usage --json` and shows its figures instead, with no target, and says so: the Fuel block has the line "usage
+  source not known" (or "usage source 7 h old"), and its hover and the Fuel page say `Not known from the usage source: the
+  usage source /path/to/command failed (exit 3) …. These are conduct usage's own figures.` If `conduct usage` fails too, the
+  strip says "not known" and both reasons. Figures from an earlier answer are never shown as if new.
+- **A target reset.** When the figures carry `"target": {"reset": "2026-12-25T07:59:00Z", "percent": 97}` (a reset you mean
+  to make before the week's own, and the per cent used you mean to be at by then), the Fuel block's burn-down chart draws the
+  pace to it as the thin line, from the week's start to that time and per cent, with a dashed upright mark and a small flag
+  at that time; the even week's line stays, fainter. "under budget", "on budget" and "over budget", the gauge's mark and the
+  block's colour are then judged against that pace (within 5 points of it: on budget). The hover says `the pace to the target
+  (97% used by Thu about 08:00) would have 36% left`, what each line is, and `At this week's average usage it will be at
+  about 67% then.`; the Fuel page's sentence gains `Target: 97% used by Thu 07:59Z.` The target counts only while its time is
+  ahead and within this week, its per cent is from 0 to 100, and no reading of this week is lower than the one before it: a
+  lower reading means the reset has happened, and the mark goes. Other keys of `target` are not read. `conduct usage`
+  itself gives no target.
 - **When the usage rate changes** (a promotion that counts usage at half toward the limit, say), the dollars for each point
   worked out from readings taken before the change no longer hold, and the budget line and the projection rest on them. Set
   `RATE_CHANGED=2026-12-21T19:00Z` (or a date) and `conduct usage` adds, after "Dollars per allowance point", `2 of the 3 pairs of
@@ -2665,6 +2684,7 @@ Notes from before 14 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-13.m
 
 Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.md`](docs/NOTES-FOR-USERS-to-2026-12-18.md) (moved there whole; this section keeps the newer ones).
 
+- 22 December 2026 (Request 122): **podium can ask another command for the usage figures, and draws a target reset.** New setting `USAGE_SOURCE` in `~/.bernstein.conf`: the full path of a command that podium runs as `COMMAND --json` in place of `conduct usage --json` (the same JSON; it may add `as_of` and `target`). Empty, the default: nothing changes. If the command fails, or its figures are older than `USAGE_STALE` hours, podium shows `conduct usage`'s own figures and the line "usage source not known" (or "usage source 7 h old"), with the reason on the hover and the Fuel page. With `"target": {"reset": TIME, "percent": N}` in the figures, the burn-down chart draws the pace to that time and per cent, a dashed upright mark with a flag there and the even week fainter, and "under", "on" and "over budget" are judged against that pace; the mark goes once a reading of the week is lower than the one before it. `conduct usage`, `conduct usage record` and `conduct tokens` are unchanged and all stay. Restart podium to see it. See "conduct usage" above.
 - 22 December 2026 (Request 122, its fifth part): **a note while the dollars for each point come from before a change of the usage rate.** New setting `RATE_CHANGED` in `~/.bernstein.conf` (a time in UTC such as `2026-12-21T19:00Z`, or a date; empty: nothing changes). With it, `conduct usage` adds a line after "Dollars per allowance point" saying how many of the pairs of readings began before that time and that the budget line and the projection are off until newer readings replace them; podium's Fuel page says the same, and the Fuel block has the line "budget line predates the rate change". `conduct usage --json` gains `rate_changed` and `per_point.before_change`. No figure is worked out differently. The older Notes (16 to 18 December) moved to `docs/NOTES-FOR-USERS-to-2026-12-18.md`. See "conduct usage" above.
 - 22 December 2026 (Request 124): **`conduct tokens` now counts a workflow's helper agents.** The helpers of a workflow (in `<session>/subagents/workflows/`) were missed until now. They are in every figure, so **the figures of a period in which a workflow ran are higher than before**; a project that ran one gets a second line, `PROJECT: of which workflows: …` (`all:` too), and in `--json` each project and `total` gain `workflows`. `conduct usage` reads the same transcripts, so its dollars for each point of the allowance include them too. No new flag or setting. See "conduct tokens" above.
 - 22 December 2026 (Request 121): **new command `set-model [--dry-run] --as MAILBOX PROJECT MODEL=opus|sonnet` (or `EFFORT=…`) changes a project's model or effort and sends it the notice, as MAILBOX, so that provisioner can do it without the conductor.** It is `set-conf` for those two keys (the same one-line change, the old file kept in the project's `_to_delete/`), refusing any other key, any model but `opus` or `sonnet`, a conductor, a project that is on duty, a project's own settings and `MODEL=sonnet` for a project named in the new setting `OPUS_ONLY`. **Before its first run add `OPUS_ONLY=` to `~/.bernstein.conf`**, with the names of the projects that must stay on opus separated by spaces (or `none`); without it `set-model` refuses every run. Nothing about `set-conf` or any other command changed. See "set-model" above.
