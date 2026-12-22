@@ -15,8 +15,6 @@ from test_fuel_target import target, text
 
 from bernstein import fuel, podium
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 
 def minute(when):
     return when.strftime("%Y-%m-%dT%H:%MZ")
@@ -239,3 +237,10 @@ def test_the_chart_s_days_run_from_the_reading_s_reset_less_a_week():
     assert "The chart's days run from 21:36 UTC, the time of the reset." in title(told).splitlines()
     told["newest"]["resets"] = None
     assert fuel.model(told, NOW)["down"]["starts"] == "21:40"
+
+
+def test_a_forecast_about_the_fable_bar_draws_no_recent_pace_on_the_week_s_chart():
+    """Written after the code (Request 127): the all-models chart is not the Fable bar's; seen to fail by breaking the code on purpose."""
+    got = fuel.model(found(allowance=allowance(bar="Fable")), NOW)
+    assert got["down"]["recent"] is None and "dotted line" not in got["title"]
+    assert "the Fable bar is reached Mon 08:43Z" in strip(found(allowance=allowance(bar="Fable")))

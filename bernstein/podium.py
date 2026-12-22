@@ -800,6 +800,30 @@ def spend_said(c, why):
     return " ".join(said)
 
 
+FALLBACK_PACE = "Pace against the week's own reset (no click), conduct usage's own figures at list prices"
+STATE_CLASS = {"on course": "within", "short": "within", "early": "over", "CLICK NOW": "out", "DEADLINE PASSED": "out"}
+
+
+def fable_said(fable):
+    """The Fuel page's sentence on the Fable bar (Request 127)."""
+    at = fuel.reached(fable["reaches"], short=True)
+    told = [w for w in (fable["state"], "the bar " + at if at else None) if w]
+    return f"Fable bar {fuel.g(fable['used'])}% used" + (f"; its forecast: {', '.join(told)}." if told else ".")
+
+
+def forecast_said(ahead):
+    """The Fuel page's sentence on quartermaster-tools' forecast (Request 127), in place of the list-price pace: each part only when given."""
+    when = ahead["time"]
+    head = "Forecast (quartermaster-tools" + (f", from the reading at {DAYS[when.weekday()]} {when:%H:%M}Z" if when else "") + "): "
+    at = fuel.reached(ahead["lasts_to"], short=True)
+    parts = [ahead["state"] + (" against the target" if ahead["applies"] else "") if ahead["state"] else None,
+             f"at this pace {fuel.g(ahead['at_target'])}% used by the target" if ahead["at_target"] is not None else None,
+             ("the Fable bar " if ahead["bar"] == "Fable" else "the bar ") + at if at else None,
+             f"${ahead['per_point']:.2f} a point" if ahead["per_point"] is not None else None]
+    told = [p for p in parts if p]
+    return head + ("; ".join(told) if told else "no figures given") + "."
+
+
 def usage_strip(found, now):
     """The line under the time (Settled 214): what conduct usage --json says, as a sentence or two, marked in words as well
     as by its class; what it could not say, if it could not; and nothing when podium was not to ask (found is None).
@@ -820,9 +844,12 @@ def usage_strip(found, now):
         guess = f" (estimated now {low if low == high else f'{low} to {high}'}%)"
     said = ([f"{newest['weekly']}% at the last reading, but its week has ended."] if over
             else [f"Weekly {newest['weekly']}%, {ends}{guess}."])
+    fable, ahead = fuel.fable_of(found), fuel.forecast_of(found)
+    if fable:
+        said.append(fable_said(fable))
     said.append(f"Last 3 h {per_hour(rates['3h'])}, last 24 h {per_hour(rates['24h'])}." if rates
                 else "no dollar figures (no prices file, or no transcripts to count).")
-    if line:
+    if line and not ahead:
         said.append(f"Budget line ${line['low']:.2f} to ${line['high']:.2f} an hour.")
     if rate_note(found):
         said.append(rate_note(found))
@@ -831,13 +858,18 @@ def usage_strip(found, now):
         said.append(f"Target: {fuel.g(goal['percent'])}% used by {when_said(found['target']['reset'])}.")
     if fuel.source_note(found)[0]:
         said.append(fuel.source_note(found)[0])
-    if projection:
+    runs = ""
+    if ahead:
+        said.append(forecast_said(ahead))
+    elif projection:
         runs = credits_said(projection)
-        said.append(f"Pace: {found['pace']}" + (f"; {runs}" if runs else "."))
+        said.append(f"{FALLBACK_PACE}: {found['pace']}" + (f"; {runs}" if runs else "."))
     elif found.get("projection_why"):
         said.append(f"{found['projection_why']}: a new reading is needed.")
     else:
         said.append("no projection yet (it needs two readings at least 2 points apart).")
+    if not ahead and fuel.words_of(found.get("allowance_why")):
+        said.append(f"quartermaster-tools' forecast is not shown: {fuel.words_of(found['allowance_why'])}.")
     if found.get("estimate_error") is not None:
         said.append(f"The last estimate was out by {abs(found['estimate_error']):.1f} points.")
     broken = len(found.get("bad_lines") or [])
@@ -848,8 +880,12 @@ def usage_strip(found, now):
     first = bool(sentence) and newest["weekly"] == 100             # at 100% the allowance cannot move: the credits come first
     if sentence:
         said.insert(0, sentence) if first else said.append(sentence)
-    said.append(f"Reading {length_said(newest['age_hours'])} old" + (" (OLD)" if newest["stale"] else "") + ".")
-    kind = PACE_CLASS.get(found.get("pace"), "none")
+    if sentence or runs:
+        said.append(fuel.UNKNOWN_CREDITS)
+    taken = stamp(newest.get("time"))           # the page's own time less the reading's: an answer kept a while does not hold its age still
+    age = (now - taken).total_seconds() / 3600 if taken else newest["age_hours"]
+    said.append(f"Reading {length_said(age)} old" + (" (OLD)" if newest["stale"] else "") + ".")
+    kind = STATE_CLASS.get(ahead["state"], "none") if ahead else PACE_CLASS.get(found.get("pace"), "none")
     if first and spend and spend.get("projection"):
         kind = "within" if spend["projection"]["words"].startswith("credits last") else "out"
     return f'<p class="usage pace-{kind}">{e(" ".join(said))}</p>'
@@ -1186,6 +1222,7 @@ body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(
 .fnote.strong { color: var(--mistake-text); font-weight: 600; }
 .gbar { position: relative; display: block; height: 12px; margin: 5px 2px 3px; background: var(--line); border-radius: 3px; }
 .gfill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fuel-fill); border-radius: 3px; }
+.gbar.thin { height: 6px; margin-top: 3px; }
 .gmark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
 .cols { display: block; width: 100%; height: 30px; margin-top: 2px; }
 .col { fill: var(--fuel-fill); opacity: 0.75; }
@@ -1204,6 +1241,7 @@ body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(
   border-right: 4px solid transparent; border-top: 6px solid var(--ink); }
 .fuel .real { fill: none; stroke: var(--fuel-real); stroke-width: 3px; stroke-linejoin: round; }
 .fuel .proj { fill: none; stroke: var(--fuel-real); stroke-width: 2px; stroke-dasharray: 5 3; }
+.fuel .recent { fill: none; stroke: var(--fuel-real); stroke-width: 2px; stroke-dasharray: 1 3; stroke-linecap: round; }
 .fnow { position: absolute; width: 9px; height: 9px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--fuel-real);
   border: 1.5px solid var(--card); box-sizing: content-box; }
 .tick { position: absolute; bottom: -2px; width: 2px; height: 9px; margin-left: -1px; background: var(--ink); }

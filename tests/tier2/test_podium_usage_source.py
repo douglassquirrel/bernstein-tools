@@ -194,3 +194,43 @@ def test_over_the_socket_how_old_the_source_s_figures_may_be_is_the_setting_usag
     assert serving(world, talk) == (0, "")
     assert ("the usage source's figures are 3 h 0 min old" in unescape(got["fuel"][2])) is fell_back
     assert ("Target: 97% used" in got["fuel"][2]) is not fell_back
+
+
+ALLOWANCE = {"time": "2026-10-18T09:00:00Z", "weekly": 96, "state": "CLICK NOW", "bar": "all models", "target_applies": True,
+             "per_point": {"used": 3.5}, "forecast": {"points_a_day": 6.0, "at_target": 100.0, "lasts_to": "2026-10-19T02:10Z"},
+             "fable": {"percent": 17, "state": "on course", "reaches": "the reset"}}
+
+
+def test_over_the_socket_the_source_s_fable_bar_and_forecast_are_on_both_pages_and_the_list_price_pace_is_not(world):
+    """Request 127 (Settled 243), through the stand-in source: written after the code, and seen to fail by breaking it on purpose."""
+    world.status(RAW)
+    world.write_conf(f"USAGE_SOURCE={source(world)}\n")
+    told = dict(found(), as_of=iso(NOW), target=TARGET, allowance=ALLOWANCE, allowance_why=None)
+    told["newest"] = dict(told["newest"], fable=17)
+    says(world, "figures.json", told)
+    got = {}
+
+    def talk(base):
+        got["fuel"], got["strip"] = (unescape(get(base + p)[2]) for p in ("/fuel?t=tok-en", "/?t=tok-en&strip=1"))
+
+    assert serving(world, talk) == (0, "")
+    assert "Fable bar 17% used; its forecast: on course, the bar lasts to the reset." in got["fuel"]
+    assert ("Forecast (quartermaster-tools, from the reading at Sun 09:00Z): CLICK NOW against the target; at this pace 100% used by "
+            "the target; the bar is reached Mon 02:10Z; $3.50 a point.") in got["fuel"]
+    assert "Pace" not in got["fuel"] and "Budget line" not in got["fuel"] and 'class="usage pace-out"' in got["fuel"]
+    assert "Fable 83% left · on course" in got["strip"] and 'class="recent"' in got["strip"]
+
+
+def test_over_the_socket_a_failing_source_names_the_pace_it_falls_back_to(world):
+    world.status(RAW)
+    world.write_conf(f"USAGE_SOURCE={source(world)}\n")
+    says(world, "usage.json", found())
+    world.fail("figures::3")
+    got = {}
+
+    def talk(base):
+        got["fuel"] = unescape(get(base + "/fuel?t=tok-en")[2])
+
+    assert serving(world, talk) == (0, "")
+    assert "Pace against the week's own reset (no click), conduct usage's own figures at list prices: within the line, but" in got["fuel"]
+    assert "Forecast" not in got["fuel"]

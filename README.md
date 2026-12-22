@@ -1527,6 +1527,18 @@ conduct usage [--json]
   ahead and within this week, its per cent is from 0 to 100, and no reading of this week is lower than the one before it: a
   lower reading means the reset has happened, and the mark goes. Other keys of `target` are not read. `conduct usage`
   itself gives no target.
+- **The Fable bar and a source's own forecast.** When the newest reading's `fable` is over 0, the Fuel block draws the Fable
+  bar as a thin bar under the weekly gauge ("Fable 83% left"), and the Fuel page says "Fable bar 17% used." When the figures
+  carry an `allowance` object (quartermaster-tools' `allowance-figures --json` gives one), podium shows its forecast in place
+  of the list-price lines: the Fuel page says `Forecast (quartermaster-tools, from the reading at Tue 21:30Z): short against
+  the target; at this pace 77.1% used by the target; the bar is reached Thu 08:43Z; $20.69 a point.` (each part only when
+  given) and leaves out the budget line and the pace; the burn-down chart draws the recent pace (`forecast.points_a_day`) as a
+  dotted line from now beside the dashed week's average, and the hover says when the bar is reached at it. `allowance.fable`
+  adds the Fable bar's state ("Fable 83% left · short"). Without an `allowance` object (`conduct usage`'s own figures, or a
+  source that failed), the old lines stay, named `Pace against the week's own reset (no click), conduct usage's own figures
+  at list prices: …`, and `allowance_why`, when given, is said. With a target the Fuel block's word says "under budget for the
+  target". Whether usage credits are switched on is in neither source, and podium says it is not known wherever it speaks of
+  credits. The reading's age on the Fuel page, and the time the chart's days run from, come from the reading's own times.
 - **When the usage rate changes** (a promotion that counts usage at half toward the limit, say), the dollars for each point
   worked out from readings taken before the change no longer hold, and the budget line and the projection rest on them. Set
   `RATE_CHANGED=2026-12-21T19:00Z` (or a date) and `conduct usage` adds, after "Dollars per allowance point", `2 of the 3 pairs of
@@ -2684,6 +2696,7 @@ Notes from before 14 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-13.m
 
 Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.md`](docs/NOTES-FOR-USERS-to-2026-12-18.md) (moved there whole; this section keeps the newer ones).
 
+- 22 December 2026 (Request 127): **podium's Fuel page and strip show the Fable bar and the source's own forecast.** The Fable bar, when the newest reading's `fable` is over 0, is a thin bar under the weekly gauge ("Fable 83% left", with its state from `allowance.fable`) and "Fable bar 17% used." on the Fuel page. When the figures carry `allowance` (from `USAGE_SOURCE`, such as quartermaster-tools' `allowance-figures`), the Fuel page says `Forecast (quartermaster-tools, from the reading at …): <state> against the target; at this pace N% used by the target; the bar is reached …; $X a point.` in place of the budget line and `Pace: …` (its colour follows the state), and the strip's chart adds the recent pace as a dotted line. Changed words: without `allowance`, the Fuel page's `Pace: …` is now `Pace against the week's own reset (no click), conduct usage's own figures at list prices: …`; with a target, the strip's word is "under budget for the target" (and "on", "over"); wherever the Fuel page speaks of credits it adds "Whether usage credits are switched on is not known to podium."; the reading's age is counted from the reading's time, and the chart's days from its reset. No setting, flag or exit code changed. **To see it, restart podium.**
 - 22 December 2026 (Request 125): **a session busy only with a workflow's helper agents is no longer called idle.** A workflow's helpers
   (every `*.jsonl` at any depth under `<session>/subagents/workflows/` but `journal.jsonl`) now count as helper agents, by the same
   `HELPER_MINUTES` test. `conduct status --json`: `live.working.helpers` counts them; new key `live.working.workflow_helpers` says how
