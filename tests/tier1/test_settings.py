@@ -61,6 +61,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "HELPER_MINUTES": "3",
         "LOOKS": "/home/sq/.bernstein/looks.json",
         "NETTOP": "/usr/bin/nettop",
+        "OPUS_ONLY": "",
     }
 
 

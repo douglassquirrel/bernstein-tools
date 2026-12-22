@@ -70,6 +70,7 @@ DEFAULTS = {
     "HELPER_MINUTES": "3",
     "LOOKS": "~/.bernstein/looks.json",
     "NETTOP": "/usr/bin/nettop",
+    "OPUS_ONLY": "",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -135,6 +136,15 @@ def check_port(port, where, shown=False):
         raise SettingsRefused(f"{where} must be a whole number from 0 to 65535" + (f", not {port}" if shown else ""))
 
 
+def check_opus_only(value, where):
+    """The projects set-model must not lower from opus: names separated by spaces, or none (empty is allowed here,
+    and set-model refuses to run on it)."""
+    names = value.split()
+    if value and (not names or (len(names) > 1 and "none" in names)
+                  or not all(re.fullmatch(r"[a-z0-9-]+", name) for name in names)):
+        raise SettingsRefused(f"{where} must be project names separated by spaces, or none")
+
+
 def check_whole(value, where, low, high):
     """A whole number as text, from low to high."""
     if not re.fullmatch(r"[0-9]{1,9}", value) or not low <= int(value) <= high:
@@ -174,6 +184,8 @@ def read_settings(text, home):
             check_rate(value, f"line {number}: MOVE_CPU", "0.1")
         if key == "USD_PER_GBP":
             check_rate(value, f"line {number}: USD_PER_GBP")
+        if key == "OPUS_ONLY":
+            check_opus_only(value, f"line {number}: OPUS_ONLY")
         if key in WHOLE:
             check_whole(value, f"line {number}: {key}", *WHOLE[key])
         found[key] = value

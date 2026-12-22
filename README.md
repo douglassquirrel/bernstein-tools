@@ -6,7 +6,7 @@ as a tested command. `new-lobster` makes such a pair in one step: both folders f
 git, a mailbox each, the first commits, and a Backlog issue tracker if you ask for one. `conduct` starts a project's
 session and asks a running one to hand over, and `podium` shows every session on a page in your
 browser, with buttons for what `conduct` does. `set-conf` changes one setting in a project's
-`lobster.conf`, keeping the file as it was, `rename-lobster` renames a claw or a ganglion, and `promote-lobster` turns a feeler into a ganglion with a sister claw. `manifest` records every file of some projects before a
+`lobster.conf`, keeping the file as it was, `set-model` changes only a project's model or effort and tells it, `rename-lobster` renames a claw or a ganglion, and `promote-lobster` turns a feeler into a ganglion with a sister claw. `manifest` records every file of some projects before a
 command runs and says afterwards exactly what changed. `local-history` gives the private folder around a public
 checkout a git history of its own, with no remote. They are for one person's Mac and their own
 projects; the projects talk by `lobster-mail`, from the
@@ -266,6 +266,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `IDLE_WARN` | `60` (minutes; podium marks a session idle for that long or longer) | |
 | `BACKGROUND_MODE` | `auto` (`acceptEdits`, `auto`, `manual` or `plan`; the permission mode of `conduct start --background`) | `--permission-mode` |
 | `BACKGROUND_ISOLATION` | `none` (or `worktree`; whether a background session may edit its folder directly) | `--isolation` |
+| `OPUS_ONLY` | empty (project names separated by spaces, or `none`: the projects `set-model` never lowers from opus; empty means `set-model` refuses every run) | |
 
 ### The template
 
@@ -2114,6 +2115,65 @@ Exit codes: 0 changed, would change, or nothing to change; 2 bad arguments or se
 nothing changed; 4 the duty listing could not be had, or the write failed (`lobster.conf` is as it was,
 and what the run had made is taken away again, or named if it could not be).
 
+## set-model: change a project's model or effort, and tell it
+
+```
+set-model [--dry-run] --as MAILBOX PROJECT MODEL=opus|sonnet
+set-model [--dry-run] --as MAILBOX PROJECT EFFORT=low|medium|high|xhigh|max
+```
+
+The narrow door beside `set-conf`, for whoever decides which projects run on which model (provisioner): it
+changes `MODEL` or `EFFORT` in a project's `lobster.conf` and nothing else, then sends the project a notice,
+as the mailbox given with `--as`, so that it needs no help from the conductor. The change is `set-conf`'s own
+(one line, every other byte kept, the old file in the project's `_to_delete/`, `lobster.conf` never
+half-written); what `set-model` adds is the narrower rules and the notice. **Needs a line in
+`~/.bernstein.conf`: `OPUS_ONLY=` and the names of the projects that must stay on opus, separated by spaces,
+or `none`.** With no such line `set-model` refuses every run: it does not guess which projects are the
+complex ones. Run it with `--dry-run` first.
+
+```
+$ ./set-model --dry-run --as provisioner demo MODEL=sonnet
+demo: /Users/me/projects/non-code/demo/lobster.conf
+  is:       MODEL=opus
+  would be: MODEL=sonnet
+  the file as it is would be kept in /Users/me/projects/non-code/demo/_to_delete/before-conf-change-2026-12-22-1006/lobster.conf
+Dry run: nothing was changed and nothing was sent. After the real run demo is sent this notice, as provisioner, subject "Notice: your MODEL is now sonnet":
+
+To demo, from provisioner.
+
+On 22 December 2026, 10:06Z your lobster.conf was changed with set-model: MODEL was opus and is now sonnet. The new setting counts from your next start; nothing else in your project changed. The file as it was is kept in /Users/me/projects/non-code/demo/_to_delete/before-conf-change-2026-12-22-1006/lobster.conf.
+$ ./set-model --as provisioner demo MODEL=sonnet
+demo: /Users/me/projects/non-code/demo/lobster.conf
+  was: MODEL=opus
+  now: MODEL=sonnet
+  the file as it was is kept in /Users/me/projects/non-code/demo/_to_delete/before-conf-change-2026-12-22-1006/lobster.conf
+Nothing was committed. The notice was sent to demo as provisioner: 2026-12-22-1006-provisioner-notice-your-model-is-now-sonnet
+```
+
+- **One setting a run**; a model and an effort are two runs, and two notices. A project already at the value
+  is "nothing to change", exit 0, and nothing is sent.
+- **The notice** is sent after the change (never in a dry run, which prints it whole), with `lobster-mail
+  send --as MAILBOX --to PROJECT`. If the send fails, `lobster.conf` stays changed (the old file is kept);
+  the run says so, gives the notice's text to send by hand, and exits 4. If the notice was delivered but the
+  sender's own copy could not be kept, that is said on stderr and nothing is sent again (exit 0).
+- **Nothing else.** It commits nothing and writes only what `set-conf` writes.
+
+It refuses, changing and sending nothing (exit 3), each in a line of its own words:
+
+- any setting but `MODEL` and `EFFORT` (`SISTER`, `CLAWS`, `FOLDERS`, `SESSION`, `KIND`, `SELF`, or one
+  it does not know);
+- a model other than `opus` or `sonnet` (no `haiku` or `fable` without Squirrel's special OK), and an
+  effort that is not one of the five;
+- while `OPUS_ONLY` is empty or missing; and `MODEL=sonnet` for a project `OPUS_ONLY` names (its effort,
+  and raising it to opus, are allowed);
+- a conductor, and a project's own settings (`--as` the project itself);
+- everything `set-conf` refuses: a project not found, a file that is not plain, a value `conduct start`
+  would refuse, a session on duty (the change counts at the next start), a file in the way.
+
+Bad arguments (a missing `--as`, a name that is not a project name, a shortened flag) and a bad line in
+`~/.bernstein.conf` are exit 2. Exit codes: 0 changed, would change, or nothing to change; 2 bad arguments or
+settings; 3 refused; 4 the duty listing could not be had, the write failed, or the notice could not be sent.
+
 ## rename-lobster: rename a claw or a ganglion
 
 ```
@@ -2585,6 +2645,7 @@ real ones.
 
 Notes from before 14 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-13.md`](docs/NOTES-FOR-USERS-to-2026-12-13.md) (moved there whole; this section keeps the newer ones).
 
+- 22 December 2026 (Request 121): **new command `set-model [--dry-run] --as MAILBOX PROJECT MODEL=opus|sonnet` (or `EFFORT=…`) changes a project's model or effort and sends it the notice, as MAILBOX, so that provisioner can do it without the conductor.** It is `set-conf` for those two keys (the same one-line change, the old file kept in the project's `_to_delete/`), refusing any other key, any model but `opus` or `sonnet`, a conductor, a project that is on duty, a project's own settings and `MODEL=sonnet` for a project named in the new setting `OPUS_ONLY`. **Before its first run add `OPUS_ONLY=` to `~/.bernstein.conf`**, with the names of the projects that must stay on opus separated by spaces (or `none`); without it `set-model` refuses every run. Nothing about `set-conf` or any other command changed. See "set-model" above.
 - 21 December 2026 (Request 116): **`conduct cancel NAME` takes back a Stop or a Restart; the strip has Cancel and says what it is about to end; a session whose mail watch has ended is rung.** **(1) New verb `conduct cancel NAME [--no-ring] [--dry-run]`:** ends a `conduct stop` or `conduct restart` still running for NAME (SIGTERM; found in `ps` as `conduct stop|restart … NAME`, nothing else touched), then sends NAME, as bernstein, "Stop withdrawn: carry on" (the Stop's time and id, "do not hand over because of it; carry on as before it came; close both with `done`; keep your timer and your mail watch") and rings it as a Stop does; not twice for one Stop. Refused (exit 3, nothing done): bernstein's own and a conductor's, no such mailbox, a session that has **handed over already** (a Stop cannot be taken back; a Start is the way on), no Stop or Restart sent in the last hour and none running. Exit 5 when the process will not go (nothing is sent), 4 when `ps` cannot be read (the withdrawal is sent all the same), 6 when the ring failed. **On the strip:** a **Cancel** button on an entry whose Shut down or Restart podium sent, until the handover; it runs `conduct cancel NAME` and the entry says "cancelling, telling its session", then **"cancelled"** (also in the log in place of `(exit -15)`, whoever sent the SIGTERM). **(2) The question before a Shut down or a Restart** says two more lines when there is something to say: **"It reported: <the session's own status line>"** and **"It holds: job 241 on the card; job 244 2nd in the queue"** (its jobs on the server's card), above what runs under it as before; nothing is refused; it did ask before already (Request 104). **(3) The doorbell rings a session alive and idle on the Mac with a fresh duty at the normal pace when no `lobster-mail wait` or `checkin` for it is running** (it was never rung before): for `conduct stop`, `dormant`, `wake`, `dream` and `restart`. A busy one, one of several, a dormant one, a Cowork one and one with a watch running are not; if `ps` cannot be read it is rung all the same (the dry run says so). `conduct status --json` is unchanged. **To try it:** `conduct cancel --dry-run NAME` while a Shut down is waiting; restart podium for the strip.
 - 21 December 2026 (Request 120): **`promote-lobster FEELER FEELER` promotes a feeler under its own name, in place; and its dry run says "would refuse".** With NEW-NAME the same as FEELER it makes the claw `FEELER-tools` and changes the feeler's `lobster.conf` (`KIND=non-code`, `SISTER=FEELER-tools`; the old file kept in `_to_delete/before-promote-<time>/`) and does nothing else: no folder rename, no mailbox move, no move of Claude Code's history, no change to another project (it says so). It refuses what it refuses now, a same-name promotion of anything but a feeler too, and a claw whose name is taken as a folder, mailbox, project **or Claude Code history** (the history check is new, in this form only). `promote-lobster FEELER OTHER` is exactly as before, **but the message for a different name that was "FEELER is its name already" (exit 2) is gone: that form is now the in-place one.** In both forms the dry run refuses for a feeler on duty or with a session alive, saying "would refuse: " first (exit 3, as the real run); nothing else in a refusal's words changed. Exit codes as before. **To try it:** `promote-lobster --dry-run FEELER FEELER`, and when it is clean `promote-lobster FEELER FEELER`, then `conduct start FEELER --dry-run`.
 - 20 December 2026 (Request 115): **the Fuel block's burn-down chart shades what was really left, has a dot at now and is taller.** The area under the thick line (from the reset to now, down to the bottom axis) is tinted a quarter of the line's blue and nothing is shaded under the dashed projection; a round dot of the same blue, 9 points across with an edge in the card's colour, stands where the solid line ends and the dashed one begins; the chart is 72 points high (50 before); the hover says what the shading and the dot are. The grey line, the day lines and the axis are drawn over the shading and show through it. Nothing of `conduct`'s output changes. **To try it, restart podium.**

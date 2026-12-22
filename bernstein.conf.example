@@ -113,3 +113,6 @@
 #HELPER_MINUTES=3       # minutes a helper agent inside a session may be quiet and still count as working (1 to 1440)
 #LOOKS=~/.bernstein/looks.json   # where the last look is kept, so that one run has a look before it
 #NETTOP=/usr/bin/nettop # the program that tells network bytes for each program
+# set-model: the projects it never lowers from opus, names separated by spaces, or none. Empty or missing: set-model
+# refuses every run, so that it never guesses which projects are the complex ones.
+#OPUS_ONLY=

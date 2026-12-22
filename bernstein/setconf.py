@@ -16,6 +16,10 @@ from bernstein.settings import SettingsRefused, check_effort, check_model, read_
 # was, now: the line before and after, without its ending (was is None for a line that is added).
 # on_lines: the numbers of the lines that set the key in the text as it was, from 1.
 Change = namedtuple("Change", "text was now on_lines")
+# what a run that changed (or, as a dry run, would change) the file hands to a caller that goes on from there: the
+# project, the setting, the line as it was (None for a line that is added) and as it is, where the old file is (or
+# would be) kept, and the file
+Done = namedtuple("Done", "name key was now kept conf")
 
 LINE = re.compile(r"([^\r\n]*)(\r\n|\r|\n|\Z)")    # a line as conduct reads one: ended by LF, CRLF or CR
 
@@ -153,7 +157,9 @@ def counted(numbers):
     return ", ".join(str(n) for n in numbers[:-1]) + f" and {numbers[-1]}"
 
 
-def run(a, s, env, today, out, sleep):
+def run(a, s, env, today, out, sleep, owed=True):
+    """Change the file as set-conf does. With owed False the closing lines that say a notice is owed are left to the
+    caller, which sends one (set-model); a Done is returned for a change made or, in a dry run, planned, else None."""
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, facts.refusal(a.facts_to))
     key, value = setting(a.setting)
@@ -191,7 +197,7 @@ def run(a, s, env, today, out, sleep):
         if not value and key not in conduct.conf_settings(line for line, _end in lines_of(text)):
             how = f"empty (the file has no {key} line, which reads the same)"
         out.write(f"{name}: {key} is already {how} in {conf}: nothing to change\n")
-        return
+        return None
     then = conduct.conf_settings(line for line, _end in lines_of(changed.text))
     try:
         conduct.checked_project(name, found, then, s["CODE_DIR"], env["HOME"])
@@ -222,22 +228,27 @@ def run(a, s, env, today, out, sleep):
                  "line changed\n")
     was_line = f"(no {key} line)" if changed.was is None else changed.was
     now_line = changed.now + (" (added as the last line)" if changed.was is None else "")
+    done = Done(name, key, changed.was, changed.now, kept, conf)
     if a.dry_run:
         out.write(f"{head}  is:       {was_line}\n  would be: {now_line}\n"
-                  f"  the file as it is would be kept in {kept}\n"
-                  f"Dry run: nothing was changed. After the real run {name} is owed a notice by mail of the change.\n")
+                  f"  the file as it is would be kept in {kept}\n")
+        if owed:
+            out.write(f"Dry run: nothing was changed. After the real run {name} is owed a notice by mail of the "
+                      "change.\n")
         if a.facts_to:
             out.write(f"The facts for a notice would be written to {a.facts_to}.\n")
-        return
+        return done
     write(conf, temp, kept, was, changed.text.encode("utf-8"), mode)
-    out.write(f"{head}  was: {was_line}\n  now: {now_line}\n  the file as it was is kept in {kept}\n"
-              f"Nothing was committed and nothing was sent: {name} is owed a notice by mail of this change.\n")
+    out.write(f"{head}  was: {was_line}\n  now: {now_line}\n  the file as it was is kept in {kept}\n")
+    if owed:
+        out.write(f"Nothing was committed and nothing was sent: {name} is owed a notice by mail of this change.\n")
     if a.facts_to:
         why = facts.unwritten(a.facts_to, name, {"KEPT": kept, "KEY": key, "WAS": changed.was or "",
                                                  "NOW": changed.now, "WHEN": facts.when(today)})
         if why:
             raise Stop(4, why)
         out.write(f"The facts for a notice are in {a.facts_to}.\n")
+    return done
 
 
 def main(argv, env, today, out, err, sleep):
