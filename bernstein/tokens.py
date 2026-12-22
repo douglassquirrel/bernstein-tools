@@ -80,6 +80,8 @@ def transcripts_of(store, folder):
     helper agents, each sorted. OSError when the store cannot be read."""
     names = os.listdir(store)
     prefixes = {folder_name(folder), folder_name(os.path.realpath(folder))}
+    # a workflow's helpers lie a folder deeper than the others, one folder a workflow (Settled 240)
+    deeper = os.path.join("subagents", "workflows", "**", "*.jsonl")
     sessions, helpers = [], []
     for name in names:
         if not any(name.startswith(prefix) for prefix in prefixes):
@@ -89,8 +91,22 @@ def transcripts_of(store, folder):
             if cwd is None or not inside(cwd, folder):
                 continue
             sessions.append(path)
-            helpers.extend(glob.glob(os.path.join(glob.escape(path[:-len(".jsonl")]), "subagents", "*.jsonl")))
+            beside = glob.escape(path[:-len(".jsonl")])
+            helpers.extend(glob.glob(os.path.join(beside, "subagents", "*.jsonl")))
+            helpers.extend(glob.glob(os.path.join(beside, deeper), recursive=True))
     return sorted(sessions), sorted(helpers)
+
+
+WORKFLOWS = os.sep + os.path.join("subagents", "workflows") + os.sep
+
+
+def workflow_of(path):
+    """The workflow a helper's transcript belongs to, as (its session's folder, the workflow's folder name); None for a
+    transcript that is not a workflow helper's."""
+    before, found, after = path.partition(WORKFLOWS)
+    if not found:
+        return None
+    return before, after.split(os.sep)[0] if os.sep in after else ""
 
 
 def figures_of(usage):
@@ -172,18 +188,26 @@ def count(sessions, helpers, start, end):
                 first = when.replace(microsecond=0)
                 earliest = first if earliest is None or first < earliest else earliest
     total, by_model, counted = nothing(), {}, set()
+    apart, apart_by_model, runs, apart_helpers = nothing(), {}, set(), set()
     for model, when, figures, source in replies.values():
         if not in_period(when):
             continue
         counted.add(source)
-        mine = by_model.setdefault(model, {"replies": 0, "tokens": nothing()})
-        mine["replies"] += 1
-        for kind in KINDS:
-            mine["tokens"][kind] += figures[kind]
-            total[kind] += figures[kind]
+        run = workflow_of(source[1]) if source[0] == "helper" else None
+        if run is not None:
+            runs.add(run)
+            apart_helpers.add(source[1])
+        for whole, models in ((total, by_model),) + (((apart, apart_by_model),) if run is not None else ()):
+            mine = models.setdefault(model, {"replies": 0, "tokens": nothing()})
+            mine["replies"] += 1
+            for kind in KINDS:
+                mine["tokens"][kind] += figures[kind]
+                whole[kind] += figures[kind]
+    workflows = SimpleNamespace(runs=len(runs), helpers=len(apart_helpers), tokens=apart, by_model=apart_by_model,
+                                replies=sum(m["replies"] for m in apart_by_model.values()))
     return SimpleNamespace(replies=sum(m["replies"] for m in by_model.values()), tokens=total, by_model=by_model,
                            sessions=sum(1 for which, _ in counted if which == "session"),
-                           helpers=sum(1 for which, _ in counted if which == "helper"),
+                           helpers=sum(1 for which, _ in counted if which == "helper"), workflows=workflows,
                            earliest=earliest, unread_lines=unread, odd_replies=odd)
 
 

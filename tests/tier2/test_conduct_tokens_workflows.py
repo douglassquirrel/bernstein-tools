@@ -8,7 +8,6 @@ import pytest
 from conftest import tree
 from test_conduct_tokens import HAIKU, OPUS, PRICES, named, prices, reply, soups, store, transcript
 
-MARK = pytest.mark.xfail(strict=True, reason="waiting for the code")
 MAIN = ("soups-tools: 6 replies in 2 sessions and 3 helper agents; input 2,300,000, cache read 2,000,000, cache write 5m "
         "200,000, 1h 100,000, output 136,000{}; earliest reply 2026-10-18T08:00Z")
 APART = ("soups-tools: of which workflows: 2 helper agents in 1 workflow, 2 replies; input 500,000, cache read 0, cache "
@@ -38,7 +37,6 @@ def soups_with_a_workflow(world):
     return folder
 
 
-@MARK
 def test_a_workflow_s_helpers_are_in_the_totals_and_on_a_line_of_their_own(world):
     folder = soups_with_a_workflow(world)
     path = prices(world)
@@ -50,7 +48,6 @@ def test_a_workflow_s_helpers_are_in_the_totals_and_on_a_line_of_their_own(world
     assert tree(os.path.join(store(world), named(folder))) == before             # it only reads
 
 
-@MARK
 def test_without_a_prices_file_the_workflows_line_gives_tokens_only(world):
     soups_with_a_workflow(world)
     out = world.conduct("tokens", "soups-tools", "--from", "2026-10-18T09:00Z")[1]
@@ -64,7 +61,6 @@ def test_a_project_that_ran_no_workflow_has_no_such_line(world):
     assert "workflow" not in out and len(out.splitlines()) == 2
 
 
-@MARK
 def test_a_workflow_helper_on_a_model_with_no_price_is_named_and_left_out_of_both_lines_dollars(world):
     soups_with_a_workflow(world)
     prices(world, PRICES.replace(HAIKU, "claude-other-1"))
@@ -73,7 +69,6 @@ def test_a_workflow_helper_on_a_model_with_no_price_is_named_and_left_out_of_bot
     assert lines[2] == APART.format(f"; about $1.00, not counting {HAIKU}, which has no price")
 
 
-@MARK
 def test_the_json_gives_the_workflows_apart_for_each_project_per_model_and_in_total(world):
     soups_with_a_workflow(world)
     stews = world.project("stews-tools", "code", sister="")
@@ -107,7 +102,6 @@ def test_the_json_gives_the_workflows_apart_for_each_project_per_model_and_in_to
     assert got["total"]["helpers"] == 4
 
 
-@MARK
 def test_the_json_of_a_project_with_no_workflow_and_no_prices_file_has_the_part_all_zero(world):
     soups(world)
     got = json.loads(world.conduct("tokens", "soups-tools", "--json")[1])
@@ -117,7 +111,6 @@ def test_the_json_of_a_project_with_no_workflow_and_no_prices_file_has_the_part_
     assert got["total"]["workflows"] == blank
 
 
-@MARK
 def test_the_line_for_all_says_the_workflows_of_every_project_together(world):
     soups_with_a_workflow(world)
     stews = world.project("stews-tools", "code", sister="")
@@ -136,7 +129,6 @@ def test_the_line_for_all_says_the_workflows_of_every_project_together(world):
     assert len(lines) == 7
 
 
-@MARK
 def test_a_workflow_helper_s_record_cut_short_is_said_and_the_rest_is_still_counted(world):
     folder = soups_with_a_workflow(world)
     workflow_file(world, folder, "s1", "wf_a1", "agent-w3.jsonl",
@@ -146,3 +138,24 @@ def test_a_workflow_helper_s_record_cut_short_is_said_and_the_rest_is_still_coun
     assert lines[2].startswith("soups-tools: of which workflows: 3 helper agents in 1 workflow, 3 replies; input 500,001,")
     assert lines[3] == "soups-tools: 1 line could not be read: not counted."
     assert len(lines) == 4
+
+
+def test_a_helper_s_several_replies_and_a_model_unpriced_only_outside_the_workflows_are_said_where_they_belong(world):
+    soups_with_a_workflow(world)
+    stews = world.project("stews-tools", "code", sister="")
+    transcript(world, stews, "t1", reply("n1", "2026-10-18T09:05:00Z", model="claude-other-1", input=10, output=1))
+    workflow_file(world, stews, "t1", "wf_c3", "agent-w5.jsonl", reply("w5", "2026-10-18T09:06:00Z", input=5, output=2),
+                  reply("w6", "2026-10-18T09:06:30Z", input=1, output=1), reply("w7", "2026-10-18T09:07:00Z", input=1, output=1))
+    prices(world)
+    out = world.conduct("tokens", "soups-tools", "stews-tools", "--from", "2026-10-18T09:00Z", "--json")[1]
+    got = json.loads(out)
+    stew = got["projects"][1]
+    assert (stew["workflows"]["runs"], stew["workflows"]["helpers"], stew["workflows"]["replies"]) == (1, 1, 3)
+    assert (stew["unpriced"], stew["workflows"]["unpriced"]) == (["claude-other-1"], [])
+    assert (got["total"]["unpriced"], got["total"]["workflows"]["unpriced"]) == (["claude-other-1"], [])
+    assert got["total"]["workflows"]["replies"] == 5
+    lines = world.conduct("tokens", "soups-tools", "stews-tools", "--from", "2026-10-18T09:00Z")[1].splitlines()
+    assert lines[4] == ("stews-tools: of which workflows: 1 helper agent in 1 workflow, 3 replies; input 7, cache read 0, "
+                        "cache write 5m 0, 1h 0, output 4; about $0.00")
+    assert lines[6].startswith("all: of which workflows: 3 helper agents in 2 workflows, 5 replies; input 500,007,")
+    assert lines[6].endswith("; about $1.45")

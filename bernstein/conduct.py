@@ -3322,11 +3322,16 @@ def tokens_place(name, s, env, listed):
     return project.folder, "cowork" if project.session == "cowork" else "code"
 
 
+def no_workflows():
+    """The part of a project's figures (or of the total) that is its workflows' helpers, before any is counted."""
+    return {"runs": 0, "helpers": 0, "replies": 0, "tokens": tokens.nothing(), "dollars": None, "unpriced": []}
+
+
 def tokens_row(name, folder, runs_in, store, start, end, prices):
     """One project's figures, as --json gives them."""
     row = {"project": name, "folder": folder, "counted": False, "note": None, "replies": 0, "sessions": 0, "helpers": 0,
            "tokens": tokens.nothing(), "dollars": None, "unpriced": [], "by_model": {}, "earliest": None,
-           "unread_lines": 0, "odd_replies": 0}
+           "unread_lines": 0, "odd_replies": 0, "workflows": dict(no_workflows(), by_model={})}
     if folder is None:
         row["note"] = "no project folder for this mailbox: not counted."
         return row
@@ -3343,24 +3348,43 @@ def tokens_row(name, folder, runs_in, store, start, end, prices):
     c = tokens.count(sessions, helpers, start, end)
     row.update(counted=True, replies=c.replies, sessions=c.sessions, helpers=c.helpers, tokens=c.tokens,
                earliest=iso(c.earliest), unread_lines=c.unread_lines, odd_replies=c.odd_replies)
-    for model, mine in c.by_model.items():
-        price = prices.models.get(model) if prices else None
-        row["by_model"][model] = {"replies": mine["replies"], "tokens": mine["tokens"],
-                                  "dollars": None if price is None else tokens.priced(mine["tokens"], price)}
-    if prices:
-        row["dollars"], row["unpriced"] = tokens.dollars(c.by_model, prices)
+    w = c.workflows
+    apart = row["workflows"]
+    apart.update(runs=w.runs, helpers=w.helpers, replies=w.replies, tokens=w.tokens)
+    for into, by_model in ((row, c.by_model), (apart, w.by_model)):
+        for model, mine in by_model.items():
+            price = prices.models.get(model) if prices else None
+            into["by_model"][model] = {"replies": mine["replies"], "tokens": mine["tokens"],
+                                       "dollars": None if price is None else tokens.priced(mine["tokens"], price)}
+        if prices:
+            into["dollars"], into["unpriced"] = tokens.dollars(by_model, prices)
     return row
 
 
-def tokens_figures(row):
+def tokens_kinds(row):
+    """The tokens by kind and the dollars, as both a project's line and its workflows' line say them."""
     t = row["tokens"]
-    return (f"{plural(row['replies'], 'reply', 'replies')} in {plural(row['sessions'], 'session', 'sessions')}"
-            + (f" and {plural(row['helpers'], 'helper agent', 'helper agents')}" if row["helpers"] else "")
-            + f"; input {t['input']:,}, cache read {t['cache_read']:,}, cache write 5m {t['cache_write_5m']:,}, 1h "
+    return (f"; input {t['input']:,}, cache read {t['cache_read']:,}, cache write 5m {t['cache_write_5m']:,}, 1h "
             f"{t['cache_write_1h']:,}, output {t['output']:,}"
             + ("" if row["dollars"] is None else f"; about ${row['dollars']:,.2f}"
                + (f", not counting {', '.join(row['unpriced'])}, which "
                   f"{'has' if len(row['unpriced']) == 1 else 'have'} no price" if row["unpriced"] else "")))
+
+
+def tokens_figures(row):
+    return (f"{plural(row['replies'], 'reply', 'replies')} in {plural(row['sessions'], 'session', 'sessions')}"
+            + (f" and {plural(row['helpers'], 'helper agent', 'helper agents')}" if row["helpers"] else "")
+            + tokens_kinds(row))
+
+
+def tokens_workflows(name, row):
+    """The line that says a project's (or the total's) workflow helpers apart; none where it ran no workflow."""
+    w = row["workflows"]
+    if not w["helpers"]:
+        return []
+    said = (f"{name}: of which workflows: {plural(w['helpers'], 'helper agent', 'helper agents')} in "
+            f"{plural(w['runs'], 'workflow', 'workflows')}, {plural(w['replies'], 'reply', 'replies')}{tokens_kinds(w)}")
+    return [said]
 
 
 def tokens_lines(row):
@@ -3370,7 +3394,7 @@ def tokens_lines(row):
         return [f"{name}: {row['note']}"]
     earliest = f"; earliest reply {minute(tokens.transcript_time(row['earliest']))}" if row["earliest"] else ""
     lines = [f"{name}: no replies in the period{earliest}" if not row["replies"] else
-             f"{name}: {tokens_figures(row)}{earliest}"]
+             f"{name}: {tokens_figures(row)}{earliest}"] + tokens_workflows(name, row)
     apart = ([plural(row["unread_lines"], "line", "lines") + " could not be read"] if row["unread_lines"] else []) + (
         [f"{plural(row['odd_replies'], 'reply was', 'replies were')} not the shape expected"] if row["odd_replies"] else [])
     if apart:
@@ -3419,10 +3443,16 @@ def tokens_report(a, s, env, now, out, err, sleep):
     total = {"replies": sum(r["replies"] for r in counted), "sessions": sum(r["sessions"] for r in counted),
              "helpers": sum(r["helpers"] for r in counted), "tokens": tokens.nothing(),
              "dollars": None if prices is None else sum(r["dollars"] for r in counted),
-             "unpriced": sorted({m for r in counted for m in r["unpriced"]})}
+             "unpriced": sorted({m for r in counted for m in r["unpriced"]}), "workflows": no_workflows()}
+    apart = total["workflows"]
+    apart.update(dollars=None if prices is None else sum(r["workflows"]["dollars"] for r in counted),
+                 unpriced=sorted({m for r in counted for m in r["workflows"]["unpriced"]}))
     for row in counted:
+        for key in ("runs", "helpers", "replies"):
+            apart[key] += row["workflows"][key]
         for kind in tokens.KINDS:
             total["tokens"][kind] += row["tokens"][kind]
+            apart["tokens"][kind] += row["workflows"]["tokens"][kind]
     if a.json:
         out.write(json.dumps({"from": iso(start), "to": iso(end), "now": iso(now),
                               "prices": {"file": file, "date": prices.date if prices else None},
@@ -3436,7 +3466,7 @@ def tokens_report(a, s, env, now, out, err, sleep):
     for row in rows:
         out.write("".join(line + "\n" for line in tokens_lines(row)))
     if len(counted) > 1:
-        out.write(f"all: {tokens_figures(total)}\n")
+        out.write("".join(line + "\n" for line in [f"all: {tokens_figures(total)}"] + tokens_workflows("all", total)))
 
 
 RECORD_FLAGS = ("weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source")
