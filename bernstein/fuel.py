@@ -16,6 +16,8 @@ import html as htmllib
 import math
 import urllib.parse
 
+from bernstein.usage import rate_note
+
 MARK = "<span data-fuel-end hidden></span>"       # what the strip puts after the block, so that the page can lift it above its own lines
 WEEK = 168.0                        # hours
 EVEN = 5.0                          # points: within this of the mark the week is on budget
@@ -29,6 +31,7 @@ DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 FULL = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 NO_FIGURES = "no dollar figures (no prices file, or no transcripts to count)"
 NO_READING = "no usage reading yet: bernstein records one when it reads the usage tool"
+RATE_SHORT = "budget line predates the rate change"       # the block's line for usage.rate_note, whose sentence the hover says
 SHADING = "The shading is what was really left so far, and the dot is now."
 CHART = "the thin line is an even week, the thick line what was really left"        # what the hover says of the chart's lines
 COLUMNS, HIGH = 24, 40              # the burn's drawing: columns, and the height of its viewBox
@@ -213,7 +216,8 @@ def model(usage, now):
     if usage is None:
         return None
     got = {"state": "none", "why": None, "why_short": None, "stale": None, "stale_short": None, "gauge": None, "burn": None, "burn_why": None,
-           "burn_why_short": None, "road": None, "down": None, "credits": None, "credits_short": None, "title": ""}
+           "burn_why_short": None, "road": None, "down": None, "credits": None, "credits_short": None, "title": "",
+           "rate_note": None, "rate_note_short": None}
     if isinstance(usage, str):
         got["why"] = got["why_short"] = "not known: " + " ".join(usage.split())
         got["title"] = got["why"]
@@ -237,6 +241,8 @@ def model(usage, now):
         got["why"], got["why_short"] = "its week has ended: a new reading is needed", "week ended: needs a new reading"
         got["title"] = got["why"]
         return got
+    got["rate_note"] = rate_note(usage)
+    got["rate_note_short"] = RATE_SHORT if got["rate_note"] else None
     projection = usage.get("projection")
     got["road"] = road_of(newest, projection, now)
     got["credits"] = credits_of(usage, newest)
@@ -286,6 +292,8 @@ def hover(got, usage, newest):
     said.extend(chart_words(got["down"], gauge))
     said.append(road["words"] + (" at the last 24 hours' rate" if road["ends"] else "") + (f"; {road['small']}" if road["small"] else "")
                 + ". Times are UTC.")
+    if got["rate_note"]:
+        said.append(got["rate_note"])
     if got["stale"]:
         said.append(got["stale"][0].upper() + got["stale"][1:] + ".")
     if got["credits"]:
@@ -360,6 +368,8 @@ def html(usage, now, token=""):
         inside += burn_html(got["burn"], got["burn_why_short"])
     if got["down"]:
         inside += down_html(got["down"])
+    if got["rate_note_short"]:
+        inside += f'<span class="fnote">{e(got["rate_note_short"])}</span>'
     if got["stale_short"]:
         inside += f'<span class="fnote">{e(got["stale_short"])}</span>'
     if got["credits_short"]:

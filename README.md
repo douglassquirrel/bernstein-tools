@@ -1507,7 +1507,15 @@ conduct usage [--json]
   credits are being drawn before the allowance is used up.` At 100% nothing changes, and the forecast of the allowance itself (and the
   credits it would need after it runs out) is as before.
 - **Settings** (all optional, `bernstein.conf.example`): `USAGE_READINGS`, `USAGE_STALE` (hours, 1 to 168, default 6), `USD_PER_GBP`
-  (a number over 0, default 1.33), `USAGE_CACHE` (minutes, 0 to 60, default 5).
+  (a number over 0, default 1.33), `USAGE_CACHE` (minutes, 0 to 60, default 5), `RATE_CHANGED` (a time in UTC, empty by default).
+- **When the usage rate changes** (a promotion that counts usage at half toward the limit, say), the dollars for each point
+  worked out from readings taken before the change no longer hold, and the budget line and the projection rest on them. Set
+  `RATE_CHANGED=2026-12-21T19:00Z` (or a date) and `conduct usage` adds, after "Dollars per allowance point", `2 of the 3 pairs of
+  readings behind the dollars per allowance point began before the usage rate changed (2026-12-21T19:00Z): the budget line and
+  the projection are off until newer readings replace them.`; podium's Fuel page says the same sentence, and the Fuel block on
+  the strip has the line "budget line predates the rate change" (the sentence on its hover). `--json`: `rate_changed` (the time,
+  or null) and `per_point.before_change` (how many of its `pairs`). It is a note only: no sum changes, and it goes by itself
+  when no pair of the newest 20 readings began before the change. Set it again when the rate changes back.
 
 Exit 0; 2 for a bad argument, a reading not right, or a prices file wrong; 3 for an unknown project; 4 for transcripts, the duty
 listing or the readings file that cannot be read, or written. The percent only comes from the app's tool: until a session records it,
@@ -2655,6 +2663,9 @@ real ones.
 
 Notes from before 14 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-13.md`](docs/NOTES-FOR-USERS-to-2026-12-13.md) (moved there whole; this section keeps the newer ones).
 
+Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.md`](docs/NOTES-FOR-USERS-to-2026-12-18.md) (moved there whole; this section keeps the newer ones).
+
+- 22 December 2026 (Request 122, its fifth part): **a note while the dollars for each point come from before a change of the usage rate.** New setting `RATE_CHANGED` in `~/.bernstein.conf` (a time in UTC such as `2026-12-21T19:00Z`, or a date; empty: nothing changes). With it, `conduct usage` adds a line after "Dollars per allowance point" saying how many of the pairs of readings began before that time and that the budget line and the projection are off until newer readings replace them; podium's Fuel page says the same, and the Fuel block has the line "budget line predates the rate change". `conduct usage --json` gains `rate_changed` and `per_point.before_change`. No figure is worked out differently. The older Notes (16 to 18 December) moved to `docs/NOTES-FOR-USERS-to-2026-12-18.md`. See "conduct usage" above.
 - 22 December 2026 (Request 124): **`conduct tokens` now counts a workflow's helper agents.** The helpers of a workflow (in `<session>/subagents/workflows/`) were missed until now. They are in every figure, so **the figures of a period in which a workflow ran are higher than before**; a project that ran one gets a second line, `PROJECT: of which workflows: …` (`all:` too), and in `--json` each project and `total` gain `workflows`. `conduct usage` reads the same transcripts, so its dollars for each point of the allowance include them too. No new flag or setting. See "conduct tokens" above.
 - 22 December 2026 (Request 121): **new command `set-model [--dry-run] --as MAILBOX PROJECT MODEL=opus|sonnet` (or `EFFORT=…`) changes a project's model or effort and sends it the notice, as MAILBOX, so that provisioner can do it without the conductor.** It is `set-conf` for those two keys (the same one-line change, the old file kept in the project's `_to_delete/`), refusing any other key, any model but `opus` or `sonnet`, a conductor, a project that is on duty, a project's own settings and `MODEL=sonnet` for a project named in the new setting `OPUS_ONLY`. **Before its first run add `OPUS_ONLY=` to `~/.bernstein.conf`**, with the names of the projects that must stay on opus separated by spaces (or `none`); without it `set-model` refuses every run. Nothing about `set-conf` or any other command changed. See "set-model" above.
 - 21 December 2026 (Request 116): **`conduct cancel NAME` takes back a Stop or a Restart; the strip has Cancel and says what it is about to end; a session whose mail watch has ended is rung.** **(1) New verb `conduct cancel NAME [--no-ring] [--dry-run]`:** ends a `conduct stop` or `conduct restart` still running for NAME (SIGTERM; found in `ps` as `conduct stop|restart … NAME`, nothing else touched), then sends NAME, as bernstein, "Stop withdrawn: carry on" (the Stop's time and id, "do not hand over because of it; carry on as before it came; close both with `done`; keep your timer and your mail watch") and rings it as a Stop does; not twice for one Stop. Refused (exit 3, nothing done): bernstein's own and a conductor's, no such mailbox, a session that has **handed over already** (a Stop cannot be taken back; a Start is the way on), no Stop or Restart sent in the last hour and none running. Exit 5 when the process will not go (nothing is sent), 4 when `ps` cannot be read (the withdrawal is sent all the same), 6 when the ring failed. **On the strip:** a **Cancel** button on an entry whose Shut down or Restart podium sent, until the handover; it runs `conduct cancel NAME` and the entry says "cancelling, telling its session", then **"cancelled"** (also in the log in place of `(exit -15)`, whoever sent the SIGTERM). **(2) The question before a Shut down or a Restart** says two more lines when there is something to say: **"It reported: <the session's own status line>"** and **"It holds: job 241 on the card; job 244 2nd in the queue"** (its jobs on the server's card), above what runs under it as before; nothing is refused; it did ask before already (Request 104). **(3) The doorbell rings a session alive and idle on the Mac with a fresh duty at the normal pace when no `lobster-mail wait` or `checkin` for it is running** (it was never rung before): for `conduct stop`, `dormant`, `wake`, `dream` and `restart`. A busy one, one of several, a dormant one, a Cowork one and one with a watch running are not; if `ps` cannot be read it is rung all the same (the dry run says so). `conduct status --json` is unchanged. **To try it:** `conduct cancel --dry-run NAME` while a Shut down is waiting; restart podium for the strip.
@@ -2843,71 +2854,6 @@ Notes from before 14 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-13.m
   `DIARY_MD_WARN` in lobster-tools' settings file (100,000 bytes each when not set), which the new setting `LOBSTER_TOOLS_CONF` names
   (default `~/.lobster-tools.conf`). **New for both commands:** exit 2 when one of those two lines is not a whole number of bytes or
   that file cannot be read, and `conduct waiting` names on standard error a folder it cannot open.
-- 18 December 2026: **the doorbell's login** (Request 89, open question 138, "A with expiry warning"): `conduct ring --check` says whether
-  `claude` is signed in and when its login ends (exit 6 if not); a `claude auth status` that exits 0 but says `loggedIn` false now stops a
-  ring as a failed one does; a login ending within the new setting `LOGIN_WARN` days (3) is said once in any run that rings. No token
-  is read, kept or asked for; the choice of `claude setup-token` was not taken (see PLAN.md, open question 138). `bernstein.conf.example`
-  names `LOGIN_WARN`.
-- 17 December 2026 (evening): **`conduct usage` and podium's strip gain a credits section** (Request 88): from the readings' `--spent`
-  and `--credits` or `--cap` (GBP or USD), the credits left, the spend an hour, the spend per API-priced dollar, an estimate of now and
-  when the credits would run out; the strip puts it first at 100% weekly. No new flag or setting; `--json` gains `credits` and
-  `credits_why`. The lines `conduct usage` printed before are unchanged, and the credits lines come after them. Restart podium to get it.
-- 17 December 2026: **new verb `conduct usage` and `conduct usage record`, and a usage strip on podium** (Request 87): `conduct usage
-  record --weekly N --resets TIME [--fable N] [--spent X] [--cap X] [--credits X] [--currency GBP] [--source TEXT] [--dry-run]` appends
-  a reading of the weekly allowance (from the app's usage tool, handed over by a session) to `USAGE_READINGS`; `conduct usage [--json]`
-  says the dollars an hour, dollars per allowance point, the budget line, an estimate of now and when the allowance would run out
-  (see "conduct usage" above). Reads and writes nothing else; run `record --dry-run` first. New settings `USAGE_READINGS`,
-  `USAGE_STALE`, `USD_PER_GBP`, `USAGE_CACHE`. podium asks `conduct usage --json` at most every `USAGE_CACHE` minutes for its strip; it
-  never records a reading. `conduct tokens` is unchanged.
-- 16 December 2026: **new command `promote-lobster [--public] [--facts-to FILE] [--dry-run] FEELER NEW-NAME`** (Request 81): turns a
-  feeler on the Mac into a ganglion with a sister claw NEW-NAME-tools, in place (see "promote-lobster" above). Run its dry run first
-  and then `conduct start NEW-NAME --dry-run`. **Two things differ from the request:** there is no `--github` (use `new-lobster
-  --github-only NEW-NAME` afterwards), and the ganglion's global files and hooks are left to its next `conduct start`, which now adds
-  and brings them up to date (Request 84). **`rename-lobster` now also moves Claude Code's history for the renamed folder**, as
-  `promote-lobster` does (a session there keeps its memory and can be resumed). `promote-lobster` refuses a shortened flag;
-  `rename-lobster` does not yet.
-
-- 16 December 2026: **`conform` notes what a session loads at its start** (Request 83): flags a project whose `CLAUDE.md` is over
-  the new setting `CLAUDE_MD_WARN` (default 40000 bytes) or whose auto-memory is over `MEMORY_WARN` (default 20000), and with the new
-  `--sizes` gives each project's bytes (CLAUDE.md, `LOBSTER-RULES.md` and `START-HERE.txt`, the memory folder, the total) and, with
-  `--all`, a table largest first. **The flags are always shown and are not gaps (the exit code is unchanged); the figures and
-  the table are behind `--sizes`**, so that what you already read from `conform` is as it was: say if you want them always.
-  The memory folder is found by the folder's path with every character that is not a letter or a digit as a dash, under
-  `APP_TRANSCRIPTS`: check one against `ls ~/.claude/projects`.
-
-- 16 December 2026: **`conduct start` adds a global file a project lacks** (Request 84), so the template can gain a new
-  global file. Before, a project that lacked any of the template's global files was left exactly as it was ("does not keep
-  the template's global files apart yet"); now every project is given the files it lacks (the folder too, for `inbox/`),
-  has the ones that are behind replaced as before, and has any file it must not write over left and said: a file of the
-  project's own that does not name the template where the template's render does ("lobster-project template" in its
-  first five lines), or something that is not a file in the way. Where the render does not name the template (a small
-  invented one) a differing file is replaced, as always. The dry run says "Would add in …" and "Would leave as it is
-  in …"; the Start message names the files added and left; `--facts-to` has an empty KEPT when only files were added and
-  a new fact ADDED. **`conform`** now counts a missing global file among the gaps a start mends (`a start mends:` in
-  `--all`, `missing:` as ever in the pair's own listing), so `conform --all` exits 0 for projects whose only gaps are those.
-  A project that lacks a global file is now given it at its next start: run `conduct start --dry-run` first.
-
-- 16 December 2026: **the context figure comes from lobster-tools' `session-check context`** (the new setting
-  `SESSION_CHECK`, default `~/projects/code/lobster-tools-code/lobster-tools/session-check`), run for each live session
-  by `conduct status --json` (and so podium) and by `conduct watch`, as a program with each argument apart. **A session
-  started in the background now has a `context`** (it was `null`), and podium draws its bar. The figure's shape and its
-  figures are as before. Where `session-check` cannot be run, `context` is `null` for every session and one line on
-  standard error says why. The text form of `conduct status` runs nothing for it. `conduct status --json` now starts one
-  short program for each live session (about 0.05 to 0.1 seconds each).
-
-- 18 December 2026 (Request 90): **template budget.** `new-lobster --check-template` reads the template's optional `common/budget`
-  (`[WAY] FILE MAX_BYTES`) and shows each budgeted file's size, the always-read total and `over budget` ("The size budget" above).
-  **New exit code: 6**, when a file is over its budget and nothing else is wrong (a fault is still 4). **Changed for everyone:** the
-  report has one more header line, `Budget: none (the template has no common/budget)`, until the template gets the file. `conform`
-  flags a global file over the cap as a `large:` note (no change to its exit code). **Token budgets** ("Token budgets" above): new
-  settings `STARTUP_BUDGET` and `REQUEST_BUDGET`; `conduct status`, `conduct waiting`, podium and `conduct watch` show and mark a
-  session's start-up size, latest request and tokens read. **Changed for everyone:** the text form of `conduct status` now runs
-  `session-check context --measures` once for each live session (it ran nothing before); `conduct waiting` now runs `claude agents
-  --json` and `session-check` too, and its `--json` has a new top-level `over_budget`; `conduct` passes `--measures` to
-  `session-check`, which needs lobster-tools from 18 December 2026 (`351df07`) or later.
-
-
-
 ## Contributing
 
 Dev tooling (pytest, pytest-cov, ruff) goes in a `.venv` from `requirements-dev.txt`. Changes are

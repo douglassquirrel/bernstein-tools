@@ -171,7 +171,8 @@ def test_the_whole_week_worked_out_by_hand():
     assert rep["rates"]["3h"]["total"] == pytest.approx(4 / 3)
     assert rep["rates"]["24h"]["total"] == pytest.approx(3.5)
     assert rep["rates"]["24h"]["by_family"] == pytest.approx({"haiku": 22 / 24, "opus": 62 / 24})
-    assert rep["per_point"] == pytest.approx({"low": 10.0, "high": 15.0, "median": 40 / 3, "pairs": 3, "skipped": 0})
+    assert rep["per_point"] == pytest.approx({"low": 10.0, "high": 15.0, "median": 40 / 3, "pairs": 3, "skipped": 0,
+                                                 "before_change": 0})
     assert rep["budget_line"] == pytest.approx({"low": 1000 / 168, "high": 1500 / 168, "median": 4000 / 3 / 168})
     assert rep["estimate"] == pytest.approx({"low": 96 + 4 / 15, "high": 96.4, "age_hours": 1.0})
     assert rep["estimate_error"] is None

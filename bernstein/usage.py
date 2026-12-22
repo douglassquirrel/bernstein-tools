@@ -185,13 +185,14 @@ def dollars_between(timeline, start, end, fam=None):
     return Dollars(timeline).between(start, end, fam)
 
 
-def per_point(readings, timeline):
+def per_point(readings, timeline, changed=None):
     """Dollars per allowance point from each pair of the newest readings that is in one week (their reset times within
     an hour), the later at least 2 points above the earlier, with dollars spent between them: .values, and .skipped,
-    the pairs left out for spanning a reset."""
+    the pairs left out for spanning a reset; .old, how many of the pairs counted began before `changed`, the time
+    the usage rate changed (none when it is not given)."""
     dollars = timeline if isinstance(timeline, Dollars) else Dollars(timeline)
     kept = [(tokens.parse_time(r["time"]), tokens.parse_time(r["resets"]), r["weekly"]) for r in readings[-NEWEST:]]
-    values, skipped = [], 0
+    values, skipped, old = [], 0, 0
     for i, (first, ends, weekly) in enumerate(kept):
         for later, later_ends, later_weekly in kept[i + 1:]:
             if abs(later_ends - ends) > SAME_WEEK:
@@ -201,7 +202,24 @@ def per_point(readings, timeline):
             spent = dollars.between(first, later)
             if points >= MISS and spent > 0:
                 values.append(spent / points)
-    return SimpleNamespace(values=values, skipped=skipped)
+                old += changed is not None and first < changed
+    return SimpleNamespace(values=values, skipped=skipped, old=old)
+
+
+def rate_note(rep):
+    """The sentence that says the dollars per allowance point are, in part, from before the usage rate changed (the
+    setting RATE_CHANGED); None when no pair is, or the report does not say. Whatever is in the report, it does not raise."""
+    got, changed = rep.get("per_point"), rep.get("rate_changed")
+    old, pairs = (got.get("before_change"), got.get("pairs")) if isinstance(got, dict) else (None, None)
+    if any(isinstance(n, bool) or not isinstance(n, int) for n in (old, pairs)) or old <= 0 or not isinstance(changed, str):
+        return None
+    try:
+        when = tokens.parse_time(changed)
+    except ValueError:
+        return None
+    return (f"{old} of the {plural(pairs, 'pair', 'pairs')} of readings behind the dollars per allowance point began before "
+            f"the usage rate changed ({minute(when)}): the budget line and the projection are off until newer readings "
+            "replace them.")
 
 
 def pace_of(rate, line, runs_out):
@@ -373,13 +391,13 @@ def credits(readings, dollars, now, usd_per_gbp, figures):
     return out, None
 
 
-def report(readings, bad, timeline, now, stale_hours=6, usd_per_gbp=1.33, figures=True):
+def report(readings, bad, timeline, now, stale_hours=6, usd_per_gbp=1.33, figures=True, rate_changed=None):
     """Everything `conduct usage` says, as fields (PLAN.md, "`conduct usage`"): readings in file form, oldest first; bad,
     [(line number, why)]; timeline, [(time, family, dollars)]; figures, whether there are dollars to go by at all."""
     rep = {"now": iso(now), "readings": len(readings), "bad_lines": [{"line": n, "why": why} for n, why in bad],
            "newest": None, "rates": None, "per_point": None, "skipped_pairs": 0, "budget_line": None, "estimate": None,
            "estimate_error": None, "projection": None, "projection_why": None, "pace": None, "credits": None,
-           "credits_why": None, "hours": None, "week": None}
+           "credits_why": None, "hours": None, "week": None, "rate_changed": None if rate_changed is None else iso(rate_changed)}
     dollars = Dollars(timeline)
     hour = datetime.timedelta(hours=1)
     if figures:
@@ -405,12 +423,13 @@ def report(readings, bad, timeline, now, stale_hours=6, usd_per_gbp=1.33, figure
     rep["credits"], rep["credits_why"] = credits(readings, dollars, now, usd_per_gbp, figures)
     if not figures:
         return rep
-    got = per_point(readings, dollars)
+    got = per_point(readings, dollars, changed=rate_changed)
     rep["skipped_pairs"] = got.skipped
     if not got.values:
         return rep
     low, high, median = min(got.values), max(got.values), statistics.median(got.values)
-    rep["per_point"] = {"low": low, "high": high, "median": median, "pairs": len(got.values), "skipped": got.skipped}
+    rep["per_point"] = {"low": low, "high": high, "median": median, "pairs": len(got.values), "skipped": got.skipped,
+                        "before_change": got.old}
     rep["budget_line"] = {"low": 100 * low / WEEK_HOURS, "high": 100 * high / WEEK_HOURS,
                           "median": 100 * median / WEEK_HOURS}
     since = dollars.between(taken, now)
@@ -505,6 +524,8 @@ def allowance_lines(rep):
     else:
         out.append(f"Dollars per allowance point: ${got['low']:.2f} to ${got['high']:.2f} (median ${got['median']:.2f}), "
                    f"from {plural(got['pairs'], 'pair', 'pairs')} of readings." + left_out)
+        if rate_note(rep):
+            out.append(rate_note(rep))
     if got is None:
         out.append("Budget line, estimate and projection: not yet (they need dollars per allowance point).")
         return out

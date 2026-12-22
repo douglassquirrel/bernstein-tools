@@ -4,15 +4,12 @@ one worked out by hand: three pairs of readings, the first reading on the 17th a
 
 import json
 
-import pytest
 from test_conduct_usage import week
 
-MARK = pytest.mark.xfail(strict=True, reason="waiting for the code")
 SAID = ("2 of the 3 pairs of readings behind the dollars per allowance point began before the usage rate changed "
         "(2026-10-17T12:00Z): the budget line and the projection are off until newer readings replace them.")
 
 
-@MARK
 def test_with_the_setting_the_json_and_the_text_say_how_many_pairs_are_from_before_the_change(world):
     week(world)
     world.write_conf("RATE_CHANGED=2026-10-17T12:00Z\n")
@@ -25,7 +22,6 @@ def test_with_the_setting_the_json_and_the_text_say_how_many_pairs_are_from_befo
     assert (code, err) == (0, "") and out.splitlines().count(SAID) == 1
 
 
-@MARK
 def test_without_the_setting_or_with_a_change_before_every_reading_nothing_is_said(world):
     week(world)
     for conf in ("", "RATE_CHANGED=2026-10-16\n"):
@@ -36,7 +32,6 @@ def test_without_the_setting_or_with_a_change_before_every_reading_nothing_is_sa
         assert "rate changed" not in world.conduct("usage")[1]
 
 
-@MARK
 def test_a_rate_changed_that_is_not_a_time_is_exit_2_and_names_the_line(world):
     week(world)
     world.write_conf("RATE_CHANGED=last week\n")

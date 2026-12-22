@@ -26,7 +26,7 @@ from bernstein import fuel, tokenbudget
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.settings import EFFORTS, SettingsRefused, check_port, read_settings
-from bernstein.usage import drawn_early_said
+from bernstein.usage import drawn_early_said, rate_note
 from bernstein.usage import span as length_said
 
 TONES = {"running": "ok", "dormant": "sleep", "quiet": "warn", "stale": "alert", "handed-over": "off", "off": "off"}
@@ -824,6 +824,8 @@ def usage_strip(found, now):
                 else "no dollar figures (no prices file, or no transcripts to count).")
     if line:
         said.append(f"Budget line ${line['low']:.2f} to ${line['high']:.2f} an hour.")
+    if rate_note(found):
+        said.append(rate_note(found))
     if projection:
         runs = credits_said(projection)
         said.append(f"Pace: {found['pace']}" + (f"; {runs}" if runs else "."))

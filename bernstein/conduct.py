@@ -45,7 +45,7 @@ from bernstein import (
 )
 from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of, turn_of
 from bernstein.render import MONTHS, TemplateRefused
-from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings
+from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings, time_of
 from bernstein.usage import span
 
 PACES = ("eager", "normal", "relaxed")
@@ -3544,7 +3544,8 @@ def usage_report(a, s, env, now, out, sleep):
     prices = load_prices(s)
     timeline, counted, unpriced = usage_timeline(s, env, since, prices, sleep)
     rep = usage.report(readings, bad, timeline, now, stale_hours=int(s["USAGE_STALE"]),
-                       usd_per_gbp=float(s["USD_PER_GBP"]), figures=prices is not None and counted)
+                       usd_per_gbp=float(s["USD_PER_GBP"]), figures=prices is not None and counted,
+                       rate_changed=time_of(s["RATE_CHANGED"]))
     if a.json:
         rep.update(file=path, prices={"file": s["TOKEN_PRICES"], "date": prices.date if prices else None},
                    unpriced=unpriced)

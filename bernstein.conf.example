@@ -96,6 +96,8 @@
 # conduct usage and podium's usage strip (Request 87)
 #USAGE_READINGS=~/.bernstein/usage-readings.jsonl
 #USAGE_STALE=6          # hours after which the newest reading is marked old
+#RATE_CHANGED=          # when the allowance began to be counted at another rate (2026-12-21T19:00Z, or a date; UTC): conduct usage and
+                        # podium then say while their dollars per allowance point come from readings older than that. Empty: no change.
 #USD_PER_GBP=1.33       # for the credits a rate would need, shown in pounds for a GBP reading
 #USAGE_CACHE=5          # minutes podium keeps what conduct usage said (0: asks at every refresh)
 

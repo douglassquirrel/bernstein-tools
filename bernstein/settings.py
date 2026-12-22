@@ -1,6 +1,7 @@
 """bernstein's settings: ~/.bernstein.conf, then the command line, which wins."""
 
 import argparse
+import datetime
 import re
 from types import SimpleNamespace
 
@@ -71,6 +72,7 @@ DEFAULTS = {
     "LOOKS": "~/.bernstein/looks.json",
     "NETTOP": "/usr/bin/nettop",
     "OPUS_ONLY": "",
+    "RATE_CHANGED": "",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -145,6 +147,25 @@ def check_opus_only(value, where):
         raise SettingsRefused(f"{where} must be project names separated by spaces, or none")
 
 
+TIMES = ("%Y-%m-%dT%H:%MZ", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d")
+
+
+def time_of(value):
+    """A time in UTC as a setting gives it (YYYY-MM-DDTHH:MMZ, with seconds, or a date: its midnight); None for anything else."""
+    for form in TIMES:
+        try:
+            return datetime.datetime.strptime(value, form).replace(tzinfo=datetime.timezone.utc)
+        except ValueError:
+            pass
+    return None
+
+
+def check_time(value, where):
+    """Empty (not set), or a time in UTC."""
+    if value and time_of(value) is None:
+        raise SettingsRefused(f"{where} must be a time in UTC, such as 2026-12-21T19:00Z, or a date")
+
+
 def check_whole(value, where, low, high):
     """A whole number as text, from low to high."""
     if not re.fullmatch(r"[0-9]{1,9}", value) or not low <= int(value) <= high:
@@ -184,6 +205,8 @@ def read_settings(text, home):
             check_rate(value, f"line {number}: MOVE_CPU", "0.1")
         if key == "USD_PER_GBP":
             check_rate(value, f"line {number}: USD_PER_GBP")
+        if key == "RATE_CHANGED":
+            check_time(value, f"line {number}: RATE_CHANGED")
         if key == "OPUS_ONLY":
             check_opus_only(value, f"line {number}: OPUS_ONLY")
         if key in WHOLE:
