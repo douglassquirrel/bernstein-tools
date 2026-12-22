@@ -201,7 +201,6 @@ ALLOWANCE = {"time": "2026-10-18T09:00:00Z", "weekly": 96, "state": "CLICK NOW",
              "fable": {"percent": 17, "state": "on course", "reaches": "the reset"}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code (Request 129: which per cent is reached)")
 def test_over_the_socket_the_source_s_fable_bar_and_forecast_are_on_both_pages_and_the_list_price_pace_is_not(world):
     """Request 127 (Settled 243), through the stand-in source: written after the code, and seen to fail by breaking it on purpose."""
     world.status(RAW)

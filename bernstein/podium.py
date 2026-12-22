@@ -804,10 +804,9 @@ FALLBACK_PACE = "Pace against the week's own reset (no click), conduct usage's o
 STATE_CLASS = {"on course": "within", "short": "within", "early": "over", "CLICK NOW": "out", "DEADLINE PASSED": "out"}
 
 
-def fable_said(fable):
-    """The Fuel page's sentence on the Fable bar (Request 127)."""
-    at = fuel.reached(fable["reaches"], short=True)
-    told = [w for w in (fable["state"], "the bar " + at if at else None) if w]
+def fable_said(fable, meant=None):
+    """The Fuel page's sentence on the Fable bar (Request 127); meant, the per cent its forecast's time is about (Request 129)."""
+    told = [w for w in (fable["state"], fuel.reached(fable["reaches"], meant, short=True)) if w]
     return f"Fable bar {fuel.g(fable['used'])}% used" + (f"; its forecast: {', '.join(told)}." if told else ".")
 
 
@@ -815,10 +814,10 @@ def forecast_said(ahead):
     """The Fuel page's sentence on quartermaster-tools' forecast (Request 127), in place of the list-price pace: each part only when given."""
     when = ahead["time"]
     head = "Forecast (quartermaster-tools" + (f", from the reading at {DAYS[when.weekday()]} {when:%H:%M}Z" if when else "") + "): "
-    at = fuel.reached(ahead["lasts_to"], short=True)
+    at = fuel.reached(ahead["lasts_to"], ahead["meant"], short=True, fable=ahead["bar"] == "Fable")
     parts = [ahead["state"] + (" against the target" if ahead["applies"] else "") if ahead["state"] else None,
              f"at this pace {fuel.g(ahead['at_target'])}% used by the target" if ahead["at_target"] is not None else None,
-             ("the Fable bar " if ahead["bar"] == "Fable" else "the bar ") + at if at else None,
+             at,
              f"${ahead['per_point']:.2f} a point" if ahead["per_point"] is not None else None]
     told = [p for p in parts if p]
     return head + ("; ".join(told) if told else "no figures given") + "."
@@ -846,7 +845,7 @@ def usage_strip(found, now):
             else [f"Weekly {newest['weekly']}%, {ends}{guess}."])
     fable, ahead = fuel.fable_of(found), fuel.forecast_of(found)
     if fable:
-        said.append(fable_said(fable))
+        said.append(fable_said(fable, fuel.meant_of(found)))
     said.append(f"Last 3 h {per_hour(rates['3h'])}, last 24 h {per_hour(rates['24h'])}." if rates
                 else "no dollar figures (no prices file, or no transcripts to count).")
     if line and not ahead:

@@ -136,16 +136,34 @@ def words_of(value):
     return " ".join(value.split()) if isinstance(value, str) and value.strip() else None
 
 
-def reached(text, short=False):
-    """When a bar is reached, in the forecast's own words, to follow "the bar ": "is reached Monday 08:43 UTC" ("is reached Mon 08:43Z"
-    with short), "lasts to the reset", "is never reached at this pace", or "reached: " and its words; None when it says nothing."""
+def meant_of(usage):
+    """The per cent a forecast's time is about (Request 129): with a target that applies, its per cent ("90%"), or "the target per cent"
+    when the figures give none from 0 to 100; None with no target, when the time is that of a full bar (quartermaster-tools' README)."""
+    given = usage.get("allowance") if isinstance(usage, dict) else None
+    if not isinstance(given, dict) or given.get("target_applies") is not True:
+        return None
+    target = usage.get("target")
+    percent = num(target.get("percent")) if isinstance(target, dict) else None
+    return f"{g(percent)}%" if percent is not None and 0 <= percent <= 100 else "the target per cent"
+
+
+def reached(text, meant=None, short=False, fable=False):
+    """When the per cent meant (100% with none) is reached, in the forecast's own words, as a whole phrase: "90% is reached Monday 08:43
+    UTC" ("Mon 08:43Z" with short), "90% is not reached before the reset", "90% is never reached at this pace", "when 90% is reached: "
+    and its words; with no target, "the bar lasts to the reset" for the reset; "of the Fable bar" after the per cent with fable. Never
+    "the bar is reached", which would read as the moment sessions pause. None when it says nothing."""
     words = words_of(text)
     if words is None:
         return None
+    what = (meant or "100%") + (" of the Fable bar" if fable else "")
     when = minute_of(words)
     if when:
-        return f"is reached {(DAYS if short else FULL)[when.weekday()]} {when:%H:%M}" + ("Z" if short else " UTC")
-    return {"the reset": "lasts to the reset", "never at this pace": "is never reached at this pace"}.get(words, "reached: " + words)
+        return f"{what} is reached {(DAYS if short else FULL)[when.weekday()]} {when:%H:%M}" + ("Z" if short else " UTC")
+    if words == "the reset":
+        return f"{what} is not reached before the reset" if meant else ("the Fable bar" if fable else "the bar") + " lasts to the reset"
+    if words == "never at this pace":
+        return f"{what} is never reached at this pace"
+    return f"when {what} is reached: {words}"
 
 
 def fable_of(usage):
@@ -176,7 +194,8 @@ def forecast_of(usage):
     pace = num(ahead.get("points_a_day"))
     return {"time": when_of(given.get("time")), "state": words_of(given.get("state")), "bar": words_of(given.get("bar")),
             "applies": applies, "at_target": num(ahead.get("at_target")) if applies else None, "lasts_to": words_of(ahead.get("lasts_to")),
-            "per_point": num(point.get("used")), "points_a_day": pace if pace is not None and pace >= 0 else None}
+            "per_point": num(point.get("used")), "points_a_day": pace if pace is not None and pace >= 0 else None,
+            "meant": meant_of(usage)}
 
 
 def gauge_of(newest, estimate, target=None):
@@ -390,16 +409,16 @@ def chart_words(down, gauge, forecast=None):
         if target["at_average"] is not None:
             said.append(f"At this week's average usage it will be at about {whole(target['at_average'])}% then.")
     if down["recent"]:
-        at = reached(forecast["lasts_to"]) if forecast else None
+        at = reached(forecast["lasts_to"], forecast["meant"]) if forecast else None
         said.append(f"The dotted line is the recent pace, {g(down['points_a_day'])} points a day, from quartermaster-tools' forecast"
-                    + (f"; at it the bar {at}." if at else "."))
+                    + (f"; at it {at}." if at else "."))
     said.append(f"The chart's days run from {down['starts']} UTC, the time of the reset.")
     return said
 
 
-def fable_words(fable):
-    """The hover's sentence on the Fable bar."""
-    told = [w for w in (fable["state"], "the bar " + reached(fable["reaches"]) if reached(fable["reaches"]) else None) if w]
+def fable_words(fable, meant=None):
+    """The hover's sentence on the Fable bar; meant, the per cent its forecast's time is about (meant_of)."""
+    told = [w for w in (fable["state"], reached(fable["reaches"], meant)) if w]
     return (f"The Fable bar, a limit of its own: {g(fable['used'])}% used, {fable['percent']} left"
             + (f"; quartermaster-tools' forecast for it: {', '.join(told)}." if told else "."))
 
@@ -412,7 +431,7 @@ def hover(got, usage, newest):
     said = ["The week's allowance is used up." if gauge["used"] else
             f"{gauge['figure']} of the week's allowance is left; {against} would have {whole(gauge['even'])}% left ({gauge['words']})."]
     if got["fable"]:
-        said.append(fable_words(got["fable"]))
+        said.append(fable_words(got["fable"], meant_of(usage)))
     if burn:
         over = sum(burn["over"])
         said.append(f"In the last 24 hours it cost {money(burn['day'])} at list prices (a yardstick, not a bill); {money(burn['hour'])} an hour "
