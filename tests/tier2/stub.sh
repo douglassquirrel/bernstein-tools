@@ -1,6 +1,6 @@
 #!/bin/sh
 # The stand-in for every external program the Tier 2 tests need (git, backlog, lobster-mail, python3, open,
-# conduct, pip, claude, ps, server-up, server-card, curl). One file for them all: each test's World links to it by each program's name, and it acts by
+# conduct, pip, claude, ps, server-up, server-card, curl, figures). One file for them all: each test's World links to it by each program's name, and it acts by
 # the name it was called as. It is a file of its own, never written by a test, because macOS takes about a
 # sixth of a second over the first run of a script it has not seen, and a few thousandths over a link to one
 # it has. Its folder of canned answers and its log are the first folder of PATH, which is the World's bin.
@@ -117,6 +117,9 @@ nettop)
 server-up|server-card)
     if [ -f "$here/$name.json" ]; then /bin/cat "$here/$name.json"; fi
     if [ -f "$here/$name-exit" ]; then exit "$(/bin/cat "$here/$name-exit")"; fi ;;
+figures)
+    # the usage source of podium (USAGE_SOURCE): what figures.json holds, as the command of another project would print it
+    if [ -f "$here/figures.json" ]; then /bin/cat "$here/figures.json"; fi ;;
 session-check)
     id=; at=
     for a in "$@"; do [ "$at" = --transcript ] && id=$a; at=$a; done

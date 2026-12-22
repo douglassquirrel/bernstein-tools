@@ -130,7 +130,7 @@ class World:
             os.makedirs(d, exist_ok=True)
         write_tree(self.template, TEMPLATE)
         for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude", "ps", "nettop", "server-up",
-                     "server-card", "curl", "session-check"):
+                     "server-card", "curl", "session-check", "figures"):
             os.symlink(STUB, os.path.join(self.bin, prog))
         self.conf = os.path.join(base, "bernstein.conf")
         self.write_conf("")
