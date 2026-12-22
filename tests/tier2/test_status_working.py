@@ -13,7 +13,8 @@ from test_conduct_status import entry
 from test_status_now import alive
 
 OTHER = "words of the transcript that are never printed"
-OFF = {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False, "declared": None, "helpers": 0}
+OFF = {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False, "declared": None, "helpers": 0,
+       "workflow_helpers": 0}
 
 
 def calls(world, *calls_made):

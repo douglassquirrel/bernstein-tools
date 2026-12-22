@@ -5,7 +5,6 @@ words. The clock is 18 October 2026 09:40:00 UTC."""
 
 import os
 
-import pytest
 from conftest import NOW
 from test_conduct_background_notes import FRAME
 from test_conduct_live import CLI
@@ -13,7 +12,6 @@ from test_conduct_moving import NO_JOB
 from test_status_now import alive
 from test_status_working import OFF, helper, working
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 FULL = dict(OFF, workflow_helpers=0)
 
 
@@ -27,7 +25,6 @@ def flow(world, seconds_before_now, name="agent-1.jsonl", run="wf_abc123"):
     os.utime(path, (NOW.timestamp() - seconds_before_now,) * 2)
 
 
-@WAITING
 def test_a_workflow_helper_written_seconds_ago_makes_an_idle_session_working(world):
     alive(world)
     world.processes(NO_JOB)
@@ -35,7 +32,6 @@ def test_a_workflow_helper_written_seconds_ago_makes_an_idle_session_working(wor
     assert working(world) == dict(FULL, background=True, kinds=["helpers"], helpers=1, workflow_helpers=1)
 
 
-@WAITING
 def test_the_same_record_an_hour_old_leaves_it_idle(world):
     alive(world)
     world.processes(NO_JOB)
@@ -43,7 +39,6 @@ def test_the_same_record_an_hour_old_leaves_it_idle(world):
     assert working(world) == FULL
 
 
-@WAITING
 def test_a_workflow_s_journal_alone_is_no_helper(world):
     alive(world)
     world.processes(NO_JOB)
@@ -51,7 +46,6 @@ def test_a_workflow_s_journal_alone_is_no_helper(world):
     assert working(world) == FULL
 
 
-@WAITING
 def test_ordinary_helpers_only_say_what_they_said_with_none_in_a_workflow(world):
     alive(world)
     world.processes(NO_JOB)
@@ -59,7 +53,6 @@ def test_ordinary_helpers_only_say_what_they_said_with_none_in_a_workflow(world)
     assert working(world) == dict(FULL, background=True, kinds=["helpers"], helpers=1)
 
 
-@WAITING
 def test_both_kinds_are_counted_together_and_the_workflow_s_apart(world):
     alive(world)
     world.processes(NO_JOB)
@@ -71,7 +64,6 @@ def test_both_kinds_are_counted_together_and_the_workflow_s_apart(world):
 
 # --- the capitals ---
 
-@WAITING
 def test_stop_dry_run_names_a_session_busy_only_with_a_workflow(world):
     alive(world)
     world.processes(FRAME)
@@ -82,7 +74,6 @@ def test_stop_dry_run_names_a_session_busy_only_with_a_workflow(world):
     assert out.index("HELPER AGENT") < out.index("Would send to soups-tools")
 
 
-@WAITING
 def test_stop_says_how_many_of_several_are_a_workflow_s(world):
     alive(world)
     world.processes(FRAME)
@@ -92,7 +83,6 @@ def test_stop_says_how_many_of_several_are_a_workflow_s(world):
     assert "SOUPS-TOOLS HAS 2 HELPER AGENTS WRITING INSIDE ITS SESSION, 1 OF THEM IN A WORKFLOW. " in out
 
 
-@WAITING
 def test_dormant_names_a_workflow_too(world):
     alive(world)
     world.processes(FRAME)

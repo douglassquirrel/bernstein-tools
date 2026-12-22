@@ -3,7 +3,8 @@
 A session is idle only if it uses no tokens, nothing under it is moving and it has declared nothing still in time; in doubt it is working.
 `moving` says whether the jobs under a session move. This module adds the rest: a job's own description (the words the session gave when it
 started the job, found in its transcript beside the call, shown on the page as text and nothing else of a transcript), helper agents that are
-writing (their transcripts, in `<session>/subagents/`, written lately), a declared end that is still in time (`lobster-mail status "running:
+writing (their transcripts, in `<session>/subagents/` and, a workflow's, at any depth under `<session>/subagents/workflows/`,
+written lately), a declared end that is still in time (`lobster-mail status "running:
 ..." --until TIME`), a wait on the server or a place in the card's queue; and the verdict that joins them.
 
 Everything only reads. No word of a transcript leaves here but a job's description, cut to WORDS characters.
@@ -21,6 +22,7 @@ BLOCK = 1 << 20         # read a transcript from its end, this much at a time
 LOOK_BACK = 64 * BLOCK  # and no further back than this: a job that old has no call to be found
 QUOTES = ("'\\''", "'\"'\"'")       # how a shell writes a single quote inside single quotes
 UNTIL = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+JOURNAL = "journal.jsonl"           # a workflow's own log beside its helpers' records: no helper (Request 125)
 
 
 def command_of(line):
@@ -97,20 +99,33 @@ def description_of(transcripts, transcript_id, job_line):
     return None
 
 
-def helpers_writing(transcripts, transcript_id, now, minutes):
-    """How many helper agents of the session have written their transcript (`<session>/subagents/*.jsonl`) within the last `minutes`. 0 where
-    there is no folder of them, or no such session."""
+def helper_records(transcripts, session):
+    """[(path, whether it is a workflow's)] of the helper agents' transcripts of the sessions whose folder matches session (an id, or "*" for
+    every one): `<session>/subagents/*.jsonl`, and every `*.jsonl` at any depth under `<session>/subagents/workflows/` but a workflow's own
+    `journal.jsonl` (Request 125)."""
+    beside = os.path.join(glob.escape(transcripts), "*", session, "subagents")
+    ordinary = [(path, False) for path in glob.glob(os.path.join(beside, "*.jsonl"))]
+    flows = [(path, True) for path in glob.glob(os.path.join(beside, "workflows", "**", "*.jsonl"), recursive=True)
+             if os.path.basename(path) != JOURNAL]
+    return ordinary + flows
+
+
+def written_within(path, now, minutes):
+    """Whether a file was written within the last `minutes`; False where it cannot be looked at (gone while looking)."""
+    try:
+        return now.timestamp() - os.path.getmtime(path) <= minutes * 60
+    except OSError:
+        return False
+
+
+def helpers_writing(transcripts, transcript_id, now, minutes, apart=False):
+    """How many helper agents of the session have written their transcript within the last `minutes`, a workflow's helpers included; with
+    apart, (that many, how many of them are a workflow's). 0 where there is no folder of them, or no such session."""
     if (not isinstance(transcripts, str) or not transcripts or not isinstance(transcript_id, str)
             or not TRANSCRIPT_ID.fullmatch(transcript_id)):
-        return 0
-    count = 0
-    for path in glob.glob(os.path.join(glob.escape(transcripts), "*", glob.escape(transcript_id), "subagents", "*.jsonl")):
-        try:
-            age = now.timestamp() - os.path.getmtime(path)
-        except OSError:
-            continue
-        count += age <= minutes * 60
-    return count
+        return (0, 0) if apart else 0
+    writing = [flow for path, flow in helper_records(transcripts, glob.escape(transcript_id)) if written_within(path, now, minutes)]
+    return (len(writing), sum(writing)) if apart else len(writing)
 
 
 def declared(reported, now):
@@ -128,13 +143,14 @@ def declared(reported, now):
     return {"what": status.partition(":")[2].strip(), "until": until, "passed": ends < now}
 
 
-def verdict(jobs, whats, helpers, said, waits, places):
+def verdict(jobs, whats, helpers, said, waits, places, workflow_helpers=0):
     """Whether a session that uses no tokens is working in the background, and what it says of it. jobs: the verdicts of its jobs as `moving.said`
     gives them, each with "seconds" (how long it has run); whats: {job number: description or None}; helpers: how many helper agents are writing;
     said: `declared`'s answer; waits: its waits on the server; places: its places in the card's queue (the last two may be None, not known).
     {"background", "kinds" (in order: job, helpers, declared, server, card), "label" (the words of the first counted job that has a description,
     else a declaration's), "seconds" (how long that job has run), "still_minutes" and "stilled" (only where jobs that moved and stopped are all
-    there is), "declared" (even when its time has passed, which does not count), "helpers"}. A job counts while it moves, while it is not
+    there is), "declared" (even when its time has passed, which does not count), "helpers", "workflow_helpers" (how many of helpers are a
+    workflow's, Request 125)}. A job counts while it moves, while it is not
     yet known to, and once it has moved and stopped; one never seen to move does not."""
     counted = [one for one in jobs if one["moving"] is not False or one["still_minutes"] is not None]
     kinds = [kind for kind, there in (("job", counted), ("helpers", helpers), ("declared", said and not said["passed"]),
@@ -147,21 +163,21 @@ def verdict(jobs, whats, helpers, said, waits, places):
     only_still = kinds == ["job"] and all(one["moving"] is False for one in counted)
     return {"background": bool(kinds), "kinds": kinds, "label": label, "seconds": chosen["seconds"] if chosen else None,
             "still_minutes": min(one["still_minutes"] for one in counted) if only_still else None,
-            "stilled": only_still and all(one["stilled"] for one in counted), "declared": said, "helpers": helpers}
+            "stilled": only_still and all(one["stilled"] for one in counted), "declared": said, "helpers": helpers,
+            "workflow_helpers": workflow_helpers}
 
 
-def sessions_with_helpers(transcripts, now, minutes):
-    """{session id: how many helper agents have written their transcript within the last `minutes`} for every session that has any, whoever it
-    is: the folder of the helpers is named for its session. {} where there is none, or no such folder."""
+def sessions_with_helpers(transcripts, now, minutes, apart=False):
+    """{session id: how many helper agents have written their transcript within the last `minutes`, a workflow's included} for every session
+    that has any, whoever it is: the folder of the helpers is named for its session; with apart, {session id: (that many, how many of them
+    are a workflow's)}. {} where there is none, or no such folder."""
     if not isinstance(transcripts, str) or not transcripts:
         return {}
     found = {}
-    for path in glob.glob(os.path.join(glob.escape(transcripts), "*", "*", "subagents", "*.jsonl")):
-        ident = os.path.basename(os.path.dirname(os.path.dirname(path)))
-        try:
-            age = now.timestamp() - os.path.getmtime(path)
-        except OSError:
-            continue
-        if TRANSCRIPT_ID.fullmatch(ident) and age <= minutes * 60:
-            found[ident] = found.get(ident, 0) + 1
-    return found
+    root = os.path.join(transcripts, "")
+    for path, flow in helper_records(transcripts, "*"):
+        ident = os.path.relpath(path, root).split(os.sep)[1]          # <folder>/<session id>/subagents/...
+        if TRANSCRIPT_ID.fullmatch(ident) and written_within(path, now, minutes):
+            every, flows = found.get(ident, (0, 0))
+            found[ident] = (every + 1, flows + flow)
+    return found if apart else {ident: every for ident, (every, _flows) in found.items()}

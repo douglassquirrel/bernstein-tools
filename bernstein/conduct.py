@@ -2191,18 +2191,19 @@ def jobs_note(names, bells, s, env, now, what, boxes=None):
     said = "" if found is not None else (
         f"THE PROCESS LIST COULD NOT BE READ ({why.upper()}), SO WHETHER JOBS ARE MOVING UNDER THESE SESSIONS IS NOT KNOWN. NOTHING IS REFUSED.\n")
     jobbed = found is not None and any(ownjobs.job_shell(command) for _parent, _secs, command in serverwaits.table(found).values())
-    helpers_at = working.sessions_with_helpers(s["APP_TRANSCRIPTS"], now, int(s["HELPER_MINUTES"]))
+    helpers_at = working.sessions_with_helpers(s["APP_TRANSCRIPTS"], now, int(s["HELPER_MINUTES"]), apart=True)
     ends = {name: working.declared(((boxes or {}).get(name) or {}).get("reported"), now) for name in names}
     ends = {name: end for name, end in ends.items() if end is not None and not end["passed"]}
     if not jobbed and not helpers_at and not ends:
         return said                     # nothing anywhere: claude is not asked which sessions are alive for this
-    per, helpers = {}, {}
+    per, helpers, flows = {}, {}, {}
     for name in names:
         there = bells.alive.there(name) or [] if jobbed or helpers_at else []
         jobs = [one for session in there if session.get("pid") for one in ownjobs.jobs_of(found, session["pid"])] if jobbed else []
         if jobs:
             per[name] = jobs
-        helpers[name] = sum(helpers_at.get(session.get("id"), 0) for session in there)
+        helpers[name] = sum(helpers_at.get(session.get("id"), (0, 0))[0] for session in there)
+        flows[name] = sum(helpers_at.get(session.get("id"), (0, 0))[1] for session in there)       # Request 125: a workflow's
     verdicts = moving.look(s, env, [one for jobs in per.values() for one in jobs], now)[0]
     mine_of, at = {}, 0
     for name, jobs in per.items():
@@ -2218,7 +2219,9 @@ def jobs_note(names, bells, s, env, now, what, boxes=None):
             listed = "; ".join(f"JOB {one['pid']}, {run_words(one['seconds'])}, {label}" for one, label in busy + doubt)
             sentences += f"{name.upper()} HAS {count} UNDER ITS SESSION ({listed}). "
         if helpers[name]:
-            sentences += f"{name.upper()} HAS {helpers[name]} HELPER AGENT{'' if helpers[name] == 1 else 'S'} WRITING INSIDE ITS SESSION. "
+            apart = "" if not flows[name] else ", IN A WORKFLOW" if helpers[name] == 1 else f", {flows[name]} OF THEM IN A WORKFLOW"
+            sentences += (f"{name.upper()} HAS {helpers[name]} HELPER AGENT{'' if helpers[name] == 1 else 'S'} WRITING INSIDE ITS SESSION"
+                          f"{apart}. ")
         if name in ends:
             sentences += declared_words(name, ends[name], now)
         if sentences:
@@ -2731,8 +2734,9 @@ def working_of(row, jobs, said, s, now):
     seen = [dict(one, seconds=job["seconds"]) for job, one in zip(jobs, said)]
     whats = {one["pid"]: working.description_of(s["APP_TRANSCRIPTS"], ident, job["command"])
              for job, one in zip(jobs, seen) if one["moving"] is not False or one["still_minutes"] is not None}
-    return working.verdict(seen, whats, working.helpers_writing(s["APP_TRANSCRIPTS"], ident, now, int(s["HELPER_MINUTES"])),
-                           working.declared(row["reported"], now), row["server_waits"] or [], row.get("card_places") or [])
+    helpers, flows = working.helpers_writing(s["APP_TRANSCRIPTS"], ident, now, int(s["HELPER_MINUTES"]), apart=True)
+    return working.verdict(seen, whats, helpers, working.declared(row["reported"], now), row["server_waits"] or [],
+                           row.get("card_places") or [], workflow_helpers=flows)
 
 
 def status(a, s, env, now, out, err, sleep):

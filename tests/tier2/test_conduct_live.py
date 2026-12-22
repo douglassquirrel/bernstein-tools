@@ -22,7 +22,7 @@ NO_REPLY = {"id": CLI, "model": None, "effort": None, "last_reply": None, "asked
             "own_jobs": {"count": 0, "seconds": None},
             "background": {"jobs": [], "moving": False, "unknown": False, "network": True, "network_why": None},
             "working": {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False,
-                        "declared": None, "helpers": 0}, "doing": None}
+                        "declared": None, "helpers": 0, "workflow_helpers": 0}, "doing": None}
 
 
 def listed(cwd, name=NAME, status="idle", started=1792051200000, pid=4242, kind="interactive", sid=CLI, short=None):

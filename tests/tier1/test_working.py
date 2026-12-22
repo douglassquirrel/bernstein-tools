@@ -171,7 +171,7 @@ def verdict(jobs=(), whats=None, helpers=0, declared=None, waits=(), places=()):
 
 def test_nothing_under_the_session_is_not_working():
     assert verdict() == {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False,
-                         "declared": None, "helpers": 0}
+                         "declared": None, "helpers": 0, "workflow_helpers": 0}
 
 
 def test_a_job_that_is_moving_is_working_and_says_its_description_and_how_long_it_has_run():

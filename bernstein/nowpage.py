@@ -157,13 +157,23 @@ def background_of(live):
     return found if isinstance(found, dict) and found.get("background") is True else None
 
 
+def helper_words(found, writing=""):
+    """"2 helper agents{writing}, 1 of them in a workflow", "a helper agent{writing}, in a workflow" for one, and as before where none is a
+    workflow's or conduct gave no count of them (Request 125)."""
+    helpers = found.get("helpers") if podium.count(found.get("helpers")) else 0
+    flows = found.get("workflow_helpers") if podium.count(found.get("workflow_helpers")) else 0
+    said = ("a helper agent" if helpers == 1 else f"{helpers} helper agents") + writing
+    if not flows:
+        return said
+    return said + (", in a workflow" if helpers == 1 else f", {flows} of them in a workflow")
+
+
 def work_words(found):
     """The job's own description, or where there is none what else the session is working at, as plain words."""
     if isinstance(found.get("label"), str) and found["label"].strip():
         return found["label"]
     kinds = found.get("kinds") if isinstance(found.get("kinds"), list) else []
-    helpers = found.get("helpers") if podium.count(found.get("helpers")) else 0
-    return {"job": "a job of its own", "helpers": "a helper agent" if helpers == 1 else f"{helpers} helper agents",
+    return {"job": "a job of its own", "helpers": helper_words(found),
             "declared": "a declared end", "server": "waiting on the server", "card": "waiting for the card"}.get(kinds[0] if kinds else None,
                                                                                                                    "working")
 
@@ -201,13 +211,12 @@ def passed_said(live, now):
 def work_small(found, now):
     """What else it is working at, apart from the words given: helper agents, a declared end, waits on the server and the card."""
     kinds = found.get("kinds") if isinstance(found.get("kinds"), list) else []
-    helpers = found.get("helpers") if podium.count(found.get("helpers")) else 0
     said = found.get("declared") if isinstance(found.get("declared"), dict) else {}
     ends = stamp(said.get("until"))
     small = []
     for kind in kinds[1:]:
         if kind == "helpers":
-            small.append(("a helper agent" if helpers == 1 else f"{helpers} helper agents") + " writing")
+            small.append(helper_words(found, " writing"))
         elif kind == "declared" and ends:
             small.append(f"declared: {said.get('what') or 'running'} until {podium.clock(ends, now)}")
         elif kind == "server":
