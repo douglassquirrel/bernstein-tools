@@ -157,12 +157,13 @@ def test_any_setting_but_model_and_effort_is_refused_before_anything_is_looked_a
     assert world.calls() == []
 
 
-@pytest.mark.parametrize("model", ["haiku", "fable", "Opus", "opus-4", "", "opus sonnet"])
-def test_a_model_other_than_opus_or_sonnet_is_refused(world, model):
+@pytest.mark.xfail(strict=True, reason="waiting for the code (Request 130: fable is allowed)")
+@pytest.mark.parametrize("model", ["haiku", "Fable", "Opus", "opus-4", "", "opus sonnet", "fable opus"])
+def test_a_model_other_than_opus_sonnet_or_fable_is_refused(world, model):
     folder = pair(world)
     shown = model if model else "empty"
     assert refused(world, folder, "--as", "provisioner", "recipes", f"MODEL={model}") == (
-        f"MODEL must be opus or sonnet, not {shown}: no other model is set without Squirrel's OK; nothing was changed")
+        f"MODEL must be opus, sonnet or fable, not {shown}: no other model is set without Squirrel's OK; nothing was changed")
     assert world.calls() == []
 
 
