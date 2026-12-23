@@ -157,7 +157,6 @@ def test_any_setting_but_model_and_effort_is_refused_before_anything_is_looked_a
     assert world.calls() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code (Request 130: fable is allowed)")
 @pytest.mark.parametrize("model", ["haiku", "Fable", "Opus", "opus-4", "", "opus sonnet", "fable opus"])
 def test_a_model_other_than_opus_sonnet_or_fable_is_refused(world, model):
     folder = pair(world)

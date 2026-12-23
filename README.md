@@ -2171,7 +2171,7 @@ and what the run had made is taken away again, or named if it could not be).
 ## set-model: change a project's model or effort, and tell it
 
 ```
-set-model [--dry-run] --as MAILBOX PROJECT MODEL=opus|sonnet
+set-model [--dry-run] --as MAILBOX PROJECT MODEL=opus|sonnet|fable
 set-model [--dry-run] --as MAILBOX PROJECT EFFORT=low|medium|high|xhigh|max
 ```
 
@@ -2215,10 +2215,10 @@ It refuses, changing and sending nothing (exit 3), each in a line of its own wor
 
 - any setting but `MODEL` and `EFFORT` (`SISTER`, `CLAWS`, `FOLDERS`, `SESSION`, `KIND`, `SELF`, or one
   it does not know);
-- a model other than `opus` or `sonnet` (no `haiku` or `fable` without Squirrel's special OK), and an
-  effort that is not one of the five;
-- while `OPUS_ONLY` is empty or missing; and `MODEL=sonnet` for a project `OPUS_ONLY` names (its effort,
-  and raising it to opus, are allowed);
+- a model other than `opus`, `sonnet` or `fable` (no `haiku` without Squirrel's special OK), and an effort
+  that is not one of the five;
+- while `OPUS_ONLY` is empty or missing; and `MODEL=sonnet` for a project `OPUS_ONLY` names, the one model
+  lower than opus (its effort, `MODEL=fable`, and `MODEL=opus` again, are allowed);
 - a conductor, and a project's own settings (`--as` the project itself);
 - everything `set-conf` refuses: a project not found, a file that is not plain, a value `conduct start`
   would refuse, a session on duty (the change counts at the next start), a file in the way.
@@ -2700,6 +2700,7 @@ Notes from before 14 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-13.m
 
 Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.md`](docs/NOTES-FOR-USERS-to-2026-12-18.md) (moved there whole; this section keeps the newer ones).
 
+- 23 December 2026 (Request 130): **`set-model` takes `MODEL=fable`, and the way back.** `set-model [--dry-run] --as MAILBOX PROJECT MODEL=fable` sets a project on Fable, with the notice "Notice: your MODEL is now fable"; `MODEL=opus` brings it back. A project named in `OPUS_ONLY` may now go to fable and back (only `MODEL=sonnet` is refused for it, as before). `MODEL=haiku` is still refused, now with "MODEL must be opus, sonnet or fable, not haiku: …" (exit 3, as before). Every other refusal is unchanged. No new flag or setting.
 - 22 December 2026 (Request 129): **podium says which per cent a forecast's time is about, never "the bar is reached".** The time in the Fuel page's forecast and Fable sentences and in the strip's hover (the dotted line, the Fable bar) is when the target's per cent is reached while a target applies: "90% is reached Thu 08:43Z", "90% is not reached before the reset", "90% is never reached at this pace", "90% of the Fable bar is reached …" for a Fable forecast; "the target per cent is reached …" when the figures give no per cent; with no target, "100% is reached …" and "the bar lasts to the reset". No setting, flag or exit code changed. **To see it, restart podium.**
 - 22 December 2026 (Request 127): **podium's Fuel page and strip show the Fable bar and the source's own forecast.** The Fable bar, when the newest reading's `fable` is over 0, is a thin bar under the weekly gauge ("Fable 83% left", with its state from `allowance.fable`) and "Fable bar 17% used." on the Fuel page. When the figures carry `allowance` (from `USAGE_SOURCE`, such as quartermaster-tools' `allowance-figures`), the Fuel page says `Forecast (quartermaster-tools, from the reading at …): <state> against the target; at this pace N% used by the target; the bar is reached …; $X a point.` in place of the budget line and `Pace: …` (its colour follows the state), and the strip's chart adds the recent pace as a dotted line. Changed words: without `allowance`, the Fuel page's `Pace: …` is now `Pace against the week's own reset (no click), conduct usage's own figures at list prices: …`; with a target, the strip's word is "under budget for the target" (and "on", "over"); wherever the Fuel page speaks of credits it adds "Whether usage credits are switched on is not known to podium."; the reading's age is counted from the reading's time, and the chart's days from its reset. No setting, flag or exit code changed. **To see it, restart podium.**
 - 22 December 2026 (Request 125): **a session busy only with a workflow's helper agents is no longer called idle.** A workflow's helpers

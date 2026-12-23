@@ -1,9 +1,9 @@
 """set-model: set a project's MODEL or EFFORT, and send it the notice, as the mailbox it is run as (PLAN.md,
-Settled 239, Request 121).
+Settled 239, Request 121; fable since Settled 245, Request 130).
 
 The change itself is set-conf's (setconf.run): one line, the old file kept in the project's _to_delete/, a session on
-duty refused. What set-model adds is a narrower door: only MODEL (opus or sonnet) and EFFORT, never a project that
-must stay on opus, never a conductor, never a project's own, and the notice, sent after the change.
+duty refused. What set-model adds is a narrower door: only MODEL (opus, sonnet or fable) and EFFORT, never a project
+that must stay on opus lowered below it, never a conductor, never a project's own, and the notice, sent after the change.
 """
 
 import argparse
@@ -16,7 +16,8 @@ from bernstein.setconf import Stop
 from bernstein.settings import EFFORTS, SettingsRefused, read_settings
 
 KEYS = ("MODEL", "EFFORT")
-MODELS = ("opus", "sonnet")
+MODELS = ("opus", "sonnet", "fable")
+LOWER = ("sonnet",)                 # the models below opus, which a project on OPUS_ONLY is never put on
 NOTHING = setconf.NOTHING
 
 
@@ -27,7 +28,7 @@ class Parser(argparse.ArgumentParser):
 
 def parser():
     p = Parser(prog="set-model", allow_abbrev=False,
-               description="Set a project's MODEL (opus or sonnet) or EFFORT in its lobster.conf, and send it the "
+               description="Set a project's MODEL (opus, sonnet or fable) or EFFORT in its lobster.conf, and send it the "
                "notice, as the mailbox given with --as (the project that decides who runs on which model, say). One line changes and every other byte "
                "stays; the file as it was is kept in the project's _to_delete/. Refused while anyone is on duty for "
                "the project, for a conductor, for a project named in OPUS_ONLY in ~/.bernstein.conf when the model "
@@ -38,7 +39,7 @@ def parser():
     p.add_argument("--as", dest="mailbox", required=True, metavar="MAILBOX",
                    help="the mailbox the notice is sent as: the project that runs this command")
     p.add_argument("project", metavar="PROJECT", help="a lobster project's name, as conduct takes it")
-    p.add_argument("setting", metavar="KEY=VALUE", help="MODEL=opus, MODEL=sonnet, or EFFORT=" + ", ".join(EFFORTS[:-1])
+    p.add_argument("setting", metavar="KEY=VALUE", help="MODEL=opus, MODEL=sonnet, MODEL=fable, or EFFORT=" + ", ".join(EFFORTS[:-1])
                    + " or " + EFFORTS[-1])
     return p
 
@@ -54,7 +55,7 @@ def refuse_setting(argument):
         raise Stop(3, f"set-model changes only MODEL and EFFORT, not {key}; {NOTHING}")
     key, value = setconf.setting(argument)
     if key == "MODEL" and value not in MODELS:
-        raise Stop(3, f"MODEL must be opus or sonnet, not {value or 'empty'}: no other model is set without "
+        raise Stop(3, f"MODEL must be opus, sonnet or fable, not {value or 'empty'}: no other model is set without "
                       f"Squirrel's OK; {NOTHING}")
     if key == "EFFORT" and value not in EFFORTS:
         raise Stop(3, f"EFFORT must be one of {', '.join(EFFORTS)}, not {value or 'empty'}; {NOTHING}")
@@ -107,7 +108,7 @@ def send(s, env, done, mailbox, subject, body, err):
 def run(a, s, env, today, out, err, sleep, path):
     key, value = refuse_setting(a.setting)
     stay = must_stay(s, path)
-    if key == "MODEL" and value != "opus" and a.project in stay:
+    if key == "MODEL" and value in LOWER and a.project in stay:
         raise Stop(3, f"{a.project} must stay on opus: set-model does not lower it; {NOTHING}")
     if a.project == a.mailbox:
         raise Stop(3, f"{a.project} cannot change its own settings: run set-model as another mailbox; {NOTHING}")
