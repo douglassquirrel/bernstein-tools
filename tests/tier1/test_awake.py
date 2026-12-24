@@ -7,12 +7,7 @@ from html import unescape
 
 import pytest
 
-try:
-    from bernstein import awake
-except ImportError:
-    awake = None
-
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
+from bernstein import awake
 
 NOW = datetime.datetime(2026, 10, 18, 9, 40, tzinfo=datetime.timezone.utc)
 
@@ -124,3 +119,7 @@ def test_words_from_a_project_are_data_never_markup():
 
 def test_the_order_is_a_name_a_line_and_nothing_else():
     assert awake.order_of("# first\n\nsoups\n stews \n# more\npies\n") == ["soups", "stews", "pies"]
+
+
+def test_a_look_of_this_minute_is_just_now_with_trouble_too():
+    assert said(look(row("soups", GONE), ago=0))[1].startswith("At work: 0 of 1 awake looked just now soups gone")

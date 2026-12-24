@@ -67,6 +67,8 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "AT_WORK": "/home/sq/.bernstein/at-work.json",
         "CHECK_STATE": "/home/sq/.bernstein/check-state.json",
         "CHECK_LOG": "/home/sq/.bernstein/check.log",
+        "CHECK_EVERY": "0",
+        "PROJECT_ORDER": "",
     }
 
 

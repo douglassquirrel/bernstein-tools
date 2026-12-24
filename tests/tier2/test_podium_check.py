@@ -39,7 +39,6 @@ def kept(world, look=LOOK, name="state.json"):
         f.write(look if isinstance(look, str) else json.dumps({"look": look}))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_looks_at_once_and_then_so_many_minutes_after_each(world):
     rests = Rests(2)
     p = panel(world, every=3)
@@ -48,7 +47,6 @@ def test_it_looks_at_once_and_then_so_many_minutes_after_each(world):
     assert p.awake()["why"] is None and not os.path.exists(os.path.join(world.home, "podium.log"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("code", "why"), [
     (0, None), (4, None), (6, None), (3, None), (2, "conduct check failed (exit 2): conduct: a setting")])
 def test_a_look_that_was_made_or_is_being_made_is_no_failure_and_anything_else_is_said(world, code, why):
@@ -57,7 +55,6 @@ def test_a_look_that_was_made_or_is_being_made_is_no_failure_and_anything_else_i
     assert p.awake()["why"] == why
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_conduct_that_hangs_or_is_not_there_is_said_and_the_loop_goes_on(world):
     failures = [subprocess.TimeoutExpired("conduct", 900), FileNotFoundError(2, "No such file or directory")]
 
@@ -71,7 +68,6 @@ def test_a_conduct_that_hangs_or_is_not_there_is_said_and_the_loop_goes_on(world
     assert p.awake()["why"] == "conduct check did not answer within 900 seconds"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_is_shown_is_the_last_look_kept_whoever_made_it(world):
     p = panel(world, every=0)
     assert p.awake() == {"look": None, "why": None, "every": 0, "order": []}
@@ -81,7 +77,6 @@ def test_what_is_shown_is_the_last_look_kept_whoever_made_it(world):
     assert p.awake() == {"look": "unreadable", "why": None, "every": 0, "order": []}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_order_is_read_from_its_file_and_one_that_is_not_there_is_no_order(world):
     path = os.path.join(world.home, "order.txt")
     assert panel(world, order=path).awake()["order"] == []
@@ -90,7 +85,6 @@ def test_the_order_is_read_from_its_file_and_one_that_is_not_there_is_no_order(w
     assert panel(world, order=path).awake()["order"] == ["stews", "soups"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_podium_starts_the_loop_only_where_check_every_is_set(world):
     begun = []
     world.podium("--port", "0", "--no-open", begin=lambda loop, stop: begun.append((loop, stop)))
@@ -103,7 +97,6 @@ def test_podium_starts_the_loop_only_where_check_every_is_set(world):
     assert conducted(world) == [["check", "--json"]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_loop_runs_in_a_thread_that_ends_with_podium(world):
     import threading
     looked, stop = threading.Event(), threading.Event()
@@ -118,7 +111,6 @@ def test_the_loop_runs_in_a_thread_that_ends_with_podium(world):
     assert not thread.is_alive()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("path", ["/", "/&strip=1"])
 def test_now_and_the_strip_show_the_last_look(world, path):
     kept(world)
@@ -137,7 +129,6 @@ def test_the_other_pages_do_not_show_it(world):
     assert pages[0][0] == 200 and "all awake" not in pages[0][2]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_trouble_stands_above_the_groups_and_a_quiet_line_below_them(world):
     from bernstein import nowpage
     rows = [{"mailbox": "soups-tools", "state": "running", "kind": "code", "live": {"status": "busy", "started": None}, "runs_in": "code"}]
@@ -149,14 +140,12 @@ def test_trouble_stands_above_the_groups_and_a_quiet_line_below_them(world):
         assert "awake" not in view(rows, NOW, token="t")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_settings(world):
     for line, code in (("CHECK_EVERY=61", 2), ("CHECK_EVERY=x", 2), ("CHECK_EVERY=60", 0)):
         world.write_conf(line + "\n")
         assert world.podium("--port", "0", "--no-open", begin=lambda loop, stop: None)[0] == code
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_conduct_check_says_when_the_last_look_was_kept(world):
     code, out, _err = world.conduct("check", "--dry-run")
     assert code == 0 and "No look has been kept yet: nothing checks who is awake.\n" in out
@@ -164,3 +153,8 @@ def test_conduct_check_says_when_the_last_look_was_kept(world):
     out = world.conduct("check", "--dry-run", now=NOW + datetime.timedelta(minutes=47))[1]
     assert "The last look was kept at 2026-10-18T09:40Z, 47 minutes ago.\n" in out
     assert json.loads(world.conduct("check", "--json", now=NOW + datetime.timedelta(minutes=48))[1])["last_look"] == "2026-10-18T09:40:00Z"
+
+
+def test_a_panel_told_of_no_state_file_says_nothing_of_the_check(world):
+    env = {"PATH": world.bin, "HOME": world.home, "BERNSTEIN_CONF": world.conf}
+    assert podium.Panel("conduct", env, lambda: NOW, os.path.join(world.home, "podium.log")).awake() is None

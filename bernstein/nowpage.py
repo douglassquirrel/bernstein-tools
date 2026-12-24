@@ -8,6 +8,7 @@ Everything that comes from outside (a session's name, the words of a status) goe
 import re
 import urllib.parse
 
+from bernstein import awake as awake_page
 from bernstein import background, fuel, podium
 from bernstein.podium import e, span, stamp
 
@@ -354,8 +355,9 @@ def needs_count(rows, now):
     return sum(1 for s in found if s is not None and s["group"] == "needs")
 
 
-def now_view(rows, now, top=None, token="", usage=None, error=None):
-    """The Now page's view: the groups of sessions, then the foot. The root says how many need you, for the tab's title."""
+def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None):
+    """The Now page's view: the groups of sessions, then the foot. The root says how many need you, for the tab's title.
+    awake: what is known of the standing check (Panel.awake), or None: trouble above the groups, a quiet line in the foot."""
     if error:
         return f'<div class="now" data-needs="0"><p class="error">{e(error)}</p></div>'
     rows = [r for r in rows if isinstance(r, dict)]
@@ -379,7 +381,17 @@ def now_view(rows, now, top=None, token="", usage=None, error=None):
         parts.append('<p class="empty">No session is open.</p>')
     narrow = (f'<p class="stripline"><a class="stripopen" href="{e("/?t=" + urllib.parse.quote(token, safe="") + "&strip=1")}" '
               f'target="podium-strip">Strip</a></p>') if token else ""
-    return f'<div class="now" data-needs="{needs}">' + "".join(parts) + foot(rows, top, usage, token, now) + narrow + "</div>"
+    above, below = awake_parts(awake, now)
+    return (f'<div class="now" data-needs="{needs}">' + above + "".join(parts) + below + foot(rows, top, usage, token, now) + narrow
+            + "</div>")
+
+
+def awake_parts(told, now, strip=False):
+    """(what stands above the groups, what stands below them) of the standing check: trouble above, all well below."""
+    if told is None:
+        return "", ""
+    trouble, html = awake_page.block(told, now, strip)
+    return (html, "") if trouble else ("", html)
 
 
 def link_of(row, live):
@@ -544,12 +556,13 @@ def said_apart(says, shown):
     return f'<section class="grp" data-group="said"><h2 class="g-said">Just now</h2><ul>{"".join(items)}</ul></section>'
 
 
-def strip_view(rows, now, token="", error=None, says=None, usage=None):
+def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=None):
     """The Now page for a window about 180 points wide (Request 97): the same groups, an entry for each session, and nothing else.
     The token is the Fuel block's link to Fuel and server (the page's one link to the whole of Now is made with the page).
     says: what the actions podium has sent say, by project (Request 104). usage: what conduct usage said (a dict), or why it could not
     (text), or None when podium is not to say; the Fuel block (Requests 109 and 110) is the first thing in what is returned, above every
-    group, whatever they hold, and an error, and ends in `fuel.MARK` so that the page can lift it above its own lines."""
+    group, whatever they hold, and an error, and ends in `fuel.MARK` so that the page can lift it above its own lines.
+    awake: as now_view's."""
     block = fuel.html(usage, now, token)
     lead = block + fuel.MARK if block else ""
     if error:
@@ -569,4 +582,5 @@ def strip_view(rows, now, token="", error=None, says=None, usage=None):
         parts.append('<p class="empty">No session is open.</p>')
     parts.append(said_apart(says or {}, {s["row"]["mailbox"] for s in found}))
     needs = sum(1 for s in found if s["group"] == "needs")
-    return lead + f'<div class="strip" data-needs="{needs}">' + "".join(parts) + "</div>"
+    above, below = awake_parts(awake, now, strip=True)
+    return lead + f'<div class="strip" data-needs="{needs}">' + above + "".join(parts) + below + "</div>"

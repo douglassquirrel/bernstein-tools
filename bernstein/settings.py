@@ -77,6 +77,8 @@ DEFAULTS = {
     "AT_WORK": "~/.bernstein/at-work.json",
     "CHECK_STATE": "~/.bernstein/check-state.json",
     "CHECK_LOG": "~/.bernstein/check.log",
+    "CHECK_EVERY": "0",
+    "PROJECT_ORDER": "",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -88,12 +90,12 @@ WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WA
          "RESTART_REOPEN_WAIT": (1, 3600), "CLAUDE_MD_WARN": (1, 1000000000), "MEMORY_WARN": (1, 1000000000),
          "USAGE_STALE": (1, 168), "USAGE_CACHE": (0, 60), "LOGIN_WARN": (1, 60),
          "STARTUP_BUDGET": (1000, 100000000), "REQUEST_BUDGET": (1000, 100000000), "MOVE_BYTES": (1, 100000000),
-         "STILL_MINUTES": (1, 1440), "HELPER_MINUTES": (1, 1440)}
+         "STILL_MINUTES": (1, 1440), "HELPER_MINUTES": (1, 1440), "CHECK_EVERY": (0, 60)}
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",
          "WATCH_STATE", "TOKEN_PRICES", "SESSION_CHECK", "USAGE_READINGS", "LOBSTER_TOOLS_CONF",
-         "BACKGROUND_LINKS", "LOOKS", "NETTOP", "USAGE_SOURCE", "AT_WORK", "CHECK_STATE", "CHECK_LOG")
+         "BACKGROUND_LINKS", "LOOKS", "NETTOP", "USAGE_SOURCE", "AT_WORK", "CHECK_STATE", "CHECK_LOG", "PROJECT_ORDER")
 
 
 def expand(value, home):

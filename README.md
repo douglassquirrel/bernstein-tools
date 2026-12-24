@@ -270,6 +270,8 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `AT_WORK` | `~/.bernstein/at-work.json` (the list of who is expected at work, kept by `conduct check` and the verbs that let a session go) | `--in`, `--out` |
 | `CHECK_STATE` | `~/.bernstein/check-state.json` (what `conduct check` remembers from one look to the next, and its last look) | |
 | `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
+| `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 60; 0: podium does not run it) | |
+| `PROJECT_ORDER` | empty (a file with a project's name a line, the most important first: the order in which podium names those not awake) | |
 
 ### The template
 
@@ -1378,10 +1380,23 @@ it, since its session cannot be seen from the Mac.
   single look by hand mends nothing: it takes a second one 2 to 5 minutes later.
 - **`--dry-run`** says how everything is and what would be done, now or at what time, and writes, sets, rings and sends nothing. Its looks are not
   remembered.
-- **`--json`** gives `looked`, `expected`, `awake`, `projects` (each with `project`, `awake`, `says`, `since`, `on_since` and `faults`), `not_expected`, `blind`,
+- **`--json`** gives `looked`, `last_look`, `expected`, `awake`, `projects` (each with `project`, `awake`, `says`, `since`, `on_since` and `faults`), `not_expected`, `blind`,
   `done` and `dry_run`. The last look is kept in `CHECK_STATE` under `look`; what was done goes in `CHECK_LOG`, a line each.
 
-**With the rods in:** a pace set to relaxed on purpose is set back to normal, since the command cannot tell why it was set. Do not run it then.
+**podium runs it for you, and shows it.** Set `CHECK_EVERY=1` in `~/.bernstein.conf` and restart podium: it then runs `conduct check` at once and a
+minute after each look has ended (0 to 60 minutes; **0, the default, is off**, and is what to set, with a restart of podium, for the rods in). A look you
+make by hand meanwhile is safe: two never look at once. Now and the strip show the last look that was kept, whoever made it:
+- all well: one quiet line at the foot, "13 expected at work, all awake · looked 1 min ago";
+- otherwise, at the top: "At work: 11 of 13 awake", and each that is not, with its fault, for how long and what was done. bernstein comes first, then
+  the projects in the order of the file `PROJECT_ORDER` names (a project's name a line, the most important first; lines that begin with `#` are
+  nothing), then the rest by name;
+- a last look over 5 minutes old, or none at all, in red at the top: "The check of who is awake has stopped: it last looked 47 min ago."
+
+When podium is not running nothing looks. `conduct check --dry-run` says when the last look was kept ("The last look was kept at 2026-10-18T09:40Z, 47
+minutes ago."), so that a conductor's start can tell.
+
+**With the rods in:** a pace set to relaxed on purpose is set back to normal, since the command cannot tell why it was set. Do not run it then: set
+`CHECK_EVERY=0` and restart podium.
 
 Exit 0 when the look was made, whatever it found; 2 for bad usage; 3 when another look is under way, or `--in` or `--out` is refused (no such mailbox, a
 Cowork project, a dormant one); 4 when something could not be read, set or sent; 6 when a ring failed (bernstein is told).
@@ -2977,7 +2992,7 @@ Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.m
 
 Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
 
-- 24 December 2026 (Request 137): **`conduct check`: one look at every project expected at work, which wakes the ones asleep and tells bernstein of the ones gone.** Run it with `--dry-run` first. The list of who is expected keeps itself; `--in PROJECT` and `--out PROJECT` change it by hand. It sets a relaxed pace back to normal, rings a session that is idle with no mail watch, and sends bernstein one message, from the mailbox `podium`, about what that does not mend. It needs two looks 2 to 5 minutes apart before it does anything. `conduct stop`, `finish`, `dormant`, `dream`, `wake`, `cancel` and `restart` now also write that list (`~/.bernstein/at-work.json`); if it cannot be written they say so and go on, with the same exit code as before. New settings `AT_WORK`, `CHECK_STATE`, `CHECK_LOG`. podium does not run it or show it yet.
+- 24 December 2026 (Request 137): **`conduct check`: one look at every project expected at work, which wakes the ones asleep and tells bernstein of the ones gone.** Run it with `--dry-run` first. The list of who is expected keeps itself; `--in PROJECT` and `--out PROJECT` change it by hand. It sets a relaxed pace back to normal, rings a session that is idle with no mail watch, and sends bernstein one message, from the mailbox `podium`, about what that does not mend. It needs two looks 2 to 5 minutes apart before it does anything. `conduct stop`, `finish`, `dormant`, `dream`, `wake`, `cancel` and `restart` now also write that list (`~/.bernstein/at-work.json`); if it cannot be written they say so and go on, with the same exit code as before. New settings `AT_WORK`, `CHECK_STATE`, `CHECK_LOG`, `CHECK_EVERY`, `PROJECT_ORDER`. **podium runs it once `CHECK_EVERY=1` is set and podium restarted** (0, the default: off), and shows on Now and the strip how many are awake of how many expected, and each that is not, in the order of the file the new setting `PROJECT_ORDER` names.
 - 24 December 2026 (Request 136): **a Restart button for the conductor in podium, on the strip and on the Projects page, and the command it runs, `conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]`.** It sends the conductor's own session one message asking it to hand over and restart itself, rings it where it is not watching its mail, and says how it goes. **Make its mailbox once first:** `lobster-mail init podium --send-only`. `conduct status --json` has one more offer for a conductor, `offers.ask_restart`; a send-only mailbox called `podium` is not listed. podium's log gets a line ending `(sent ID)` as soon as the message is sent. `conduct restart <conductor>` is unchanged: only the conductor's own session may run it. Restart podium to see the button. See "conduct ask-restart".
 - 24 December 2026 (Request 135): **`conduct restart <conductor>` names the model and effort the next session must run on, and says what it came up on.** It reads MODEL and EFFORT from the conductor's `lobster.conf` (opus and high where a line is missing). The app's link cannot carry them, so the form's first line now begins "Before you press send: set the model to … and the effort to …." and step 2, the line after the form is opened, the dry run and exit 8's message name them too: these lines are worded anew. When the new session is alive there is one line more, its model and effort by the app's record of it, "lower than asked" when either is; the last line then says to tell Squirrel before the archive. It may wait up to 60 seconds for that record, and is exit 0 whatever it shows. New refusal (exit 3): a MODEL or EFFORT that is no known word. A project's `conduct start` and `conduct restart` are unchanged. See "conduct restart for a conductor".
 - 24 December 2026 (Request 134): **a dream that gives way to real work: `conduct dream <project> | --all --until-work [--minutes N]`.** The session keeps its ordinary mail watch, breaks the dream off as soon as real work arrives, takes it up again when idle, and at the finish time goes back to its ordinary work instead of going dormant. It takes no `--then` (exit 2). `--dry-run` prints the message whole. Without the flag a dream is what it was, word for word. See "conduct", `dream --until-work`.

@@ -4072,7 +4072,7 @@ class FactoryLook:
         self.code, self.signed_out = 0, None
         self.blind, self.records, self.folders = [], None, {}
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
-        self.done, self.steps, self.spells = [], [], {}
+        self.done, self.steps, self.spells, self.last = [], [], {}, None
 
     # --- reading ---
 
@@ -4187,7 +4187,8 @@ class FactoryLook:
     def go(self):
         self.see()
         state = self.load_state()
-        gap = factorycheck.is_gap(state["looked"], self.now)
+        self.last = state["looked"]
+        gap = factorycheck.is_gap(self.last, self.now)
         counted = self.now if gap else atwork.when_of(state["counted_from"])
         faults = {name: factorycheck.judge(one, self.now, counted) for name, one in self.facts.items()}
         unsure = {name: {"asleep"} for name, one in self.facts.items() if one["watching"] is None}
@@ -4365,7 +4366,7 @@ class FactoryLook:
     def result(self):
         """The look as --json prints it, and as it is kept for podium."""
         rows = self.rows()
-        return {"looked": atwork.stamp(self.now), "expected": len(rows), "awake": sum(row["awake"] is True for row in rows),
+        return {"looked": atwork.stamp(self.now), "last_look": self.last, "expected": len(rows), "awake": sum(row["awake"] is True for row in rows),
                 "projects": rows, "not_expected": [{"project": name, "since": record["since"], "why": record["why"]}
                                                    for name, record in sorted((self.records or {}).items()) if not record["on"]],
                 "blind": self.blind, "done": self.done, "dry_run": self.dry}
@@ -4381,7 +4382,8 @@ class FactoryLook:
             lead += f"{found['expected']} expected at work, and how they are is not known.\n"
         else:
             lead += f"{found['expected']} expected at work, {found['awake']} awake.\n"
-        lines = [f"NOT SEEN: {why}\n" for why in self.blind]
+        lines = [self.last_words()] if self.dry else []
+        lines += [f"NOT SEEN: {why}\n" for why in self.blind]
         for row in found["projects"]:
             lines += self.row_lines(row)
         if found["not_expected"]:
@@ -4389,6 +4391,14 @@ class FactoryLook:
                          + ".\n")
         lines += [step["words"].rstrip("\n") + "\n" for step in self.done]
         return lead + "".join(lines) + ("Dry run: nothing was written, set, rung or sent.\n" if self.dry else "")
+
+    def last_words(self):
+        """When the last look was kept: how a person sees whether anything makes them."""
+        if self.last is None:
+            return "No look has been kept yet: nothing checks who is awake.\n"
+        when = atwork.when_of(self.last)
+        age = factorycheck.plural(int((self.now - when).total_seconds() // 60), "minute")
+        return f"The last look was kept at {when:%Y-%m-%dT%H:%MZ}, {age} ago.\n"
 
     def row_lines(self, row):
         name = row["project"]
