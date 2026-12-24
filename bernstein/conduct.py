@@ -22,6 +22,7 @@ from types import SimpleNamespace
 
 from bernstein import (
     accounts,
+    askrestart,
     background,
     bell,
     cancelling,
@@ -762,6 +763,7 @@ def parser():
                       "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
                       "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]\n"
                       "conduct restart <conductor> [--dry-run]     (only by the conductor's own session, after its handover)\n"
+                      "conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]     (what podium's Restart runs)\n"
                       "conduct cancel <project> [--no-ring] [--dry-run]\n"
                       "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
                       "conduct tokens ... --by-session      (each session and helper agent apart; --session ID: one session of one project)\n"
@@ -859,6 +861,13 @@ def parser():
     q.add_argument("--wait", type=int, default=None, metavar="SECONDS", help="how long to wait for the handover "
                    f"(default {RESTART_WAIT}; a project's only)")
     q.add_argument("--dry-run", action="store_true", help="say what each step would do; send and open nothing")
+    r = verbs.add_parser("ask-restart", help="ask a conductor's own session, by a message, to hand over and restart itself (Request 136): what "
+                         "podium's Restart for a conductor runs")
+    r.add_argument("project", metavar="CONDUCTOR")
+    r.add_argument("--wait", type=int, default=None, metavar="SECONDS", help="wait this long for its handover, then RESTART_OPEN_WAIT seconds "
+                   "for its next session, and say each; opens nothing")
+    r.add_argument("--no-ring", action="store_true", help="send the message and ring no one")
+    r.add_argument("--dry-run", action="store_true", help="show the message and who would be rung; send nothing")
     c = verbs.add_parser("cancel", help="end a conduct stop or conduct restart still running for a project, and tell its session "
                          "the Stop is withdrawn (Request 116): for a Stop sent by mistake")
     c.add_argument("project")
@@ -1892,10 +1901,12 @@ def restart_offer(entry, mine, kind, there, stop):
 
 
 def offers_for(entry, name, kind, there, unread):
-    """The `offers` of a row of `conduct status --json`: what a Stop and a Restart would do (Request 105)."""
+    """The `offers` of a row of `conduct status --json`: what a Stop and a Restart would do (Request 105), and for a conductor what asking it
+    to restart itself would (`ask_restart`, Request 136)."""
     mine = name == "bernstein" or kind == "conductor"
     stop = stop_offer(entry, mine, there, unread)
-    return {"stop": stop, "restart": restart_offer(entry, mine, kind, there, stop)}
+    return {"stop": stop, "restart": restart_offer(entry, mine, kind, there, stop),
+            **({"ask_restart": askrestart.offer(entry, there)} if kind == "conductor" else {})}
 
 
 def login_state(owner, out):
@@ -1929,8 +1940,9 @@ class Bells:
     """The doorbell for one run of stop, dormant, wake or dream (PLAN.md, "The doorbell"): which session of a mailbox
     is to be rung, the ringing once its message is sent, and the failures, said at the end."""
 
-    def __init__(self, s, env, kind, off):
+    def __init__(self, s, env, kind, off, conductor=False):
         self.s, self.env, self.kind, self.off = s, env, kind, off
+        self.conductor = conductor          # the one verb that rings a conductor's session: ask-restart
         self.alive, self.looked, self.failures, self.signed_out = Alive(s, env), {}, [], None
         self.processes, self.unlisted = None, set()     # the processes on the Mac, read once; the mailboxes whose watch could not be looked for
 
@@ -1953,7 +1965,7 @@ class Bells:
         return self.looked[name]
 
     def _look(self, name, entry):
-        return look_for(entry, own(name, self.s), self.off, lambda: (self.alive.there(name), self.alive.unread),
+        return look_for(entry, own(name, self.s) and not self.conductor, self.off, lambda: (self.alive.there(name), self.alive.unread),
                         lambda: self.waits(name))
 
     def wants(self, name, entry, otherwise):
@@ -3514,6 +3526,100 @@ def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
                            f"{model}, the effort {effort}):\n  {link}")
 
 
+UNASKED = "nothing was sent"
+
+
+def ask_restart(a, s, env, today, out, err, sleep, clock=None):
+    """conduct ask-restart (PLAN.md, "A Restart for the conductor in podium", Settled 251; Request 136): asks a conductor's own session, by one
+    message from the mailbox podium, to hand over and restart itself, and rings it as a Stop does a project's. With --wait it then waits for the
+    handover and for the next session, only looking. It opens nothing and sends no Stop or Start. 3 when there is no one to ask or a restart is
+    asked for or under way; 4 when that cannot be told; 5 when no handover came in the wait; 6 when it was not rung; 8 when no session followed."""
+    name = a.project
+    folder = conductor_folder(name, s["CODE_DIR"])
+    if folder is None:
+        raise Stop(3, f"{name} is not a conductor: conduct restart {name} restarts a project; {UNASKED}")
+    if not os.path.isdir(os.path.join(s["MAIL_ROOT"], askrestart.SENDER)):
+        raise Stop(3, f"there is no mailbox {askrestart.SENDER} to send it from; make it once with: {shlex.quote(s['LOBSTER_MAIL'])} init "
+                      f"{askrestart.SENDER} --send-only --root {shlex.quote(s['MAIL_ROOT'])}; {UNASKED}")
+    boxes = listing(s, env, sleep)
+    if name not in boxes:
+        raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}; {UNASKED}")
+    entry = boxes[name]
+    alive, unread = live.read(s["CLAUDE"], env)
+    if alive is None:
+        raise Stop(4, f"the listing of live sessions could not be read ({unread}), so whether a session of {name}'s is alive is not known; {UNASKED}")
+    there = live.there(alive, folder)
+    if not there:
+        raise Stop(3, f"no session of {name}'s is alive: there is nothing to ask, and its next session is Squirrel's to open in the app; {UNASKED}")
+    if len(there) > 1:
+        raise Stop(3, f"{sessions_alive(there)}: a restart is under way, or an old session is not archived yet, and conduct restart would "
+                      f"refuse; {UNASKED}")
+    if entry.get("handover_waiting"):
+        raise Stop(3, f"a handover of {name}'s waits in its mailbox: a restart is under way already; {UNASKED}")
+    already = askrestart.asked_already(listed_mail(s, env, name))
+    if already:
+        raise Stop(3, f"{askrestart.already_words(name, already, today)}; {UNASKED}")
+    bells = Bells(s, env, "Restart", a.no_ring, conductor=True)
+    bells.alive.read = (alive, None)
+    text = askrestart.body(name, today, s["PODIUM_LOG"])
+    note = "Its session waits at a question to Squirrel: it reads this only once that is answered.\n" if there[0]["status"] == "waiting" else ""
+    opening = int(s["RESTART_OPEN_WAIT"])
+    if a.dry_run:
+        out.write(f"Would send to {name}, as {askrestart.SENDER}, subject \"{askrestart.SUBJECT}\":\n\n{text}\n")
+        bells.would(name, entry, out)
+        out.write(note + (f"Would wait up to {a.wait} seconds for its handover, and then up to {opening} for its next session, opening nothing.\n"
+                          if a.wait else "") + "Dry run: nothing was sent or rung.\n")
+        return 0
+    done = run([s["LOBSTER_MAIL"], "send", "--as", askrestart.SENDER, "--to", name, "--subject", askrestart.SUBJECT, "--json", "--root",
+                s["MAIL_ROOT"], "-"], env, f"lobster-mail send to {name}", stdin=text, also_fine=(DELIVERED,))
+    ident = None
+    if isinstance(done, tuple):
+        err.write(f"conduct: the Restart message reached {name}, but {askrestart.SENDER}'s own copy of it could not be kept (lobster-mail exit "
+                  f"{DELIVERED}); it was not sent again\n  {done[1]}\n")
+        ident = (askrestart.asked_already(listed_mail(s, env, name)) or {}).get("id")
+    else:
+        try:
+            ident = json.loads(done)["id"]
+        except (ValueError, KeyError, TypeError):
+            pass
+    out.write(f"Sent the Restart message to {name}: {ident or 'its id is not known'}\n")
+    bells.ring(name, entry, out)
+    out.write(note)
+    if a.wait:
+        wait_for_restart(a.wait, opening, name, folder, {x["id"] for found in alive.values() for x in found}, s, env, today, out, sleep, clock)
+    bells.finish()
+    return 0
+
+
+def wait_for_restart(seconds, opening, name, folder, before, s, env, today, out, sleep, clock):
+    """Look, every WAIT_STEP seconds, for a conductor's handover and then for its next session, and say each; a next session that is up already
+    counts for both. Stops with 5 or 8 when the one or the other did not come. Nothing is opened."""
+    slept = [0]
+
+    def napping(length):
+        sleep(length)
+        slept[0] += length
+    now_of = clock or (lambda: today + datetime.timedelta(seconds=slept[0]))
+
+    def followed():
+        alive, _why = live.read(s["CLAUDE"], env)
+        return any(x["id"] not in before for x in live.there(alive or {}, folder))
+    waited = 0
+    while not ((listing(s, env, napping).get(name) or {}).get("handover_waiting") or followed()):
+        if waited >= seconds:
+            raise Stop(5, f"{name} has not handed over after {seconds} seconds: the message was sent, and it may still act on it")
+        napping(WAIT_STEP)
+        waited += WAIT_STEP
+    out.write(f"{name} has handed over.\n")
+    # opened again after `opening` seconds, which is never: the form is the conductor's own to open
+    came, unseen = new_session(s, env, SimpleNamespace(name=name, folder=folder), before, None, opening, opening,
+                               lambda line: out.write(f"{now_of():%H:%M}Z {line}\n"), napping)
+    if not came:
+        raise Stop(NOT_OPENED, f"{name} has handed over, and no new session of its is alive after {opening} seconds{unseen}: its form may wait for "
+                               "Squirrel to press send in the app")
+    out.write("Its next session is up.\n")
+
+
 TIME_FORM = "give YYYY-MM-DDTHH:MMZ or YYYY-MM-DD (UTC)"
 
 
@@ -3879,6 +3985,10 @@ def main(argv, env, today, out, err, sleep, clock=None):
         if a.verb is None:
             raise Stop(2, "say start, stop, finish, reset, dormant, wake, dream, status or waiting (conduct --help shows "
                           "the form)")
+        if a.verb == "ask-restart":
+            if a.wait is not None and a.wait < 1:
+                raise Stop(2, "--wait must be 1 second or more (conduct --help shows the form)")
+            return ask_restart(a, s, env, today, out, err, sleep, clock)
         verbs = {"start": start, "stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
                  "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb,
                  "tokens": tokens_report, "usage": usage_verb, "cancel": cancel}

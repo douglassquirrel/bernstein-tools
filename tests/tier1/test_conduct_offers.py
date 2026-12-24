@@ -78,7 +78,8 @@ def test_bernstein_and_a_conductor_are_never_offered_either_verb():
     both = offers(box("fresh"), [session()], name="bernstein", projects={"bernstein": project("bernstein", "code")})
     assert both == {"stop": {"ok": False, "why": gone}, "restart": {"ok": False, "why": gone}}
     both = offers(box("fresh"), [session()], kind="conductor", name="roost")
-    assert both == {"stop": {"ok": False, "why": gone}, "restart": {"ok": False, "why": gone}}
+    assert both == {"stop": {"ok": False, "why": gone}, "restart": {"ok": False, "why": gone},
+                    "ask_restart": {"ok": True, "why": None}}          # but its own session can be asked to (Request 136)
 
 
 # --- Restart ---

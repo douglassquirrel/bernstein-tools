@@ -57,7 +57,6 @@ def rung(world):
     return [c for c in world.calls() if c["prog"] == "claude" and c["args"][:1] == ["-p"]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_sends_one_message_from_podium_and_says_its_id_and_opens_and_writes_nothing(world):
     folder = maestro(world, watching(world))
     before = tree(folder)
@@ -73,7 +72,6 @@ def watching(world):
     return "fresh"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_prints_the_message_whole_and_where_it_would_go_and_sends_nothing(world):
     maestro(world, watching(world))
     code, out, err = ask(world, "--dry-run")
@@ -94,7 +92,6 @@ def test_a_message_of_this_kind_is_never_taken_for_the_conductors_handover(world
     assert not SUBJECT.startswith("Handover") and not SUBJECT.startswith(("Stop", "Start"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("flags", [(), ("--dry-run",), ("--wait", "60")])
 @pytest.mark.parametrize("how, code, why", [
     ({"alive": 0}, 3, "no session of maestro's is alive: there is nothing to ask, and its next session is Squirrel's to open in the app"),
@@ -110,13 +107,11 @@ def test_what_it_refuses_sends_nothing_and_says_why(world, how, code, why, flags
     assert sent(world) == [] and rung(world) == [] and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_other_mail_from_podium_or_with_that_subject_from_another_does_not_count_as_asked(world):
     maestro(world, watching(world), new=[("a", "podium", "2026-10-18T09:31:00Z", "Another subject"), ("b", "maestro-tools", "2026-10-18T09:32:00Z", SUBJECT)])
     assert ask(world) == (0, SAID, "")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name, kind, sister", [("recipes", "non-code", None), ("soups-tools", "code", "")])
 def test_a_project_that_is_no_conductor_is_refused_and_pointed_to_conduct_restart(world, name, kind, sister):
     world.project(name, kind, sister=sister)
@@ -126,7 +121,6 @@ def test_a_project_that_is_no_conductor_is_refused_and_pointed_to_conduct_restar
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_without_a_mailbox_of_its_own_or_podiums_it_is_refused_with_the_line_that_makes_one(world):
     maestro(world, outbox=False)
     lobster = os.path.join(world.bin, "lobster-mail")
@@ -138,7 +132,6 @@ def test_without_a_mailbox_of_its_own_or_podiums_it_is_refused_with_the_line_tha
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_live_sessions_that_cannot_be_listed_are_exit_4_and_nothing_is_sent(world):
     maestro(world)
     world.live("not the listing")
@@ -148,7 +141,6 @@ def test_live_sessions_that_cannot_be_listed_are_exit_4_and_nothing_is_sent(worl
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("duty, how, rings", [
     ("stale", {}, True), (None, {}, True), ("fresh", {"status": "idle"}, True), ("fresh", {"status": "busy"}, False),
     ("fresh", {"status": "idle", "pace": "relaxed"}, True), ("fresh", {"status": "busy", "pace": "relaxed"}, False),
@@ -162,14 +154,12 @@ def test_it_rings_as_a_projects_stop_does_a_session_that_would_not_see_the_mail(
     assert out.startswith(SAID)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_ring_sends_it_and_rings_no_one(world):
     maestro(world, "stale")
     assert "Would ring" not in ask(world, "--no-ring", "--dry-run")[1]
     assert ask(world, "--no-ring") == (0, SAID, "") and rung(world) == [] and len(sent(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ring_that_fails_is_exit_6_and_the_message_was_sent(world):
     maestro(world, "stale")
     world.fail("claude:-p")
@@ -178,7 +168,6 @@ def test_a_ring_that_fails_is_exit_6_and_the_message_was_sent(world):
     assert len(sent(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_waits_at_a_question_is_said_to_read_it_only_once_that_is_answered(world):
     maestro(world, watching(world), status="waiting")
     note = "Its session waits at a question to Squirrel: it reads this only once that is answered.\n"
@@ -186,7 +175,6 @@ def test_a_session_that_waits_at_a_question_is_said_to_read_it_only_once_that_is
     assert note in ask(world, "--dry-run")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_message_delivered_without_podiums_own_copy_counts_as_sent_with_its_id_and_is_not_sent_again(world):
     maestro(world, watching(world))
     world.fail("lobster-mail:send:7")
@@ -196,7 +184,6 @@ def test_a_message_delivered_without_podiums_own_copy_counts_as_sent_with_its_id
     assert len(sent(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_send_that_fails_is_exit_4_and_nothing_is_rung(world):
     maestro(world, "stale")
     world.fail("lobster-mail:send")
@@ -219,7 +206,6 @@ def later(world, folder, handover=None, new=None, elsewhere=None):
     return sleep
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_wait_it_says_the_handover_and_then_the_next_session_and_opens_nothing(world):
     folder = maestro(world, watching(world))
     sleep = later(world, folder, handover=3, new=7)
@@ -229,7 +215,6 @@ def test_with_wait_it_says_the_handover_and_then_the_next_session_and_opens_noth
     assert sleep.calls == [10] * 7 and opened(world) == [] and len(sent(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_next_session_that_is_up_before_the_handover_is_seen_counts_for_both(world):
     folder = maestro(world, watching(world))
     code, out, err = ask(world, "--wait", "900", sleep=later(world, folder, new=2))
@@ -237,7 +222,6 @@ def test_a_next_session_that_is_up_before_the_handover_is_seen_counts_for_both(w
                                                               "Its next session is up."]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_handover_in_the_wait_is_exit_5_and_no_next_session_exit_8_and_nothing_is_opened(world):
     folder = maestro(world, watching(world))
     sleep = later(world, folder)
@@ -258,7 +242,6 @@ def maestro_again(world):
     world.listing([entry("maestro", watching(world)), entry("maestro-tools")])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ring_that_failed_is_said_at_the_end_of_the_wait_with_exit_6(world):
     folder = maestro(world, "stale")
     world.fail("claude:-p")
@@ -273,7 +256,6 @@ def test_a_wait_that_is_no_number_of_seconds_and_a_shortened_flag_are_refused(wo
     assert (code, out) == (2, "") and err.startswith("conduct: ") and world.calls() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_home_with_quotes_and_a_dollar_goes_into_the_message_as_text(world):
     world.write_conf('PODIUM_LOG=/x/a "b" $HOME `c`/podium.log\n')
     maestro(world, watching(world))
@@ -290,7 +272,6 @@ def test_conduct_restart_for_a_conductor_is_still_refused_outside_its_own_sessio
     assert MINE and HANDOVER and "conduct restart opens its next session only when its own session runs it" in err.getvalue()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("alive, handover, offer", [
     (1, False, {"ok": True, "why": None}),
     (0, False, {"ok": False, "why": "no session of its is alive"}),
