@@ -104,7 +104,6 @@ def first_line(folder, title="maestro · 18 October"):
             "Squirrel's word, and ask him if it does.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_conductors_own_session_checks_its_handover_opens_the_form_once_and_sees_the_new_session(world):
     folder = maestro(world)
     sleep = coming(world, folder)
@@ -124,7 +123,6 @@ def test_the_conductors_own_session_checks_its_handover_opens_the_form_once_and_
     assert len(opened(world)) == 1 and sleep.calls == [10] and sleep.opened == [1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_link_is_the_apps_new_session_form_with_the_conductors_folder_and_its_own_first_line(world):
     folder = maestro(world)
     restart(world, sleep=coming(world, folder))
@@ -133,7 +131,6 @@ def test_the_link_is_the_apps_new_session_form_with_the_conductors_folder_and_it
     assert urllib.parse.parse_qsl(link.split("?", 1)[1], strict_parsing=True) == [("folder", folder), ("q", first_line(folder))]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_folder_with_quotes_a_dollar_and_an_accent_goes_into_the_link_as_data(world):
     folder = maestro(world, under='so "né" $HOME')
     code, _, err = restart(world, sleep=coming(world, folder))
@@ -152,7 +149,6 @@ def test_it_sends_nothing_and_writes_nothing_in_the_conductors_folder_or_the_mai
     assert set(asked(world)) == {("lobster-mail", "check"), ("claude", "agents"), ("open", link_of(world))}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_checks_the_handover_says_each_step_with_the_link_and_opens_nothing(world):
     folder = maestro(world)
     code, out, err = restart(world, "--dry-run")
@@ -238,7 +234,6 @@ def test_a_background_helper_alive_in_the_folder_counts_as_a_second_session_too(
     assert opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_new_session_in_the_wait_is_exit_8_with_the_link_after_the_same_link_was_opened_once_more(world):
     folder = maestro(world)
     calls = []
@@ -279,7 +274,6 @@ def test_a_new_session_in_another_folder_is_said_once_the_wait_goes_on_and_the_l
     assert err.startswith(f"conduct: no new session was opened in {folder} in 900 seconds: ")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_session_that_comes_after_the_second_opening_is_still_seen(world):
     folder = maestro(world)
     sleep = coming(world, folder, after=8)

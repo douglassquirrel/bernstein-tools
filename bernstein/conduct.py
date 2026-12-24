@@ -45,8 +45,16 @@ from bernstein import (
     working,
 )
 from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of, turn_of
+from bernstein.ranks import MODELS, shown
 from bernstein.render import MONTHS, TemplateRefused
-from bernstein.settings import SettingsRefused, check_isolation, check_mode, read_settings, time_of
+from bernstein.settings import (
+    EFFORTS,
+    SettingsRefused,
+    check_isolation,
+    check_mode,
+    read_settings,
+    time_of,
+)
 from bernstein.usage import span
 
 PACES = ("eager", "normal", "relaxed")
@@ -581,8 +589,9 @@ def further_folders(settings, conf, kind, home, connected, session="cowork"):
     return folders
 
 
-def find_project(name, non_code_dir, code_dir, home=None):
-    """Where a lobster project is, and what lobster.conf says about it. `home` fills ~/ in FOLDERS."""
+def find_project(name, non_code_dir, code_dir, home=None, lacking=None):
+    """Where a lobster project is, and what lobster.conf says about it. `home` fills ~/ in FOLDERS. lacking: the MODEL and EFFORT to
+    take where it has no such line; without it, such a project is refused."""
     found = find_folder(name, non_code_dir, code_dir)
     if found is None:
         if name.endswith("-tools"):
@@ -598,7 +607,7 @@ def find_project(name, non_code_dir, code_dir, home=None):
         raise ProjectRefused(f"{conf} is not plain UTF-8 text: save it again as UTF-8")
     except OSError as why:
         raise ProjectRefused(f"{conf} cannot be read ({why.strerror}): check its permissions")
-    return checked_project(name, found, settings, code_dir, home)
+    return checked_project(name, found, {**(lacking or {}), **settings}, code_dir, home, bool(lacking))
 
 
 def conductor_folder(name, code_dir):
@@ -614,9 +623,10 @@ def conductor_folder(name, code_dir):
         return None
 
 
-def checked_project(name, found, settings, code_dir, home=None):
+def checked_project(name, found, settings, code_dir, home=None, any_model=False):
     """The project that these settings of its lobster.conf describe, in the place find_folder found; refused
-    if conduct start could not start it. set-conf checks a file as it would be with this, before writing it."""
+    if conduct start could not start it. set-conf checks a file as it would be with this, before writing it. any_model: the caller
+    looks at MODEL and EFFORT itself."""
     folder, checkout, placed = found
     conf = os.path.join(folder, "lobster.conf")
     kind = settings.get("KIND", placed)
@@ -639,7 +649,7 @@ def checked_project(name, found, settings, code_dir, home=None):
         raise ProjectRefused(f"{folder} has no START-HERE.txt, which the session is told to follow: "
                              "bring the project into line with the lobster template first")
     for key, example in (("MODEL", "opus"), ("EFFORT", "high")):
-        if not settings.get(key):
+        if not settings.get(key) and not any_model:
             raise ProjectRefused(f"{conf} has no {key}, which START-HERE.txt step 0 reads: "
                                  f"add a line such as {key}={example}")
     sister = settings.get("SISTER", "")
@@ -1086,6 +1096,26 @@ def app_sessions(store, transcripts=None):
             if turn is not None:
                 found["summary"].update(turn)
     return {folder: found for folder, (_, found, _cli) in newest.items()}
+
+
+def app_record_of(store, ident):
+    """(model, effort or None) from the app's own record of the session whose id `claude agents --json` gives as ident, the newest record
+    where there are more; None where there is none, or it names no model. The store is only read, as app_sessions reads it."""
+    def changed(path):
+        try:
+            return os.path.getmtime(path)
+        except OSError:
+            return 0
+    for path in sorted(glob.glob(os.path.join(glob.escape(store), "*", "*", "local_*.json")), key=changed, reverse=True):
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("cliSessionId") == ident:
+            model, effort = data.get("model"), data.get("effort")
+            return (model, effort if isinstance(effort, str) and effort else None) if isinstance(model, str) and model else None
+    return None
 
 
 COWORK_ID = re.compile(r"session_[A-Za-z0-9]{8,64}")
@@ -3332,9 +3362,9 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
 
 def new_session(s, env, project, before, link, opening, reopen, say, napping, again=""):
     """Every WAIT_STEP seconds up to `opening`, look for a session that was not alive before (its id not in `before`): in
-    the project's folder, say so and return (True, ""); in another folder, say so once and go on. Where none is alive
+    the project's folder, say so and return (it, ""); in another folder, say so once and go on. Where none is alive
     anywhere `reopen` seconds after the link was opened, open the same link once more, only once, and never where the
-    listing cannot be read (Settled 208). None by the end: (False, the words for a listing that could not be read, or "")."""
+    listing cannot be read (Settled 208). None by the end: (None, the words for a listing that could not be read, or "")."""
     folder, told, waited, reopened = os.path.realpath(project.folder), set(), 0, False
     while True:
         found, unread = live.read(s["CLAUDE"], env)
@@ -3345,7 +3375,7 @@ def new_session(s, env, project, before, link, opening, reopen, say, napping, ag
                 named = json.dumps(x["name"], ensure_ascii=False) if x["name"] is not None else "a session with no name"
                 if there_folder == folder:
                     say(f"Started, in the right folder: {named}.")
-                    return True, ""
+                    return x, ""
                 told.add(x["id"])
                 say(f"A new session, {named}, is alive in {there_folder}, not in {project.name}'s folder "
                     f"({project.folder}): if it is the restarted one, it was opened in the wrong folder.")
@@ -3358,19 +3388,26 @@ def new_session(s, env, project, before, link, opening, reopen, say, napping, ag
             break
         napping(WAIT_STEP)
         waited += WAIT_STEP
-    return False, f" (the listing of live sessions could not be read: {unread})" if found is None else ""
+    return None, f" (the listing of live sessions could not be read: {unread})" if found is None else ""
 
 
 BY_ITS_OWN = ("{} is a conductor: conduct restart opens its next session only when its own session runs it, as the last step "
               "after its handover, and ")
 UNOPENED = "nothing was opened"
+RECORD_WAIT = 60        # a conductor's restart: how long the app's record of the new session's model is looked for
+USUAL = {"MODEL": "opus", "EFFORT": "high"}      # what a conductor with no such line asks for, as its first step takes it
+
+
+def one_of(words):
+    return ", ".join(words[:-1]) + " or " + words[-1]
 
 
 def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
     """conduct restart for a conductor (PLAN.md, "`conduct restart` for a conductor", Settled 246; Request 131): run by the
     conductor's own session as its last step after its handover, it opens the app's form for the next session and waits to
-    see that session alive in the conductor's folder. It sends nothing and writes nothing. 0 once the new session is
-    there; 8 when none is in RESTART_OPEN_WAIT seconds; 3 when it is not that session's to run, another session is alive
+    see that session alive in the conductor's folder. The form names the model and effort the conductor's lobster.conf asks for, which the
+    link cannot carry, and what the new session came up on is said from the app's record of it (Request 135). It sends nothing and writes
+    nothing. 0 once the new session is there; 8 when none is in RESTART_OPEN_WAIT seconds; 3 when it is not that session's to run, another session is alive
     in the folder, or no handover of this session waits; 2 for a project's flag."""
     name = a.project
     for flag, given in (("--brief", a.brief), ("--wait", a.wait)):
@@ -3382,9 +3419,13 @@ def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
         raise Stop(3, BY_ITS_OWN.format(name) + "this run is in no Claude Code session (it has no "
                       f"CLAUDE_CODE_SESSION_ID); {UNOPENED}")
     try:
-        project = find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"])
+        project = find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"], lacking=USUAL)
     except ProjectRefused as why:
         raise Stop(3, str(why))
+    for key, value, known in (("MODEL", project.model, MODELS), ("EFFORT", project.effort, EFFORTS)):
+        if value not in known:
+            raise Stop(3, f"{os.path.join(project.folder, 'lobster.conf')} says {key}={value}: it must be {one_of(known)}; {UNOPENED}")
+    model, effort = shown(project.model), shown(project.effort)
     notes, me, before = [], None, set()
     found, unread = live.read(s["CLAUDE"], env)
     if found is None:
@@ -3426,7 +3467,8 @@ def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
     title = session_name(name, today)
     titled = json.dumps(title, ensure_ascii=False)
     link = "claude://code/new?" + encode([("folder", project.folder),
-                                          ("q", succession.first_line(project.folder, title, name))])
+                                          ("q", succession.first_line(project.folder, title, name, project.model,
+                                                                      project.effort))])
     opening, reopen = int(s["RESTART_OPEN_WAIT"]), int(s["RESTART_REOPEN_WAIT"])
     out.write("".join(note + "\n" for note in notes))
     if a.dry_run:
@@ -3434,6 +3476,8 @@ def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
                   f"Its handover is waiting: {which}.\n"
                   f"Would open the form for its next session, {titled}, in {project.folder}, for Squirrel to confirm its "
                   f"folder and press send:\n  {link}\n"
+                  f"Would ask for {model} at {effort} effort (MODEL and EFFORT in its lobster.conf; opus and high where a line is "
+                  "missing): the form's first line names them, and cannot set them: Squirrel must choose them before pressing send.\n"
                   f"Would wait up to {opening} seconds for the new session to be alive in its folder, and open the same "
                   f"link once more if none is alive anywhere after {reopen} seconds.\n"
                   "Dry run: nothing was opened.\n")
@@ -3448,16 +3492,26 @@ def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
     def say(line):
         out.write(f"{now_of():%H:%M}Z {line}\n")
     say(f"Restart of {name} by its own session, step 1 of 3: its handover is waiting ({which}).")
-    say(f"Step 2 of 3: open the form for its next session, {titled}, in {project.folder}.")
+    say(f"Step 2 of 3: open the form for its next session, {titled}, in {project.folder}, to run on {model} at {effort} effort.")
     run(["open", link], env, "open")
-    out.write(f"Opened the form for {name}'s next session: Squirrel must confirm its folder and press send.\n")
+    out.write(f"Opened the form for {name}'s next session: Squirrel must set the model to {model} and the effort to {effort} in it "
+              "(the form cannot), confirm its folder and press send.\n")
     say(f"Step 3 of 3: wait up to {opening} seconds for the new session to be alive in its folder.")
     came, unseen = new_session(s, env, project, before, link, opening, reopen, say, napping)
     if came:
-        out.write("Its next session is up: archive this one now.\n")
+        waited, known = 0, app_record_of(s["APP_SESSIONS"], came["id"])
+        while known is None and waited < RECORD_WAIT:
+            napping(WAIT_STEP)
+            waited += WAIT_STEP
+            known = app_record_of(s["APP_SESSIONS"], came["id"])
+        words, less = succession.came_up_on(known, project.model, project.effort, RECORD_WAIT)
+        say(words)
+        out.write(f"Its next session is up, lower than asked: tell Squirrel to set {model} at {effort} effort in it, then archive this one.\n"
+                  if less else "Its next session is up: archive this one now.\n")
         return 0
     raise Stop(NOT_OPENED, f"no new session was opened in {project.folder} in {opening} seconds{unseen}: {name}'s handover "
-                           f"still waits in its mailbox; open the next session with this link, or tell Squirrel:\n  {link}")
+                           f"still waits in its mailbox; open the next session with this link, or tell Squirrel (the model to set is "
+                           f"{model}, the effort {effort}):\n  {link}")
 
 
 TIME_FORM = "give YYYY-MM-DDTHH:MMZ or YYYY-MM-DD (UTC)"

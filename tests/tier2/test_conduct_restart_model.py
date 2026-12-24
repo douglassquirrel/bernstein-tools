@@ -39,7 +39,6 @@ def text_of(link):
     return dict(urllib.parse.parse_qsl(link.split("?", 1)[1], strict_parsing=True))["q"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("lines, model, effort", [
     (("MODEL=fable", "EFFORT=high"), "Fable", "High"), (("MODEL=sonnet", "EFFORT=xhigh"), "Sonnet", "Extra High"),
     (("EFFORT=max",), "Opus", "Max"), (("MODEL=haiku",), "Haiku", "High"), ((), "Opus", "High"),
@@ -60,7 +59,6 @@ def test_the_form_and_the_lines_name_the_model_and_effort_of_lobster_conf_opus_a
             "cannot), confirm its folder and press send.") in out.splitlines()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("flags", [(), ("--dry-run",)])
 @pytest.mark.parametrize("lines, wrong, why", [
     (("MODEL=gpt", "EFFORT=high"), "MODEL=gpt", KNOWN[0]), (("MODEL=Fable", "EFFORT=high"), "MODEL=Fable", KNOWN[0]),
@@ -81,7 +79,6 @@ def after_it_came(out):
     return lines[next(i for i, line in enumerate(lines) if "Started, in the right folder" in line) + 1:]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("record, said", [
     (("claude-fable-5-2", "high"), "claude-fable-5-2, high (asked for: fable, high)."),
     (("claude-fable-5-2", "max"), "claude-fable-5-2, max (asked for: fable, high)."),
@@ -97,7 +94,6 @@ def test_the_new_sessions_model_and_effort_are_said_from_the_apps_record_beside_
     assert sleep.calls == [10]                                               # nothing waited for once it is known
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("record, said", [
     (("claude-opus-5-6", "high"), "claude-opus-5-6, high"), (("claude-fable-5-2", "medium"), "claude-fable-5-2, medium"),
     (("claude-opus-5-6", None), "claude-opus-5-6, effort not known"),
@@ -111,7 +107,6 @@ def test_a_new_session_lower_than_asked_is_marked_and_squirrel_is_to_be_told_bef
         "Its next session is up, lower than asked: tell Squirrel to set Fable at High effort in it, then archive this one."]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_record_that_comes_a_little_later_is_waited_for(world):
     folder = asking(world, "MODEL=fable", "EFFORT=high")
     first = coming(world, folder, record=None)
@@ -127,7 +122,6 @@ def test_a_record_that_comes_a_little_later_is_waited_for(world):
     assert after_it_came(out)[0].endswith("Z Its model and effort, by the app's record: claude-opus-5-6, high: lower than asked (fable, high).")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("what", ["no record", "no model in it", "a model that is no text", "an empty model", "not JSON", "a list",
                                   "another session's"])
 def test_a_model_that_is_not_known_after_60_seconds_is_said_so_and_the_run_does_not_fail(world, what):
@@ -153,21 +147,26 @@ def test_a_model_that_is_not_known_after_60_seconds_is_said_so_and_the_run_does_
     assert sleep.calls == [10] * 7
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_newest_record_of_the_new_session_is_the_one_read_and_the_store_is_only_read(world):
     folder = asking(world, "MODEL=fable", "EFFORT=high")
     old = app_record(world, folder, NEW, "claude-haiku-5-5", "low", ident=1)
     os.utime(old, (1, 1))
     app_record(world, folder, MINE, "claude-sonnet-5-6", "low", ident=2)
     app_record(world, folder, NEW, "claude-fable-5-2", "high", ident=3)
-    store = os.path.join(world.home, "Library")
-    before = tree(store), tree(folder)
+    before = tree(os.path.dirname(old)), tree(folder)
     code, out, _ = restart(world, sleep=coming(world, folder, record=None))
     assert code == 0 and after_it_came(out)[0].endswith("claude-fable-5-2, high (asked for: fable, high).")
-    assert (tree(store), tree(folder)) == before
+    assert (tree(os.path.dirname(old)), tree(folder)) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_record_that_is_gone_when_it_is_looked_at_is_passed_over(world):
+    folder = asking(world, "MODEL=fable", "EFFORT=high")
+    there = app_record(world, folder, NEW, "claude-fable-5-2", "high")
+    os.symlink("nowhere", os.path.join(os.path.dirname(there), "local_gone.json"))
+    code, out, err = restart(world, sleep=coming(world, folder, record=None))
+    assert (code, err) == (0, "") and after_it_came(out)[0].endswith("claude-fable-5-2, high (asked for: fable, high).")
+
+
 def test_when_no_session_came_the_link_is_given_with_the_model_and_effort_to_choose(world):
     folder = asking(world, "MODEL=fable", "EFFORT=xhigh")
     code, _, err = restart(world)

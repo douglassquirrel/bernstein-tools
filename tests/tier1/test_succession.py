@@ -18,7 +18,6 @@ def message(ident, date, sender="maestro", subject="Handover 2026-10-18 09:38Z")
     return {"id": ident, "from": sender, "date": date, "subject": subject, "box": "new"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_first_line_names_the_title_the_folder_the_restart_and_what_to_do_next():
     line = succession().first_line("/Users/sq/projects/code/maestro-code", "maestro · 18 October", "maestro", "fable", "xhigh")
     assert line == (
@@ -29,7 +28,6 @@ def test_the_first_line_names_the_title_the_folder_the_restart_and_what_to_do_ne
         "told, unless it needs Squirrel's word, and ask him if it does.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_first_line_keeps_a_folder_and_a_title_with_quotes_dollars_and_accents_as_they_are():
     line = succession().first_line('/Users/sq/so "né" $HOME/maestro', "maestro · 1 août `x`", "maestro", "opus", "high")
     assert 'must work in /Users/sq/so "né" $HOME/maestro. If' in line

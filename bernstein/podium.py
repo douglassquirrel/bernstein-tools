@@ -25,7 +25,8 @@ import urllib.parse
 from bernstein import fuel, tokenbudget
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
-from bernstein.settings import EFFORTS, SettingsRefused, check_port, read_settings
+from bernstein.ranks import MODELS, lower, rank
+from bernstein.settings import SettingsRefused, check_port, read_settings
 from bernstein.usage import drawn_early_said, rate_note
 from bernstein.usage import span as length_said
 
@@ -501,16 +502,6 @@ def live_items(row, now, idle_warn=60, unread=False):
     return items
 
 
-MODELS = ("haiku", "sonnet", "opus", "fable")       # lowest first, by the word in the model's id
-
-
-def rank(text, order):
-    """Where a model's id or an effort stands in its order, lowest first; None when it names none of them."""
-    found = [at for at, word in enumerate(order) if word in text.lower()] if order is MODELS else [
-        at for at, word in enumerate(order) if word == text.lower()]
-    return found[0] if found else None
-
-
 def in_use_item(row):
     """The model and effort the live session is really running on, beside what the project asks for: said
     only when one of them differs, and marked "lower than asked" when it is the lower. A model whose id has
@@ -522,15 +513,13 @@ def in_use_item(row):
     model = found.get("model") if isinstance(found.get("model"), str) else None
     effort = found.get("effort") if isinstance(found.get("effort"), str) else None
     model_ranks = (rank(model, MODELS), rank(asked_model, MODELS)) if model else (None, None)
-    effort_ranks = (rank(effort, EFFORTS), rank(asked_effort, EFFORTS)) if effort else (None, None)
     same_model = model is None or model.lower() == asked_model.lower() or (
         None not in model_ranks and model_ranks[0] == model_ranks[1])
     same_effort = effort is None or effort.lower() == asked_effort.lower()
     if same_model and same_effort:
         return ""
-    lower = any(None not in ranks and ranks[0] < ranks[1] for ranks in (model_ranks, effort_ranks))
     said = "in use: " + (", ".join(part for part in (model, effort) if part) if model else f"effort {effort}")
-    if not lower:
+    if not lower(model, effort, asked_model, asked_effort):
         return f'<li class="live">{e(said)}</li>'
     return (f'<li class="live lower" title="lower than the project asks for ({e(asked_model)}, {e(asked_effort)})">'
             f"{e(said)} (lower than asked)</li>")

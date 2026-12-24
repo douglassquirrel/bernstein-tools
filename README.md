@@ -1365,15 +1365,33 @@ anywhere; all it does is open the app's form for the next session and wait to se
 
 1. Its end routine as ever: the diary, the commit, the push, `lobster-mail handover`; the mail watch and anything else
    in the background stopped.
-2. Tell Squirrel in chat: "a form for my next session is about to open: check the folder it shows and press send."
+2. Tell Squirrel in chat: "a form for my next session is about to open: set the model to Fable and the effort to High in
+   it, check the folder it shows and press send" (the dry run names the two).
    **He must press send:** the app's link only fills the form in, and nothing can send it for him.
 3. Run `conduct restart <conductor>` **as a background command** (it waits up to 15 minutes for the press, longer than
    a command in the foreground may run). The old session is alive all this while, so nothing has to outlive it.
-4. When the command returns: exit 0, the next session is alive in the folder: archive this one. Exit 8, no session came:
+4. When the command returns: exit 0, the next session is alive in the folder: archive this one, but where the last line
+   says "lower than asked" tell Squirrel first. Exit 8, no session came:
    tell Squirrel, with the link the command printed; the handover still waits in the mailbox for whoever opens it.
+
+**The model and effort.** The app's link can carry neither, so the form opens on the Mac's default model. The command takes
+MODEL and EFFORT from the conductor's `lobster.conf` (opus and high where a line is missing) and names them where Squirrel
+looks: the form's first line begins "Before you press send: set the model to Fable and the effort to High." Once the new
+session is alive, it says what that session came up on, from the desktop app's own record of it (in `APP_SESSIONS`, only
+read), looking every 10 seconds for up to 60:
+
+- `Its model and effort, by the app's record: claude-fable-5-2, high (asked for: fable, high).`
+- `Its model and effort, by the app's record: claude-opus-5-6, high: lower than asked (fable, high).`, and the last line is
+  then `Its next session is up, lower than asked: tell Squirrel to set Fable at High effort in it, then archive this one.`
+- `Its model and effort are not known: the app's record of it shows none after 60 seconds (asked for: fable, high).`
+
+It is exit 0 each time: the session is up. A model whose name has none of haiku, sonnet, opus and fable in it is said and
+never marked.
 
 **What it checks first** (each a refusal, exit 3, nothing opened; the dry run makes the same checks):
 
+- **The conductor's `lobster.conf` asks for a model and an effort there are:** MODEL is haiku, sonnet, opus or fable, and
+  EFFORT low, medium, high, xhigh or max. Anything else, an empty value too, is refused with the line named.
 - **It is the conductor's own session that runs it:** the run's `CLAUDE_CODE_SESSION_ID` must be the `sessionId` of a
   session that `claude agents --json` lists in the conductor's folder. Run in no Claude Code session (Terminal, `podium`),
   or by a session that is not alive there (another project's): refused. A project never restarts its conductor.
@@ -1387,10 +1405,10 @@ anywhere; all it does is open the app's form for the next session and wait to se
   for a session listed with no start time).
 
 **Then**, each step with a line and the time: it opens `claude://code/new` with the conductor's folder and a first line
-of its own (a conductor has no `START-HERE.txt`): the session's title (`<conductor> · <day> <month>`), the folder it must
+of its own (a conductor has no `START-HERE.txt`): the model and effort to set, the session's title (`<conductor> · <day> <month>`), the folder it must
 be in, that it follows a restart, and to start as its CLAUDE.md says and carry on from the handover. It waits up to
 `RESTART_OPEN_WAIT` seconds (default 900), every 10, for a session that was not alive before: in the conductor's folder,
-`Started, in the right folder: "NAME".`, `Its next session is up: archive this one now.` and exit 0; in another folder, a
+`Started, in the right folder: "NAME".`, what it runs on, `Its next session is up: archive this one now.` and exit 0; in another folder, a
 line saying so, and the wait goes on. If no new session is alive anywhere `RESTART_REOPEN_WAIT` seconds (default 60) after
 the link was opened, it opens the same link once more, only once. None by the end: exit 8, with the link.
 
@@ -1399,15 +1417,17 @@ $ ./conduct restart maestro --dry-run
 Would restart maestro, as its own session's last step after its handover.
 Its handover is waiting: 2026-12-24-0841-maestro-handover-2026-12-24-08-41z, sent 08:41Z, after this session started at 07:41Z.
 Would open the form for its next session, "maestro · 24 December", in /Users/you/projects/code/maestro-code, for Squirrel to confirm its folder and press send:
-  claude://code/new?folder=%2FUsers%2Fyou%2Fprojects%2Fcode%2Fmaestro-code&q=Session%20title%3A%20maestro%20%C2%B7%2024%20December.%20This%20session%20must%20work%20in%20…
+  claude://code/new?folder=%2FUsers%2Fyou%2Fprojects%2Fcode%2Fmaestro-code&q=Before%20you%20press%20send%3A%20set%20the%20model%20to%20Fable%20and%20the%20effort%20to%20High.%20Session%20title%3A%20…
+Would ask for Fable at High effort (MODEL and EFFORT in its lobster.conf; opus and high where a line is missing): the form's first line names them, and cannot set them: Squirrel must choose them before pressing send.
 Would wait up to 900 seconds for the new session to be alive in its folder, and open the same link once more if none is alive anywhere after 60 seconds.
 Dry run: nothing was opened.
 $ ./conduct restart maestro
 08:41Z Restart of maestro by its own session, step 1 of 3: its handover is waiting (2026-12-24-0841-maestro-handover-2026-12-24-08-41z, sent 08:41Z, after this session started at 07:41Z).
-08:41Z Step 2 of 3: open the form for its next session, "maestro · 24 December", in /Users/you/projects/code/maestro-code.
-Opened the form for maestro's next session: Squirrel must confirm its folder and press send.
+08:41Z Step 2 of 3: open the form for its next session, "maestro · 24 December", in /Users/you/projects/code/maestro-code, to run on Fable at High effort.
+Opened the form for maestro's next session: Squirrel must set the model to Fable and the effort to High in it (the form cannot), confirm its folder and press send.
 08:41Z Step 3 of 3: wait up to 900 seconds for the new session to be alive in its folder.
 08:41Z Started, in the right folder: "maestro · next".
+08:41Z Its model and effort, by the app's record: claude-fable-5-2, high (asked for: fable, high).
 Its next session is up: archive this one now.
 ```
 
@@ -1415,13 +1435,13 @@ Its next session is up: archive this one now.
 |---|---|
 | 0 | The new session is alive in the conductor's folder (or a dry run whose checks passed) |
 | 2 | `--brief` or `--wait`, which are a project's: a conductor's next session reads its handover |
-| 3 | Not run by the conductor's own session; another session alive in its folder; no handover of this session waiting; or the conductor's own `lobster.conf` would not do |
+| 3 | Not run by the conductor's own session; another session alive in its folder; no handover of this session waiting; or the conductor's own `lobster.conf` would not do (a MODEL or EFFORT there is not, too) |
 | 4 | The mailbox could not be listed, or `open` failed |
 | 8 | The form was opened and no new session was alive in the folder in `RESTART_OPEN_WAIT` seconds: the line gives the link |
 
 The first line the form carries, in full (the title and the folder are the conductor's):
 
-> Session title: maestro · 24 December. This session must work in /Users/you/projects/code/maestro-code. If your working
+> Before you press send: set the model to Fable and the effort to High. Session title: maestro · 24 December. This session must work in /Users/you/projects/code/maestro-code. If your working
 > folder is anything else, say "the app opened me in the wrong folder" and stop. Otherwise: this session follows a restart
 > of maestro's own session, which handed over and then ran conduct restart maestro to open this one. Start as CLAUDE.md
 > there says, then carry on from the handover: do its next step without waiting to be told, unless it needs Squirrel's
@@ -2836,6 +2856,7 @@ Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.m
 
 Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
 
+- 24 December 2026 (Request 135): **`conduct restart <conductor>` names the model and effort the next session must run on, and says what it came up on.** It reads MODEL and EFFORT from the conductor's `lobster.conf` (opus and high where a line is missing). The app's link cannot carry them, so the form's first line now begins "Before you press send: set the model to … and the effort to …." and step 2, the line after the form is opened, the dry run and exit 8's message name them too: these lines are worded anew. When the new session is alive there is one line more, its model and effort by the app's record of it, "lower than asked" when either is; the last line then says to tell Squirrel before the archive. It may wait up to 60 seconds for that record, and is exit 0 whatever it shows. New refusal (exit 3): a MODEL or EFFORT that is no known word. A project's `conduct start` and `conduct restart` are unchanged. See "conduct restart for a conductor".
 - 24 December 2026 (Request 134): **a dream that gives way to real work: `conduct dream <project> | --all --until-work [--minutes N]`.** The session keeps its ordinary mail watch, breaks the dream off as soon as real work arrives, takes it up again when idle, and at the finish time goes back to its ordinary work instead of going dormant. It takes no `--then` (exit 2). `--dry-run` prints the message whole. Without the flag a dream is what it was, word for word. See "conduct", `dream --until-work`.
 - 24 December 2026 (Request 132): **`conduct tokens` can say each session's and each helper agent's figures apart.** New flags: `--by-session` lists under each project its sessions and, under each, its helper agents with what each was asked (the short description its session gave it), their models, first and last reply, replies, tokens and dollars; `--session ID` does it for one session of one project. `--json` gives the same in `by_session`. Without the flags nothing it prints has changed. It only reads, so it has no dry run. See "conduct tokens".
 - 24 December 2026 (Request 131): **`conduct restart <conductor>` now opens the conductor's next session, when the conductor's own session runs it after its handover.** Until now `conduct restart` refused a conductor outright ("has nothing to do to it"). Now `conduct restart <conductor> [--dry-run]`, run by a session alive in the conductor's own folder with its handover waiting in its mailbox, opens the app's form for the next session (Squirrel presses send) and waits up to `RESTART_OPEN_WAIT` seconds to see it: exit 0 and "Its next session is up: archive this one now.", or exit 8 with the link. Run from Terminal, `podium` or another project's session, with another session alive in the folder, or with no handover of this session waiting, it refuses (exit 3, nothing opened); `--brief` and `--wait` are refused for a conductor (exit 2). It sends and writes nothing. **Run it as a background command, after the handover and before the archive.** `conduct start`, `finish`, `dormant`, `wake` and `dream` refuse a conductor as before, and a project's `conduct restart` is unchanged (its `--wait` still defaults to 600). See "conduct restart for a conductor".

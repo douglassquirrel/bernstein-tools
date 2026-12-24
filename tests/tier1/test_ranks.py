@@ -9,7 +9,6 @@ def ranks():
     return ranks
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("model, effort, asked, lower", [
     ("claude-fable-5-2", "high", ("fable", "high"), False),
     ("claude-opus-5-6", "high", ("fable", "high"), True),
@@ -28,7 +27,6 @@ def test_a_session_is_lower_than_asked_when_its_model_or_its_effort_is(model, ef
     assert ranks().lower(model, effort, *asked) is lower
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("model, effort, words", [
     ("fable", "high", ("Fable", "High")), ("opus", "xhigh", ("Opus", "Extra High")), ("haiku", "low", ("Haiku", "Low")),
     ("sonnet", "medium", ("Sonnet", "Medium")), ("opus", "max", ("Opus", "Max")),

@@ -8,19 +8,32 @@ program or writes anything.
 
 import datetime
 
+from bernstein.ranks import lower, shown
 from bernstein.render import MONTHS
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
 
-def first_line(folder, title, name):
+def first_line(folder, title, name, model, effort):
     """The first line of a conductor's next session, which the app's form carries: a conductor has no START-HERE.txt, so
-    the line itself says that it follows a restart and what to do."""
-    return (f"Session title: {title}. This session must work in {folder}. If your working folder is anything else, say "
+    the line itself says that it follows a restart and what to do. It begins with the model and effort for Squirrel to
+    choose in the form, which the app's link cannot carry (Request 135)."""
+    return (f"Before you press send: set the model to {shown(model)} and the effort to {shown(effort)}. Session title: {title}. This session must work in {folder}. If your working folder is anything else, say "
             "\"the app opened me in the wrong folder\" and stop. Otherwise: this session follows a restart of "
             f"{name}'s own session, which handed over and then ran conduct restart {name} to open this one. Start as "
             "CLAUDE.md there says, then carry on from the handover: do its next step without waiting to be told, unless it "
             "needs Squirrel's word, and ask him if it does.")
+
+
+def came_up_on(known, model, effort, seconds):
+    """(what to say of the model and effort the new session runs on, whether it is lower than asked); known is the app's record of
+    them as (model, effort or None), or None where there was none in that many seconds."""
+    if known is None:
+        return f"Its model and effort are not known: the app's record of it shows none after {seconds} seconds (asked for: {model}, {effort}).", False
+    said = f"Its model and effort, by the app's record: {known[0]}, {known[1] or 'effort not known'}"
+    if lower(*known, model, effort):
+        return f"{said}: lower than asked ({model}, {effort}).", True
+    return f"{said} (asked for: {model}, {effort}).", False
 
 
 def when(stamp):
