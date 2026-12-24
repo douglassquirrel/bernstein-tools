@@ -4,6 +4,7 @@ claude and open are the stand-ins; the conductor, its sessions and its handover 
 
 import datetime
 import io
+import json
 import os
 import urllib.parse
 
@@ -53,9 +54,22 @@ def restart(world, *flags, sid=MINE, sleep=None, name="maestro"):
     return code, out.getvalue(), err.getvalue()
 
 
-def coming(world, folder, after=1, new_folder=None):
+def app_record(world, folder, sid, model, effort, ident=7):
+    """The app's own record of the session whose id claude agents gives as sid; the path. A None is left out."""
+    name = f"local_{ident:08d}-1111-4111-8111-111111111111"
+    path = os.path.join(world.home, "Library", "Application Support", "Claude", "claude-code-sessions", "acct", "org", name + ".json")
+    row = {"sessionId": name, "cliSessionId": sid, "cwd": folder, "isArchived": False, "lastActivityAt": ms(9, 40), "model": model,
+           "effort": effort}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({k: v for k, v in row.items() if v is not None}, f)
+    return path
+
+
+def coming(world, folder, after=1, new_folder=None, record=("claude-fable-5-2", "xhigh")):
     """A sleep at whose call number `after` a new session is alive (in the conductor's folder, or new_folder), beside the
-    old one, which stays. sleep.opened: how many links had been opened at each call."""
+    old one, which stays; the app's record of it has the model and effort of record (None: there is none).
+    sleep.opened: how many links had been opened at each call."""
     calls, seen = [], []
 
     def sleep(seconds):
@@ -64,6 +78,8 @@ def coming(world, folder, after=1, new_folder=None):
         if len(calls) >= after:
             world.live([session(folder), session(new_folder or folder, sid=NEW, name="maestro · next", status="idle",
                                                  started=ms(9, 40))])
+            if record:
+                app_record(world, new_folder or folder, NEW, *record)
     sleep.calls = calls
     sleep.opened = seen
     return sleep
@@ -81,13 +97,14 @@ def asked(world):
 
 
 def first_line(folder, title="maestro · 18 October"):
-    return (f"Session title: {title}. This session must work in {folder}. If your working folder is anything else, say "
+    return (f"Before you press send: set the model to Fable and the effort to Extra High. Session title: {title}. This session must work in {folder}. If your working folder is anything else, say "
             "\"the app opened me in the wrong folder\" and stop. Otherwise: this session follows a restart of maestro's own "
             "session, which handed over and then ran conduct restart maestro to open this one. Start as CLAUDE.md there "
             "says, then carry on from the handover: do its next step without waiting to be told, unless it needs "
             "Squirrel's word, and ask him if it does.")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_conductors_own_session_checks_its_handover_opens_the_form_once_and_sees_the_new_session(world):
     folder = maestro(world)
     sleep = coming(world, folder)
@@ -96,15 +113,18 @@ def test_the_conductors_own_session_checks_its_handover_opens_the_form_once_and_
     assert out.splitlines() == [
         ("09:40Z Restart of maestro by its own session, step 1 of 3: its handover is waiting (h1, sent 09:38Z, after this "
         "session started at 07:00Z)."),
-        f"09:40Z Step 2 of 3: open the form for its next session, \"maestro · 18 October\", in {folder}.",
-        "Opened the form for maestro's next session: Squirrel must confirm its folder and press send.",
+        f"09:40Z Step 2 of 3: open the form for its next session, \"maestro · 18 October\", in {folder}, to run on Fable at Extra High effort.",
+        ("Opened the form for maestro's next session: Squirrel must set the model to Fable and the effort to Extra High in it (the form cannot), "
+         "confirm its folder and press send."),
         "09:40Z Step 3 of 3: wait up to 900 seconds for the new session to be alive in its folder.",
         '09:40Z Started, in the right folder: "maestro · next".',
+        "09:40Z Its model and effort, by the app's record: claude-fable-5-2, xhigh (asked for: fable, xhigh).",
         "Its next session is up: archive this one now.",
     ]
     assert len(opened(world)) == 1 and sleep.calls == [10] and sleep.opened == [1]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_link_is_the_apps_new_session_form_with_the_conductors_folder_and_its_own_first_line(world):
     folder = maestro(world)
     restart(world, sleep=coming(world, folder))
@@ -113,6 +133,7 @@ def test_the_link_is_the_apps_new_session_form_with_the_conductors_folder_and_it
     assert urllib.parse.parse_qsl(link.split("?", 1)[1], strict_parsing=True) == [("folder", folder), ("q", first_line(folder))]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_folder_with_quotes_a_dollar_and_an_accent_goes_into_the_link_as_data(world):
     folder = maestro(world, under='so "né" $HOME')
     code, _, err = restart(world, sleep=coming(world, folder))
@@ -131,6 +152,7 @@ def test_it_sends_nothing_and_writes_nothing_in_the_conductors_folder_or_the_mai
     assert set(asked(world)) == {("lobster-mail", "check"), ("claude", "agents"), ("open", link_of(world))}
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_checks_the_handover_says_each_step_with_the_link_and_opens_nothing(world):
     folder = maestro(world)
     code, out, err = restart(world, "--dry-run")
@@ -143,6 +165,8 @@ def test_the_dry_run_checks_the_handover_says_each_step_with_the_link_and_opens_
         (f"Would open the form for its next session, \"maestro · 18 October\", in {folder}, for Squirrel to confirm its folder "
         "and press send:"),
         f"  {link}",
+        ("Would ask for Fable at Extra High effort (MODEL and EFFORT in its lobster.conf; opus and high where a line is missing): the form's "
+         "first line names them, and cannot set them: Squirrel must choose them before pressing send."),
         ("Would wait up to 900 seconds for the new session to be alive in its folder, and open the same link once more if "
         "none is alive anywhere after 60 seconds."),
         "Dry run: nothing was opened.",
@@ -214,6 +238,7 @@ def test_a_background_helper_alive_in_the_folder_counts_as_a_second_session_too(
     assert opened(world) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_new_session_in_the_wait_is_exit_8_with_the_link_after_the_same_link_was_opened_once_more(world):
     folder = maestro(world)
     calls = []
@@ -224,7 +249,7 @@ def test_no_new_session_in_the_wait_is_exit_8_with_the_link_after_the_same_link_
     assert out.splitlines()[-1] == ("09:41Z No new session is alive 60 seconds after the link was opened: opened the same "
                                     "link once more.")
     assert err == (f"conduct: no new session was opened in {folder} in 900 seconds: maestro's handover still waits in its "
-                   f"mailbox; open the next session with this link, or tell Squirrel:\n  {link}\n")
+                   f"mailbox; open the next session with this link, or tell Squirrel (the model to set is Fable, the effort Extra High):\n  {link}\n")
     assert calls == [10] * 90
 
 
@@ -254,13 +279,15 @@ def test_a_new_session_in_another_folder_is_said_once_the_wait_goes_on_and_the_l
     assert err.startswith(f"conduct: no new session was opened in {folder} in 900 seconds: ")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_session_that_comes_after_the_second_opening_is_still_seen(world):
     folder = maestro(world)
     sleep = coming(world, folder, after=8)
     code, out, err = restart(world, sleep=sleep)
     assert (code, err) == (0, "")
     assert len(opened(world)) == 2 and sleep.opened == [1, 1, 1, 1, 1, 1, 2, 2]
-    assert out.splitlines()[-2:] == ['09:41Z Started, in the right folder: "maestro · next".',
+    assert out.splitlines()[-3:] == ['09:41Z Started, in the right folder: "maestro · next".',
+                                     "09:41Z Its model and effort, by the app's record: claude-fable-5-2, xhigh (asked for: fable, xhigh).",
                                      "Its next session is up: archive this one now."]
 
 

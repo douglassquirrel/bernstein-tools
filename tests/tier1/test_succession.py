@@ -18,20 +18,22 @@ def message(ident, date, sender="maestro", subject="Handover 2026-10-18 09:38Z")
     return {"id": ident, "from": sender, "date": date, "subject": subject, "box": "new"}
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_first_line_names_the_title_the_folder_the_restart_and_what_to_do_next():
-    line = succession().first_line("/Users/sq/projects/code/maestro-code", "maestro · 18 October", "maestro")
+    line = succession().first_line("/Users/sq/projects/code/maestro-code", "maestro · 18 October", "maestro", "fable", "xhigh")
     assert line == (
-        "Session title: maestro · 18 October. This session must work in /Users/sq/projects/code/maestro-code. If your "
+        "Before you press send: set the model to Fable and the effort to Extra High. Session title: maestro · 18 October. This session must work in /Users/sq/projects/code/maestro-code. If your "
         "working folder is anything else, say \"the app opened me in the wrong folder\" and stop. Otherwise: this session "
         "follows a restart of maestro's own session, which handed over and then ran conduct restart maestro to open this "
         "one. Start as CLAUDE.md there says, then carry on from the handover: do its next step without waiting to be "
         "told, unless it needs Squirrel's word, and ask him if it does.")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_first_line_keeps_a_folder_and_a_title_with_quotes_dollars_and_accents_as_they_are():
-    line = succession().first_line('/Users/sq/so "né" $HOME/maestro', "maestro · 1 août `x`", "maestro")
+    line = succession().first_line('/Users/sq/so "né" $HOME/maestro', "maestro · 1 août `x`", "maestro", "opus", "high")
     assert 'must work in /Users/sq/so "né" $HOME/maestro. If' in line
-    assert line.startswith("Session title: maestro · 1 août `x`. ")
+    assert line.startswith("Before you press send: set the model to Opus and the effort to High. Session title: maestro · 1 août `x`. ")
 
 
 def test_the_newest_handover_sent_since_this_session_started_is_this_sessions():
