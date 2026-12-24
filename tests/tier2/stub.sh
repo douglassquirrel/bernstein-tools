@@ -22,6 +22,9 @@ for a in "$@"; do
     [ "$a" = --json ] && json=1
     last=$a; prev=$a
 done
+# The record is written beside the log and appended in one piece: in many small ones, a call logged at the same moment by
+# another of podium's threads could land in the middle of it and spoil it.
+record=$here/calls.$$
 {
     printf 'prog\0%s\0cwd\0' "$name"; pwd -P; printf '\0'
     for a in "$@"; do printf 'arg\0%s\0' "$a"; done
@@ -34,7 +37,9 @@ done
     fi
     case "$name" in server-up|server-card) printf 'settings\0%s\0' "${SERVER_TOOLS_SETTINGS-}" ;; esac
     printf 'end\0.\0'
-} >> "$here/calls.log"
+} > "$record"
+/bin/cat "$record" >> "$here/calls.log"
+/bin/rm "$record"
 if [ -f "$here/fail" ]; then
     take "$here/fail"
     for rule in $took; do

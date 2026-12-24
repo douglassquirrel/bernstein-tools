@@ -14,7 +14,6 @@ import subprocess
 import threading
 
 import conftest
-import pytest
 from conftest import World, write_tree
 
 ODD = 'a "b" $HOME `x` \\n \\\\ é\tlast'
@@ -27,7 +26,8 @@ ANSWERS = {
     "logs.txt": "l\n", "auth.json": "{}", "ring.txt": "rung\n", "ps.txt": "  1 a\n", "ps-time.txt": " 1 0:01\n",
     "nettop.txt": ",x\n", "nettop-exit": "3\n", "server-up.json": "{}", "server-up-exit": "4", "server-card.json": "[]",
     "figures.json": "{}", "context-t1.json": "{}", "context-t1-exit": "1", "github/GET/user": '{"login": "x"}\n200',
-    "github/POST/user/repos/n1": "made\n201",
+    "github/POST/user/repos/n1": "made\n201", "github/POST/user/repos/plain": "made plain\n201",
+    "github/GET/https://elsewhere.example/user": "elsewhere\n200",
 }
 IN_THE_FOLDER = {".git/stub-status": " M a\n?? b", ".git/stub-push-exit": "128\n", ".git/stub-rev-list": "3\n",
                  ".git/stub-rev-list-exit": "0"}
@@ -58,7 +58,7 @@ def lay(base, kind):
     w = World(base)
     work, other = os.path.join(base, "wo rk"), os.path.join(base, "other")
     write_tree(work, {"BRIEF": ODD, ".git/HEAD": "x\n"})
-    write_tree(other, {".git/stub-log": "the other folder's log\n"})
+    write_tree(other, {".git/stub-log": "the other folder's log\n", "BRIEF": "the other brief"})
     if kind != "nothing canned":
         write_tree(work, IN_THE_FOLDER)
         for rel, text in ANSWERS.items():
@@ -86,7 +86,7 @@ def the_calls(w, work, other):
         ["lobster-mail", "read", "m1"], ["lobster-mail", "read", "m2"], ["lobster-mail", "read"], ["lobster-mail", "pace"],
         ["lobster-mail"],
         ["conduct", "status", "--json"], ["conduct", "usage"], ["conduct", "start", ODD], ["conduct", "x"], ["conduct"],
-        ["conduct", "start", "x", "--brief", "BRIEF"], ["conduct", "start", "--brief"],
+        ["conduct", "start", "x", "--brief", "BRIEF"], ["conduct", "start", "--brief"], ["conduct", "--brief", "BRIEF", "--brief"],
         ["conduct", "start", "--brief", os.path.join(work, "BRIEF"), "x"],
         ["git", "-C", "log"], ["git", "log"], ["git", "status", "--porcelain"], ["git", "push"], ["git", "rev-list", "--count"],
         ["git"], ["git", "--version"], ["git", ""], ["git", "/abs/olute"],
@@ -132,6 +132,7 @@ def the_calls(w, work, other):
     call("curl", "--request", "POST", "https://api.github.com/user/repos", capture_output=True, text=True)
     call("curl", "--request", "POST", "https://api.github.com/user/repos", "-", capture_output=True, text=True,
          input="no name in it")
+    call("curl", "--request", "POST", "https://api.github.com/user/repos", "-", capture_output=True, text=True, input="plain")
     call("curl", "https://api.github.com/none", "-", capture_output=True, text=True, input="")
     # where what a program prints goes
     call("conduct", "start", "to", "the test's own output")
@@ -157,6 +158,7 @@ def the_calls(w, work, other):
     call("server-up", "--json", capture_output=True, text=True, check=False, timeout=20, stdin=subprocess.DEVNULL)
     # the folder it runs in and what it is given as its environment
     call("git", "log", capture_output=True, text=True, cwd=other)
+    call("conduct", "start", "x", "--brief", "BRIEF", capture_output=True, text=True, cwd=other)
     call("git", "status", capture_output=True, text=True, cwd=None)
     call("python3", "-m", "venv", os.path.join(other, "deep", "VENV"), capture_output=True, text=True, cwd=None)
     call("server-up", "--json", capture_output=True, text=True, env=dict(env, SERVER_TOOLS_SETTINGS="/s e/t.conf"))
@@ -192,7 +194,6 @@ def left(base):
     return found
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stand_in_answered_in_the_test_process_says_logs_and_leaves_what_the_shell_script_does(tmp_path, monkeypatch, capfd):
     base = str(tmp_path / "w")
     monkeypatch.chdir(tmp_path)
@@ -231,10 +232,15 @@ def test_a_call_whose_answer_is_not_plain_is_left_to_the_shell_script(world, tmp
     with open(mine, "w") as f:
         f.write("#!/bin/sh\necho mine\n")
     os.chmod(mine, 0o755)
+    elsewhere = os.path.join(world.bin, "backlog")
+    os.remove(elsewhere)
+    os.symlink(mine, elsewhere)
+    monkeypatch.chdir(work)
     with open(os.path.join(work, "out.txt"), "w") as out:
         left_to_the_script = [
             # a program that is not the stand-in: a test put its own in the link's place
             (["open", "x"], given(capture_output=True, text=True, env=env)),
+            (["backlog", "x"], given(capture_output=True, text=True, env=env)),
             # standard input is the test's own, and the stand-in reads it
             (["lobster-mail", "send", "-"], given(capture_output=True, text=True, env=env)),
             (["claude", "-p"], given(capture_output=True, text=True, env=env)),
@@ -259,6 +265,7 @@ def test_a_call_whose_answer_is_not_plain_is_left_to_the_shell_script(world, tmp
             (["curl", "--request", "POST", "https://api.github.com/user/repos"], given(capture_output=True, text=True, env=env)),
             # a program or a PATH that is not a full path
             (["../bin/git", "log"], given(capture_output=True, text=True, env=env, cwd=work)),
+            (["../bin/git", "log"], given(capture_output=True, text=True, env=env)),
             (["git", "log"], given(capture_output=True, text=True, env={"PATH": "../bin"}, cwd=work)),
             (["git", "log"], given(capture_output=True, text=True, env={"PATH": "/usr/nowhere:" + world.bin})),
             # anything else subprocess.Popen can be told
@@ -285,10 +292,9 @@ def test_a_call_whose_answer_is_not_plain_is_left_to_the_shell_script(world, tmp
                   lambda: subprocess.call(["git", "log"], env=env)):
         before = conftest.Spawned.starts
         assert (start(), conftest.Spawned.starts - before) == (0, 1)
-    assert [c["prog"] for c in world.calls()].count("git") == 14       # every one but the PATH with no folder for the log
+    assert [c["prog"] for c in world.calls()].count("git") == 15       # every one but the PATH with no folder for the log
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_command_run_in_a_world_starts_no_program_for_what_the_stand_in_answers(world):
     world.project("recipes", "non-code")
     world.project("recipes-tools", "code")
@@ -300,7 +306,6 @@ def test_a_command_run_in_a_world_starts_no_program_for_what_the_stand_in_answer
     assert conftest.Spawned.starts == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_call_logged_while_the_shell_script_runs_never_splits_its_record(world):
     env, going = {"PATH": world.bin + ":/usr/bin:/bin"}, [True]
 

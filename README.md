@@ -2719,8 +2719,13 @@ effort and whether it ends in a question), is tested on invented transcripts onl
 The stubs are one shell script, `tests/tier2/stub.sh`, which acts by the name it is called as; each test
 links to it under each program's name in a folder of its own and never writes to it (a test that needs a
 different stub removes its link and writes its own file). It is one shared file because macOS takes about
-a sixth of a second over the first run of a script it has not seen: with a new script for every test the
-suite took 72 seconds, with links to one it takes about 25.
+a sixth of a second over the first run of a script it has not seen.
+
+Most calls never start it. Where a command starts one of these links with `subprocess.run`, `tests/tier2/standin.py`
+answers inside the test process what the script would have printed, logged and written, since some 9,600 starts
+were about a third of the suite's processor time. The script is still started for a command run as a real program, for a link a
+test has replaced, and for any call whose answer is not plain. `tests/tier2/test_standin.py` runs over a hundred
+calls both ways, three times over, and holds the two to the same answers: change what a stand-in does in both files.
 
 Manual check of `local-history` against the real git (Tier 3): make a scratch folder with a file or two
 and a small git repository inside it, run `./local-history --dry-run` on it and then without the flag, and

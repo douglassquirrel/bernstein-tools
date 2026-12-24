@@ -36,8 +36,10 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 
 import pytest
+import standin
 
 from bernstein import newlobster
 
@@ -49,6 +51,9 @@ from bernstein import newlobster
 # stubs alone, and it finds its World's bin as the first folder of PATH. The log is NUL-separated pairs
 # (key, value), one record a call: prog, cwd, arg (once for each argument), then stdin and brief when there
 # are any, then end. A test that needs a different stub removes the link and writes its own file.
+# Since 24 December 2026 most calls never start it: standin.py, beside this file, answers in the test process, for a
+# program that subprocess.run starts, exactly what stub.sh would (test_standin.py holds the two together). What stub.sh
+# does is changed in both. stub.sh itself still answers a command run as a real program and whatever is not plain.
 STUB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stub.sh")
 with open(STUB, "rb") as _f:
     STUB_AS_COMMITTED = _f.read()
@@ -99,13 +104,25 @@ TEMPLATE = {
 }
 
 
+RUN = subprocess.run.__code__
+
+
 class Spawned(subprocess.Popen):
     """subprocess.Popen that finds the program on the PATH it is given itself and leaves close_fds off, for then macOS starts it with
     posix_spawn; otherwise it forks, copying the whole test process each of the many thousand times. Nothing else changes: the program
     sees the same argv, and Python's own files are never inherited (PEP 446). With a cwd it forks as ever. starts counts the programs
-    started, for the tests of the stand-in."""
+    started, for the tests of the stand-in. Where subprocess.run asks for a World's stand-in, no program is started: standin.py
+    answers, or gives None and the program is started as ever."""
 
     starts = 0
+
+    def __new__(cls, args, *more, **how):
+        asker = sys._getframe(1)
+        if asker.f_code is RUN and not more:
+            answered = standin.answer(STUB, args, how, asker.f_locals["input"])
+            if answered is not None:
+                return answered
+        return super().__new__(cls)
 
     def __init__(self, args, *more, **how):
         Spawned.starts += 1
