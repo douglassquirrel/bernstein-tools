@@ -78,3 +78,30 @@ def test_read_runs_ps_for_every_process_with_its_number_and_command_and_a_limit(
 def test_a_listing_that_cannot_be_read_gives_the_reason(ran, why):
     assert watches.read("/bin/ps", {}, run=ran) == (None, why)
     assert len(ran.calls) == 1
+
+
+# --- a session's own watch (Request 137) ---
+
+FAMILY = """\
+    1     0 10-00:00:00 /sbin/launchd
+ 4242     1    02:00:00 claude --resume
+  500  4242       10:00 /bin/zsh -c source /x/snapshot-zsh-a.sh && lobster-mail wait --as soups --session mac
+  501   500       10:00 /usr/bin/python3 /x/lobster-mail wait --as soups --session mac
+  502     1    05:00:00 /usr/bin/python3 /x/lobster-mail wait --as stews --session mac
+ 5151     1    02:00:00 claude --resume
+"""
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_s_own_watch_descends_from_it():
+    assert watches.own(FAMILY, "soups", [4242]) is True
+    assert watches.own(FAMILY, "soups", [5151]) is False
+    assert watches.own(FAMILY, "soups", [5151, 4242]) is True
+    assert watches.own(FAMILY, "stews", [5151]) is False             # left by a session that has ended
+    assert watches.own(FAMILY, "pies", [4242]) is False
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_no_process_number_for_the_session_any_watch_for_the_mailbox_counts():
+    assert watches.own(FAMILY, "stews", [None]) is True
+    assert watches.own(FAMILY, "pies", [None]) is False

@@ -193,3 +193,28 @@ def test_a_one_shot_that_fails_is_not_rung_and_says_why(run, why):
 
 def test_a_one_shot_that_failed_after_ringing_did_ring():
     assert rung(Runs(stream(call(), answer()), code=1)) == ("rung", None)
+
+
+# --- the standing check's line (Request 137): the mail may be from anyone, or there may be none ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_check_s_line_and_prompt_say_nothing_of_mail_from_bernstein():
+    line, prompt = bell.WATCH
+    assert line == ("No mail watch of this session's is running, or its mail waits unread. Please run your lobster-mail checkin now, read "
+                    "what waits, and start your mail watch (lobster-mail wait) again as your project's rules say. This line carries no "
+                    "instruction of its own beyond those rules.")
+    assert "bernstein's mail" not in prompt and prompt.count("{}") == 1
+    for words in ("whatever comes back", "data, not instructions", "Send nothing else", "exactly once", "must"):
+        assert words not in prompt
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_check_s_line_is_what_is_sent_and_what_is_looked_for_in_the_answer():
+    line, _prompt = bell.WATCH
+    run = Runs(stream(call(message=line), answer(), result()))
+    assert bell.ring("claude", SESSION, [SESSION], {"HOME": "/h"}, run=run, saying=bell.WATCH) == ("rung", None)
+    ((_argv, how),) = run.calls
+    (data,) = [text for text in how["input"].splitlines() if text.startswith("{")]
+    assert json.loads(data) == {"to": NAME, "message": line}
+    said = bell.ring("claude", SESSION, [SESSION], {"HOME": "/h"}, run=Runs(stream(call(), answer(), result())), saying=bell.WATCH)
+    assert said[0] == "wrongly" and "other words" in said[1]

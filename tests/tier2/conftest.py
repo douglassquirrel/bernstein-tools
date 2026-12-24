@@ -139,7 +139,7 @@ subprocess.Popen = Spawned
 
 
 # The conduct verbs that never read the template: a World lays it down (some twenty files and folders) only when something may read it.
-WITHOUT_TEMPLATE = {"stop", "watch", "ring", "waiting", "status", "tokens", "usage", "dormant", "wake", "dream", "reset", "finish", "cancel"}
+WITHOUT_TEMPLATE = {"stop", "watch", "ring", "waiting", "status", "tokens", "usage", "dormant", "wake", "dream", "reset", "finish", "cancel", "check"}
 
 
 def write_tree(root, files):
@@ -364,13 +364,13 @@ class World:
         write_tree(folder, files)
         return folder
 
-    def conduct(self, *argv, sleep=None):
+    def conduct(self, *argv, sleep=None, now=NOW):
         from bernstein import conduct
         if argv[:1] and argv[0] not in WITHOUT_TEMPLATE:
             _ = self.template
         out, err = io.StringIO(), io.StringIO()
         env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
-        code = conduct.main(list(argv), env=env, today=NOW, out=out, err=err,
+        code = conduct.main(list(argv), env=env, today=now, out=out, err=err,
                             sleep=sleep or (lambda seconds: None))
         return code, out.getvalue(), err.getvalue()
 
