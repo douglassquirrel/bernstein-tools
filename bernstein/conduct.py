@@ -307,6 +307,32 @@ def dream_subject(now, minutes):
     return f"Dream: until {until(now, minutes)}"
 
 
+class Kept(dict):
+    """Fields for format_map that leaves every other field in the text as it is."""
+
+    def __missing__(self, key):
+        return "{" + key + "}"
+
+
+DREAM_STEPS = """{read}. Read what has happened since your last dream (the newest file in dreams/, dreams/done/ or
+   dreams/discarded/), or in the last seven days if there is none: the diary's log, your handovers and
+   finished mail, the git log, inbox/done/, and your own rules (CLAUDE.md, START-HERE.txt, PLAN.md's
+   decisions).
+{look}. Look for anything that would make this project work better or faster: rules to merge (one concise rule
+   is better than two or more verbose ones, and shorter reading at startup is a main aim), repeated
+   actions to make into tools, corrections Squirrel has given more than once, surprises that keep coming
+   back, and anything else. Be expansive and creative: a few silly ideas are better than filtering out a
+   good one that seems extravagant at first. In a non-code project, draft each tool idea as a request to
+   its tools project or a claw, in the usual form (the need, the ask, test ideas), but do not send it.
+{write}. Write one file per topic in dreams/ in this project's folder, named {date}-<topic>.md: what you
+   propose, why (with evidence: diary dates, message ids), the exact change (the full text of a new or
+   merged rule, the request as it would be sent), and how many words it adds to or takes off what a
+   session reads at startup. A file holds everything that belongs together, such as a tool request and
+   the startup step that would use it. Write nothing else: no change to CLAUDE.md, START-HERE.txt,
+   PLAN.md or any other rule, no request sent, no ticket, no commit; dreams/ stays out of git.
+{time}. Check the time (date -u) between steps and stop by {until}, sooner if you run out of ideas.
+"""
+
 DREAM_BODY = """Squirrel has asked this session to dream until {until} ({minutes} minutes): to look back over its recent work
 and write down proposals for him to review. Proposals only: change nothing else.
 
@@ -318,25 +344,34 @@ and write down proposals for him to review. Proposals only: change nothing else.
    background command cannot run. Claim and act on bernstein's mail only; leave every other message
    unclaimed and unread until the dream is over. A Stop from bernstein ends the dream early: write what
    you have, then do the Stop.
-2. Read what has happened since your last dream (the newest file in dreams/, dreams/done/ or
-   dreams/discarded/), or in the last seven days if there is none: the diary's log, your handovers and
-   finished mail, the git log, inbox/done/, and your own rules (CLAUDE.md, START-HERE.txt, PLAN.md's
-   decisions).
-3. Look for anything that would make this project work better or faster: rules to merge (one concise rule
-   is better than two or more verbose ones, and shorter reading at startup is a main aim), repeated
-   actions to make into tools, corrections Squirrel has given more than once, surprises that keep coming
-   back, and anything else. Be expansive and creative: a few silly ideas are better than filtering out a
-   good one that seems extravagant at first. In a non-code project, draft each tool idea as a request to
-   its tools project or a claw, in the usual form (the need, the ask, test ideas), but do not send it.
-4. Write one file per topic in dreams/ in this project's folder, named {date}-<topic>.md: what you
-   propose, why (with evidence: diary dates, message ids), the exact change (the full text of a new or
-   merged rule, the request as it would be sent), and how many words it adds to or takes off what a
-   session reads at startup. A file holds everything that belongs together, such as a tool request and
-   the startup step that would use it. Write nothing else: no change to CLAUDE.md, START-HERE.txt,
-   PLAN.md or any other rule, no request sent, no ticket, no commit; dreams/ stays out of git.
-5. Check the time (date -u) between steps and stop by {until}, sooner if you run out of ideas.
-6. At the end, reply to this message with the files written and a line on each, and tell Squirrel in
+""" + DREAM_STEPS.format_map(Kept(read=2, look=3, write=4, time=5)) + """6. At the end, reply to this message with the files written and a line on each, and tell Squirrel in
    chat, in a line, with no question. Then """
+
+DREAM_WORK_BODY = """Squirrel has asked this session to dream until {until} ({minutes} minutes) while it has nothing else to do: to look
+back over its recent work and write down proposals for him to review. Proposals only: change nothing else.
+**This dream gives way to real work.** In his words: "we should interrupt the dreams (wake the dreamer) as
+soon as real work arrives".
+
+1. Say so, and keep your ordinary mail watch. Note the status you report now, if any, then run
+   lobster-mail status --as {project} --session <your session>
+   dreaming --until {stamp}. Leave your watch or your check-ins as they are, for every
+   sender and at your own pace; where a background command cannot run, run
+   lobster-mail checkin --as {project} --session <your session> between steps.
+2. Real work breaks the dream off at once: mail you would act on or report (a request, a reply you were
+   waiting for, a job's result, a notice, anything from bernstein), a word from Squirrel in your chat, or
+   a command of your own coming back with something to do. Finish the sentence you are writing in the
+   dream file, run lobster-mail status --as {project} --session <your session> --clear, and do the work as
+   your rules say. A watch that returns with nothing new is not work: start it again and dream on. A Stop
+   from bernstein ends the dream: write what you have, then do the Stop.
+3. When you are idle again before {until}, take the dream up where you left off, not from the top: report
+   dreaming again as in step 1, with the same time. The finish time does not move.
+""" + DREAM_STEPS.format_map(Kept(read=4, look=5, write=6, time=7)) + """8. Note the times as you go (date -u): when the dream began, broke off, was taken up again and ended.
+   Times only, never what the work was. At {until}, or when the work that broke it off ends after that,
+   the dream is over. Do not go dormant and do not hand over. Clear the status, or set again the one
+   you noted in step 1 if it still holds. Reply to this message with the files written, a line on each,
+   and those times, and tell Squirrel in chat, in a line, with no question. Then go back to what you were
+   doing before: your ordinary watch and pace, and your questions to him as they stood.
+"""
 
 DREAM_ENDS = {
     "dormant": """go dormant: run lobster-mail status --as {project} --session
@@ -376,6 +411,8 @@ def dream_message(project, now, minutes, then, watch=None):
     end = now + datetime.timedelta(minutes=minutes)
     fields = {"until": until(now, minutes), "minutes": minutes, "project": project, "date": f"{now:%Y-%m-%d}",
               "stamp": f"{end:%Y-%m-%dT%H:%M:%SZ}", "watch": watch}
+    if then == "work":          # the dream that breaks off for real work (Settled 248): its own watch, and no quiet one
+        return f"Dream (from bernstein, {day(now)}).\n\n" + DREAM_WORK_BODY.format(**fields)
     ending = "dormant on the Mac" if watch and then == "dormant" else then
     return f"Dream (from bernstein, {day(now)}).\n\n" + (DREAM_BODY + DREAM_ENDS[ending]).format(**fields)
 
@@ -709,6 +746,7 @@ def parser():
                       "conduct dormant <project> | --all [--no-ring] [--dry-run]\n"
                       "conduct wake <project> | --all [--no-ring] [--dry-run]\n"
                       "conduct dream <project> | --all [--minutes N] [--then dormant|stop] [--no-ring] [--dry-run]\n"
+                      "conduct dream <project> | --all --until-work [--minutes N] [--no-ring] [--dry-run]\n"
                       "conduct status [--json]\n"
                       "conduct waiting [--json]\n"
                       "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
@@ -777,8 +815,10 @@ def parser():
     r.add_argument("project", nargs="?")
     r.add_argument("--all", action="store_true", help="every session on duty except bernstein's")
     r.add_argument("--minutes", type=int, default=60, metavar="N", help="how long to dream, 5 to 240 (default 60)")
-    r.add_argument("--then", choices=("dormant", "stop"), default="dormant",
+    r.add_argument("--then", choices=("dormant", "stop"), default=None,
                    help="what the session does after: go dormant (default) or hand over and stop")
+    r.add_argument("--until-work", action="store_true", help="a dream that breaks off as soon as real work arrives, is taken "
+                   "up again when the session is idle, and ends in its ordinary work: it keeps its own mail watch")
     r.add_argument("--dry-run", action="store_true", help="show the message; send nothing")
     r.add_argument("--no-ring", action="store_true", help="never ring a session that is alive but not watching its "
                    "mail: send to the sessions on duty alone, as before the doorbell")
@@ -2698,6 +2738,9 @@ def dream(a, s, env, now, out, err, sleep):
     """Send each session on duty the Dream message. It sets no pace: the session goes dormant itself at the end."""
     if not 5 <= a.minutes <= 240:
         raise Stop(2, f"--minutes must be from 5 to 240, not {a.minutes}")
+    if a.until_work and a.then:
+        raise Stop(2, "--until-work goes back to its ordinary work at the end: it takes no --then")
+    a.then = "work" if a.until_work else a.then or "dormant"
     bells = Bells(s, env, "Dream", a.no_ring)
     found, nothing, boxes = targets_for(a, s, env, sleep, "dream", bells)
     if nothing:
@@ -2724,11 +2767,12 @@ def dream(a, s, env, now, out, err, sleep):
         out.write("Dry run: nothing was sent.\n" + bells.refused_of_all(a, boxes, found, "dream"))
         bells.finish()
         return
-    after = "dormant" if a.then == "dormant" else "hand over and stop"
+    after = {"dormant": "then dormant", "stop": "then hand over and stop",
+             "work": "breaking off for real work, then back to its ordinary work"}[a.then]
     for name in found:
         send(s, env, name, subject,
              dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells)), err)
-        out.write(f"Sent the Dream message to {name}: until {until(now, a.minutes)}, then {after}.\n")
+        out.write(f"Sent the Dream message to {name}: until {until(now, a.minutes)}, {after}.\n")
         bells.ring(name, boxes[name], out)
         later(name)
     out.write(bells.refused_of_all(a, boxes, found, "dream"))

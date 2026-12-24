@@ -7,14 +7,11 @@ from test_conduct import held, paces, sent
 
 from bernstein.conduct import dream_message
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 
 def calls_that_change(world):
     return [c["args"][:2] for c in world.calls() if c["prog"] == "lobster-mail" and c["args"][0] not in ("duty", "check", "list")]
 
 
-@waiting
 def test_it_sends_the_message_that_gives_way_to_work_and_says_what_follows(world):
     world.duty({"recipes": "fresh"})
     before = tree(world.home)
@@ -27,7 +24,6 @@ def test_it_sends_the_message_that_gives_way_to_work_and_says_what_follows(world
     assert paces(world) == [] and len(calls_that_change(world)) == 1 and tree(world.home) == before
 
 
-@waiting
 def test_with_all_each_session_on_duty_gets_it_the_quiet_watch_never_and_a_conductor_and_an_idle_mailbox_are_passed_over(world):
     world.conductor("maestro")
     world.project("maestro-tools", "code", sister="maestro")
@@ -39,7 +35,6 @@ def test_with_all_each_session_on_duty_gets_it_the_quiet_watch_never_and_a_condu
         (name, dream_message(name, NOW, 60, "work")) for name in ("recipes", "recipes-tools")]
 
 
-@waiting
 def test_the_dry_run_prints_the_message_whole_and_sends_nothing(world):
     world.duty({"recipes": "fresh"}, holder="device")
     code, out, err = world.conduct("dream", "recipes", "--until-work", "--dry-run")
@@ -49,7 +44,6 @@ def test_the_dry_run_prints_the_message_whole_and_sends_nothing(world):
     assert calls_that_change(world) == []
 
 
-@waiting
 @pytest.mark.parametrize("then", ["dormant", "stop"])
 @pytest.mark.parametrize("who", ["recipes", "--all"])
 def test_it_is_refused_with_then_for_it_neither_goes_dormant_nor_stops(world, then, who):
@@ -59,7 +53,6 @@ def test_it_is_refused_with_then_for_it_neither_goes_dormant_nor_stops(world, th
     assert world.calls() == []
 
 
-@waiting
 def test_it_refuses_a_conductor_a_bad_length_and_nobody_on_duty_as_every_dream_does(world):
     world.conductor("maestro")
     world.project("maestro-tools", "code", sister="maestro")
@@ -72,7 +65,6 @@ def test_it_refuses_a_conductor_a_bad_length_and_nobody_on_duty_as_every_dream_d
     assert sent(world) == []
 
 
-@waiting
 def test_help_names_it(world):
     out = world.conduct("--help")[1]
     assert "conduct dream <project> | --all --until-work [--minutes N] [--no-ring] [--dry-run]\n" in out

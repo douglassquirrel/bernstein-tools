@@ -3,10 +3,7 @@
 
 import datetime
 
-import pytest
 from test_conduct_text import DREAM_DORMANT, MORNING
-
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 HEAD = """Dream (from bernstein, 18 October 2026).
 

@@ -668,6 +668,7 @@ conduct reset   <project> [--handover FILE] [--dry-run]
 conduct dormant <project> | --all  [--no-ring] [--dry-run]
 conduct wake    <project> | --all  [--no-ring] [--dry-run]
 conduct dream   <project> | --all  [--minutes N] [--then dormant|stop] [--no-ring] [--dry-run]
+conduct dream   <project> | --all  --until-work [--minutes N] [--no-ring] [--dry-run]
 conduct status  [--json [--server]]
 conduct waiting [--json]
 conduct ring    <project> [<project> ...] | --all  [--dry-run]
@@ -858,6 +859,18 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   the end of a dream keeps the same quiet watch as after `dormant`, and leaves its pace alone. `conduct`
   sets no pace for a dream. Only sessions fresh on duty, and those it rings ("The doorbell"); `--all` is every one but
   bernstein's.
+- **`dream --until-work`** is a dream for a session that only waits: it gives way to real work. The proposals, the files,
+  the length and who gets it are as above; the Dream message (the same subject) differs in this:
+  - The session keeps its ordinary mail watch, or its check-ins where it cannot run a background command, for every sender
+    and at its own pace, and reports `dreaming` with the finish time.
+  - Real work breaks the dream off at once: mail it would act on or report, a word from Squirrel in its chat, a command of
+    its own coming back. It clears the status and does the work, so `conduct status` and `podium` then show it as working.
+  - Idle again, it takes the dream up where it left off and reports `dreaming` again. The finish time does not move.
+  - At the finish time it replies with the files and with the times it began, broke off, took up and ended (times only),
+    and goes back to its ordinary work. It never goes dormant or hands over, so `--then` with this flag is exit 2.
+
+  `conduct` prints `Sent the Dream message to demo-tools: until 12:58 UTC, breaking off for real work, then back to its ordinary
+  work.` Whether the dreamer breaks off in time is the session's to do: `conduct` sends the message and watches nothing.
 - **`--dry-run`** shows the message and the link, and sends and opens nothing (for `dormant` and
   `wake`, sets nothing either). For `dormant`, `dream` and `wake` it shows each project the words for its
   own kind of session, and says whether its pace would be set or left.
@@ -2818,6 +2831,7 @@ Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.m
 
 Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
 
+- 24 December 2026 (Request 134): **a dream that gives way to real work: `conduct dream <project> | --all --until-work [--minutes N]`.** The session keeps its ordinary mail watch, breaks the dream off as soon as real work arrives, takes it up again when idle, and at the finish time goes back to its ordinary work instead of going dormant. It takes no `--then` (exit 2). `--dry-run` prints the message whole. Without the flag a dream is what it was, word for word. See "conduct", `dream --until-work`.
 - 24 December 2026 (Request 132): **`conduct tokens` can say each session's and each helper agent's figures apart.** New flags: `--by-session` lists under each project its sessions and, under each, its helper agents with what each was asked (the short description its session gave it), their models, first and last reply, replies, tokens and dollars; `--session ID` does it for one session of one project. `--json` gives the same in `by_session`. Without the flags nothing it prints has changed. It only reads, so it has no dry run. See "conduct tokens".
 - 24 December 2026 (Request 131): **`conduct restart <conductor>` now opens the conductor's next session, when the conductor's own session runs it after its handover.** Until now `conduct restart` refused a conductor outright ("has nothing to do to it"). Now `conduct restart <conductor> [--dry-run]`, run by a session alive in the conductor's own folder with its handover waiting in its mailbox, opens the app's form for the next session (Squirrel presses send) and waits up to `RESTART_OPEN_WAIT` seconds to see it: exit 0 and "Its next session is up: archive this one now.", or exit 8 with the link. Run from Terminal, `podium` or another project's session, with another session alive in the folder, or with no handover of this session waiting, it refuses (exit 3, nothing opened); `--brief` and `--wait` are refused for a conductor (exit 2). It sends and writes nothing. **Run it as a background command, after the handover and before the archive.** `conduct start`, `finish`, `dormant`, `wake` and `dream` refuse a conductor as before, and a project's `conduct restart` is unchanged (its `--wait` still defaults to 600). See "conduct restart for a conductor".
 - 23 December 2026 (Request 130): **`set-model` takes `MODEL=fable`, and the way back.** `set-model [--dry-run] --as MAILBOX PROJECT MODEL=fable` sets a project on Fable, with the notice "Notice: your MODEL is now fable"; `MODEL=opus` brings it back. A project named in `OPUS_ONLY` may now go to fable and back (only `MODEL=sonnet` is refused for it, as before). `MODEL=haiku` is still refused, now with "MODEL must be opus, sonnet or fable, not haiku: …" (exit 3, as before). Every other refusal is unchanged. No new flag or setting.
