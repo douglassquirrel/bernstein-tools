@@ -26,15 +26,14 @@ class Proc:
 
     def __init__(self, argv, kwargs, script, code):
         self.argv, self.kwargs, self.code, self.returncode, self.killed = argv, kwargs, code, None, False
-        self.held, self.go = threading.Event(), threading.Event()
+        self.held, self.go = threading.Event(), threading.Semaphore(0)     # a count, so that two releases close together are two
         self.stdout = self.lines(script)
 
     def lines(self, script):
         for item in script:
             if item is HOLD:
                 self.held.set()
-                self.go.wait(10)
-                self.go.clear()
+                self.go.acquire(timeout=10)
                 if self.killed:
                     return
             else:
@@ -42,11 +41,11 @@ class Proc:
 
     def release(self):
         self.held.clear()
-        self.go.set()
+        self.go.release()
 
     def kill(self):
         self.killed, self.code = True, -9
-        self.go.set()
+        self.go.release()
 
     def wait(self, timeout=None):
         self.returncode = self.code
