@@ -11,8 +11,6 @@ import pytest
 from conftest import NOW, tree
 from test_conduct import opened
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 MINE = "11111111-1111-4111-8111-111111111111"
 OTHER = "33333333-3333-4333-8333-333333333333"
 NEW = "22222222-2222-4222-8222-222222222222"
@@ -89,7 +87,6 @@ def first_line(folder, title="maestro · 18 October"):
             "Squirrel's word, and ask him if it does.")
 
 
-@waiting
 def test_the_conductors_own_session_checks_its_handover_opens_the_form_once_and_sees_the_new_session(world):
     folder = maestro(world)
     sleep = coming(world, folder)
@@ -107,7 +104,6 @@ def test_the_conductors_own_session_checks_its_handover_opens_the_form_once_and_
     assert len(opened(world)) == 1 and sleep.calls == [10] and sleep.opened == [1]
 
 
-@waiting
 def test_the_link_is_the_apps_new_session_form_with_the_conductors_folder_and_its_own_first_line(world):
     folder = maestro(world)
     restart(world, sleep=coming(world, folder))
@@ -116,7 +112,6 @@ def test_the_link_is_the_apps_new_session_form_with_the_conductors_folder_and_it
     assert urllib.parse.parse_qsl(link.split("?", 1)[1], strict_parsing=True) == [("folder", folder), ("q", first_line(folder))]
 
 
-@waiting
 def test_a_folder_with_quotes_a_dollar_and_an_accent_goes_into_the_link_as_data(world):
     folder = maestro(world, under='so "né" $HOME')
     code, _, err = restart(world, sleep=coming(world, folder))
@@ -126,7 +121,6 @@ def test_a_folder_with_quotes_a_dollar_and_an_accent_goes_into_the_link_as_data(
     assert urllib.parse.parse_qsl(link.split("?", 1)[1], strict_parsing=True) == [("folder", folder), ("q", first_line(folder))]
 
 
-@waiting
 def test_it_sends_nothing_and_writes_nothing_in_the_conductors_folder_or_the_mail(world):
     folder = maestro(world)
     before = tree(folder), tree(world.mail)
@@ -136,7 +130,6 @@ def test_it_sends_nothing_and_writes_nothing_in_the_conductors_folder_or_the_mai
     assert set(asked(world)) == {("lobster-mail", "check"), ("claude", "agents"), ("open", link_of(world))}
 
 
-@waiting
 def test_the_dry_run_checks_the_handover_says_each_step_with_the_link_and_opens_nothing(world):
     folder = maestro(world)
     code, out, err = restart(world, "--dry-run")
@@ -172,7 +165,6 @@ def test_the_dry_run_checks_the_handover_says_each_step_with_the_link_and_opens_
      "it is an earlier session's. Hand over first (lobster-mail handover), then run this again; nothing was opened")),
 ])
 @pytest.mark.parametrize("flags", [(), ("--dry-run",)])
-@waiting
 def test_without_a_handover_of_this_session_waiting_it_refuses_and_opens_nothing(world, handovers, why, flags):
     maestro(world, handovers=handovers)
     code, out, err = restart(world, *flags)
@@ -181,7 +173,6 @@ def test_without_a_handover_of_this_session_waiting_it_refuses_and_opens_nothing
 
 
 @pytest.mark.parametrize("flags", [(), ("--dry-run",)])
-@waiting
 def test_run_in_no_session_at_all_it_refuses_a_conductor_and_reads_nothing(world, flags):
     maestro(world)
     code, out, err = restart(world, *flags, sid=None)
@@ -192,7 +183,6 @@ def test_run_in_no_session_at_all_it_refuses_a_conductor_and_reads_nothing(world
 
 @pytest.mark.parametrize("elsewhere", [True, False])
 @pytest.mark.parametrize("flags", [(), ("--dry-run",)])
-@waiting
 def test_run_by_a_session_that_is_not_alive_in_the_conductors_folder_it_refuses(world, elsewhere, flags):
     """Another project's session, alive in its own folder or not listed at all: a project never restarts its conductor."""
     recipes = world.project("recipes-tools", "code", sister="")
@@ -206,7 +196,6 @@ def test_run_by_a_session_that_is_not_alive_in_the_conductors_folder_it_refuses(
 
 
 @pytest.mark.parametrize("flags", [(), ("--dry-run",)])
-@waiting
 def test_a_second_session_alive_in_the_conductors_folder_is_refused_for_the_next_one_is_already_up(world, flags):
     maestro(world, alive=lambda folder: [session(folder), session(folder, sid=NEW, name="maestro · next", status="idle",
                                                                   started=ms(9, 39))])
@@ -217,7 +206,6 @@ def test_a_second_session_alive_in_the_conductors_folder_is_refused_for_the_next
     assert opened(world) == []
 
 
-@waiting
 def test_a_background_helper_alive_in_the_folder_counts_as_a_second_session_too(world):
     maestro(world, alive=lambda folder: [session(folder), session(folder, sid=NEW, name=None, status="busy", kind="bg")])
     code, _, err = restart(world)
@@ -225,7 +213,6 @@ def test_a_background_helper_alive_in_the_folder_counts_as_a_second_session_too(
     assert opened(world) == []
 
 
-@waiting
 def test_no_new_session_in_the_wait_is_exit_8_with_the_link_after_the_same_link_was_opened_once_more(world):
     folder = maestro(world)
     calls = []
@@ -240,7 +227,6 @@ def test_no_new_session_in_the_wait_is_exit_8_with_the_link_after_the_same_link_
     assert calls == [10] * 90
 
 
-@waiting
 def test_the_waits_are_the_settings_restart_open_wait_and_restart_reopen_wait(world):
     world.write_conf("RESTART_OPEN_WAIT=40\nRESTART_REOPEN_WAIT=20\n")
     folder = maestro(world)
@@ -255,7 +241,6 @@ def test_the_waits_are_the_settings_restart_open_wait_and_restart_reopen_wait(wo
            "none is alive anywhere after 20 seconds." in out.splitlines()
 
 
-@waiting
 def test_a_new_session_in_another_folder_is_said_once_the_wait_goes_on_and_the_link_is_not_opened_again(world):
     folder = maestro(world)
     wrong = world.project("recipes-tools", "code", sister="")
@@ -268,7 +253,6 @@ def test_a_new_session_in_another_folder_is_said_once_the_wait_goes_on_and_the_l
     assert err.startswith(f"conduct: no new session was opened in {folder} in 900 seconds: ")
 
 
-@waiting
 def test_a_new_session_that_comes_after_the_second_opening_is_still_seen(world):
     folder = maestro(world)
     sleep = coming(world, folder, after=8)
@@ -280,7 +264,6 @@ def test_a_new_session_that_comes_after_the_second_opening_is_still_seen(world):
 
 
 @pytest.mark.parametrize("flags", [(), ("--dry-run",)])
-@waiting
 def test_a_listing_of_live_sessions_that_cannot_be_read_is_said_and_it_goes_on(world, flags):
     folder = maestro(world, alive="not the listing")
     calls = []
@@ -299,7 +282,6 @@ def test_a_listing_of_live_sessions_that_cannot_be_read_is_said_and_it_goes_on(w
                               "could not be read: claude agents --json did not print the expected JSON): ")
 
 
-@waiting
 def test_a_session_listed_with_no_start_takes_the_handover_waiting_and_says_the_start_is_not_known(world):
     folder = maestro(world, handovers=(("h0", "maestro", "2026-10-17T22:05:00Z", "Handover 2026-10-17 22:05Z"),),
                      alive=lambda folder: [session(folder, started=None)])
@@ -312,7 +294,6 @@ def test_a_session_listed_with_no_start_takes_the_handover_waiting_and_says_the_
 
 @pytest.mark.parametrize("flags, word", [(("--brief", "next.md"), "--brief"), (("--wait", "30"), "--wait"),
                                          (("--wait", "600", "--dry-run"), "--wait")])
-@waiting
 def test_a_projects_flags_are_refused_for_a_conductor_with_exit_2(world, flags, word):
     maestro(world)
     code, out, err = restart(world, *flags)
@@ -328,7 +309,6 @@ def test_a_shortened_flag_is_refused(world):
     assert code == 2 and err.startswith("conduct: ") and world.calls() == []
 
 
-@waiting
 def test_a_mailbox_that_cannot_be_listed_is_exit_4_and_nothing_is_opened(world):
     maestro(world)
     world.fail("lobster-mail:check")
@@ -337,7 +317,6 @@ def test_a_mailbox_that_cannot_be_listed_is_exit_4_and_nothing_is_opened(world):
     assert opened(world) == []
 
 
-@waiting
 def test_a_form_that_cannot_be_opened_is_exit_4_and_says_so(world):
     maestro(world)
     world.fail("open")
@@ -369,3 +348,26 @@ def test_the_other_verbs_go_on_refusing_a_conductor_even_from_its_own_session(wo
     assert err.getvalue() == (f"conduct: maestro is a conductor, the session that runs conduct: conduct {verb} has nothing "
                               "to do to it; Squirrel starts and stops it himself\n")
     assert world.calls() == []
+
+
+def test_a_conductor_whose_own_settings_would_not_do_is_refused_with_the_reason_and_nothing_is_read(world):
+    folder = world.conductor("maestro")                     # its claw, which SISTER names, is not there
+    world.new_mail("maestro", [HANDOVER])
+    world.live([session(folder)])
+    code, out, err = restart(world)
+    assert (code, out) == (3, "")
+    assert err.startswith("conduct: the sister tools project maestro-tools is not in ")
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize("printed", [
+    "not JSON at all", '{"id": "h1"}', '[{"id": "h1", "date": "2026-10-18T09:38:00Z", "subject": "Handover"}]',
+    '[{"id": "h1", "from": "maestro", "date": "2026-10-18T09:38:00Z"}]', '["h1"]',
+    '[{"from": "maestro", "date": "2026-10-18T09:38:00Z", "subject": "Handover 2026-10-18 09:38Z"}]',
+])
+def test_a_mail_listing_that_is_not_the_expected_json_is_exit_4_and_nothing_is_opened(world, printed):
+    maestro(world)
+    world.new_mail("maestro", printed)
+    code, out, err = restart(world)
+    assert (code, out, err) == (4, "", "conduct: lobster-mail check --json did not print the expected JSON for maestro\n")
+    assert opened(world) == []

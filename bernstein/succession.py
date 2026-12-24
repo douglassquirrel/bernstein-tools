@@ -1,0 +1,63 @@
+"""A conductor's own restart: what `conduct restart` reads and says when the project is a conductor (PLAN.md, "`conduct
+restart` for a conductor", Settled 246; Request 131).
+
+`first_line` is the first line of the conductor's next session; `handover` finds, among a mailbox's new mail, the handover
+that the session running the command left; `started_at` and `said` read and say a time. Nothing here reads a file, runs a
+program or writes anything.
+"""
+
+import datetime
+
+from bernstein.render import MONTHS
+
+STAMP = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def first_line(folder, title, name):
+    """The first line of a conductor's next session, which the app's form carries: a conductor has no START-HERE.txt, so
+    the line itself says that it follows a restart and what to do."""
+    return (f"Session title: {title}. This session must work in {folder}. If your working folder is anything else, say "
+            "\"the app opened me in the wrong folder\" and stop. Otherwise: this session follows a restart of "
+            f"{name}'s own session, which handed over and then ran conduct restart {name} to open this one. Start as "
+            "CLAUDE.md there says, then carry on from the handover: do its next step without waiting to be told, unless it "
+            "needs Squirrel's word, and ask him if it does.")
+
+
+def when(stamp):
+    """A lobster-mail stamp as a time in UTC, or None when it is not one."""
+    if not isinstance(stamp, str):
+        return None
+    try:
+        return datetime.datetime.strptime(stamp, STAMP).replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return None
+
+
+def started_at(session):
+    """When a listed session started (live.sessions gives the stamp), or None when that is not known."""
+    return when(session.get("started")) if session else None
+
+
+def handover(listed, name, started):
+    """(the handover this session left, None), or (None, the newest handover that is an earlier session's, or None).
+
+    listed is the mailbox's new mail, oldest first, as `lobster-mail check --json` gives it. A handover is a message from
+    the mailbox itself whose subject starts "Handover". It is this session's when it was sent at or after the session
+    started; where the start is not known, the newest one waiting is taken, for a session's start claims the last one."""
+    own = [m for m in listed if m["from"] == name and m["subject"].startswith("Handover")]
+    if started is None:
+        return (own[-1], None) if own else (None, None)
+    since = [m for m in own if when(m["date"]) is not None and when(m["date"]) >= started]
+    if since:
+        return since[-1], None
+    return None, (own[-1] if own else None)
+
+
+def said(stamp, today):
+    """A stamp as words: the hour and minute, with the day when that is not today's."""
+    at = when(stamp)
+    if at is None:
+        return "at a time that cannot be read"
+    if at.date() == today.date():
+        return f"{at:%H:%M}Z"
+    return f"{at:%H:%M}Z on {at.day} {MONTHS[at.month - 1]}"

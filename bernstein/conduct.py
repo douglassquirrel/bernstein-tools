@@ -36,6 +36,7 @@ from bernstein import (
     server,
     serverwaits,
     stuck,
+    succession,
     tokenbudget,
     tokens,
     usage,
@@ -712,6 +713,7 @@ def parser():
                       "conduct waiting [--json]\n"
                       "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
                       "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]\n"
+                      "conduct restart <conductor> [--dry-run]     (only by the conductor's own session, after its handover)\n"
                       "conduct cancel <project> [--no-ring] [--dry-run]\n"
                       "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
                       "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check\n"
@@ -798,11 +800,13 @@ def parser():
     g.add_argument("--json", action="store_true", help="print everything as JSON, the projects with nothing "
                    "waiting too")
     q = verbs.add_parser("restart", help="stop a project's session, wait for its handover, start the next to carry on from "
-                         "it, and wait for Squirrel to open it")
+                         "it, and wait for Squirrel to open it; for a conductor, run by its own session after its "
+                         "handover: open the form for its next session and wait to see it")
     q.add_argument("project")
-    q.add_argument("--brief", metavar="FILE", help="a file whose text follows the restart's own lines in the Start")
-    q.add_argument("--wait", type=int, default=RESTART_WAIT, metavar="SECONDS", help="how long to wait for the handover "
-                   f"(default {RESTART_WAIT})")
+    q.add_argument("--brief", metavar="FILE", help="a file whose text follows the restart's own lines in the Start "
+                   "(a project's only)")
+    q.add_argument("--wait", type=int, default=None, metavar="SECONDS", help="how long to wait for the handover "
+                   f"(default {RESTART_WAIT}; a project's only)")
     q.add_argument("--dry-run", action="store_true", help="say what each step would do; send and open nothing")
     c = verbs.add_parser("cancel", help="end a conduct stop or conduct restart still running for a project, and tell its session "
                          "the Stop is withdrawn (Request 116): for a Stop sent by mistake")
@@ -3185,6 +3189,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     conduct stop --wait; start the next, as conduct start, with a brief to carry on; then wait for a new session to be
     opened in its folder. 0 once one is; 5 when the handover does not come (nothing started); 8 when no new session is
     opened in RESTART_OPEN_WAIT seconds."""
+    if a.wait is None:
+        a.wait = RESTART_WAIT
     if a.wait < 1:
         raise Stop(2, "--wait is a number of seconds, at least 1 (conduct --help shows the form)")
     extra = ""
@@ -3267,8 +3273,20 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         say(f"{a.project} runs in Claude Cowork: whether its new session was opened cannot be seen from the Mac.")
         return 0
     say(f"Step 3 of 3: wait up to {opening} seconds for Squirrel to open it.")
-    folder, told, waited, reopened = os.path.realpath(project.folder), set(), 0, False
     link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(a.project, today, None))
+    came, unseen = new_session(s, env, project, before, link, opening, reopen, say, napping, " (no second Start)")
+    if came:
+        return 0
+    raise Stop(NOT_OPENED, f"no new session was opened in {project.folder} in {opening} seconds{unseen}: the Start waits in "
+                           f"its mailbox; open it with this link, or tell Squirrel:\n  {link}")
+
+
+def new_session(s, env, project, before, link, opening, reopen, say, napping, again=""):
+    """Every WAIT_STEP seconds up to `opening`, look for a session that was not alive before (its id not in `before`): in
+    the project's folder, say so and return (True, ""); in another folder, say so once and go on. Where none is alive
+    anywhere `reopen` seconds after the link was opened, open the same link once more, only once, and never where the
+    listing cannot be read (Settled 208). None by the end: (False, the words for a listing that could not be read, or "")."""
+    folder, told, waited, reopened = os.path.realpath(project.folder), set(), 0, False
     while True:
         found, unread = live.read(s["CLAUDE"], env)
         for there_folder, there in (found or {}).items():
@@ -3278,22 +3296,119 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                 named = json.dumps(x["name"], ensure_ascii=False) if x["name"] is not None else "a session with no name"
                 if there_folder == folder:
                     say(f"Started, in the right folder: {named}.")
-                    return 0
+                    return True, ""
                 told.add(x["id"])
-                say(f"A new session, {named}, is alive in {there_folder}, not in {a.project}'s folder ({project.folder}): "
-                    "if it is the restarted one, it was opened in the wrong folder.")
+                say(f"A new session, {named}, is alive in {there_folder}, not in {project.name}'s folder "
+                    f"({project.folder}): if it is the restarted one, it was opened in the wrong folder.")
         if reopen <= waited < opening and not reopened and not told and found is not None:
             run(["open", link], env, "open")       # the same link once more; never a second Start (Settled 208)
             reopened = True
-            say(f"No new session is alive {reopen} seconds after the link was opened: opened the same link once more "
-                "(no second Start).")
+            say(f"No new session is alive {reopen} seconds after the link was opened: opened the same link once more"
+                f"{again}.")
         if waited >= opening:
             break
         napping(WAIT_STEP)
         waited += WAIT_STEP
-    unseen = f" (the listing of live sessions could not be read: {unread})" if found is None else ""
-    raise Stop(NOT_OPENED, f"no new session was opened in {project.folder} in {opening} seconds{unseen}: the Start waits in "
-                           f"its mailbox; open it with this link, or tell Squirrel:\n  {link}")
+    return False, f" (the listing of live sessions could not be read: {unread})" if found is None else ""
+
+
+BY_ITS_OWN = ("{} is a conductor: conduct restart opens its next session only when its own session runs it, as the last step "
+              "after its handover, and ")
+UNOPENED = "nothing was opened"
+
+
+def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
+    """conduct restart for a conductor (PLAN.md, "`conduct restart` for a conductor", Settled 246; Request 131): run by the
+    conductor's own session as its last step after its handover, it opens the app's form for the next session and waits to
+    see that session alive in the conductor's folder. It sends nothing and writes nothing. 0 once the new session is
+    there; 8 when none is in RESTART_OPEN_WAIT seconds; 3 when it is not that session's to run, another session is alive
+    in the folder, or no handover of this session waits; 2 for a project's flag."""
+    name = a.project
+    for flag, given in (("--brief", a.brief), ("--wait", a.wait)):
+        if given is not None:
+            raise Stop(2, f"{flag} is for a project's restart: {name} is a conductor, whose next session reads its "
+                          "handover and is opened at once (conduct --help shows the form)")
+    mine = env.get("CLAUDE_CODE_SESSION_ID")
+    if not mine:
+        raise Stop(3, BY_ITS_OWN.format(name) + "this run is in no Claude Code session (it has no "
+                      f"CLAUDE_CODE_SESSION_ID); {UNOPENED}")
+    try:
+        project = find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"])
+    except ProjectRefused as why:
+        raise Stop(3, str(why))
+    notes, me, before = [], None, set()
+    found, unread = live.read(s["CLAUDE"], env)
+    if found is None:
+        notes.append(f"The listing of live sessions could not be read ({unread}): whether this is {name}'s own session, "
+                     "and whether another is alive in its folder, is not known; going on.")
+    else:
+        there = live.there(found, project.folder)
+        me = next((x for x in there if x["id"] == mine), None)
+        if me is None:
+            raise Stop(3, BY_ITS_OWN.format(name) + f"the session that runs this is not alive in its folder "
+                          f"({project.folder}): a project never restarts its conductor; {UNOPENED}")
+        others = [x for x in there if x is not me]
+        if others:
+            raise Stop(3, f"{sessions_alive(others)} besides the one that runs this: {name}'s next session is already "
+                          f"up, and another is never opened beside it; {UNOPENED}")
+        before = {x["id"] for sessions in found.values() for x in sessions}
+    started = succession.started_at(me)
+    text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env,
+               f"lobster-mail check for {name}")
+    try:
+        listed = json.loads(text)
+        if not isinstance(listed, list):
+            raise TypeError
+        handover, older = succession.handover(listed, name, started)
+        chosen = handover or older
+        sent, ident = (succession.said(chosen["date"], today), chosen["id"] + "") if chosen else (None, None)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}")
+    if handover is None and older is None:
+        raise Stop(3, f"{name} has no handover of its own waiting in its mailbox: hand over first (lobster-mail handover), "
+                      f"then run this again; {UNOPENED}")
+    if handover is None:
+        raise Stop(3, f"the handover waiting in {name}'s mailbox ({ident}) was sent {sent}, before this session "
+                      f"started ({succession.said(me['started'], today)}): it is an earlier session's. Hand over first "
+                      f"(lobster-mail handover), then run this again; {UNOPENED}")
+    which = f"{ident}, sent {sent}" + (
+        f", after this session started at {succession.said(me['started'], today)}" if started is not None
+        else "; when this session started is not known, so it is taken as this session's")
+    title = session_name(name, today)
+    titled = json.dumps(title, ensure_ascii=False)
+    link = "claude://code/new?" + encode([("folder", project.folder),
+                                          ("q", succession.first_line(project.folder, title, name))])
+    opening, reopen = int(s["RESTART_OPEN_WAIT"]), int(s["RESTART_REOPEN_WAIT"])
+    out.write("".join(note + "\n" for note in notes))
+    if a.dry_run:
+        out.write(f"Would restart {name}, as its own session's last step after its handover.\n"
+                  f"Its handover is waiting: {which}.\n"
+                  f"Would open the form for its next session, {titled}, in {project.folder}, for Squirrel to confirm its "
+                  f"folder and press send:\n  {link}\n"
+                  f"Would wait up to {opening} seconds for the new session to be alive in its folder, and open the same "
+                  f"link once more if none is alive anywhere after {reopen} seconds.\n"
+                  "Dry run: nothing was opened.\n")
+        return 0
+    slept = [0]
+
+    def napping(seconds):
+        sleep(seconds)
+        slept[0] += seconds
+    now_of = clock or (lambda: today + datetime.timedelta(seconds=slept[0]))
+
+    def say(line):
+        out.write(f"{now_of():%H:%M}Z {line}\n")
+    say(f"Restart of {name} by its own session, step 1 of 3: its handover is waiting ({which}).")
+    say(f"Step 2 of 3: open the form for its next session, {titled}, in {project.folder}.")
+    run(["open", link], env, "open")
+    out.write(f"Opened the form for {name}'s next session: Squirrel must confirm its folder and press send.\n")
+    say(f"Step 3 of 3: wait up to {opening} seconds for the new session to be alive in its folder.")
+    came, unseen = new_session(s, env, project, before, link, opening, reopen, say, napping)
+    if came:
+        out.write("Its next session is up: archive this one now.\n")
+        return 0
+    raise Stop(NOT_OPENED, f"no new session was opened in {project.folder} in {opening} seconds{unseen}: {name}'s handover "
+                           f"still waits in its mailbox; open the next session with this link, or tell Squirrel:\n  {link}")
 
 
 TIME_FORM = "give YYYY-MM-DDTHH:MMZ or YYYY-MM-DD (UTC)"
@@ -3573,7 +3688,7 @@ def usage_verb(a, s, env, now, out, err, sleep):
     return usage_report(a, s, env, now, out, sleep)
 
 
-NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream", "restart")
+NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")     # restart: restart_conductor, its own session's
 
 
 def main(argv, env, today, out, err, sleep, clock=None):
@@ -3608,6 +3723,8 @@ def main(argv, env, today, out, err, sleep, clock=None):
         if a.verb == "watch":
             return watch(a, s, env, today, out, err, sleep, clock)
         if a.verb == "restart":
+            if conductor_folder(a.project, s["CODE_DIR"]):
+                return restart_conductor(a, s, env, today, out, err, sleep, clock)
             return restart(a, s, env, today, out, err, sleep, clock)
         verbs[a.verb](a, s, env, today, out, err, sleep)
     except Stop as stopped:

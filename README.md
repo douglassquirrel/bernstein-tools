@@ -437,6 +437,9 @@ A conductor is outside the template: its folder is the whole of it, with no chec
   sent, set or opened): it is the session that runs `conduct`, and you start and stop it yourself. With
   `--all`, `stop`, `dormant`, `wake` and `dream` pass over every conductor's mailbox, as they pass over
   the mailbox `bernstein`. `conduct reset` and `conduct stop <name>` work on a conductor as on any mailbox.
+- **`conduct restart <conductor>`** is the one verb that opens a conductor's session, and only when the conductor's
+  own session runs it as its last step after its handover: see "conduct restart for a conductor" below. Run by
+  anyone else (Terminal, `podium`, another project's session) it refuses, exit 3.
 - **Its claw** is found, started, stopped and reset exactly as any tools project is. Its global files
   are rendered for a conductor: the template's `{{SERVED}}` is `conductor`, so a line `{{> sections/served-{{SERVED}}.md}}`
   takes `common/sections/served-conductor.md`, **which the template must have**, and the words that name
@@ -670,6 +673,7 @@ conduct waiting [--json]
 conduct ring    <project> [<project> ...] | --all  [--dry-run]
 conduct watch   <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]
 conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]
+conduct restart <conductor> [--dry-run]      (only by the conductor's own session, after its handover)
 conduct cancel  <project> [--no-ring] [--dry-run]
 ```
 
@@ -1331,10 +1335,90 @@ is high or it has got stuck, in three steps, each with a line and the time:
    again, `RESTART_OPEN_WAIT` counted from the first opening. A project that runs in Claude Cowork ends at step 2: its new
    session cannot be seen from the Mac.
 
-It refuses (exit 3, nothing sent) a conductor, a feeler (finished with `conduct finish`, not restarted), a dormant session
+It refuses (exit 3, nothing sent) a feeler (finished with `conduct finish`, not restarted), a dormant session
 (speak to it first), and a project with nobody on duty and no session alive in its folder (that is a plain `conduct
 start`); exit 2 for a `--wait` under 1 or a brief that cannot be read. `--dry-run` says what each step would do, sends
-nothing and opens nothing.
+nothing and opens nothing. For a conductor it does another thing, which the next section describes.
+
+### conduct restart for a conductor: its own session opens the next one
+
+A conductor is the session that runs `conduct`, so nobody can stop it by mail and start the next: when it is told
+"restart yourself", it hands over and archives itself, and until now nothing opened its next session.
+`conduct restart <conductor> [--dry-run]` is the last step of the conductor's own session, after its handover. It sends
+no message (no Stop, no Start: the conductor's own rules and its `SessionStart` hook do the start) and writes nothing
+anywhere; all it does is open the app's form for the next session and wait to see that session alive.
+
+**The order the conductor's session follows:**
+
+1. Its end routine as ever: the diary, the commit, the push, `lobster-mail handover`; the mail watch and anything else
+   in the background stopped.
+2. Tell Squirrel in chat: "a form for my next session is about to open: check the folder it shows and press send."
+   **He must press send:** the app's link only fills the form in, and nothing can send it for him.
+3. Run `conduct restart <conductor>` **as a background command** (it waits up to 15 minutes for the press, longer than
+   a command in the foreground may run). The old session is alive all this while, so nothing has to outlive it.
+4. When the command returns: exit 0, the next session is alive in the folder: archive this one. Exit 8, no session came:
+   tell Squirrel, with the link the command printed; the handover still waits in the mailbox for whoever opens it.
+
+**What it checks first** (each a refusal, exit 3, nothing opened; the dry run makes the same checks):
+
+- **It is the conductor's own session that runs it:** the run's `CLAUDE_CODE_SESSION_ID` must be the `sessionId` of a
+  session that `claude agents --json` lists in the conductor's folder. Run in no Claude Code session (Terminal, `podium`),
+  or by a session that is not alive there (another project's): refused. A project never restarts its conductor.
+- **No other session is alive in the conductor's folder:** then the next one is already up, and another is never opened
+  beside it.
+- **A handover of this session waits in the conductor's mailbox:** a message from the conductor itself whose subject
+  starts "Handover", in `new/`, sent at or after this session started. None: "hand over first". Only an older one: it is
+  an earlier session's, and the line says when it was sent and when this session started.
+- Where the listing of live sessions cannot be read, a line says that whose session this is and whether another is alive
+  are not known, and it goes on; the newest handover waiting is then taken as this session's, and the line says so (as
+  for a session listed with no start time).
+
+**Then**, each step with a line and the time: it opens `claude://code/new` with the conductor's folder and a first line
+of its own (a conductor has no `START-HERE.txt`): the session's title (`<conductor> · <day> <month>`), the folder it must
+be in, that it follows a restart, and to start as its CLAUDE.md says and carry on from the handover. It waits up to
+`RESTART_OPEN_WAIT` seconds (default 900), every 10, for a session that was not alive before: in the conductor's folder,
+`Started, in the right folder: "NAME".`, `Its next session is up: archive this one now.` and exit 0; in another folder, a
+line saying so, and the wait goes on. If no new session is alive anywhere `RESTART_REOPEN_WAIT` seconds (default 60) after
+the link was opened, it opens the same link once more, only once. None by the end: exit 8, with the link.
+
+```
+$ ./conduct restart maestro --dry-run
+Would restart maestro, as its own session's last step after its handover.
+Its handover is waiting: 2026-12-24-0841-maestro-handover-2026-12-24-08-41z, sent 08:41Z, after this session started at 07:41Z.
+Would open the form for its next session, "maestro · 24 December", in /Users/you/projects/code/maestro-code, for Squirrel to confirm its folder and press send:
+  claude://code/new?folder=%2FUsers%2Fyou%2Fprojects%2Fcode%2Fmaestro-code&q=Session%20title%3A%20maestro%20%C2%B7%2024%20December.%20This%20session%20must%20work%20in%20…
+Would wait up to 900 seconds for the new session to be alive in its folder, and open the same link once more if none is alive anywhere after 60 seconds.
+Dry run: nothing was opened.
+$ ./conduct restart maestro
+08:41Z Restart of maestro by its own session, step 1 of 3: its handover is waiting (2026-12-24-0841-maestro-handover-2026-12-24-08-41z, sent 08:41Z, after this session started at 07:41Z).
+08:41Z Step 2 of 3: open the form for its next session, "maestro · 24 December", in /Users/you/projects/code/maestro-code.
+Opened the form for maestro's next session: Squirrel must confirm its folder and press send.
+08:41Z Step 3 of 3: wait up to 900 seconds for the new session to be alive in its folder.
+08:41Z Started, in the right folder: "maestro · next".
+Its next session is up: archive this one now.
+```
+
+| Exit | Meaning |
+|---|---|
+| 0 | The new session is alive in the conductor's folder (or a dry run whose checks passed) |
+| 2 | `--brief` or `--wait`, which are a project's: a conductor's next session reads its handover |
+| 3 | Not run by the conductor's own session; another session alive in its folder; no handover of this session waiting; or the conductor's own `lobster.conf` would not do |
+| 4 | The mailbox could not be listed, or `open` failed |
+| 8 | The form was opened and no new session was alive in the folder in `RESTART_OPEN_WAIT` seconds: the line gives the link |
+
+The first line the form carries, in full (the title and the folder are the conductor's):
+
+> Session title: maestro · 24 December. This session must work in /Users/you/projects/code/maestro-code. If your working
+> folder is anything else, say "the app opened me in the wrong folder" and stop. Otherwise: this session follows a restart
+> of maestro's own session, which handed over and then ran conduct restart maestro to open this one. Start as CLAUDE.md
+> there says, then carry on from the handover: do its next step without waiting to be told, unless it needs Squirrel's
+> word, and ask him if it does.
+
+**Not known:** whether the app shows the new form while the old session is still alive in the same folder (the form
+has failed to show while a session there was *closing*, which is why this command runs before the archive, not during
+it). If it does not show, the second opening a minute later is the mend that is there, and exit 8 gives the link.
+**No way without a press was found:** the app's link cannot send its first line, and `conduct start --background`
+gives a background session, not an ordinary one in the app.
 
 ### conduct cancel: take back a Stop or a Restart that was not wanted
 
@@ -2702,6 +2786,7 @@ Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.m
 
 Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
 
+- 24 December 2026 (Request 131): **`conduct restart <conductor>` now opens the conductor's next session, when the conductor's own session runs it after its handover.** Until now `conduct restart` refused a conductor outright ("has nothing to do to it"). Now `conduct restart <conductor> [--dry-run]`, run by a session alive in the conductor's own folder with its handover waiting in its mailbox, opens the app's form for the next session (Squirrel presses send) and waits up to `RESTART_OPEN_WAIT` seconds to see it: exit 0 and "Its next session is up: archive this one now.", or exit 8 with the link. Run from Terminal, `podium` or another project's session, with another session alive in the folder, or with no handover of this session waiting, it refuses (exit 3, nothing opened); `--brief` and `--wait` are refused for a conductor (exit 2). It sends and writes nothing. **Run it as a background command, after the handover and before the archive.** `conduct start`, `finish`, `dormant`, `wake` and `dream` refuse a conductor as before, and a project's `conduct restart` is unchanged (its `--wait` still defaults to 600). See "conduct restart for a conductor".
 - 23 December 2026 (Request 130): **`set-model` takes `MODEL=fable`, and the way back.** `set-model [--dry-run] --as MAILBOX PROJECT MODEL=fable` sets a project on Fable, with the notice "Notice: your MODEL is now fable"; `MODEL=opus` brings it back. A project named in `OPUS_ONLY` may now go to fable and back (only `MODEL=sonnet` is refused for it, as before). `MODEL=haiku` is still refused, now with "MODEL must be opus, sonnet or fable, not haiku: …" (exit 3, as before). Every other refusal is unchanged. No new flag or setting.
 - 22 December 2026 (Request 129): **podium says which per cent a forecast's time is about, never "the bar is reached".** The time in the Fuel page's forecast and Fable sentences and in the strip's hover (the dotted line, the Fable bar) is when the target's per cent is reached while a target applies: "90% is reached Thu 08:43Z", "90% is not reached before the reset", "90% is never reached at this pace", "90% of the Fable bar is reached …" for a Fable forecast; "the target per cent is reached …" when the figures give no per cent; with no target, "100% is reached …" and "the bar lasts to the reset". No setting, flag or exit code changed. **To see it, restart podium.**
 - 22 December 2026 (Request 127): **podium's Fuel page and strip show the Fable bar and the source's own forecast.** The Fable bar, when the newest reading's `fable` is over 0, is a thin bar under the weekly gauge ("Fable 83% left", with its state from `allowance.fable`) and "Fable bar 17% used." on the Fuel page. When the figures carry `allowance` (from `USAGE_SOURCE`, such as quartermaster-tools' `allowance-figures`), the Fuel page says `Forecast (quartermaster-tools, from the reading at …): <state> against the target; at this pace N% used by the target; the bar is reached …; $X a point.` in place of the budget line and `Pace: …` (its colour follows the state), and the strip's chart adds the recent pace as a dotted line. Changed words: without `allowance`, the Fuel page's `Pace: …` is now `Pace against the week's own reset (no click), conduct usage's own figures at list prices: …`; with a target, the strip's word is "under budget for the target" (and "on", "over"); wherever the Fuel page speaks of credits it adds "Whether usage credits are switched on is not known to podium."; the reading's age is counted from the reading's time, and the chart's days from its reset. No setting, flag or exit code changed. **To see it, restart podium.**

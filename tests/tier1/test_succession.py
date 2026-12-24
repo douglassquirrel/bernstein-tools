@@ -5,8 +5,6 @@ import datetime
 
 import pytest
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 UTC = datetime.timezone.utc
 STARTED = datetime.datetime(2026, 10, 18, 7, 0, tzinfo=UTC)
 
