@@ -11,6 +11,7 @@ the script.
 import os
 import shutil
 import subprocess
+import threading
 
 import conftest
 import pytest
@@ -297,3 +298,25 @@ def test_a_command_run_in_a_world_starts_no_program_for_what_the_stand_in_answer
     assert (code, err) == (0, "") and out.count("\n") == 2
     assert [c["prog"] for c in world.calls()][:1] == ["lobster-mail"]
     assert conftest.Spawned.starts == before
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_call_logged_while_the_shell_script_runs_never_splits_its_record(world):
+    env, going = {"PATH": world.bin + ":/usr/bin:/bin"}, [True]
+
+    def others():
+        while going[0]:
+            subprocess.run(["conduct", "status", "--json"], env=env, capture_output=True, check=True)
+
+    meanwhile = threading.Thread(target=others)
+    meanwhile.start()
+    try:
+        for _ in range(100):
+            assert subprocess.Popen(["conduct", "stop", "x"], env=env, stdout=subprocess.DEVNULL).wait() == 0
+    finally:
+        going[0] = False
+        meanwhile.join()
+    calls = [c["args"] for c in world.calls()]
+    assert calls.count(["stop", "x"]) == 100
+    assert calls.count(["status", "--json"]) == len(calls) - 100 > 0
+    assert [n for n in os.listdir(world.bin) if n.startswith("calls.")] == ["calls.log"]
