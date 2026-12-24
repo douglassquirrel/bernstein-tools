@@ -163,52 +163,171 @@ def reply_of(row):
     return model, when, figures
 
 
-def count(sessions, helpers, start, end):
-    """What the replies in [start, end) of these transcripts add up to (start or end None: open on that side)."""
-    replies, unread, odd, earliest = {}, 0, 0, None
-
-    def in_period(when):
-        return (start is None or when >= start) and (end is None or when < end)
-
+def gather(sessions, helpers):
+    """Every reply of these transcripts, read once: .replies {its id: (model, when, figures, the last transcript that holds it)},
+    .holders {its id: every transcript that does}, .began {path: the first time in it, or None}, .unread {path: lines that are
+    not JSON}, .odd [(path, time or None)] of the replies not the shape expected. A transcript is ("session" or "helper", path)."""
+    g = SimpleNamespace(replies={}, holders={}, began={}, unread={}, odd=[])
     for which, paths in (("session", sessions), ("helper", helpers)):
         for path in paths:
+            g.began[path] = None
             for number, row in lines_of(path):
                 if row is None:
-                    unread += 1
+                    g.unread[path] = g.unread.get(path, 0) + 1
                     continue
+                if g.began[path] is None and isinstance(row, dict):
+                    g.began[path] = transcript_time(row.get("timestamp"))
                 found = reply_of(row)
                 if found is None:
                     continue
                 if found[0] == "odd":
-                    odd += found[1] is None or in_period(found[1])
+                    g.odd.append((path, found[1]))
                     continue
                 model, when, figures = found
                 message = row["message"]
-                replies[message.get("id") or row.get("requestId") or (path, number)] = (model, when, figures, (which, path))
-                first = when.replace(microsecond=0)
-                earliest = first if earliest is None or first < earliest else earliest
+                key = message.get("id") or row.get("requestId") or (path, number)
+                g.replies[key] = (model, when, figures, (which, path))
+                g.holders.setdefault(key, {})[which, path] = True
+    return g
+
+
+def in_period(when, start, end):
+    return (start is None or when >= start) and (end is None or when < end)
+
+
+def count(sessions, helpers, start, end):
+    """What the replies in [start, end) of these transcripts add up to (start or end None: open on that side)."""
+    return add_up(gather(sessions, helpers), start, end)
+
+
+def add_up(g, start, end):
+    """What the gathered replies in [start, end) add up to, a workflow's helpers apart too."""
+    earliest = min((when.replace(microsecond=0) for _, when, _, _ in g.replies.values()), default=None)
     total, by_model, counted = nothing(), {}, set()
     apart, apart_by_model, runs, apart_helpers = nothing(), {}, set(), set()
-    for model, when, figures, source in replies.values():
-        if not in_period(when):
+    for model, when, figures, source in g.replies.values():
+        if not in_period(when, start, end):
             continue
         counted.add(source)
+        add(total, by_model, model, figures)
         run = workflow_of(source[1]) if source[0] == "helper" else None
         if run is not None:
             runs.add(run)
             apart_helpers.add(source[1])
-        for whole, models in ((total, by_model),) + (((apart, apart_by_model),) if run is not None else ()):
-            mine = models.setdefault(model, {"replies": 0, "tokens": nothing()})
-            mine["replies"] += 1
-            for kind in KINDS:
-                mine["tokens"][kind] += figures[kind]
-                whole[kind] += figures[kind]
+            add(apart, apart_by_model, model, figures)
     workflows = SimpleNamespace(runs=len(runs), helpers=len(apart_helpers), tokens=apart, by_model=apart_by_model,
                                 replies=sum(m["replies"] for m in apart_by_model.values()))
     return SimpleNamespace(replies=sum(m["replies"] for m in by_model.values()), tokens=total, by_model=by_model,
                            sessions=sum(1 for which, _ in counted if which == "session"),
                            helpers=sum(1 for which, _ in counted if which == "helper"), workflows=workflows,
-                           earliest=earliest, unread_lines=unread, odd_replies=odd)
+                           earliest=earliest, unread_lines=sum(g.unread.values()),
+                           odd_replies=sum(1 for _, when in g.odd if when is None or in_period(when, start, end)))
+
+
+def add(total, by_model, model, figures):
+    """One reply's figures added to a total and to its model's."""
+    mine = by_model.setdefault(model, {"replies": 0, "tokens": nothing()})
+    mine["replies"] += 1
+    for kind in KINDS:
+        mine["tokens"][kind] += figures[kind]
+        total[kind] += figures[kind]
+
+
+SUBAGENTS = os.sep + "subagents" + os.sep
+ASKED_LIMIT = 200
+
+
+def top_of(path):
+    """The transcript of the session that a transcript belongs to, without its .jsonl: its own, or for a helper's that of the session
+    that started it."""
+    return path.rpartition(SUBAGENTS)[0] or path[:-len(".jsonl")]
+
+
+def session_of(path):
+    """The id of the session a transcript belongs to."""
+    return os.path.basename(top_of(path))
+
+
+def owner_of(g, key):
+    """The transcript a reply is counted under when sessions are said apart: of those that hold it, a helper's before a session's,
+    then the one that began first (a resumed session copies an earlier one's replies, so the copy began later)."""
+    never = datetime.datetime.max.replace(tzinfo=UTC)
+    return min(g.holders[key], key=lambda one: (one[0] != "helper", g.began[one[1]] or never, one[1]))
+
+
+def only(g, ident):
+    """The gathered replies of one session and its helper agents alone, by owner_of, and what could not be read of theirs."""
+    replies = {}
+    for key, (model, when, figures, _) in g.replies.items():
+        owner = owner_of(g, key)
+        if session_of(owner[1]) == ident:
+            replies[key] = (model, when, figures, owner)
+    return SimpleNamespace(replies=replies, holders={key: {reply[3]: True} for key, reply in replies.items()}, began=g.began,
+                           unread={path: n for path, n in g.unread.items() if session_of(path) == ident},
+                           odd=[one for one in g.odd if session_of(one[0]) == ident])
+
+
+def by_session(g, start, end):
+    """[each session with a reply in [start, end), its own or a helper agent's], in the order of the first of them: .ident,
+    .replies, .tokens and .by_model of its own replies, .first and .last of those, .began_before and .went_on_after (it has
+    replies outside the period), and .helpers, the same of each helper agent with .path and .workflow (its name or None)."""
+    found = {}
+    for key, (model, when, figures, _) in g.replies.items():
+        owner = owner_of(g, key)
+        one = found.setdefault(owner, figures_apart(owner))
+        if start is not None and when < start:
+            one.began_before = True
+        elif end is not None and when >= end:
+            one.went_on_after = True
+        else:
+            one.replies += 1
+            add(one.tokens, one.by_model, model, figures)
+            one.first = when if one.first is None else min(one.first, when)
+            one.last = when if one.last is None else max(one.last, when)
+    sessions = {}
+    for (which, path), one in found.items():
+        top = top_of(path)
+        if top not in sessions:
+            sessions[top] = figures_apart(("session", top + ".jsonl"))
+        if which == "session":
+            one.helpers = sessions[top].helpers
+            sessions[top] = one
+        elif one.replies:
+            sessions[top].helpers.append(one)
+    listed = [one for one in sessions.values() if one.replies or one.helpers]
+    for one in listed:
+        one.helpers.sort(key=lambda helper: (helper.first, helper.path))
+    return sorted(listed, key=lambda one: (min(x.first for x in (one, *one.helpers) if x.replies), one.path))
+
+
+def figures_apart(source):
+    """A session's or a helper agent's figures before any reply is added."""
+    which, path = source
+    run = workflow_of(path) if which == "helper" else None
+    return SimpleNamespace(ident=os.path.basename(path)[:-len(".jsonl")], path=path, workflow=run[1] if run else None, replies=0,
+                           tokens=nothing(), by_model={}, first=None, last=None, began_before=False, went_on_after=False, helpers=[])
+
+
+def asked_of(path):
+    """What a helper agent was asked: the `description` in the .meta.json beside its transcript, on one line, cut at
+    ASKED_LIMIT characters; None where none is recorded. Nothing else of that file is ever used."""
+    try:
+        with open(path[:-len(".jsonl")] + ".meta.json", encoding="utf-8", errors="replace") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        return None
+    said = meta.get("description") if isinstance(meta, dict) else None
+    if not isinstance(said, str):
+        return None
+    line = "".join(c for c in " ".join(said.split()) if c.isprintable())
+    return (line if len(line) <= ASKED_LIMIT else line[:ASKED_LIMIT - 1] + "…") or None
+
+
+def sessions_named(given, sessions):
+    """The ids of the sessions, by their transcripts, that an id names: the one it is, else all that begin so."""
+    idents = list(dict.fromkeys(session_of(path) for path in sessions))
+    whole = [ident for ident in idents if ident.lower() == given.lower()]
+    return whole or [ident for ident in idents if ident.lower().startswith(given.lower())]
 
 
 def read_prices(text):

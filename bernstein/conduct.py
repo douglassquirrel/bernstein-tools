@@ -716,6 +716,7 @@ def parser():
                       "conduct restart <conductor> [--dry-run]     (only by the conductor's own session, after its handover)\n"
                       "conduct cancel <project> [--no-ring] [--dry-run]\n"
                       "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
+                      "conduct tokens ... --by-session      (each session and helper agent apart; --session ID: one session of one project)\n"
                       "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check\n"
                       "conduct usage [--json]\n"
                       "conduct usage record --weekly PERCENT --resets TIME [--fable PERCENT] [--spent X] [--cap X] "
@@ -820,6 +821,10 @@ def parser():
     k.add_argument("--from", dest="start", metavar="TIME", help="from this time on (YYYY-MM-DDTHH:MMZ or YYYY-MM-DD, "
                    "UTC; default: from the first reply)")
     k.add_argument("--to", dest="end", metavar="TIME", help="up to, not including, this time (default: now)")
+    k.add_argument("--by-session", action="store_true", help="under each project, each session's figures and each of its "
+                   "helper agents' apart, with what the helper was asked")
+    k.add_argument("--session", metavar="ID", help="one session and its helper agents alone, as --by-session says them: its "
+                   "id, or the first 8 characters of it or more")
     k.add_argument("--json", action="store_true", help="print the figures as JSON, per model too")
     u = verbs.add_parser("usage", help="the weekly allowance: the newest reading, the dollars an hour, the budget line, "
                          "an estimate of now and when the allowance would run out; reads only. With record: append a "
@@ -3446,8 +3451,9 @@ def no_workflows():
     return {"runs": 0, "helpers": 0, "replies": 0, "tokens": tokens.nothing(), "dollars": None, "unpriced": []}
 
 
-def tokens_row(name, folder, runs_in, store, start, end, prices):
-    """One project's figures, as --json gives them."""
+def tokens_row(name, folder, runs_in, store, start, end, prices, by_session=False, only=None):
+    """One project's figures, as --json gives them; with by_session its sessions' and helper agents' apart too, and with
+    only (a session's id, or its beginning) that session's and its helpers' alone."""
     row = {"project": name, "folder": folder, "counted": False, "note": None, "replies": 0, "sessions": 0, "helpers": 0,
            "tokens": tokens.nothing(), "dollars": None, "unpriced": [], "by_model": {}, "earliest": None,
            "unread_lines": 0, "odd_replies": 0, "workflows": dict(no_workflows(), by_model={})}
@@ -3464,20 +3470,71 @@ def tokens_row(name, folder, runs_in, store, start, end, prices):
     if not sessions:
         row["note"] = f"no transcripts for its folder in {store}."
         return row
-    c = tokens.count(sessions, helpers, start, end)
+    found = tokens.gather(sessions, helpers)
+    if only is not None:
+        named = tokens.sessions_named(only, sessions)
+        if not named:
+            raise Stop(3, f"no session of {name} has the id {only}, or one that begins so (conduct tokens {name} --by-session "
+                          "lists them): nothing was counted")
+        if len(named) > 1:
+            raise Stop(3, f"{len(named)} sessions of {name} have an id that begins {only}: give more of it; nothing was counted")
+        row["session"] = named[0]
+        found = tokens.only(found, named[0])
+    if by_session:
+        row["by_session"] = [dict({"session": one.ident}, **tokens_apart(one, prices), helpers=len(one.helpers), by_helper=[
+            dict({"helper": h.ident, "asked": tokens.asked_of(h.path), "workflow": h.workflow}, **tokens_apart(h, prices))
+            for h in one.helpers]) for one in tokens.by_session(found, start, end)]
+    c = tokens.add_up(found, start, end)
     row.update(counted=True, replies=c.replies, sessions=c.sessions, helpers=c.helpers, tokens=c.tokens,
                earliest=iso(c.earliest), unread_lines=c.unread_lines, odd_replies=c.odd_replies)
     w = c.workflows
     apart = row["workflows"]
     apart.update(runs=w.runs, helpers=w.helpers, replies=w.replies, tokens=w.tokens)
-    for into, by_model in ((row, c.by_model), (apart, w.by_model)):
-        for model, mine in by_model.items():
-            price = prices.models.get(model) if prices else None
-            into["by_model"][model] = {"replies": mine["replies"], "tokens": mine["tokens"],
-                                       "dollars": None if price is None else tokens.priced(mine["tokens"], price)}
-        if prices:
-            into["dollars"], into["unpriced"] = tokens.dollars(by_model, prices)
+    tokens_priced(row, c.by_model, prices)
+    tokens_priced(apart, w.by_model, prices)
     return row
+
+
+def tokens_priced(into, by_model, prices):
+    """Each model's replies, tokens and dollars put into into["by_model"], and the dollars of them all."""
+    for model, mine in by_model.items():
+        price = prices.models.get(model) if prices else None
+        into["by_model"][model] = {"replies": mine["replies"], "tokens": mine["tokens"],
+                                   "dollars": None if price is None else tokens.priced(mine["tokens"], price)}
+    if prices:
+        into["dollars"], into["unpriced"] = tokens.dollars(by_model, prices)
+
+
+def tokens_apart(one, prices):
+    """The figures of one session, its helpers' left out, or of one helper agent, as --json gives them (Settled 247)."""
+    said = {"replies": one.replies, "tokens": one.tokens, "dollars": None, "unpriced": [], "by_model": {}, "first": iso(one.first),
+            "last": iso(one.last), "began_before": one.began_before, "went_on_after": one.went_on_after}
+    tokens_priced(said, one.by_model, prices)
+    return said
+
+
+def tokens_apart_line(who, one):
+    """One session's line, or one helper agent's, after who it is: its replies, when, by which models, tokens and dollars."""
+    cut = ("; began before the period and went on after it" if one["began_before"] and one["went_on_after"] else
+           "; began before the period" if one["began_before"] else "; went on after the period" if one["went_on_after"] else "")
+    if not one["replies"]:
+        return f"{who}: no replies of its own in the period{cut}"
+    first, last = (minute(tokens.transcript_time(one[key])) for key in ("first", "last"))
+    when = f"at {first}" if first == last else f"from {first} to {last}"
+    return (f"{who}: {plural(one['replies'], 'reply', 'replies')} {when} by {', '.join(sorted(one['by_model']))}"
+            f"{tokens_kinds(one)}{cut}")
+
+
+def tokens_by_session(row):
+    """The lines --by-session adds under a project's: each session, and under it each helper agent with what it was asked."""
+    lines = []
+    for one in row.get("by_session", []):
+        lines.append(tokens_apart_line(f"  session {one['session']}", one))
+        for h in one["by_helper"]:
+            run = f" of workflow {h['workflow']}" if h["workflow"] else ""
+            asked = "no description recorded" if h["asked"] is None else json.dumps(h["asked"], ensure_ascii=False)
+            lines.append(tokens_apart_line(f"    helper {h['helper']}{run}, {asked}", h))
+    return lines
 
 
 def tokens_kinds(row):
@@ -3511,6 +3568,8 @@ def tokens_lines(row):
     name = row["project"]
     if not row["counted"]:
         return [f"{name}: {row['note']}"]
+    if "session" in row:
+        name = f"{name}, session {row['session']} alone"
     earliest = f"; earliest reply {minute(tokens.transcript_time(row['earliest']))}" if row["earliest"] else ""
     lines = [f"{name}: no replies in the period{earliest}" if not row["replies"] else
              f"{name}: {tokens_figures(row)}{earliest}"] + tokens_workflows(name, row)
@@ -3518,7 +3577,7 @@ def tokens_lines(row):
         [f"{plural(row['odd_replies'], 'reply was', 'replies were')} not the shape expected"] if row["odd_replies"] else [])
     if apart:
         lines.append(f"{name}: {' and '.join(apart)}: not counted.")
-    return lines
+    return lines + tokens_by_session(row)
 
 
 def load_prices(s):
@@ -3545,6 +3604,11 @@ def tokens_report(a, s, env, now, out, err, sleep):
         raise Stop(2, "name projects or give --all, not both")
     if not a.projects and not a.all:
         raise Stop(2, "name a project, or give --all")
+    if a.session is not None and (a.all or len(a.projects) > 1):
+        raise Stop(2, "--session is for one project: name it, and no other")
+    if a.session is not None and len(a.session) < 8:
+        raise Stop(2, "--session must be a session's id, or its first 8 characters or more, not "
+                      + json.dumps(a.session, ensure_ascii=False))
     bounds = []
     for flag, text in (("--from", a.start), ("--to", a.end)):
         try:
@@ -3557,8 +3621,11 @@ def tokens_report(a, s, env, now, out, err, sleep):
     file, prices = s["TOKEN_PRICES"], load_prices(s)
     names = list(listing(s, env, sleep)) if a.all else a.projects
     places = [(name,) + tokens_place(name, s, env, a.all) for name in names]
-    rows = [tokens_row(name, folder, runs_in, s["APP_TRANSCRIPTS"], start, end, prices) for name, folder, runs_in in places]
+    rows = [tokens_row(name, folder, runs_in, s["APP_TRANSCRIPTS"], start, end, prices, a.by_session or a.session is not None,
+                       a.session) for name, folder, runs_in in places]
     counted = [row for row in rows if row["counted"]]
+    if a.session is not None and not counted:
+        raise Stop(3, f"{rows[0]['project']}: {rows[0]['note']}")
     total = {"replies": sum(r["replies"] for r in counted), "sessions": sum(r["sessions"] for r in counted),
              "helpers": sum(r["helpers"] for r in counted), "tokens": tokens.nothing(),
              "dollars": None if prices is None else sum(r["dollars"] for r in counted),

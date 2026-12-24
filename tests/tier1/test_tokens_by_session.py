@@ -8,8 +8,6 @@ from test_tokens import asked, at, reply, write
 
 from bernstein import tokens
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 A, B = "aaaaaaaa-1111-4111-8111-111111111111", "bbbbbbbb-2222-4222-8222-222222222222"
 
 
@@ -100,7 +98,7 @@ def test_what_a_helper_was_asked_is_its_description_on_one_line_and_nothing_else
 
 
 @pytest.mark.parametrize("given, idents", [
-    (A, [A]), (A.upper(), [A]), ("aaaaaaaa", [A]), ("bbbbbbbb-2222", [B]), ("cccccccc", []), (A + "0", []), ("aaaaaaaa*", []),
+    (A, [A]), (A.upper(), [A]), ("aaaaaaaa", [A]), ("bbbbbbbb-2222", [B]), ("cccccccc", []), (A + "0", []), ("aaaaaaaa*", []), ("11111111", []),
 ])
 def test_an_id_names_a_session_whole_or_by_its_beginning(given, idents):
     assert tokens.sessions_named(given, [f"/x/{A}.jsonl", f"/x/{B}.jsonl"]) == idents
@@ -120,3 +118,12 @@ def test_only_one_session_s_replies_and_its_helpers_are_kept_and_the_lines_not_r
     assert (c.replies, c.sessions, c.helpers, c.tokens["output"], c.unread_lines) == (2, 1, 1, 9, 1)
     c = tokens.add_up(tokens.only(tokens.gather([one, two], [h]), B), None, None)
     assert (c.replies, c.sessions, c.helpers, c.tokens["output"], c.unread_lines) == (1, 1, 0, 2, 2)
+
+
+def test_one_id_with_a_transcript_in_two_folders_loses_no_figures_and_is_named_once(tmp_path):
+    here = write(tmp_path / "soups" / f"{A}.jsonl", reply("m1", "2026-10-18T09:00:00Z", output=1))
+    there = write(tmp_path / "soups-sub" / f"{A}.jsonl", reply("m2", "2026-10-18T09:01:00Z", output=2))
+    h = write(tmp_path / "soups-sub" / A / "subagents" / "agent-h1.jsonl", reply("h1", "2026-10-18T09:02:00Z", output=4))
+    listed = by_session([here, there], [h])
+    assert [(s.ident, s.tokens["output"], len(s.helpers)) for s in listed] == [(A, 1, 0), (A, 2, 1)]
+    assert tokens.sessions_named(A, [here, there]) == [A]

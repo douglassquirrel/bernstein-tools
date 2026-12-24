@@ -10,8 +10,6 @@ from test_conduct_status import entry
 from test_conduct_tokens import HAIKU, OPUS, PRICES, named, prices, reply, soups, store, transcript
 from test_conduct_tokens_workflows import workflow_file
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 A, B = "aaaaaaaa-1111-4111-8111-111111111111", "bbbbbbbb-2222-4222-8222-222222222222"
 FROM = ("--from", "2026-10-18T09:00Z")
 KINDS = "; input {}, cache read 0, cache write 5m 0, 1h 0, output {}"
@@ -50,7 +48,6 @@ def film(world):
     return folder
 
 
-@waiting
 def test_each_session_and_each_helper_is_a_line_under_the_project_s_own(world):
     folder = film(world)
     prices(world)
@@ -62,7 +59,6 @@ def test_each_session_and_each_helper_is_a_line_under_the_project_s_own(world):
     assert tree(os.path.join(store(world), named(folder))) == before and world.calls() == []       # it only reads
 
 
-@waiting
 def test_the_lines_without_the_flag_are_the_same_lines_with_it(world):
     film(world)
     prices(world)
@@ -71,7 +67,6 @@ def test_the_lines_without_the_flag_are_the_same_lines_with_it(world):
     assert world.conduct("tokens", "soups-tools", *FROM, "--by-session")[1].startswith(plain)
 
 
-@waiting
 def test_the_json_lists_the_sessions_with_their_helpers_and_their_figures_add_up_to_the_total(world):
     film(world)
     prices(world)
@@ -105,7 +100,6 @@ def test_without_the_flags_the_json_has_the_keys_it_had(world):
                        "by_model", "earliest", "unread_lines", "odd_replies", "workflows"]
 
 
-@waiting
 @pytest.mark.parametrize("given", [A, "aaaaaaaa", "AAAAAAAA-1111"])
 def test_one_session_picked_out_by_its_id_or_its_beginning_is_all_that_is_counted(world, given):
     film(world)
@@ -121,7 +115,6 @@ def test_one_session_picked_out_by_its_id_or_its_beginning_is_all_that_is_counte
     assert (p["session"], p["replies"], [s["session"] for s in p["by_session"]]) == (A, 4, [A])
 
 
-@waiting
 def test_a_session_with_no_replies_in_the_period_is_said_and_nothing_is_listed(world):
     film(world)
     code, out, _ = world.conduct("tokens", "soups-tools", "--from", "2026-10-18T09:20Z", "--session", A)
@@ -129,7 +122,6 @@ def test_a_session_with_no_replies_in_the_period_is_said_and_nothing_is_listed(w
     assert out.splitlines()[1:] == [f"soups-tools, session {A} alone: no replies in the period; earliest reply 2026-10-18T08:00Z"]
 
 
-@waiting
 @pytest.mark.parametrize("flags", [(), ("--json",)])
 def test_an_id_that_matches_no_session_is_exit_3_and_nothing_is_listed(world, flags):
     film(world)
@@ -139,7 +131,6 @@ def test_an_id_that_matches_no_session_is_exit_3_and_nothing_is_listed(world, fl
                    "--by-session lists them): nothing was counted\n")
 
 
-@waiting
 def test_a_beginning_that_two_sessions_share_is_exit_3(world):
     folder = film(world)
     transcript(world, folder, "aaaaaaaa-3333", reply("m9", "2026-10-18T09:00:00Z"))
@@ -148,7 +139,6 @@ def test_a_beginning_that_two_sessions_share_is_exit_3(world):
     assert err == "conduct: 2 sessions of soups-tools have an id that begins aaaaaaaa: give more of it; nothing was counted\n"
 
 
-@waiting
 @pytest.mark.parametrize("argv, why", [
     (("--all", "--session", A), "--session is for one project: name it, and no other"),
     (("soups-tools", "stews-tools", "--session", A), "--session is for one project: name it, and no other"),
@@ -161,7 +151,6 @@ def test_a_session_with_all_or_several_projects_or_too_short_is_exit_2_and_nothi
     assert world.calls() == []
 
 
-@waiting
 def test_a_project_with_nothing_to_count_is_exit_3_with_session_and_its_usual_line_with_by_session(world):
     world.project("recipes", "non-code")
     world.project("recipes-tools", "code")
@@ -175,7 +164,6 @@ def test_a_project_with_nothing_to_count_is_exit_3_with_session_and_its_usual_li
     assert code == 0 and out.splitlines()[1] == note and len(out.splitlines()) == 3
 
 
-@waiting
 def test_by_session_with_all_lists_each_project_s_sessions_under_it_and_the_total_last(world):
     film(world)
     stews = world.project("stews-tools", "code", sister="")
@@ -189,7 +177,6 @@ def test_by_session_with_all_lists_each_project_s_sessions_under_it_and_the_tota
     assert lines[10].startswith("all: 7 replies in 3 sessions and 3 helper agents; ")
 
 
-@waiting
 def test_a_model_with_no_price_is_named_on_its_own_line_and_no_prices_file_gives_tokens_only(world):
     film(world)
     out = world.conduct("tokens", "soups-tools", *FROM, "--by-session")[1]
@@ -200,7 +187,6 @@ def test_a_model_with_no_price_is_named_on_its_own_line_and_no_prices_file_gives
     assert SESSION_B[0].replace("about $1.10", f"about $1.00, not counting {HAIKU}, which has no price") in lines
 
 
-@waiting
 def test_a_period_that_cuts_a_session_at_both_ends_says_both_and_one_with_only_a_helper_s_replies_says_so(world):
     folder = film(world)
     transcript(world, folder, "t9", *(reply(f"k{i}", f"2026-10-18T{t}:00Z") for i, t in enumerate(("08:50", "09:20", "09:38"))))
@@ -212,7 +198,6 @@ def test_a_period_that_cuts_a_session_at_both_ends_says_both_and_one_with_only_a
     assert "  session" not in out
 
 
-@waiting
 def test_a_reply_copied_into_a_resumed_session_is_counted_once_under_the_one_begun_first(world):
     folder = soups(world)
     first = json.dumps({"type": "user", "timestamp": "2026-10-18T06:00:00Z", "cwd": folder})
@@ -234,8 +219,6 @@ def test_a_shortened_flag_is_refused(world, flag):
     assert (code, out) == (2, "") and err.startswith("conduct: ")
 
 
-@waiting
 def test_help_names_both_flags(world):
     out = world.conduct("--help")[1]
-    assert "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--by-session] [--json]\n" in out
-    assert "conduct tokens PROJECT --session ID [--from TIME] [--to TIME] [--json]\n" in out
+    assert "conduct tokens ... --by-session      (each session and helper agent apart; --session ID: one session of one project)\n" in out

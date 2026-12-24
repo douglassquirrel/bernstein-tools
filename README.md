@@ -1467,7 +1467,7 @@ Once a restart's words are "handed over, starting the next" there is no Cancel.
 
 ### conduct tokens: a project's token use and estimated cost over a period
 
-`conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]` adds up what the replies of a project's
+`conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--by-session | --session ID] [--json]` adds up what the replies of a project's
 Claude Code sessions used over a period, from their transcripts in `APP_TRANSCRIPTS`, by kind of token, with an estimate in
 dollars. It reads only: the transcripts, the prices file and, for `--all`, the duty listing. It writes and sends nothing,
 so it has no dry run. Whoever asks works out the period (when a piece of work began, say); the command does not.
@@ -1502,11 +1502,43 @@ so it has no dry run. Whoever asks works out the period (when a piece of work be
 
   (example figures only). A model with no line is named and left out of the dollars, never guessed. No file: tokens
   only, and the first line says so. What a plan is billed is not this estimate.
+- **Each session and each helper agent apart: `--by-session`** (with any projects, or `--all`). Under a project's own
+  lines, which stay as they are, one line for each session with a reply in the period, in the order of the first, and under it
+  one for each helper agent it started: the id, what the helper was asked, the replies, the first and the last of them, the
+  models, the tokens by kind and the dollars.
+  - **A session's line leaves its helpers out,** so all the lines together add up to the project's. A session whose helpers alone
+    replied in the period says "no replies of its own in the period".
+  - **What a helper was asked** is the short description its session gave it when it started it, which Claude Code keeps beside
+    the helper's transcript (a workflow's helpers have one too), on one line of at most 200 characters. Nothing else of what
+    was said to it or by it is read into the output. Where there is none: "no description recorded".
+  - **A session the period cuts in two** has only the replies inside counted, and its line ends "began before the period",
+    "went on after the period", or "began before the period and went on after it".
+  - **A reply that a resumed session copied** from an earlier one is counted once, under the session whose transcript began
+    first. The project's own line does not go by that rule, so where replies were copied its number of sessions may differ
+    from the number listed; the replies, tokens and dollars never do.
+- **One session alone: `--session ID`** (one project; it lists as `--by-session` does): the id is the transcript's, as
+  `--by-session` prints it, or its first 8 characters or more. The project's line too is then of that session and its helpers,
+  and says so. An id that names no session, or a beginning that two share, is exit 3 and nothing is listed.
+
+      $ ./conduct tokens demo-tools --from 2026-12-22T09:00Z --by-session
+      Tokens from 2026-12-22T09:00Z up to now (2026-12-24T10:22:02Z); dollars estimated at the prices of 2026-12-01 in /Users/you/.bernstein/token-prices.conf:
+      demo-tools: 5 replies in 2 sessions and 2 helper agents; input 1,050,000, cache read 2,200,000, cache write 5m 0, 1h 0, output 108,000; about $6.05; earliest reply 2026-12-22T08:55Z
+      demo-tools: of which workflows: 1 helper agent in 1 workflow, 1 reply; input 200,000, cache read 0, cache write 5m 0, 1h 0, output 10,000; about $0.25
+        session 1f0c2a54-0000-4000-8000-000000000001: 2 replies from 2026-12-22T09:05Z to 2026-12-22T09:40Z by claude-opus-5-5; input 500,000, cache read 2,100,000, cache write 5m 0, 1h 0, output 50,000; about $4.80; began before the period
+          helper agent-a1, "Draw the storyboard": 1 reply at 2026-12-22T09:12Z by claude-haiku-5-5; input 300,000, cache read 0, cache write 5m 0, 1h 0, output 40,000; about $0.50
+          helper agent-b2 of workflow wf_check, "check:captions": 1 reply at 2026-12-22T09:20Z by claude-haiku-5-5; input 200,000, cache read 0, cache write 5m 0, 1h 0, output 10,000; about $0.25
+        session 9b7d4e10-0000-4000-8000-000000000002: 1 reply at 2026-12-22T10:10Z by claude-opus-5-5; input 50,000, cache read 100,000, cache write 5m 0, 1h 0, output 8,000; about $0.50
+- **In `--json`, with either flag,** each project also has `by_session`, a list. Each entry has `session` (the id), `replies`,
+  `tokens`, `dollars`, `unpriced` and `by_model` (as the project has them, the helpers left out), `first` and `last`,
+  `began_before` and `went_on_after` (true or false), `helpers` (how many) and `by_helper`, a list whose entries have
+  `helper` (the id), `asked` (or null), `workflow` (its name, or null) and the same figures. With `--session` the project has
+  `session`, the whole id, too. Without the flags neither key is there.
 - **Said, not hidden:** a project that runs in Claude Cowork (its files hold no token figures), one with no transcripts,
   a mailbox with no project (`--all`), and lines that could not be read or replies not the shape expected (not added in).
 
-Exit 0; 2 for a bad argument or a prices file that cannot be read or is wrong (the line is named); 3 for an unknown
-project; 4 when `APP_TRANSCRIPTS` cannot be read.
+Exit 0; 2 for a bad argument (`--session` with `--all`, with several projects or with fewer than 8 characters among them)
+or a prices file that cannot be read or is wrong (the line is named); 3 for an unknown project, or with `--session` an id
+that names no session or two, or a project with nothing to count; 4 when `APP_TRANSCRIPTS` cannot be read.
 
 ### conduct usage: the weekly allowance, its burn rate, and the strip on podium
 
@@ -2786,6 +2818,7 @@ Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.m
 
 Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
 
+- 24 December 2026 (Request 132): **`conduct tokens` can say each session's and each helper agent's figures apart.** New flags: `--by-session` lists under each project its sessions and, under each, its helper agents with what each was asked (the short description its session gave it), their models, first and last reply, replies, tokens and dollars; `--session ID` does it for one session of one project. `--json` gives the same in `by_session`. Without the flags nothing it prints has changed. It only reads, so it has no dry run. See "conduct tokens".
 - 24 December 2026 (Request 131): **`conduct restart <conductor>` now opens the conductor's next session, when the conductor's own session runs it after its handover.** Until now `conduct restart` refused a conductor outright ("has nothing to do to it"). Now `conduct restart <conductor> [--dry-run]`, run by a session alive in the conductor's own folder with its handover waiting in its mailbox, opens the app's form for the next session (Squirrel presses send) and waits up to `RESTART_OPEN_WAIT` seconds to see it: exit 0 and "Its next session is up: archive this one now.", or exit 8 with the link. Run from Terminal, `podium` or another project's session, with another session alive in the folder, or with no handover of this session waiting, it refuses (exit 3, nothing opened); `--brief` and `--wait` are refused for a conductor (exit 2). It sends and writes nothing. **Run it as a background command, after the handover and before the archive.** `conduct start`, `finish`, `dormant`, `wake` and `dream` refuse a conductor as before, and a project's `conduct restart` is unchanged (its `--wait` still defaults to 600). See "conduct restart for a conductor".
 - 23 December 2026 (Request 130): **`set-model` takes `MODEL=fable`, and the way back.** `set-model [--dry-run] --as MAILBOX PROJECT MODEL=fable` sets a project on Fable, with the notice "Notice: your MODEL is now fable"; `MODEL=opus` brings it back. A project named in `OPUS_ONLY` may now go to fable and back (only `MODEL=sonnet` is refused for it, as before). `MODEL=haiku` is still refused, now with "MODEL must be opus, sonnet or fable, not haiku: …" (exit 3, as before). Every other refusal is unchanged. No new flag or setting.
 - 22 December 2026 (Request 129): **podium says which per cent a forecast's time is about, never "the bar is reached".** The time in the Fuel page's forecast and Fable sentences and in the strip's hover (the dotted line, the Fable bar) is when the target's per cent is reached while a target applies: "90% is reached Thu 08:43Z", "90% is not reached before the reset", "90% is never reached at this pace", "90% of the Fable bar is reached …" for a Fable forecast; "the target per cent is reached …" when the figures give no per cent; with no target, "100% is reached …" and "the bar lasts to the reset". No setting, flag or exit code changed. **To see it, restart podium.**
