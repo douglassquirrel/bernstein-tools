@@ -92,7 +92,6 @@ FAMILY = """\
 """
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_s_own_watch_descends_from_it():
     assert watches.own(FAMILY, "soups", [4242]) is True
     assert watches.own(FAMILY, "soups", [5151]) is False
@@ -101,7 +100,6 @@ def test_a_session_s_own_watch_descends_from_it():
     assert watches.own(FAMILY, "pies", [4242]) is False
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_process_number_for_the_session_any_watch_for_the_mailbox_counts():
     assert watches.own(FAMILY, "stews", [None]) is True
     assert watches.own(FAMILY, "pies", [None]) is False

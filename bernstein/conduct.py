@@ -12,6 +12,7 @@ PLAN.md's "`conduct waiting`": it reads only, and is 0 whenever its report is ma
 import argparse
 import datetime
 import glob
+import io
 import json
 import os
 import re
@@ -23,13 +24,16 @@ from types import SimpleNamespace
 from bernstein import (
     accounts,
     askrestart,
+    atwork,
     background,
     bell,
     cancelling,
     doing,
+    factorycheck,
     facts,
     globalfiles,
     hook,
+    keeping,
     live,
     moving,
     ownjobs,
@@ -768,6 +772,8 @@ def parser():
                       "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
                       "conduct tokens ... --by-session      (each session and helper agent apart; --session ID: one session of one project)\n"
                       "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check\n"
+                      "conduct check [--dry-run] [--json]\n"
+                      "conduct check --in PROJECT | --out PROJECT [--dry-run]\n"
                       "conduct usage [--json]\n"
                       "conduct usage record --weekly PERCENT --resets TIME [--fable PERCENT] [--spent X] [--cap X] "
                       "[--credits X]\n"
@@ -847,6 +853,14 @@ def parser():
     r.add_argument("--dry-run", action="store_true", help="say whom it would ring, and ring no one")
     r.add_argument("--check", action="store_true", help="say whether claude is signed in and when its login ends, from "
                    "claude auth status alone: no model is called, no one is rung (exit 6 when it is not signed in)")
+    v = verbs.add_parser("check", help="look once at every project expected at work: is its session alive, awake and reading its mail; set a "
+                         "relaxed pace to normal, ring a session asleep, and tell bernstein by one message what that does not mend (Request 137). "
+                         "It starts and stops nothing")
+    by_hand = v.add_mutually_exclusive_group()
+    by_hand.add_argument("--in", dest="put_on", metavar="PROJECT", help="put a project on the list of who is expected at work; no look")
+    by_hand.add_argument("--out", dest="take_off", metavar="PROJECT", help="take a project off the list, until its next session; no look")
+    v.add_argument("--json", action="store_true", help="print the look as JSON")
+    v.add_argument("--dry-run", action="store_true", help="say how everything is and what it would do; write, set, ring and send nothing")
     g = verbs.add_parser("waiting", help="show what is waiting in every project: commits not pushed, files "
                          "uncommitted, bernstein's mail not dealt with, and every PLAN.md and DIARY.md over its "
                          "limit; it reads only")
@@ -2394,6 +2408,10 @@ def stop(a, s, env, today, out, err, sleep):
         return
     for name in targets:
         send(s, env, name, "Stop: hand over", body, err)
+        if getattr(a, "restarting", False):
+            list_change(s, name, "its restart was asked for", today, err, on=True, opening=True)
+        else:
+            list_change(s, name, "its Stop was sent", today, err)
         out.write(f"Sent the Stop message to {name}.\n")
         bells.ring(name, boxes[name], out)
         ends.choose(name, out)
@@ -2470,6 +2488,7 @@ def cancel(a, s, env, today, out, err, sleep):
         out.write(said_already + "was sent.\n")
     else:
         send(s, env, name, cancelling.SUBJECT, body, err)
+        list_change(s, name, "its Stop was withdrawn", today, err, on=True)
         out.write(f"Sent the withdrawal of the Stop of {stop[1]:%H:%M}Z ({stop[0]}) to {name}.\n")
         bells.ring(name, entry, out)
         bells.finish()
@@ -2626,6 +2645,7 @@ def finish(a, s, env, today, out, err, sleep):
         out.write("Dry run: nothing was sent.\n")
         return
     send(s, env, a.project, "Finish: write up and hand over", body, err)
+    list_change(s, a.project, "its Finish was sent", today, err)
     out.write(f"Sent the Finish message to {a.project}.\n")
 
 
@@ -2719,6 +2739,7 @@ def dormant(a, s, env, today, out, err, sleep):
         watch = watch_of(name, boxes[name], s, bells)
         send(s, env, name, "Dormant: stop watching mail until Squirrel is back",
              dormant_message(name, today, watch=watch), err)
+        list_change(s, name, "its Dormant was sent", today, err)
         if watch:
             out.write(f"Sent the Dormant message to {name}, a session on the Mac: it keeps a quiet watch for "
                       "bernstein's mail, and its pace is left as it is.\n")
@@ -2769,6 +2790,7 @@ def wake(a, s, env, today, out, err, sleep):
         if set_it:
             pace(s, env, name, "normal")
         send(s, env, name, "Wake: watch mail again", wake_message(name, today), err)
+        list_change(s, name, "its Wake was sent", today, err, on=True)
         if set_it:
             out.write(f"Set the pace of {name} to normal and sent the Wake message.{waits}\n")
         else:
@@ -2816,6 +2838,8 @@ def dream(a, s, env, now, out, err, sleep):
     for name in found:
         send(s, env, name, subject,
              dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells)), err)
+        if a.then != "work":
+            list_change(s, name, "its Dream was sent", now, err)
         out.write(f"Sent the Dream message to {name}: until {until(now, a.minutes)}, {after}.\n")
         bells.ring(name, boxes[name], out)
         later(name)
@@ -3324,7 +3348,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     opening = int(s["RESTART_OPEN_WAIT"])
     gone = int(s["RESTART_GONE_WAIT"])
     reopen = int(s["RESTART_REOPEN_WAIT"])
-    stopping =SimpleNamespace(project=a.project, all=False, wait=a.wait, dry_run=a.dry_run, keep=False, no_ring=False)
+    stopping = SimpleNamespace(project=a.project, all=False, wait=a.wait, dry_run=a.dry_run, keep=False, no_ring=False, restarting=True)
     starting = SimpleNamespace(project=a.project, brief=None, brief_text=brief, pace=None, name=None, again=True,
                                background=False, isolation=None, permission_mode=None, dry_run=a.dry_run, facts_to=None,
                                restarting=old)
@@ -3508,6 +3532,7 @@ def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
     say(f"Restart of {name} by its own session, step 1 of 3: its handover is waiting ({which}).")
     say(f"Step 2 of 3: open the form for its next session, {titled}, in {project.folder}, to run on {model} at {effort} effort.")
     run(["open", link], env, "open")
+    list_change(s, name, "its restart was asked for", today, err, on=True, opening=True)
     out.write(f"Opened the form for {name}'s next session: Squirrel must set the model to {model} and the effort to {effort} in it "
               "(the form cannot), confirm its folder and press send.\n")
     say(f"Step 3 of 3: wait up to {opening} seconds for the new session to be alive in its folder.")
@@ -3541,8 +3566,7 @@ def ask_restart(a, s, env, today, out, err, sleep, clock=None):
     if folder is None:
         raise Stop(3, f"{name} is not a conductor: conduct restart {name} restarts a project; {UNASKED}")
     if not os.path.isdir(os.path.join(s["MAIL_ROOT"], askrestart.SENDER)):
-        raise Stop(3, f"there is no mailbox {askrestart.SENDER} to send it from; make it once with: {shlex.quote(s['LOBSTER_MAIL'])} init "
-                      f"{askrestart.SENDER} --send-only --root {shlex.quote(s['MAIL_ROOT'])}; {UNASKED}")
+        raise Stop(3, f"{no_sender(s)}; {UNASKED}")
     boxes = listing(s, env, sleep)
     if name not in boxes:
         raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}; {UNASKED}")
@@ -3961,6 +3985,426 @@ def usage_verb(a, s, env, now, out, err, sleep):
     return usage_report(a, s, env, now, out, sleep)
 
 
+# --- conduct check: the standing check (Request 137) ---
+
+def list_change(s, name, why, now, err, on=False, opening=False):
+    """Put a project on the list of who is expected at work, or take it off, as a verb sends the message that says so. A list that cannot be
+    changed never stops the verb: it is said, with what puts it right."""
+    try:
+        atwork.keep(s["AT_WORK"], lambda records: atwork.put_on(records, name, why, now, opening) if on
+                    else atwork.taken_off(records, name, why, now))
+    except atwork.ListRefused as refused:
+        err.write(f"conduct: {refused}: {name} could not be {'put on' if on else 'taken off'} it (conduct check {'--in' if on else '--out'} "
+                  f"{name} does it)\n")
+
+
+def no_sender(s):
+    """What is said where there is no mailbox podium to send from."""
+    return (f"there is no mailbox {askrestart.SENDER} to send it from; make it once with: {shlex.quote(s['LOBSTER_MAIL'])} init "
+            f"{askrestart.SENDER} --send-only --root {shlex.quote(s['MAIL_ROOT'])}")
+
+
+def expected_project(name, s, env):
+    """A project, or a conductor whose lobster.conf may lack its MODEL and EFFORT. ProjectRefused when it cannot be read."""
+    return find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"], lacking=USUAL)
+
+
+def check(a, s, env, today, out, err, sleep, clock=None):
+    """conduct check (PLAN.md, "The standing check", Settled 253; Request 137): one look at every project expected at work, mending what it can and
+    telling bernstein the rest; or, with --in or --out, a change to the list by hand. A second look while one is under way is refused."""
+    if a.put_on or a.take_off:
+        if a.json:
+            raise Stop(2, "--json is for a look, not for --in or --out (conduct --help shows the form)")
+        return check_list(a, s, env, today, out, sleep)
+    look = FactoryLook(s, env, sleep, clock or (lambda: today), a.dry_run, err)
+    try:
+        if a.dry_run:
+            look.go()
+        else:
+            with keeping.locked(s["CHECK_STATE"], wait=0) as held:
+                if not held:
+                    raise Stop(3, "another conduct check is looking now: nothing was done")
+                look.go()
+    except OSError as why:
+        raise Stop(4, f"{s['CHECK_STATE']} cannot be written ({why.strerror})")
+    out.write(json.dumps(look.result(), indent=1, ensure_ascii=False) + "\n" if a.json else look.text())
+    return look.code
+
+
+def check_list(a, s, env, now, out, sleep):
+    """conduct check --in NAME, --out NAME."""
+    name = a.put_on or a.take_off
+    boxes = listing(s, env, sleep)
+    records, why = atwork.load(s["AT_WORK"])
+    if why:
+        raise Stop(4, why)
+    if name not in boxes and not (a.take_off and name in records):
+        raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}: the list was not changed")
+    if a.put_on:
+        try:
+            project = expected_project(name, s, env)
+        except ProjectRefused as refused:
+            raise Stop(3, f"{refused}: the list was not changed")
+        if project.session == "cowork":
+            raise Stop(3, f"{name} runs in Claude Cowork, which cannot be seen from the Mac: the list was not changed")
+        if state_of(boxes[name]) == "dormant":
+            raise Stop(3, f"{name} is dormant: wake it with conduct wake {name}, which puts it on the list: the list was not changed")
+    said = f"{name} {'would be' if a.dry_run else 'is'} {'expected at work now' if a.put_on else 'no longer expected at work'}.\n"
+    if a.dry_run:
+        out.write(said + "Dry run: nothing was written.\n")
+        return 0
+    try:
+        atwork.keep(s["AT_WORK"], lambda records: atwork.put_on(records, name, "put on by hand", now) if a.put_on
+                    else atwork.taken_off(records, name, "taken off by hand", now))
+    except atwork.ListRefused as refused:
+        raise Stop(4, str(refused))
+    out.write(said)
+    return 0
+
+
+class FactoryLook:
+    """One look of conduct check: `see` reads everything, factorycheck says what is wrong and what is to be done, `act` does it, and `text` and
+    `result` say it. A dry run does all of it but `act` and the writing."""
+
+    def __init__(self, s, env, sleep, clock, dry, err):
+        self.s, self.env, self.sleep, self.clock, self.dry, self.err = s, env, sleep, clock, dry, err
+        self.now = clock()
+        self.code, self.signed_out = 0, None
+        self.blind, self.records, self.folders = [], None, {}
+        self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
+        self.done, self.steps, self.spells = [], [], {}
+
+    # --- reading ---
+
+    def source(self, name, read):
+        """What read() gives, (it, None) or (None, why); a source that cannot be read is kept among the blind, and gives None."""
+        try:
+            got, why = read()
+        except Stop as stopped:
+            got, why = None, first_line(stopped)
+        if got is None:
+            self.blind.append(f"{name} cannot be read ({why})")
+        return got
+
+    def see(self):
+        """Read the duties, the live sessions, the processes and each project's own mail, and bring the list up to date with them."""
+        boxes = self.source("the duty listing", lambda: (listing(self.s, self.env, self.sleep), None))
+        alive = self.source("the listing of live sessions", lambda: live.read(self.s["CLAUDE"], self.env))
+        processes = self.source("the process list", lambda: serverwaits.read(self.s["PS"], self.env))
+        self.records, why = atwork.load(self.s["AT_WORK"])
+        if why:
+            self.blind.append(why)
+        if boxes is None or alive is None or self.records is None:
+            self.refused = dict.fromkeys(self.expected(), None)
+            return
+        seen = {}
+        for name, entry in boxes.items():
+            if not (name == askrestart.SENDER and entry.get("send_only")):
+                seen.update(self.look_at(name, entry, alive))
+        try:
+            self.records = atwork.settle(self.records, seen, self.now) if self.dry else atwork.keep(
+                self.s["AT_WORK"], lambda records: atwork.settle(records, seen, self.now))
+        except atwork.ListRefused as refused:
+            self.blind.append(str(refused))
+        for name in self.expected():
+            if name not in boxes:
+                self.refused[name] = "there is no mailbox of its name"
+            if name not in self.refused:
+                self.facts[name] = self.facts_of(name, boxes[name], alive, processes)
+        self.facts = {name: one for name, one in self.facts.items() if one is not None}
+
+    def expected(self):
+        return [name for name, record in sorted((self.records or {}).items()) if record["on"]]
+
+    def look_at(self, name, entry, alive):
+        """{name: what atwork.settle asks of a project}; {} for a mailbox that is no project, or one that cannot be read."""
+        on = self.records.get(name, {}).get("on", False)
+        try:
+            project = expected_project(name, self.s, self.env)
+        except ProjectRefused as refused:
+            if on:
+                self.refused[name] = f"its project cannot be read ({refused})"
+            return {}
+        self.folders[name] = project.folder
+        handover = None
+        if on and handed_over(entry):
+            handover, why = self.handover_of(name)
+            if why:
+                self.refused[name] = f"its handover cannot be read ({why})"
+                return {}
+        duty = entry.get("duty") or {}
+        try:
+            since = atwork.when_of(duty["since"]) if duty else None
+        except (KeyError, TypeError, ValueError):
+            since = None
+        return {name: {"alive": len(live.there(alive, project.folder)), "since": since, "dormant": state_of(entry) == "dormant",
+                       "cowork": project.session == "cowork", "handover": handover}}
+
+    def handover_of(self, name):
+        """({"when", "says"} of the handover that waits in a project's mailbox, None), or (None, why). Of its words only "Carry on now" is
+        looked for."""
+        messages, why = self.mail_of(name)
+        if why:
+            return None, why
+        own_notes = [m for m in messages if m["from"] == name]
+        if not own_notes:
+            return None, "it is not in its new mail"
+        newest = max(own_notes, key=lambda m: m["sent"])
+        try:
+            text = run([self.s["LOBSTER_MAIL"], "read", "--as", name, "--root", self.s["MAIL_ROOT"], newest["id"]], self.env,
+                       f"lobster-mail read for {name}")
+        except Stop as stopped:
+            return None, first_line(stopped)
+        return {"when": newest["sent"], "says": atwork.carry_on(text)}, None
+
+    def mail_of(self, name):
+        """([{"id", "from", "subject", "sent"}] of a project's unread mail, None), or (None, why)."""
+        messages, why = new_mail_of(self.s, self.env, name)
+        if why:
+            return None, why
+        try:
+            found = [{"id": m["id"] + "", "from": m["from"] + "", "subject": m["subject"] + "", "sent": sent_at(m)} for m in messages]
+        except (KeyError, TypeError):
+            return None, NOT_JSON_MAIL
+        return (None, "a message's date cannot be read") if any(m["sent"] is None for m in found) else (found, None)
+
+    def facts_of(self, name, entry, alive, processes):
+        """The facts factorycheck judges a project by, or None when its mail cannot be read."""
+        there = live.there(alive, self.folders[name])
+        waiting_mail, why = self.mail_of(name) if entry.get("new") or entry.get("handover_waiting") else ([], None)
+        if why:
+            self.refused[name] = f"its new mail cannot be read ({why})"
+            return None
+        starts = [m["sent"] for m in waiting_mail if m["from"] == "bernstein" and m["subject"] == f"Start: {name}"]
+        handover = self.handover_of(name)[0] if handed_over(entry) else None
+        return {"sessions": there, "pace": entry.get("pace") or "normal", "handover": handover, "start": max(starts) if starts else None,
+                "unread": [m for m in waiting_mail if m["from"] != name],
+                "watching": None if processes is None else watches.own(processes, name, [x["pid"] for x in there]),
+                "asks": any(why_not_idle(x, entry) == WAITS for x in there)}
+
+    # --- the look ---
+
+    def go(self):
+        self.see()
+        state = self.load_state()
+        gap = factorycheck.is_gap(state["looked"], self.now)
+        counted = self.now if gap else atwork.when_of(state["counted_from"])
+        faults = {name: factorycheck.judge(one, self.now, counted) for name, one in self.facts.items()}
+        unsure = {name: {"asleep"} for name, one in self.facts.items() if one["watching"] is None}
+        for name, why in self.refused.items():
+            unsure[name] = set(factorycheck.KINDS)
+            if why:
+                faults[name] = {"blind": why}
+        if self.records is None:                # who is expected is not known: every spell stands
+            unsure.update({name: set(factorycheck.KINDS) for name in state["spells"] if name})
+        if self.blind:
+            faults[""] = {"blind": "; ".join(self.blind)}
+        if self.blind or any(self.refused.values()):
+            self.code = 4
+        self.spells = factorycheck.advance(state["spells"], faults, unsure, self.now, gap)
+        self.rings, self.paces = ({name: factorycheck.recent(times, self.now) for name, times in state[key].items()} for key in ("rings", "paces"))
+        for name in sorted(self.spells):
+            now_seen = {kind: spell for kind, spell in self.spells[name].items() if kind in faults.get(name, {})}
+            self.steps += factorycheck.plan(name, now_seen, self.facts.get(name), self.rings.get(name, []), self.paces.get(name, []),
+                                            self.now)
+        if self.dry:
+            self.would()
+            return
+        try:
+            self.act()
+        finally:            # a ring made is remembered whatever came after it
+            keeping.write_whole(self.s["CHECK_STATE"], json.dumps(
+                {"looked": atwork.stamp(self.clock()), "counted_from": atwork.stamp(counted), "spells": self.spells, "rings": self.rings,
+                 "paces": self.paces, "look": self.result()}, indent=1, ensure_ascii=False) + "\n")
+
+    def load_state(self):
+        """What the last look kept, or that of no look yet."""
+        path = self.s["CHECK_STATE"]
+        try:
+            with open(path, encoding="utf-8") as f:
+                return factorycheck.state_of(f.read())
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError):
+            self.err.write(f"conduct check: {path} cannot be read: what earlier looks saw is forgotten\n")
+        return factorycheck.state_of(None)
+
+    # --- doing ---
+
+    def failed(self, code, words):
+        self.code = self.code or code
+        self.err.write(f"conduct check: {words}\n")
+
+    def did(self, step, words, note):
+        """Say what was done, and add it to the log."""
+        self.done.append({"project": step["project"], "do": step["do"], "words": words})
+        path = self.s["CHECK_LOG"]
+        try:
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(f"{self.clock():%Y-%m-%dT%H:%MZ} {step['project'] or 'the check'}: {step['words']}: {note}\n")
+        except OSError as why:
+            self.failed(4, f"{path} cannot be written ({why.strerror})")
+
+    def act(self):
+        tells = []
+        for step in self.steps:
+            if step["do"] == "pace":
+                self.set_pace(step)
+            elif step["do"] == "ring":
+                tells += self.ring(step)
+            elif step["do"] == "tell":
+                tells.append(step)
+        self.tell(tells)
+
+    def mark(self, step, key):
+        self.spells[step["project"]][step["kind"]][key] = atwork.stamp(self.clock())
+
+    def set_pace(self, step):
+        name = step["project"]
+        try:
+            pace(self.s, self.env, name, "normal")
+        except Stop as stopped:
+            self.failed(4, f"{name}: {stopped.message}")
+            return
+        self.mark(step, "acted")
+        self.paces.setdefault(name, []).append(atwork.stamp(self.clock()))
+        self.did(step, f"Set the pace of {name} to normal.", "set to normal")
+
+    def ring(self, step):
+        """Ring a session asleep, if a fresh look says it still may be; [a step that tells bernstein] when the ring failed."""
+        name = step["project"]
+        found, _why = live.read(self.s["CLAUDE"], self.env)
+        there = live.there(found or {}, self.folders[name])
+        if len(there) != 1 or there[0]["status"] != "idle":
+            self.did(step, f"Did not ring {name}: its session is no longer idle, or no longer alone in its folder.", "not rung, no longer idle")
+            return []
+        if not (atwork.load(self.s["AT_WORK"])[0] or {}).get(name, {}).get("on"):
+            self.did(step, f"Did not ring {name}: it is no longer expected at work.", "not rung, no longer expected")
+            return []
+        notes = io.StringIO()
+        self.signed_out = login_state(self, notes)
+        done, why = ("not", self.signed_out) if self.signed_out else bell.ring(
+            self.s["CLAUDE"], there[0], [x for each in found.values() for x in each], self.env, saying=bell.WATCH)
+        self.mark(step, "acted")
+        self.rings.setdefault(name, []).append(atwork.stamp(self.clock()))
+        if done == "rung":
+            self.did(step, f"Rang {name}'s session ({live.shown(there[0])}).", "rung")
+            return []
+        how = "rung wrongly" if done == "wrongly" else "not rung"
+        self.failed(NOT_RUNG, f"{name}'s session was {how}: {why}")
+        return [{**step, "do": "tell", "words": f"{step['words']}; its session was {how}: {why}"}]
+
+    def tell(self, tells):
+        """Send bernstein the one message of this look. Of bernstein itself nothing is mailed: podium shows it."""
+        for step in [t for t in tells if t["project"] == "bernstein"]:
+            self.mark(step, "told")
+            self.did(step, f"bernstein is {factorycheck.IS[step['kind']]}: it is not mailed about itself.", "said here only")
+        tells = [t for t in tells if t["project"] != "bernstein"]
+        if not tells:
+            return
+        if not os.path.isdir(os.path.join(self.s["MAIL_ROOT"], askrestart.SENDER)):
+            self.failed(4, f"bernstein was not told: {no_sender(self.s)}")
+            return
+        subject, body = factorycheck.message(tells, self.now)
+        try:
+            run([self.s["LOBSTER_MAIL"], "send", "--as", askrestart.SENDER, "--to", "bernstein", "--subject", subject, "--root",
+                 self.s["MAIL_ROOT"], "-"], self.env, "lobster-mail send to bernstein", stdin=body, also_fine=(DELIVERED,))
+        except Stop as stopped:
+            self.failed(4, f"bernstein was not told: {stopped.message}")
+            return
+        for step in tells:
+            self.mark(step, "told")
+            self.did(step, f"Told bernstein that {factorycheck.is_wrong(step)}.", "told bernstein")
+
+    def would(self):
+        """The dry run's words for each step."""
+        tells = [step for step in self.steps if step["do"] == "tell" and step["project"] != "bernstein"]
+        for step in self.steps:
+            name, words = step["project"], None
+            if step["do"] == "wait":
+                words = self.would_later(step)
+            elif step["do"] == "pace":
+                words = f"Would set the pace of {name} to normal."
+            elif step["do"] == "ring":
+                words = f"Would ring {name}'s session ({live.shown(self.facts[name]['sessions'][0])}) with this line: {bell.WATCH_LINE}"
+            elif name == "bernstein":
+                words = f"Would say here only that bernstein is {factorycheck.IS[step['kind']]}: it is not mailed about itself."
+            if words:
+                self.done.append({"project": name, "do": step["do"], "words": words})
+        if tells:
+            subject, body = factorycheck.message(tells, self.now)
+            self.done.append({"project": "bernstein", "do": "tell",
+                              "words": f"Would send to bernstein, as {askrestart.SENDER}, subject \"{subject}\":\n\n{body}"})
+
+    def would_later(self, step):
+        name, when = step["project"], f"{step['when']:%H:%M}Z"
+        if step["kind"] == "pace":
+            return f"Would set the pace of {name} to normal, if it is still so at {when}."
+        if step["kind"] == "asleep" and not factorycheck.unringable(self.facts[name]):
+            return f"Would ring {name}'s session, if it still is asleep at {when}."
+        return f"Would tell bernstein that {factorycheck.is_wrong(step)}, if it still is at {when}."
+
+    # --- saying ---
+
+    def rows(self):
+        """One row for each project expected, those not awake first."""
+        rows = []
+        for name in self.expected():
+            spells, one = self.spells.get(name, {}), self.facts.get(name)
+            faults = [{"kind": kind, "what": spells[kind]["what"], "since": spells[kind]["since"], "lasting":
+                       self.now >= factorycheck.acts_at(kind, spells[kind]), "acted": spells[kind]["acted"], "told": spells[kind]["told"]}
+                      for kind in factorycheck.KINDS if kind in spells]
+            lasting = next((fault for fault in faults if fault["lasting"]), None)
+            known = one is not None
+            rows.append({"project": name, "awake": bool(factorycheck.present(one)) and lasting is None if known else None,
+                         "says": lasting["what"] if lasting else factorycheck.well(one, self.now) if known else "not known at this look",
+                         "since": lasting["since"] if lasting else None, "on_since": self.records[name]["since"], "faults": faults})
+        return sorted(rows, key=lambda row: row["awake"] is True)
+
+    def result(self):
+        """The look as --json prints it, and as it is kept for podium."""
+        rows = self.rows()
+        return {"looked": atwork.stamp(self.now), "expected": len(rows), "awake": sum(row["awake"] is True for row in rows),
+                "projects": rows, "not_expected": [{"project": name, "since": record["since"], "why": record["why"]}
+                                                   for name, record in sorted((self.records or {}).items()) if not record["on"]],
+                "blind": self.blind, "done": self.done, "dry_run": self.dry}
+
+    def text(self):
+        found = self.result()
+        lead = f"{self.now:%Y-%m-%dT%H:%MZ}: "
+        if self.records is None:
+            lead += "who is expected at work is not known.\n"
+        elif not found["expected"]:
+            lead += "nobody is expected at work.\n"
+        elif not self.facts and not any(self.refused.values()):
+            lead += f"{found['expected']} expected at work, and how they are is not known.\n"
+        else:
+            lead += f"{found['expected']} expected at work, {found['awake']} awake.\n"
+        lines = [f"NOT SEEN: {why}\n" for why in self.blind]
+        for row in found["projects"]:
+            lines += self.row_lines(row)
+        if found["not_expected"]:
+            lines.append("Not expected: " + "; ".join(f"{one['project']} ({one['why']}, {one['since'][:16]}Z)" for one in found["not_expected"])
+                         + ".\n")
+        lines += [step["words"].rstrip("\n") + "\n" for step in self.done]
+        return lead + "".join(lines) + ("Dry run: nothing was written, set, rung or sent.\n" if self.dry else "")
+
+    def row_lines(self, row):
+        name = row["project"]
+        if not row["faults"]:
+            return [f"{name}: awake ({row['says']})\n" if row["awake"] else f"{name}: {row['says']}\n"]
+        lines = []
+        for fault in row["faults"]:
+            since = atwork.when_of(fault["since"])
+            if fault["lasting"]:
+                lines.append(f"{name}: {factorycheck.HEADS[fault['kind']]} since {since:%H:%M}Z: {fault['what']}\n")
+            else:
+                age = factorycheck.plural(int((self.now - since).total_seconds() // 60), "minute")
+                lines.append(f"{name}: {factorycheck.IS[fault['kind']]} for {age}, looked at again: {fault['what']}\n")
+        return lines
+
+
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")     # restart: restart_conductor, its own session's
 
 
@@ -3997,6 +4441,8 @@ def main(argv, env, today, out, err, sleep, clock=None):
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")
+        if a.verb == "check":
+            return check(a, s, env, today, out, err, sleep, clock)
         if a.verb == "watch":
             return watch(a, s, env, today, out, err, sleep, clock)
         if a.verb == "restart":

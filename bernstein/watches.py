@@ -11,22 +11,32 @@ wrong on. A watch that names its mailbox only in LOBSTER_MAIL_AS cannot be seen.
 import re
 import subprocess
 
+from bernstein import serverwaits
+
 LIMIT = 5           # seconds: the listing comes at once
 PROGRAM = re.compile(r"(?:^|[\s/])lobster-mail\s+(?:wait|checkin)(?=\s|$)")
 LINE = re.compile(r"^\s*(\d+)\s+(.*?)\s*$")
 
 
+def is_watch(command, mailbox):
+    """Whether a command line is a watch for this mailbox."""
+    program = PROGRAM.search(command)
+    return program is not None and re.search(r"(?:^|\s)--as(?:\s+|=)" + re.escape(mailbox) + r"(?=\s|$)", command[program.end():]) is not None
+
+
 def found(text, mailbox):
     """[(process number, command line)] of the watches for this mailbox in what `ps -axo pid=,command=` printed."""
-    named = re.compile(r"(?:^|\s)--as(?:\s+|=)" + re.escape(mailbox) + r"(?=\s|$)")
-    watches = []
-    for line in text.splitlines():
-        m = LINE.match(line)
-        if m and PROGRAM.search(m.group(2)):
-            after = m.group(2)[PROGRAM.search(m.group(2)).end():]
-            if named.search(after):
-                watches.append((int(m.group(1)), m.group(2)))
-    return watches
+    lines = [m for m in map(LINE.match, text.splitlines()) if m]
+    return [(int(m.group(1)), m.group(2)) for m in lines if is_watch(m.group(2), mailbox)]
+
+
+def own(text, mailbox, pids):
+    """Whether a watch for this mailbox descends from one of these sessions' processes, in what `ps -axo pid=,ppid=,etime=,command=` printed
+    (serverwaits.read): one that an earlier session left running wakes nobody (Request 137). Where a session's process number is not known (None),
+    any watch for the mailbox counts."""
+    processes = serverwaits.table(text)
+    running = [pid for pid, (_parent, _seconds, command) in processes.items() if is_watch(command, mailbox)]
+    return any(None in pids or set(pids) & set(serverwaits.ancestors(pid, processes)) for pid in running)
 
 
 def read(command, env, run=subprocess.run, limit=LIMIT):

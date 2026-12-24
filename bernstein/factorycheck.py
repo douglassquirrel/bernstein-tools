@@ -1,0 +1,234 @@
+"""The standing check's rules: what is wrong with a project expected at work, how long it has been so, and what is to be done (PLAN.md, "The
+standing check", Settled 253; Request 137). Everything here is worked out from what conduct read; nothing is read, run or written.
+
+A project's facts are {"sessions": those alive in its folder, "watching": whether a mail watch of its own runs (None: not known), "unread":
+[{"from", "subject", "sent"}], "pace", "handover": {"when", "says"} of one that waits, or None, "start": when a Start that waits unread was sent, or
+None, "asks": whether it waits for Squirrel's answer}. A spell is one fault for as long as every look sees it: {"since", "acted": when it was rung
+or set right, "told": when bernstein was told, "what"}.
+"""
+
+import datetime
+import json
+
+from bernstein.atwork import stamp, when_of
+
+
+def minutes(n):
+    return datetime.timedelta(minutes=n)
+
+
+KINDS = ("gone", "pace", "asleep", "held", "blind")
+IS = {"gone": "gone", "pace": "at the relaxed pace", "asleep": "asleep", "held": "held up", "blind": "out of sight"}
+HEADS = {"gone": "GONE", "pace": "WRONG PACE", "asleep": "ASLEEP", "held": "HELD UP", "blind": "OUT OF SIGHT"}
+GRACE = {"gone": minutes(3)}        # a restart has no session for a moment, between the old one and the next
+SHORT = minutes(2)                  # the others': between two watches a session is idle with none
+UNREAD = minutes(5)                 # mail an idle session has not read
+HELD = minutes(20)                  # mail a busy one has not
+STARTING = minutes(10)              # a Start that waits unread, while Squirrel opens the session
+RING_WAIT = minutes(5)              # after a ring, before bernstein is told
+GAP = minutes(5)                    # between two looks: more, and the Mac slept or nobody looked
+HOUR, TIMES = minutes(60), 3        # so many rings, and settings of a pace, in an hour
+
+
+def plural(n, one):
+    return f"{n} {one}{'' if n == 1 else 's'}"
+
+
+# --- what is wrong ---
+
+def unread_words(unread, now, longer_than, counted_from):
+    """What is said of the mail unread for longer than that, counted from no earlier than counted_from; None when there is none."""
+    old = [m for m in unread if now - max(m["sent"], counted_from) > longer_than]
+    if not old:
+        return None
+    first = min(old, key=lambda m: m["sent"])
+    age = int((now - first["sent"]).total_seconds() // 60)
+    return (f"{plural(len(old), 'message')} unread, {'the oldest ' if len(old) > 1 else ''}for {age} minutes "
+            f"({json.dumps(first['subject'], ensure_ascii=False)} from {first['from']})")
+
+
+def starting(one, now):
+    return one["start"] is not None and now - one["start"] < STARTING
+
+
+def present(one):
+    """The sessions that are the project's now: none once it has handed over, though the old one may still be open."""
+    return [] if one["handover"] else one["sessions"]
+
+
+def gone_words(one):
+    said = "no session is alive in its folder"
+    if one["handover"]:
+        says = one["handover"]["says"]
+        said = f"it handed over at {one['handover']['when']:%H:%M}Z" + (f" (\"Carry on now: {says}\")" if says else "") + (
+            " and no session has taken over")
+    return said + (f"; its Start of {one['start']:%H:%M}Z waits unread" if one["start"] else "")
+
+
+def doing(one):
+    """What its sessions are doing, in a word or two: "idle" only when every one is."""
+    states = [session["status"] for session in present(one)]
+    if "busy" in states:
+        return "busy"
+    if "waiting" in states:
+        return "at a question to Squirrel"
+    return "idle" if all(state == "idle" for state in states) else "in a state that is not known"
+
+
+def judge(one, now, counted_from):
+    """{kind: the words} for what is wrong with a project at this look."""
+    if not present(one):
+        return {} if starting(one, now) else {"gone": gone_words(one)}
+    found = {"pace": "its mail pace is relaxed"} if one["pace"] == "relaxed" else {}
+    if doing(one) == "idle":
+        wrong = ["no mail watch running"] if one["watching"] is False else []
+        mail = unread_words(one["unread"], now, UNREAD, counted_from)
+        wrong += [mail] if mail else []
+        if wrong:
+            found["asleep"] = "idle, with " + " and ".join(wrong)
+        return found
+    mail = unread_words(one["unread"], now, HELD, counted_from)
+    if mail:
+        found["held"] = f"{doing(one)}, with {mail}"
+    return found
+
+
+def well(one, now):
+    """What is said of a project with nothing wrong."""
+    if not present(one):
+        return f"starting (its Start of {one['start']:%H:%M}Z waits for its session to open)" if one["start"] else "not there yet"
+    if doing(one) != "idle":
+        return doing(one)
+    return {True: "idle, its mail watch running", False: "idle, with no mail watch running"}.get(
+        one["watching"], "idle; whether its mail watch runs is not known")
+
+
+# --- how long it has been so ---
+
+def is_gap(last, now):
+    """Whether so long has gone by since the last look (or the clock has gone back) that what it saw says nothing of now."""
+    return last is None or not datetime.timedelta(0) <= now - when_of(last) <= GAP
+
+
+def advance(spells, faults, unsure, now, gap):
+    """The spells after a look. faults: {project: {kind: words}} of those expected; unsure: {project: the kinds that could not be seen}, whose
+    spells stand. After a gap every wait begins again; what bernstein was told stays told."""
+    after = {}
+    for name in sorted({*faults, *unsure}):
+        old, kept = spells.get(name, {}), {}
+        for kind, what in faults.get(name, {}).items():
+            before = old.get(kind)
+            if before is None:
+                kept[kind] = {"since": stamp(now), "acted": None, "told": None, "what": what}
+            elif gap:
+                kept[kind] = {**before, "since": stamp(now), "acted": before["acted"] and stamp(now), "what": what}
+            else:
+                kept[kind] = {**before, "what": what}
+        kept.update({kind: old[kind] for kind in unsure.get(name, ()) if kind in old and kind not in kept})
+        if kept:
+            after[name] = kept
+    return after
+
+
+def acts_at(kind, spell):
+    return when_of(spell["since"]) + GRACE.get(kind, SHORT)
+
+
+# --- what is to be done ---
+
+def recent(times, now):
+    return [when for when in times if now - when_of(when) <= HOUR]
+
+
+def unringable(one):
+    """Why the session of an idle project may not be rung, or None."""
+    there = present(one)
+    if len(there) > 1:
+        return f"{len(there)} sessions are alive in its folder"
+    return "it waits for Squirrel's answer" if one["asks"] else None
+
+
+def plan(name, spells, one, rings, paces, now):
+    """What is to be done about a project's spells, in order: [{"project", "kind", "do": wait, pace, ring or tell, "words", "since", "when"}].
+    when is the time a wait ends. one: its facts, or None where only bernstein can be told. rings and paces: when it was rung and its pace set."""
+    steps = []
+
+    def step(do, kind, words):
+        steps.append({"project": name, "kind": kind, "do": do, "words": words, "since": when_of(spells[kind]["since"]),
+                      "when": acts_at(kind, spells[kind])})
+    pacing = False
+    for kind in KINDS:
+        spell = spells.get(kind)
+        if spell is None or spell["told"]:
+            continue
+        lasting, what = now >= acts_at(kind, spell), spell["what"]
+        if not lasting and not (kind == "asleep" and pacing):
+            step("wait", kind, what)
+        elif kind == "pace":
+            if spell["acted"]:
+                step("tell", kind, f"{what} again, though it was set to normal at {when_of(spell['acted']):%H:%M}Z")
+            elif len(recent(paces, now)) >= TIMES:
+                step("tell", kind, f"{what} again, though it was set to normal {TIMES} times in the last hour")
+            else:
+                pacing = True
+                step("pace", kind, what)
+        elif kind == "asleep":
+            asleep_step(step, spell, what, one, rings, now)
+        else:
+            step("tell", kind, what)
+    return steps
+
+
+def asleep_step(step, spell, what, one, rings, now):
+    """The one step for a session asleep: a ring, a word to bernstein, or none while a ring is given time."""
+    if spell["acted"]:
+        since = now - when_of(spell["acted"])
+        if since >= RING_WAIT:
+            step("tell", "asleep", f"{what}, {int(since.total_seconds() // 60)} minutes after it was rung")
+    elif unringable(one):
+        step("tell", "asleep", f"{what}; it was not rung: {unringable(one)}")
+    elif len(recent(rings, now)) >= TIMES:
+        step("tell", "asleep", f"{what}; it was rung {TIMES} times in the last hour already")
+    else:
+        step("ring", "asleep", what)
+
+
+# --- what is said ---
+
+def is_wrong(step):
+    """"soups is gone", or for something the check itself cannot read "the check is blind"."""
+    return f"{step['project']} is {IS[step['kind']]}" if step["project"] else "the check is blind"
+
+
+def message(tells, now):
+    """(subject, body) of the one message that tells bernstein what is new at this look."""
+    subject = is_wrong(tells[0]) if len(tells) == 1 else f"{len(tells)} things need you"
+    lines = []
+    for step in tells:
+        lead = is_wrong(step)
+        lines.append(f"- {lead if step['project'] else lead.capitalize()}, since {step['since']:%H:%M}Z: {step['words']}.\n")
+    return f"Factory check: {subject}", (
+        f"From conduct check, {now:%Y-%m-%dT%H:%MZ}. It starts, stops and archives nothing; this is what it could not mend.\n\n"
+        + "".join(lines) + "\nEach is said once for as long as it lasts. `conduct check --dry-run` says how everything is now; `conduct check --out "
+        "PROJECT` takes one off the list of who is expected at work.\n")
+
+
+# --- what is kept from one look to the next ---
+
+def state_of(text):
+    """What a look kept, from the text of its file: {"looked", "counted_from", "spells", "rings", "paces"}; of no look yet when text is None.
+    ValueError when it is not that."""
+    if text is None:
+        return {"looked": None, "counted_from": None, "spells": {}, "rings": {}, "paces": {}}
+    kept = json.loads(text)
+    try:
+        times = [kept["looked"], kept["counted_from"]] + [when for key in ("rings", "paces") for each in kept[key].values() for when in each]
+        for spells in kept["spells"].values():
+            for spell in spells.values():
+                times += [spell["since"]] + [spell[key] for key in ("acted", "told") if spell[key] is not None]
+                spell["what"] + ""
+        for when in times:
+            when_of(when)
+    except (KeyError, TypeError, AttributeError):
+        raise ValueError("not what a look keeps")
+    return kept

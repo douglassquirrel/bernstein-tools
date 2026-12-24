@@ -12,8 +12,6 @@ from test_conduct_status import entry
 
 from bernstein import bell
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 SOUPS, STEWS = "soups-tools", "stews-tools"
 
 
@@ -558,3 +556,82 @@ def test_it_writes_nothing_in_a_project_s_folder(factory):
     for minutes in range(9):
         factory.look(minutes)
     assert tree(folder) == before and factory.did()[0] == ("pace", SOUPS, "normal")
+
+
+# --- error paths (written after the code, from what coverage showed) ---
+
+def test_podium_s_own_outbox_and_a_duty_with_no_time_put_nobody_on_the_list(factory):
+    factory.has(SOUPS, "idle")
+    factory.boxes[SOUPS]["duty"]["since"] = "lately"
+    factory.boxes["podium"] = dict(entry("podium"), send_only=True)
+    assert factory.look(0)[1] == "2026-10-18T09:40Z: nobody is expected at work.\n"
+
+
+@pytest.mark.parametrize(("messages", "why"), [
+    ("not JSON", "lobster-mail check --json did not print the expected JSON"), ([], "it is not in its new mail"),
+    ('[{"id": "a"}]', "lobster-mail check --json did not print the expected JSON"),
+    ([("h1", SOUPS, "lately", "Handover")], "a message's date cannot be read")])
+def test_a_handover_that_cannot_be_found_is_said_and_the_project_stays_expected(factory, messages, why):
+    factory.has(SOUPS, "idle").look(0)
+    factory.has(SOUPS, duty=None, handover=True)
+    factory.world.new_mail(SOUPS, messages)
+    code, out, _err = factory.look(1)
+    assert code == 4 and f"soups-tools: out of sight for 0 minutes, looked at again: its handover cannot be read ({why})\n" in out
+    assert factory.state()["projects"][SOUPS]["on"] is True
+
+
+def test_by_hand_a_mailbox_with_no_project_and_a_list_that_cannot_be_read_or_written(factory):
+    factory.boxes["nobody"] = entry("nobody")
+    factory.has(SOUPS, "idle").look(0)
+    path = os.path.join(factory.world.home, ".bernstein", "at-work.json")
+    assert factory.world.conduct("check", "--in", "nobody")[0] == 3
+    os.chmod(os.path.dirname(path), 0o500)
+    os.remove(path + ".lock") if os.access(os.path.dirname(path), os.W_OK) else os.chmod(path + ".lock", 0o400)
+    try:
+        assert factory.world.conduct("check", "--out", SOUPS) == (4, "", f"conduct: {path} cannot be written (Permission denied)\n")
+        code, _out, err = factory.look(1)
+        assert code == 4 and err == f"conduct: {os.path.join(os.path.dirname(path), 'check-state.json')} cannot be written (Permission denied)\n"
+    finally:
+        os.chmod(os.path.dirname(path), 0o700)
+        os.chmod(path + ".lock", 0o600)
+    with open(path, "w") as f:
+        f.write("[]")
+    assert factory.world.conduct("check", "--out", SOUPS) == (4, "", f"conduct: {path} is not the list conduct check keeps\n")
+
+
+def test_a_look_that_cannot_write_the_list_says_so_and_judges_by_what_it_knows(factory):
+    factory.has(SOUPS, "idle").look(0)
+    lock = os.path.join(factory.world.home, ".bernstein", "at-work.json.lock")
+    os.chmod(lock, 0o400)
+    factory.has(STEWS, "idle")
+    code, out, _err = factory.look(1)
+    os.chmod(lock, 0o600)
+    assert code == 4 and "1 expected at work, 1 awake.\nNOT SEEN: " in out and "at-work.json cannot be written" in out
+
+
+def test_a_log_that_cannot_be_written_is_said_and_the_ring_is_made(factory):
+    factory.has(SOUPS, "idle", watch=False).look(0)
+    os.makedirs(os.path.join(factory.world.home, ".bernstein", "check.log"))
+    code, _out, err = factory.look(2)
+    assert code == 4 and "check.log cannot be written (Is a directory)" in err and factory.did() == [("ring", "soups-tools 0")]
+
+
+def test_one_taken_off_the_list_since_the_look_is_not_rung(factory):
+    factory.has(SOUPS, "idle", watch=False).look(0)
+    factory.look(1)
+    factory.lay()
+    asks, first = os.path.join(factory.world.bin, "claude"), os.path.join(factory.world.bin, "live.json")
+    path = os.path.join(factory.world.home, ".bernstein", "at-work.json")
+    os.remove(asks)                                         # the second listing finds the list changed: a Stop was sent meanwhile
+    with open(asks, "w") as f:
+        f.write(f"#!/bin/sh\n/bin/cat '{first}'\n[ -e '{asks}.once' ] && /usr/bin/sed -i '' 's/\"on\": true/\"on\": false/' '{path}'\n: > '{asks}.once'\n")
+    os.chmod(asks, 0o755)
+    _code, out, _err = factory.world.conduct("check", now=at(2))
+    assert factory.did() == [] and "Did not ring soups-tools: it is no longer expected at work.\n" in out
+
+
+def test_a_dry_run_says_that_bernstein_is_not_mailed_about_itself(factory):
+    folder = factory.world.conductor("bernstein", claw="soups-tools")
+    factory.has(SOUPS, "idle").has("bernstein", "idle", folder=folder).look(0)
+    factory.has("bernstein", duty=None, folder=folder).look(1)
+    assert "Would say here only that bernstein is gone: it is not mailed about itself.\n" in factory.look(4, "--dry-run")[1]

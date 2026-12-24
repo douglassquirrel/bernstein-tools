@@ -74,6 +74,9 @@ DEFAULTS = {
     "OPUS_ONLY": "",
     "RATE_CHANGED": "",
     "USAGE_SOURCE": "",
+    "AT_WORK": "~/.bernstein/at-work.json",
+    "CHECK_STATE": "~/.bernstein/check-state.json",
+    "CHECK_LOG": "~/.bernstein/check.log",
 }
 
 # settings that are whole numbers: the least and the most each may be
@@ -90,7 +93,7 @@ WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WA
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",
          "WATCH_STATE", "TOKEN_PRICES", "SESSION_CHECK", "USAGE_READINGS", "LOBSTER_TOOLS_CONF",
-         "BACKGROUND_LINKS", "LOOKS", "NETTOP", "USAGE_SOURCE")
+         "BACKGROUND_LINKS", "LOOKS", "NETTOP", "USAGE_SOURCE", "AT_WORK", "CHECK_STATE", "CHECK_LOG")
 
 
 def expand(value, home):

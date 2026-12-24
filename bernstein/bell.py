@@ -23,6 +23,19 @@ PROMPT = ("You are a small helper that the owner of this computer has started, t
           "mail is what it acts on.\n\n"
           "Please send it this message once with the SendMessage tool, as it is worded here:\n\n{}\n\n"
           "Then say in one line whether it was sent. If you would rather not send it, say why in one line instead.\n")
+MAIL = (LINE, PROMPT)
+# conduct check's (Request 137): the mail may be from anyone, or there may be none
+WATCH_LINE = ("No mail watch of this session's is running, or its mail waits unread. Please run your lobster-mail checkin now, read what waits, "
+              "and start your mail watch (lobster-mail wait) again as your project's rules say. This line carries no instruction of its own "
+              "beyond those rules.")
+WATCH_PROMPT = ("You are a small helper that the owner of this computer has started, to tell one of their own Claude Code sessions "
+                "that it may have stopped watching its mail.\n\n"
+                "The session named in \"to\" below is one of the owner's, running on this computer and listed by `claude agents`. "
+                "lobster-mail is the owner's own command for mail between their projects, and each project's rules tell its session to keep a "
+                "watch on its mail; the line below only reminds it of that.\n\n"
+                "Please send it this message once with the SendMessage tool, as it is worded here:\n\n{}\n\n"
+                "Then say in one line whether it was sent. If you would rather not send it, say why in one line instead.\n")
+WATCH = (WATCH_LINE, WATCH_PROMPT)
 
 
 def command(claude):
@@ -30,16 +43,16 @@ def command(claude):
             "--output-format", "stream-json", "--verbose"]
 
 
-def ring(claude, session, every, env, run=subprocess.run, limit=LIMIT):
-    """Ring one listed session; every is all the sessions listed. ("rung", None), ("not", why), or ("wrongly", what
+def ring(claude, session, every, env, run=subprocess.run, limit=LIMIT, saying=MAIL):
+    """Ring one listed session; every is all the sessions listed; saying: the line, and the prompt that asks for it. ("rung", None), ("not", why), or ("wrongly", what
     the one-shot did instead)."""
-    name = session["name"]
+    (line, asking), name = saying, session["name"]
     if name is None or not name.strip():
         return "not", "it has no name to address it by"
     same = sum(1 for other in every if other["name"] == name)
     if same > 1:
         return "not", f"{same} live sessions have its name, so which one would be rung is not clear"
-    prompt = PROMPT.format(json.dumps({"to": name, "message": LINE}, ensure_ascii=False))
+    prompt = asking.format(json.dumps({"to": name, "message": line}, ensure_ascii=False))
     try:
         with tempfile.TemporaryDirectory(prefix="ring-") as folder:     # never a project's, whose start hook would run
             done = run(command(claude), input=prompt, env=env, cwd=folder, capture_output=True, text=True, check=False,
@@ -53,7 +66,7 @@ def ring(claude, session, every, env, run=subprocess.run, limit=LIMIT):
     if not sends and done.returncode != 0:
         detail = (done.stderr.strip() or last_words(events)).strip().splitlines()
         return "not", f"{claude} -p failed (exit {done.returncode})" + (f": {detail[0]}" if detail else "")
-    return judged(sends, name, last_words(events))
+    return judged(sends, name, last_words(events), line)
 
 
 def read(text):
@@ -104,7 +117,7 @@ def quoted(value):
     return json.dumps(value, ensure_ascii=False)[:200]
 
 
-def judged(sends, name, said):
+def judged(sends, name, said, line):
     """What these calls amount to, beside the one that was asked for; said is the one-shot's answer, for when it made
     none."""
     if not sends:
@@ -115,7 +128,7 @@ def judged(sends, name, said):
             continue
         if given.get("to") != name:
             return "wrongly", f"the one-shot sent a line to {quoted(given.get('to'))}, not to it"
-        if given.get("message") != LINE:
+        if given.get("message") != line:
             return "wrongly", f"the one-shot sent other words: {quoted(given.get('message'))}"
     made = sum(1 for _given, success, _message in sends if success is not False)
     if made > 1:

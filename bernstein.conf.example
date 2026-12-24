@@ -121,3 +121,8 @@
 # set-model: the projects it never lowers from opus, names separated by spaces, or none. Empty or missing: set-model
 # refuses every run, so that it never guesses which projects are the complex ones.
 #OPUS_ONLY=
+# conduct check, the standing check of who is expected at work (Request 137): the list, which conduct keeps itself; what one look remembers for the
+# next; and a line for each thing it did.
+#AT_WORK=~/.bernstein/at-work.json
+#CHECK_STATE=~/.bernstein/check-state.json
+#CHECK_LOG=~/.bernstein/check.log

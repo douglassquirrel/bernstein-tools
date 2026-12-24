@@ -267,6 +267,9 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `BACKGROUND_MODE` | `auto` (`acceptEdits`, `auto`, `manual` or `plan`; the permission mode of `conduct start --background`) | `--permission-mode` |
 | `BACKGROUND_ISOLATION` | `none` (or `worktree`; whether a background session may edit its folder directly) | `--isolation` |
 | `OPUS_ONLY` | empty (project names separated by spaces, or `none`: the projects `set-model` never lowers from opus; empty means `set-model` refuses every run) | |
+| `AT_WORK` | `~/.bernstein/at-work.json` (the list of who is expected at work, kept by `conduct check` and the verbs that let a session go) | `--in`, `--out` |
+| `CHECK_STATE` | `~/.bernstein/check-state.json` (what `conduct check` remembers from one look to the next, and its last look) | |
+| `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
 
 ### The template
 
@@ -672,6 +675,8 @@ conduct dream   <project> | --all  --until-work [--minutes N] [--no-ring] [--dry
 conduct status  [--json [--server]]
 conduct waiting [--json]
 conduct ring    <project> [<project> ...] | --all  [--dry-run]
+conduct check   [--dry-run] [--json]
+conduct check   --in <project> | --out <project>  [--dry-run]
 conduct watch   <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]
 conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]
 conduct restart <conductor> [--dry-run]      (only by the conductor's own session, after its handover)
@@ -1323,6 +1328,63 @@ before. If the processes cannot be listed, the session is rung all the same, and
 listed, so whether NAME is watching its mail is not known: it would be rung all the same."). `conduct status --json`'s `offers` are unchanged
 (a fresh duty is still sent the Stop). **One effect to know:** a session whose watch is a `lobster-mail wait` that names its mailbox only in
 `LOBSTER_MAIL_AS`, not with `--as`, cannot be seen, so it is rung once more than it need be (one fixed line, no instruction).
+
+### conduct check: is everyone who should be at work awake
+
+```
+conduct check [--dry-run] [--json]
+conduct check --in <project> | --out <project>  [--dry-run]
+```
+
+One look at every project expected at work, with no model asked: is a session alive in its folder, is it awake, is it reading its mail. It mends
+the simple faults, and tells `bernstein` by one message what that did not mend. It never starts, stops or archives a session, and writes nothing in a
+project's folder. It is made to be run about once a minute.
+
+```
+$ ./conduct check
+2026-10-18T09:43Z: 3 expected at work, 1 awake.
+soups-tools: ASLEEP since 09:41Z: idle, with no mail watch running
+stews-tools: GONE since 09:39Z: no session is alive in its folder
+pies-tools: awake (busy)
+Rang soups-tools's session ("soups-tools · 18 October", idle).
+Told bernstein that stews-tools is gone.
+```
+
+**Who is expected** is a list the command keeps by itself (`AT_WORK`). A project goes on it when a look sees its session alive and on duty. It comes
+off when `conduct` sends its Stop, Finish or Dormant, or a Dream that ends in either; when its session says it is dormant; or when its handover says
+"Carry on now: no". One that hands over with "Carry on now: yes", or says neither, or ends with no handover, is still expected, and so is one being
+restarted. `--in` and `--out` change the list by hand; one taken off stays off until its next session. A project that runs in Claude Cowork is never on
+it, since its session cannot be seen from the Mac.
+
+**What is wrong, and what is done.** Nothing is done at the first look that sees a fault: it must have lasted 2 minutes, or 3 for `GONE`.
+
+| It says | It means | What it does |
+|---|---|---|
+| `WRONG PACE` | its mail pace is `relaxed`, at which a session runs no mail watch | sets it to normal, and rings the session if it is asleep |
+| `ASLEEP` | idle, with no `lobster-mail wait` of its own running, or with mail unread for over 5 minutes | rings it once; still asleep 5 minutes later: tells bernstein |
+| `GONE` | no session is alive in its folder, or the one there has handed over | tells bernstein; not while a Start less than 10 minutes old waits unread |
+| `HELD UP` | mail unread for over 20 minutes behind one turn, or behind a question to Squirrel | tells bernstein |
+| `OUT OF SIGHT` | its project, its mail or its handover cannot be read | tells bernstein |
+
+- **The ring** is a fixed line that asks the session to read its mail and start its watch. Only one idle session, alone in its folder and not waiting
+  for Squirrel's answer, is rung, and it is looked at again just before. A watch left running by an earlier session does not count as its own.
+- **Limits:** one ring for each spell, and three rings, or three settings of the pace, in an hour. After that bernstein is told instead.
+- **The message** comes from the mailbox `podium` (made once for `conduct ask-restart`), says each fault once for as long as it lasts, and puts all that is
+  new at one look in one message. Of mail it says the sender and the subject, never the words. bernstein itself is on the list and is rung when it is
+  asleep, but is never mailed about itself.
+- **What it cannot read** (the duty listing, the live sessions, the processes, the list itself) it says (`NOT SEEN: …`), and tells bernstein. A project is
+  never called gone, or awake, on a listing that could not be read.
+- **After more than 5 minutes without a look** (the Mac slept, or nobody ran it) every wait begins again and old mail counts from that look on. So a
+  single look by hand mends nothing: it takes a second one 2 to 5 minutes later.
+- **`--dry-run`** says how everything is and what would be done, now or at what time, and writes, sets, rings and sends nothing. Its looks are not
+  remembered.
+- **`--json`** gives `looked`, `expected`, `awake`, `projects` (each with `project`, `awake`, `says`, `since`, `on_since` and `faults`), `not_expected`, `blind`,
+  `done` and `dry_run`. The last look is kept in `CHECK_STATE` under `look`; what was done goes in `CHECK_LOG`, a line each.
+
+**With the rods in:** a pace set to relaxed on purpose is set back to normal, since the command cannot tell why it was set. Do not run it then.
+
+Exit 0 when the look was made, whatever it found; 2 for bad usage; 3 when another look is under way, or `--in` or `--out` is refused (no such mailbox, a
+Cowork project, a dormant one); 4 when something could not be read, set or sent; 6 when a ring failed (bernstein is told).
 
 ### conduct restart: a fresh session that carries on
 
@@ -2915,6 +2977,7 @@ Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.m
 
 Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
 
+- 24 December 2026 (Request 137): **`conduct check`: one look at every project expected at work, which wakes the ones asleep and tells bernstein of the ones gone.** Run it with `--dry-run` first. The list of who is expected keeps itself; `--in PROJECT` and `--out PROJECT` change it by hand. It sets a relaxed pace back to normal, rings a session that is idle with no mail watch, and sends bernstein one message, from the mailbox `podium`, about what that does not mend. It needs two looks 2 to 5 minutes apart before it does anything. `conduct stop`, `finish`, `dormant`, `dream`, `wake`, `cancel` and `restart` now also write that list (`~/.bernstein/at-work.json`); if it cannot be written they say so and go on, with the same exit code as before. New settings `AT_WORK`, `CHECK_STATE`, `CHECK_LOG`. podium does not run it or show it yet.
 - 24 December 2026 (Request 136): **a Restart button for the conductor in podium, on the strip and on the Projects page, and the command it runs, `conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]`.** It sends the conductor's own session one message asking it to hand over and restart itself, rings it where it is not watching its mail, and says how it goes. **Make its mailbox once first:** `lobster-mail init podium --send-only`. `conduct status --json` has one more offer for a conductor, `offers.ask_restart`; a send-only mailbox called `podium` is not listed. podium's log gets a line ending `(sent ID)` as soon as the message is sent. `conduct restart <conductor>` is unchanged: only the conductor's own session may run it. Restart podium to see the button. See "conduct ask-restart".
 - 24 December 2026 (Request 135): **`conduct restart <conductor>` names the model and effort the next session must run on, and says what it came up on.** It reads MODEL and EFFORT from the conductor's `lobster.conf` (opus and high where a line is missing). The app's link cannot carry them, so the form's first line now begins "Before you press send: set the model to … and the effort to …." and step 2, the line after the form is opened, the dry run and exit 8's message name them too: these lines are worded anew. When the new session is alive there is one line more, its model and effort by the app's record of it, "lower than asked" when either is; the last line then says to tell Squirrel before the archive. It may wait up to 60 seconds for that record, and is exit 0 whatever it shows. New refusal (exit 3): a MODEL or EFFORT that is no known word. A project's `conduct start` and `conduct restart` are unchanged. See "conduct restart for a conductor".
 - 24 December 2026 (Request 134): **a dream that gives way to real work: `conduct dream <project> | --all --until-work [--minutes N]`.** The session keeps its ordinary mail watch, breaks the dream off as soon as real work arrives, takes it up again when idle, and at the finish time goes back to its ordinary work instead of going dormant. It takes no `--then` (exit 2). `--dry-run` prints the message whole. Without the flag a dream is what it was, word for word. See "conduct", `dream --until-work`.

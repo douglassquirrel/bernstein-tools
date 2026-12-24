@@ -5,12 +5,7 @@ import datetime
 
 import pytest
 
-try:
-    from bernstein import factorycheck as fc
-except ImportError:
-    fc = None
-
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
+from bernstein import factorycheck as fc
 
 NOW = datetime.datetime(2026, 10, 18, 9, 40, tzinfo=datetime.timezone.utc)
 LONG_AGO = NOW - datetime.timedelta(days=1)

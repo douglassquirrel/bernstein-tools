@@ -197,7 +197,6 @@ def test_a_one_shot_that_failed_after_ringing_did_ring():
 
 # --- the standing check's line (Request 137): the mail may be from anyone, or there may be none ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_check_s_line_and_prompt_say_nothing_of_mail_from_bernstein():
     line, prompt = bell.WATCH
     assert line == ("No mail watch of this session's is running, or its mail waits unread. Please run your lobster-mail checkin now, read "
@@ -208,7 +207,6 @@ def test_the_check_s_line_and_prompt_say_nothing_of_mail_from_bernstein():
         assert words not in prompt
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_check_s_line_is_what_is_sent_and_what_is_looked_for_in_the_answer():
     line, _prompt = bell.WATCH
     run = Runs(stream(call(message=line), answer(), result()))

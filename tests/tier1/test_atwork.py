@@ -6,12 +6,7 @@ import json
 
 import pytest
 
-try:
-    from bernstein import atwork
-except ImportError:
-    atwork = None
-
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
+from bernstein import atwork
 
 NOW = datetime.datetime(2026, 10, 18, 9, 40, tzinfo=datetime.timezone.utc)
 
