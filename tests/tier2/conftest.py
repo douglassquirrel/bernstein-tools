@@ -102,9 +102,13 @@ TEMPLATE = {
 class Spawned(subprocess.Popen):
     """subprocess.Popen that finds the program on the PATH it is given itself and leaves close_fds off, for then macOS starts it with
     posix_spawn; otherwise it forks, copying the whole test process each of the many thousand times. Nothing else changes: the program
-    sees the same argv, and Python's own files are never inherited (PEP 446). With a cwd it forks as ever."""
+    sees the same argv, and Python's own files are never inherited (PEP 446). With a cwd it forks as ever. starts counts the programs
+    started, for the tests of the stand-in."""
+
+    starts = 0
 
     def __init__(self, args, *more, **how):
+        Spawned.starts += 1
         if not more and how.get("cwd") is None and isinstance(args, (list, tuple)) and not (
                 {"shell", "executable", "preexec_fn", "start_new_session", "pass_fds"} & set(how)):
             env = how.get("env")
