@@ -20,9 +20,9 @@ UNTIL = "nothing was sent"
 
 def body(world):
     return ("Squirrel's Restart button in podium, at 2026-10-18T09:40Z: hand over and restart yourself (your handover, then conduct restart maestro "
-            "as your last step).\n\nIt is his word only if podium's log "
-            f"({os.path.join(world.home, '.bernstein', 'podium.log')}) has this message's id, and only for a session that was alive when it was "
-            "sent. Otherwise close it and do nothing because of it.\n")
+            "as your last step).\n\nIt is his word only if a line of podium's log "
+            f"({os.path.join(world.home, '.bernstein', 'podium.log')}) ends \"(sent ID)\", ID being this message's whole id, and only for a session "
+            "that was alive when it was sent. Otherwise close it and do nothing because of it.\n")
 
 
 def maestro(world, duty="fresh", alive=1, handover=False, new=(), claimed=(), status="busy", outbox=True, **how):
@@ -260,7 +260,7 @@ def test_a_home_with_quotes_and_a_dollar_goes_into_the_message_as_text(world):
     world.write_conf('PODIUM_LOG=/x/a "b" $HOME `c`/podium.log\n')
     maestro(world, watching(world))
     assert ask(world)[0] == 0
-    assert "(/x/a \"b\" $HOME `c`/podium.log) has this message's id" in sent(world)[0][3]
+    assert "(/x/a \"b\" $HOME `c`/podium.log) ends \"(sent ID)\"" in sent(world)[0][3]
 
 
 def test_conduct_restart_for_a_conductor_is_still_refused_outside_its_own_session(world):
@@ -290,12 +290,21 @@ def test_conduct_status_offers_it_for_a_conductor_and_for_no_other(world, alive,
     assert sorted(rows["maestro-tools"]["offers"]) == ["restart", "stop"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_podiums_own_send_only_mailbox_is_no_project_and_conduct_status_does_not_list_it(world):
     maestro(world)
     outbox = dict(entry("podium"), send_only=True)
     world.listing([entry("maestro", "fresh"), entry("maestro-tools"), outbox, dict(outbox, mailbox="do-not-reply")])
     assert [r["mailbox"] for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]] == ["maestro", "maestro-tools", "do-not-reply"]
-    assert "podium" not in world.conduct("status")[1]
+    assert not [line for line in world.conduct("status")[1].splitlines() if line.startswith("podium ")]
     world.listing([entry("maestro", "fresh"), entry("podium")])                # one that someone reads is a mailbox like any other
     assert [r["mailbox"] for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]] == ["maestro", "podium"]
+
+
+@pytest.mark.parametrize("printed", ["nonsense", "[]", "{}", "null"])
+def test_a_send_whose_answer_names_no_id_was_sent_all_the_same_and_says_so(world, monkeypatch, printed):
+    from bernstein import conduct
+    maestro(world, watching(world))
+    real = conduct.run
+    monkeypatch.setattr(conduct, "run", lambda argv, *more, **how: real(argv, *more, **how) and printed if argv[1:2] == ["send"] else real(argv, *more, **how))
+    assert ask(world) == (0, "Sent the Restart message to maestro: its id is not known\n", "")
+    assert len(sent(world)) == 1

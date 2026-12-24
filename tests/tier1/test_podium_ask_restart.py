@@ -218,6 +218,7 @@ def test_each_step_is_said_as_conduct_reaches_it_and_it_ends_with_restarted(pane
                     "handed over: set the model in its form and press send"]
     now = panel.says()["roost"]
     assert (now["text"], now["done"], now["failed"]) == ("restarted", True, False)
+    popens.script = []
     assert panel.send_later(ASK)[0] == 202                     # and it can be asked again
     finish(panel)
 
@@ -287,7 +288,6 @@ def test_both_pages_get_what_the_actions_say_and_the_projects_page_styles_its_qu
         assert re.search(r"^" + re.escape(rule) + r"[ ,{]", css, re.MULTILINE), rule
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_projects_pages_restart_has_the_shape_of_the_pages_other_buttons():
     css = podium.page("x", current="projects", token="s")
     (worded,) = re.findall(r"^\.sact\.worded \{([^}]*)\}", css, re.MULTILINE)

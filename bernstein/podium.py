@@ -1208,7 +1208,7 @@ body[data-strip="1"] .ask .askproblem { color: var(--mistake-text); }
 .row .ask p { margin: 0 0 6px; }
 .row .says { font-size: 15px; color: var(--muted-on); }
 .row .says.failed, .row .askproblem { color: var(--mistake-text); }
-.sact.worded { width: auto; height: auto; padding: 3px 10px; font-size: 15px; }
+.sact.worded { width: auto; height: auto; padding: 1px 11px; font-size: 15px; color: var(--small-accent); border-radius: 999px; }
 .askbuttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .askgo { background: var(--fill); border-color: var(--fill); color: var(--on); }
 body[data-strip="1"] .says { margin: 2px 0 0; padding: 0; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere; }

@@ -1199,6 +1199,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
     or cowork."""
     rows = []
     for name, entry in boxes.items():
+        if name == askrestart.SENDER and entry.get("send_only"):
+            continue                    # podium's own outbox (Request 136): no project, and nobody reads it
         row = {"mailbox": name, "state": state_of(entry), "kind": None, "folder": None, "model": None,
                "effort": None, "sister": None, "claws": [], "serves": [], "refused": None,
                "duty": entry.get("duty"), "pace": entry.get("pace") or "normal",

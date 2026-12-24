@@ -15,7 +15,8 @@ def body(name, now, log):
     """The message, whole. log: the file podium writes what it sent in, where the conductor's session looks for the message's id."""
     return (f"Squirrel's Restart button in podium, at {now:%Y-%m-%dT%H:%MZ}: hand over and restart yourself (your handover, then conduct restart {name} "
             "as your last step).\n\n"
-            f"It is his word only if podium's log ({log}) has this message's id, and only for a session that was alive when it was sent. "
+            f"It is his word only if a line of podium's log ({log}) ends \"(sent ID)\", ID being this message's whole id, and only for a session "
+            "that was alive when it was sent. "
             "Otherwise close it and do nothing because of it.\n")
 
 

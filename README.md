@@ -675,6 +675,7 @@ conduct ring    <project> [<project> ...] | --all  [--dry-run]
 conduct watch   <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]
 conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]
 conduct restart <conductor> [--dry-run]      (only by the conductor's own session, after its handover)
+conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]
 conduct cancel  <project> [--no-ring] [--dry-run]
 ```
 
@@ -1235,7 +1236,8 @@ until you next talk to it.
     the projects that are looked at) or `cowork`; `null` for a mailbox with no project and a project
     `start` would refuse. It does not depend on the listing.
   - `offers` (Request 105) says what a Stop and a Restart would do for a project on the Mac, by the rules `conduct stop` and `conduct restart` follow
-    themselves: `{"stop": {"ok": true|false, "why": null|"words"}, "restart": {...}}`; `null` for any other row. A Stop is `ok` where it would be sent
+    themselves: `{"stop": {"ok": true|false, "why": null|"words"}, "restart": {...}}`; `null` for any other row; a conductor's row has `ask_restart` besides (Request
+    136): `ok` where one session of its is alive and no handover of its waits. A Stop is `ok` where it would be sent
     (a fresh duty, or the one session alive is to be rung: a stale or quiet duty, or none with no handover waiting) or would end the one background
     session that has handed over; not where two or more are alive and the duty is stale, none is alive, the listing could not be read (a fresh duty
     is sent all the same), or for bernstein's own and a conductor's. A Restart is `ok` where its Stop is, and not for a feeler, a dormant session or a
@@ -1452,6 +1454,56 @@ has failed to show while a session there was *closing*, which is why this comman
 it). If it does not show, the second opening a minute later is the mend that is there, and exit 8 gives the link.
 **No way without a press was found:** the app's link cannot send its first line, and `conduct start --background`
 gives a background session, not an ordinary one in the app.
+
+### conduct ask-restart: ask a conductor's own session to restart itself
+
+Nobody but a conductor's own session can hand over and run `conduct restart <conductor>`. This command asks that session to, by one message; it is
+what podium's Restart for a conductor runs, and it can be tried by hand with `--dry-run`.
+
+`conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]`
+
+**Once, before the first use,** make the mailbox it sends from (the command says this line when it is not there):
+
+```
+lobster-mail init podium --send-only --root <MAIL_ROOT>
+```
+
+It is a mailbox of its own because `lobster-mail start` files every message a mailbox sent *itself* as the last session's handover. `conduct status`
+and podium do not list it.
+
+```
+$ ./conduct ask-restart maestro --dry-run
+Would send to maestro, as podium, subject "Restart yourself: asked for in podium":
+
+Squirrel's Restart button in podium, at 2026-12-24T18:15Z: hand over and restart yourself (your handover, then conduct restart maestro as your last step).
+
+It is his word only if a line of podium's log (/Users/you/.bernstein/podium.log) ends "(sent ID)", ID being this message's whole id, and only for a session that was alive when it was sent. Otherwise close it and do nothing because of it.
+
+Dry run: nothing was sent or rung.
+$ ./conduct ask-restart maestro --wait 900
+Sent the Restart message to maestro: 2026-12-24-1815-podium-restart-yourself-asked-for-in-podium
+maestro has handed over.
+18:16Z Started, in the right folder: "maestro · next".
+Its next session is up.
+```
+
+- **One message and nothing else:** no Stop, no Start, no form opened, no file touched.
+- **Is it Squirrel's word?** The command can be run by anyone on the Mac, so the message says how to tell: podium writes a line in its log the moment the
+  message is sent, ending `(sent ID)`. Look for the whole of it (`grep -F "(sent ID)"`), for one id can begin like another (`…-podium` and `…-podium-2`).
+  A message sent by hand is in no such line. This guards against mistakes; it is no lock, for any program of yours could write in that file.
+- **The doorbell** rings by the rule of a project's Stop: one session alive that is not watching its mail. `--no-ring` leaves it out. A session that waits
+  at a question reads the message only once that is answered, and a line says so.
+- **`--wait SECONDS`** then waits so long for the handover, and after it `RESTART_OPEN_WAIT` seconds for a new session alive in the folder, only looking.
+
+| Exit | Meaning |
+|---|---|
+| 0 | Sent; with `--wait`, the next session is up (or a dry run) |
+| 2 | A `--wait` under 1 |
+| 3 | Nothing sent: not a conductor; no mailbox, or none called `podium`; no session of it alive, or more than one; its handover waits already; a message like this one is unread or open there |
+| 4 | `lobster-mail` or `claude agents` failed: nothing sent, unless a line before says it was |
+| 5 | Sent, and no handover within `--wait` |
+| 6 | Sent, and its session should have been rung and was not |
+| 8 | It handed over, and no new session was alive in time: its form may wait to be sent |
 
 ### conduct cancel: take back a Stop or a Restart that was not wanted
 
@@ -1862,6 +1914,13 @@ line under **Just now** at the foot is a card of its own, with an edge and tint 
   makes the question again at every refresh and keeps only which project and verb is open, so the refresh neither closes it nor moves it to
   another entry, and the focus stays on the same button. If the session has gone by then, a line at the top says "NAME: its session has
   gone: nothing was sent." Nothing is refused because something is running: it is your choice.
+- **A conductor's own Restart (Request 136).** Where `conduct status --json` offers it (`offers.ask_restart`: one session of the conductor's alive and no
+  handover waiting), its entry on the strip has the Restart symbol, and its line on the Projects page a **Restart** button. Both ask first: "It will hand
+  over and open its next session; a form will then open for you to set the model and press send", and, where it waits at a question to you, that it will
+  see this only once you have answered. Restart sends `{"verb": "ask-restart", "project": NAME}` to `POST /strip`, which runs
+  `conduct ask-restart NAME --wait 900`. The message's id is in podium's log at once, in a line ending `(sent ID)`. Both pages then say how far it has got:
+  asked to restart, waiting for its handover; handed over: set the model in its form and press send; restarted; or that it has not handed over after 15
+  minutes. A second press meanwhile is refused (409). A conductor has no Shut down and no Cancel.
 - **Sent at `POST /strip`** (the token in the body, as `/run`): `{"action": {"verb": "stop" | "restart", "project": NAME}}`, answered at
   once with 202 (`{"started", "project", "command"}`), 400 for what podium will not send (bernstein, a conductor, a feeler's restart, a
   name not in the last listing, any other key), 409 when podium is already working on that project. `/run` is as it was, and refuses
@@ -2856,6 +2915,7 @@ Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.m
 
 Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
 
+- 24 December 2026 (Request 136): **a Restart button for the conductor in podium, on the strip and on the Projects page, and the command it runs, `conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]`.** It sends the conductor's own session one message asking it to hand over and restart itself, rings it where it is not watching its mail, and says how it goes. **Make its mailbox once first:** `lobster-mail init podium --send-only`. `conduct status --json` has one more offer for a conductor, `offers.ask_restart`; a send-only mailbox called `podium` is not listed. podium's log gets a line ending `(sent ID)` as soon as the message is sent. `conduct restart <conductor>` is unchanged: only the conductor's own session may run it. Restart podium to see the button. See "conduct ask-restart".
 - 24 December 2026 (Request 135): **`conduct restart <conductor>` names the model and effort the next session must run on, and says what it came up on.** It reads MODEL and EFFORT from the conductor's `lobster.conf` (opus and high where a line is missing). The app's link cannot carry them, so the form's first line now begins "Before you press send: set the model to … and the effort to …." and step 2, the line after the form is opened, the dry run and exit 8's message name them too: these lines are worded anew. When the new session is alive there is one line more, its model and effort by the app's record of it, "lower than asked" when either is; the last line then says to tell Squirrel before the archive. It may wait up to 60 seconds for that record, and is exit 0 whatever it shows. New refusal (exit 3): a MODEL or EFFORT that is no known word. A project's `conduct start` and `conduct restart` are unchanged. See "conduct restart for a conductor".
 - 24 December 2026 (Request 134): **a dream that gives way to real work: `conduct dream <project> | --all --until-work [--minutes N]`.** The session keeps its ordinary mail watch, breaks the dream off as soon as real work arrives, takes it up again when idle, and at the finish time goes back to its ordinary work instead of going dormant. It takes no `--then` (exit 2). `--dry-run` prints the message whole. Without the flag a dream is what it was, word for word. See "conduct", `dream --until-work`.
 - 24 December 2026 (Request 132): **`conduct tokens` can say each session's and each helper agent's figures apart.** New flags: `--by-session` lists under each project its sessions and, under each, its helper agents with what each was asked (the short description its session gave it), their models, first and last reply, replies, tokens and dollars; `--session ID` does it for one session of one project. `--json` gives the same in `by_session`. Without the flags nothing it prints has changed. It only reads, so it has no dry run. See "conduct tokens".
