@@ -185,6 +185,7 @@ def session_name(holder):
     return SESSIONS.get(holder, str(holder))
 
 
+ASK = "ask-restart"                 # the verb of the conductor's Restart (Request 136): podium asks, its own session restarts itself
 LABELS = {"start": "Start", "stop": "Stop", "dormant": "Dormant", "dream": "Dream", "wake": "Wake"}
 ASLEEP = ("dormant", "quiet", "stale")
 
@@ -204,8 +205,12 @@ def buttons(row):
 
 def strip_verbs(row):
     """The verbs the strip offers on an entry (Request 104), in the order of their symbols: Stop where the Projects page offers it, and Restart
-    where the session is running and the project is not a feeler's. None on bernstein's or a conductor's, none on a dormant one."""
+    where the session is running and the project is not a feeler's. None on a dormant one; on a conductor's only what asks its own session to
+    restart itself (Request 136), where conduct offers it."""
     said = row.get("offers")
+    if row.get("kind") == "conductor":
+        asks = said.get("ask_restart") if isinstance(said, dict) else None
+        return [ASK] if isinstance(asks, dict) and asks.get("ok") is True else []
     if isinstance(said, dict):          # what `conduct status --json` says each verb would do (Request 105): drawn as it is, never worked out here
         return [verb for verb in ("stop", "restart") if isinstance(said.get(verb), dict) and said[verb].get("ok") is True]
     try:
@@ -638,11 +643,24 @@ def check_html(found):
     return f'<p class="{STARTED[found["state"]]}">{e(found["said"])}</p>'
 
 
-def row_html(row, now, label=None, claw=False, anchor=False, unread=False, idle_warn=60, check=None):
+def ask_restart_html(row, now, said):
+    """(the Restart button of a conductor's line on the Projects page, its question and what the action says): the strip's own, with the
+    word in place of the symbol (Request 136). Nothing on any other line."""
+    if row.get("kind") != "conductor":
+        return "", ""
+    from bernstein import nowpage  # here and not above: nowpage uses what this module defines
+    name, under_way = row["mailbox"], bool(said) and not said.get("done")
+    offered = [] if under_way else strip_verbs(row)
+    live = row.get("live") if isinstance(row.get("live"), dict) else {}
+    button = "".join(f'<button type="button" class="sact worded" data-verb="{verb}" data-project="{e(name)}">Restart</button>' for verb in offered)
+    return button, "".join(nowpage.ask_html(name, live, verb, now, row) for verb in offered) + (nowpage.says_html(said, now) if said else "")
+
+
+def row_html(row, now, label=None, claw=False, anchor=False, unread=False, idle_warn=60, check=None, acted=None):
     """One mailbox's line on the page. label is what the row is to the card it sits in; anchor, whether a
     label elsewhere on the page points to it; unread, whether conduct could not read the listing of live
     sessions; idle_warn, the minutes at which an idle session is marked; check, what became of the Start
-    podium last sent it, when the line is to say so."""
+    podium last sent it, when the line is to say so; acted, what podium's own action on a conductor says."""
     mark = f' id="claw-{e(row["mailbox"])}"' if anchor else ""
     start = f'<div class="row claw"{mark}>' if claw else f'<div class="row"{mark}>'
     kind = label or row.get("kind")
@@ -683,11 +701,13 @@ def row_html(row, now, label=None, claw=False, anchor=False, unread=False, idle_
         f'<button type="button" class="act" data-verb="{verb}" data-project="{e(row["mailbox"])}"'
         f'{noted(button_note(row, verb))}>'
         f"{LABELS[verb]}</button>" for verb in buttons(row))
+    restart, under = ask_restart_html(row, now, acted)
+    acts += restart
     acts = f'<div class="acts">{acts}</div>' if acts else ""
     disagreement = live_badge(row)
     hint = f' title="{e(disagreement[2])}"' if disagreement else ""
     return (f'{start}{who}<span class="badge {tone}"{hint}>{e(words)}</span>'
-            f"{facts}{acts}{refused}{check_html(check) if check else ''}</div>")
+            f"{facts}{acts}{under}{refused}{check_html(check) if check else ''}</div>")
 
 
 def fuel_sessions(rows, now):
@@ -879,7 +899,7 @@ def usage_strip(found, now):
     return f'<p class="usage pace-{kind}">{e(" ".join(said))}</p>'
 
 
-def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None, part="all"):
+def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None, part="all", says=None):
     """The part of the page that is made again at every refresh: when, then the usage strip, then the cards or the
     error, then what podium has run. top is everything conduct status --json printed (for whether it read the listing
     of live sessions, and the server's line); idle_warn, the minutes at which an idle session is marked;
@@ -887,7 +907,8 @@ def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), s
     idle card is marked while the server is up; usage, what conduct usage --json said (a dict), or why it could not
     (text), or None when podium is not to say. part says what is made: "all" (the one page as it was), or one of the
     pages Request 94 made of it: "projects" (the cards and the all buttons), "fuel" (the usage strip, the server line and
-    each live session's context and budgets) or "activity" (what podium has run)."""
+    each live session's context and budgets) or "activity" (what podium has run). says: what podium's own actions say, by
+    project, for a conductor's line (Request 136)."""
     asof = f'<p class="asof">As of {now:%H:%M:%S} UTC</p>'
     tail = activity(entries, checks) if part == "all" else ""
     wrong = f'<p class="error">{e(error)}</p>' if error else ""
@@ -925,7 +946,7 @@ def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), s
 
     def line(r, label=None, claw=False):
         return row_html(r, now, label, claw, anchor=r["mailbox"] in pointed, unread=unread, idle_warn=idle_warn,
-                        check=on_line.get(r["mailbox"]))
+                        check=on_line.get(r["mailbox"]), acted=(says or {}).get(r["mailbox"]))
 
     for head, claws, labels in found["cards"]:
         parts.append('<section class="card">' + line(head)
@@ -1182,6 +1203,12 @@ body[data-strip="1"] .ask { margin: 2px 0 0; padding: 4px 5px; font-size: 13px; 
 body[data-strip="1"] .ask p { margin: 0 0 3px; }
 body[data-strip="1"] .ask .askrun { color: var(--muted-on); }
 body[data-strip="1"] .ask .askproblem { color: var(--mistake-text); }
+.row .ask, .row .says { grid-column: 1 / -1; margin: 4px 0 0; }
+.row .ask { padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.row .ask p { margin: 0 0 6px; }
+.row .says { font-size: 15px; color: var(--muted-on); }
+.row .says.failed, .row .askproblem { color: var(--mistake-text); }
+.sact.worded { width: auto; height: auto; padding: 3px 10px; font-size: 15px; }
 .askbuttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .askgo { background: var(--fill); border-color: var(--fill); color: var(--on); }
 body[data-strip="1"] .says { margin: 2px 0 0; padding: 0; font-size: 12px; color: var(--muted-on); overflow-wrap: anywhere; }
@@ -1777,7 +1804,7 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
         made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error)
     else:
         made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
-                    server_idle_warn=server_idle_warn, usage=why or told, part=which)
+                    server_idle_warn=server_idle_warn, usage=why or told, part=which, says=says() if says and which == "projects" else None)
     made += f'<span id="needs" data-needs="{needs}" hidden></span>'
     return 200, "text/html", page(made, which, token, needs, strip=bool(narrow)) if whole else made
 
@@ -2049,20 +2076,23 @@ def command_for(action, names):
 CANCEL = "cancel"                   # the strip's third verb (Request 116): it ends a Shut down or a Restart under way, and is no Panel action of its own
 CANCELLED = "cancelled"             # what an entry and the log say of a conduct that was ended by SIGTERM, whoever sent it
 CANCELLING = "cancelling, telling its session"
+ASK_WAIT = 900                      # seconds the conductor's Restart waits for the handover, and conduct as long again for the next session
 LATER = ("stop", "restart")        # the verbs the strip sends (Request 104), each in a thread of its own
 STOP_WAIT = 600                     # seconds the strip's Shut down waits for the handover (conduct stop --wait), as conduct restart's own wait: a session in the
                                     # middle of a turn may take many minutes (Request 105)
-LATER_LIMITS = {"stop": 900, "restart": 3600}       # seconds before conduct is stopped: a stop waits STOP_WAIT and then the listing; a restart waits for the
+LATER_LIMITS = {"stop": 900, "restart": 3600, ASK: 2 * ASK_WAIT + 300}       # seconds before conduct is stopped: a stop waits STOP_WAIT and then the listing; a restart waits for the
                                                     # handover, for the old session to leave and for him to send the form
 SAYS_MINUTES = {False: 10, True: 60}                # how long an ended action stays said on its entry: a success, a failure
 CUT = 140
 STEPS = ((re.compile(r"step 1 of 3", re.IGNORECASE), "stopping, waiting for the handover"),
          (re.compile(r"step 2 of 3", re.IGNORECASE), "handed over, starting the next"),
          (re.compile(r"step 3 of 3", re.IGNORECASE), "waiting for you to send the form"))
-STARTS = {"stop": "sending the Stop", "restart": "stopping, waiting for the handover"}
+STARTS = {"stop": "sending the Stop", "restart": "stopping, waiting for the handover", ASK: "asking it to restart"}
 ENDS = {"stop": ("shut down", "shut down"), "restart": ("restarted", "restart")}      # how it ended well, and its word for a failure
 WAITING_FOR = f"waiting up to {STOP_WAIT // 60} minutes for the handover"
 SENT = re.compile(r"^Sent the Stop message to ")
+ASKED = re.compile(r"^Sent the Restart message to \S+: (.+)$")                # conduct ask-restart, with the message's id
+ASK_UP = "Its next session is up."
 RANG = re.compile(r"^Rang .*: the line (was|is) (.+)\.$")
 HANDED = re.compile(r"^\S+ has handed over\.$")
 HANDED_ALREADY = re.compile(r"has handed over already: no Stop was sent\.$")
@@ -2079,11 +2109,11 @@ def cancellable(said):
 
 def later_command(action, names, kinds):
     """conduct's arguments for an action the strip sent (Request 104): Stop or Restart for one project in the listing podium last showed,
-    never bernstein's or a conductor's, never a feeler's Restart. Anything else is Refused."""
+    never bernstein's or a conductor's, never a feeler's Restart; or ask-restart for a conductor. Anything else is Refused."""
     if not isinstance(action, dict):
         raise Refused("an action must be a JSON object")
     verb = action.get("verb")
-    if not isinstance(verb, str) or verb not in LATER + (CANCEL,):
+    if not isinstance(verb, str) or verb not in LATER + (CANCEL, ASK):
         raise Refused("the strip offers Shut down and Restart only")
     for key in action:
         if key not in ("verb", "project", "all"):
@@ -2091,12 +2121,16 @@ def later_command(action, names, kinds):
     project = action.get("project")
     if "all" in action or not isinstance(project, str):
         raise Refused("name one project: the strip acts on one at a time")
-    if project == "bernstein":
+    if project == "bernstein" and verb != ASK:
         raise Refused("podium does not act on bernstein's own session")
     if project not in names:
         raise Refused(f"{project!r} is not a mailbox in the listing podium last showed")
     if project.startswith("-"):
         raise Refused(f"{project!r} cannot be given to conduct as a project: it starts with a dash")
+    if verb == ASK:                 # the one thing podium sends a conductor: its own session restarts itself (Request 136)
+        if kinds.get(project) != "conductor":
+            raise Refused(f"{project} is not a conductor: its own Restart is the one for a project")
+        return [ASK, project, "--wait", str(ASK_WAIT)]
     if kinds.get(project) == "conductor":
         raise Refused(f"{project} is a conductor: podium does not stop or restart it")
     if verb == "restart" and kinds.get(project) == "feeler":
@@ -2123,6 +2157,20 @@ def log_text(entry):
     ended = CANCELLED if entry["exit"] == -signal.SIGTERM else f"exit {entry['exit']}" if entry["exit"] is not None else "not run"
     printed = "".join("  " + line + "\n" for line in (entry["output"] + entry["error"]).splitlines())
     return f"{entry['time']}  {entry['command']}  ({ended})\n{printed}"
+
+
+def asked_ended(code, saw, reason):
+    """(what the conductor's line says once conduct ask-restart has ended, whether that is a failure)."""
+    reason = reason.removeprefix("conduct: ")
+    if saw["up"]:                   # with exit 6 too: it was not rung, and it has restarted all the same
+        return "restarted", False
+    if code == 5:
+        return f"asked {ASK_WAIT // 60} minutes ago, has not handed over", True
+    if code == 8:
+        return "handed over, and no next session is up yet: its form may wait for you to press send", True
+    if not saw["asked"]:
+        return f"not asked: {reason}", True
+    return "asked to restart, and then conduct " + (f"failed (exit {code})" if code is not None else "did not finish") + f": {reason}", True
 
 
 class Panel:
@@ -2347,7 +2395,7 @@ class Panel:
     def run_later(self, verb, project, argv):
         """The thread of a strip action: conduct is read a line at a time, so that the entry can say how far it has got, and stopped at its limit."""
         lines, code, error, expired = [], None, "", []
-        saw = {"handed": False, "already": False, "ended": False}      # what conduct stop said of the handover
+        saw = {"handed": False, "already": False, "ended": False, "asked": False, "up": False}      # what conduct said of the handover
         try:
             try:
                 proc = self.popen([self.conduct, *argv], env=dict(self.env, PYTHONUNBUFFERED="1"), stdout=subprocess.PIPE,
@@ -2373,10 +2421,13 @@ class Panel:
                 if expired:
                     code, error = None, (f"conduct was stopped after {limit:g} seconds without finishing; some of it may have been done: "
                                          "look at the project")
-            well, noun = ENDS[verb]
             reason = error or next((x.strip() for x in reversed(lines) if x.strip()), "conduct printed nothing")
             reason = reason if len(reason) <= CUT else reason[:CUT] + "…"
-            if code == -signal.SIGTERM:
+            well, noun = ENDS.get(verb, ("", ""))
+            if verb == ASK:
+                words, failed = asked_ended(code, saw, reason)
+                self.say(project, verb, words, failed=failed, done=True)
+            elif code == -signal.SIGTERM:
                 self.say(project, verb, CANCELLED, done=True)       # ended by SIGTERM, which conduct cancel sends (Request 116)
             elif verb == "stop" and code == 0 and not (saw["handed"] or saw["ended"]):
                 # conduct ended well and the project has not handed over in this run: it was sent nothing, or had handed over before
@@ -2404,6 +2455,19 @@ class Panel:
                 if step.search(line):
                     self.say(project, verb, words)
             return
+        if verb == ASK:
+            asked = ASKED.match(line)
+            if asked:
+                saw["asked"] = True
+                why = self.log_asked(project, asked.group(1))
+                self.say(project, verb, f"asked, but the log {self.log_path} could not be written ({why}): it will not act on it" if why
+                         else "asked to restart, waiting for its handover")
+            elif HANDED.match(line):
+                saw["handed"] = True
+                self.say(project, verb, "handed over: set the model in its form and press send")
+            elif line == ASK_UP:
+                saw["up"] = True
+            return
         rang = RANG.match(line)
         if SENT.match(line):
             self.say(project, verb, f"asked to stop, {WAITING_FOR}")
@@ -2415,6 +2479,18 @@ class Panel:
             saw["already"] = True
         elif ENDED.match(line):
             saw["ended"] = True
+
+    def log_asked(self, project, ident):
+        """Write in the log, at once, that the conductor's session was asked, with the message's id: that session looks for it there before it
+        acts, and the run's own record comes only when it has ended. None, or why the log could not be written."""
+        with self.guard:
+            try:
+                os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+                with open(self.log_path, "a", encoding="utf-8") as log:
+                    log.write(f"{self.clock():%Y-%m-%dT%H:%M:%SZ}  {shown([ASK, project, '--wait', str(ASK_WAIT)], None)}  (sent {ident})\n")
+            except OSError as why:
+                return why.strerror
+        return None
 
     def idle(self, seconds=None):
         """Wait for the strip's actions that are under way to end (for the tests and for nothing else)."""

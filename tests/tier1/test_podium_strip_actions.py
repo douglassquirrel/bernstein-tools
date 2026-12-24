@@ -425,7 +425,7 @@ def test_conduct_that_does_not_finish_is_stopped_at_its_limit_and_the_entry_says
 
 
 def test_the_limits_are_fifteen_minutes_for_a_shut_down_and_an_hour_for_a_restart():
-    assert podium.LATER_LIMITS == {"stop": 900, "restart": 3600}
+    assert podium.LATER_LIMITS == {"stop": 900, "restart": 3600, "ask-restart": 2100}
 
 
 def test_a_success_is_shown_for_ten_minutes_and_a_failure_for_an_hour(panel, popens, clock):

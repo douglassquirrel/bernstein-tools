@@ -420,8 +420,11 @@ STOP_ASKS = ("Its session is rung if it is not watching its mail and asked to ha
             f"{podium.STOP_WAIT // 60} minutes for the handover.")
 RESTART_ASKS = ("Its session is asked to hand over, then a new one is started and a form opens in the app for you to send: "
                 "this can take many minutes.")
+ASK_ASKS = "It will hand over and open its next session; a form will then open for you to set the model and press send."
+AT_A_QUESTION = "It waits at a question to you: it will see this only once you have answered it."
 STRIP_VERBS = {"stop": ("Shut down", "Shutting down", SQUARE, STOP_ASKS),
-               "restart": ("Restart", "Restarting", ARROW, RESTART_ASKS)}
+               "restart": ("Restart", "Restarting", ARROW, RESTART_ASKS),
+               podium.ASK: ("Restart", "Restarting", ARROW, ASK_ASKS)}
 
 
 def under_it(live, verb, now):
@@ -463,7 +466,8 @@ def ask_html(name, live, verb, now, row=None):
     refresh from the same listing as the entry, so that what runs under the session is what is true when it is sent."""
     word, _ing, _symbol, what = STRIP_VERBS[verb]
     mine = f'data-verb="{verb}" data-project="{e(name)}"'
-    more = "".join(f'<p class="askrun">{e(line)}</p>' for line in asks_more(row))
+    first = [AT_A_QUESTION] if verb == podium.ASK and live.get("status") == "waiting" else []
+    more = "".join(f'<p class="askrun">{e(line)}</p>' for line in first + asks_more(row))
     return (f'<div class="ask" {mine} role="group" aria-label="{word} {e(name)}?" hidden>'
             f'<p class="asktext">{word} {e(name)}? {what}</p>{more}<p class="askrun">{e(under_it(live, verb, now))}</p>'
             f'<div class="askbuttons"><button type="button" class="askgo" {mine}>{word}</button>'

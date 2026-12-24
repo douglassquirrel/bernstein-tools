@@ -75,7 +75,6 @@ def log_of(panel):
 
 # --- the button, on both pages ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @BOTH
 def test_a_conductor_whose_session_can_be_asked_has_one_restart_and_its_question_and_no_shut_down(made):
     html = made([roost()])
@@ -85,13 +84,11 @@ def test_a_conductor_whose_session_can_be_asked_has_one_restart_and_its_question
     assert re.findall(r'class="(askgo|askno)"[^>]*>([^<]+)<', ask) == [("askgo", "Restart"), ("askno", "Cancel")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @BOTH
 def test_a_session_that_waits_at_a_question_to_him_is_said_in_the_question(made):
     assert AT_A_QUESTION in text(made([roost(status="waiting")]))
 
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code; some cases hold already")
 @BOTH
 @pytest.mark.parametrize("offers", [
     {"stop": NEVER, "restart": NEVER, "ask_restart": {"ok": False, "why": "no"}}, {"stop": NEVER, "restart": NEVER}, {"ask_restart": "yes"},
@@ -102,14 +99,12 @@ def test_where_conduct_does_not_offer_it_there_is_no_button(made, offers):
     assert "ask-restart" not in html and "roost" in html
 
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code; some cases hold already")
 @BOTH
 def test_a_project_that_is_no_conductor_never_has_it_whatever_the_listing_says(made):
     html = made([alive("soups", offers={"stop": NEVER, "restart": NEVER, "ask_restart": {"ok": True, "why": None}})])
     assert "ask-restart" not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_projects_pages_button_says_restart_in_words_and_every_other_line_is_as_it_was():
     rows = [roost(), row("soups", "running", duty="mac"), row("stews", "off")]
     html = projects(rows)
@@ -122,7 +117,6 @@ def test_the_projects_pages_button_says_restart_in_words_and_every_other_line_is
     assert 'class="act" data-verb="stop" data-project="roost"' not in html
 
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code; some cases hold already")
 @BOTH
 def test_a_name_with_markup_in_it_is_text(made):
     html = made([dict(roost(), mailbox='ro"<b>')])
@@ -131,7 +125,6 @@ def test_a_name_with_markup_in_it_is_text(made):
 
 # --- what is said while it goes on, on both pages ---
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code; some cases hold already")
 @BOTH
 def test_while_it_is_under_way_its_words_are_there_with_the_minutes_and_neither_button_nor_cancel(made):
     html = made([roost()], said("asked to restart, waiting for its handover"))
@@ -139,7 +132,6 @@ def test_while_it_is_under_way_its_words_are_there_with_the_minutes_and_neither_
     assert 'data-verb="ask-restart"' not in html and "scancel" not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @BOTH
 def test_once_it_has_ended_its_words_stay_and_the_button_is_back(made):
     html = made([roost()], said("restarted", done=True))
@@ -148,7 +140,6 @@ def test_once_it_has_ended_its_words_stay_and_the_button_is_back(made):
     assert 'class="says failed"' in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_projects_page_says_nothing_of_what_the_strip_did_to_a_project():
     says = {"soups": {"verb": "stop", "text": "shut down", "failed": False, "done": True}}
     assert projects([row("soups", "off")], says=says) == projects([row("soups", "off")])
@@ -156,7 +147,6 @@ def test_the_projects_page_says_nothing_of_what_the_strip_did_to_a_project():
 
 # --- sending it ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_runs_ask_restart_with_a_wait_for_the_conductor_and_answers_at_once(panel, popens):
     popens.script = [HOLD]
     code, answer = panel.send_later(ASK)
@@ -170,14 +160,12 @@ def test_it_runs_ask_restart_with_a_wait_for_the_conductor_and_answers_at_once(p
     assert len(popens.procs) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_bernsteins_own_session_is_asked_the_same_way_for_it_is_a_conductor(panel, popens):
     assert panel.send_later({"verb": "ask-restart", "project": "bernstein"})[0] == 202
     finish(panel)
     assert popens.procs[0].argv[1:3] == ["ask-restart", "bernstein"]
 
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code; some cases hold already")
 @pytest.mark.parametrize("action, why", [
     ({"verb": "ask-restart", "project": "soups"}, "soups is not a conductor: its own Restart is the one for a project"),
     ({"verb": "ask-restart", "project": "peep"}, "peep is not a conductor"),
@@ -198,28 +186,25 @@ def test_the_other_address_does_not_take_it(panel, popens):
     assert panel.send(ASK)[0] == 400 and popens.procs == [] and [c for c in panel.run.calls if c[1] != "status"] == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_conductor_called_like_a_flag_is_refused(panel, popens):
     panel.names, panel.kinds = {"-x"}, {"-x": "conductor"}
     code, answer = panel.send_later({"verb": "ask-restart", "project": "-x"})
     assert code == 400 and "starts with a dash" in answer["error"] and popens.procs == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_messages_id_is_in_the_log_as_soon_as_conduct_says_it_and_the_whole_run_at_its_end(panel, popens, clock):
     popens.script = [SENT, HOLD, RANG, HANDED, *UP]
     panel.send_later(ASK)
     assert popens.procs[0].held.wait(5)
-    at_once = f"2026-10-18T09:40:00Z  conduct ask-restart roost --wait 900  (sent {IDENT})\n"
+    at_once = f"2026-10-18T09:40:05Z  conduct ask-restart roost --wait 900  (sent {IDENT})\n"
     assert log_of(panel) == at_once and panel.entries == []
     popens.procs[0].release()
     finish(panel)
-    assert log_of(panel) == at_once + "2026-10-18T09:40:00Z  conduct ask-restart roost --wait 900  (exit 0)\n" + "".join(
+    assert log_of(panel) == at_once + "2026-10-18T09:40:05Z  conduct ask-restart roost --wait 900  (exit 0)\n" + "".join(
         "  " + line for line in [SENT, RANG, HANDED, *UP])
     assert [entry["exit"] for entry in panel.entries] == [0]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_each_step_is_said_as_conduct_reaches_it_and_it_ends_with_restarted(panel, popens):
     popens.script = [HOLD, SENT, HOLD, RANG, HOLD, HANDED, HOLD, *UP]
     panel.send_later(ASK)
@@ -237,7 +222,6 @@ def test_each_step_is_said_as_conduct_reaches_it_and_it_ends_with_restarted(pane
     finish(panel)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("script, code, words, failed", [
     ([SENT, "conduct: roost has not handed over after 900 seconds: the message was sent, and it may still act on it\n"], 5,
      "asked 15 minutes ago, has not handed over", True),
@@ -257,7 +241,6 @@ def test_how_it_ended_is_said_in_his_words(panel, popens, script, code, words, f
     assert (now["text"], now["failed"], now["done"]) == (words, failed, True)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_log_that_cannot_be_written_is_said_for_the_session_will_not_act_without_it(popens, clock):
     panel = podium.Panel("/x/conduct", {}, clock, "/nonexistent/podium.log", run=Conduct(), popen=popens)
     popens.script = [SENT, HOLD, "conduct: roost has not handed over after 900 seconds: x\n"]
@@ -270,7 +253,6 @@ def test_a_log_that_cannot_be_written_is_said_for_the_session_will_not_act_witho
     finish(panel)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_conduct_is_stopped_only_after_both_its_waits(panel, popens, monkeypatch):
     limits = []
 
@@ -291,7 +273,6 @@ def test_conduct_is_stopped_only_after_both_its_waits(panel, popens, monkeypatch
 
 # --- the pages as they are served ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_both_pages_get_what_the_actions_say_and_the_projects_page_styles_its_question():
     raw = json.dumps({"root": "/m", "skipped": [], "mailboxes": [roost()]})
 
@@ -304,3 +285,13 @@ def test_both_pages_get_what_the_actions_say_and_the_projects_page_styles_its_qu
     css = podium.page("x", current="projects", token="s")
     for rule in (".row .ask", ".row .says", ".sact.worded"):
         assert re.search(r"^" + re.escape(rule) + r"[ ,{]", css, re.MULTILINE), rule
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_projects_pages_restart_has_the_shape_of_the_pages_other_buttons():
+    css = podium.page("x", current="projects", token="s")
+    (worded,) = re.findall(r"^\.sact\.worded \{([^}]*)\}", css, re.MULTILINE)
+    (button,) = re.findall(r"^button, a\.open \{([^}]*)\}", css, re.MULTILINE)
+    for part in ("font-size", "color", "border-radius", "padding"):
+        want = re.search(rf"(?:^|[\s;]){part}: ([^;]+);", button).group(1)
+        assert re.search(rf"(?:^|[\s;]){part}: ([^;]+);", worded).group(1) == want, part

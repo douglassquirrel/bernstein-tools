@@ -288,3 +288,14 @@ def test_conduct_status_offers_it_for_a_conductor_and_for_no_other(world, alive,
     assert code == 0 and rows["maestro"]["offers"]["ask_restart"] == offer
     assert rows["maestro"]["offers"]["stop"]["ok"] is False and rows["maestro"]["offers"]["restart"]["ok"] is False
     assert sorted(rows["maestro-tools"]["offers"]) == ["restart", "stop"]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_podiums_own_send_only_mailbox_is_no_project_and_conduct_status_does_not_list_it(world):
+    maestro(world)
+    outbox = dict(entry("podium"), send_only=True)
+    world.listing([entry("maestro", "fresh"), entry("maestro-tools"), outbox, dict(outbox, mailbox="do-not-reply")])
+    assert [r["mailbox"] for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]] == ["maestro", "maestro-tools", "do-not-reply"]
+    assert "podium" not in world.conduct("status")[1]
+    world.listing([entry("maestro", "fresh"), entry("podium")])                # one that someone reads is a mailbox like any other
+    assert [r["mailbox"] for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]] == ["maestro", "podium"]
