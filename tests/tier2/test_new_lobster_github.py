@@ -17,6 +17,7 @@ def run(world, *argv, token=TOKEN):
     """new-lobster's main, with GITHUB_TOKEN in its environment as secrets run would put it (None: not there)."""
     out, err = io.StringIO(), io.StringIO()
     env = {"PATH": world.bin + os.pathsep + "/usr/bin:/bin", "HOME": world.home, "BERNSTEIN_CONF": world.conf}
+    _ = world.template                       # laid down for a command started without the World's own help
     if token is not None:
         env["GITHUB_TOKEN"] = token
     code = newlobster.main(list(argv), env=env, today=datetime.date(2026, 10, 18), out=out, err=err)

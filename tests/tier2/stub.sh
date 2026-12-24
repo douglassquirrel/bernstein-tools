@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/dash
 # The stand-in for every external program the Tier 2 tests need (git, backlog, lobster-mail, python3, open,
 # conduct, pip, claude, ps, server-up, server-card, curl, figures). One file for them all: each test's World links to it by each program's name, and it acts by
 # the name it was called as. It is a file of its own, never written by a test, because macOS takes about a
@@ -6,6 +6,10 @@
 # it has. Its folder of canned answers and its log are the first folder of PATH, which is the World's bin.
 # tests/tier2/conftest.py says what each name prints and how a test makes one fail.
 set -f
+# put FILE...: the file as it is, to the byte, and take FILE: into $took, without starting /bin/cat, which costs more than all the
+# rest. For text with no NUL in it, as every canned answer is.
+put() { while IFS= read -r line; do printf '%s\n' "$line"; done < "$1"; printf '%s' "$line"; }
+take() { IFS= read -r took < "$1" || :; }
 here=${PATH%%:*}
 name=${0##*/}
 last=; prev=; brief=; as=; to=; json=; method=GET; url=
@@ -19,10 +23,10 @@ for a in "$@"; do
     last=$a; prev=$a
 done
 {
-    printf 'prog\0%s\0cwd\0%s\0' "$name" "$(pwd -P)"
+    printf 'prog\0%s\0cwd\0' "$name"; pwd -P; printf '\0'
     for a in "$@"; do printf 'arg\0%s\0' "$a"; done
     if [ "$last" = - ] && [ "$name" = curl ]; then
-        /bin/cat > "$here/curl-in"; printf 'stdin\0'; /bin/cat "$here/curl-in"; printf '\0'
+        /bin/cat > "$here/curl-in"; printf 'stdin\0'; put "$here/curl-in"; printf '\0'
     elif [ "$last" = - ]; then printf 'stdin\0'; /bin/cat; printf '\0'; fi
     if [ "$name" = claude ] && [ "${1-}" = -p ]; then prompt=$(/bin/cat); printf 'stdin\0%s\0' "$prompt"; fi
     if [ "$name" = conduct ] && [ -n "$brief" ] && [ "$last" != --brief ]; then
@@ -32,7 +36,8 @@ done
     printf 'end\0.\0'
 } >> "$here/calls.log"
 if [ -f "$here/fail" ]; then
-    for rule in $(/bin/cat "$here/fail"); do
+    take "$here/fail"
+    for rule in $took; do
         prog=${rule%%:*}; rest=${rule#"$prog"}; rest=${rest#:}
         verb=${rest%%:*}; code=${rest#"$verb"}; code=${code#:}
         if [ "$prog" = "$name" ] && { [ -z "$verb" ] || [ "$verb" = "${1-}" ]; }; then
@@ -42,60 +47,60 @@ if [ -f "$here/fail" ]; then
     done
 fi
 none='{"root": "", "mailboxes": [], "skipped": []}'
-show() { if [ -f "$here/$1" ]; then /bin/cat "$here/$1"; echo; else echo "$2"; fi; }
+show() { if [ -f "$here/$1" ]; then put "$here/$1"; echo; else printf '%s\n' "$2"; fi; }
 case "$name" in
 lobster-mail)
     if [ "${1-}" = duty ] && [ "${2-}" = status ] && [ "${3-}" = --all ]; then show duty.json "$none"; fi
     if [ "${1-}" = check ]; then
-        if [ -f "$here/check-$as.json" ]; then /bin/cat "$here/check-$as.json"; echo; else show check.json "[]"; fi
+        if [ -f "$here/check-$as.json" ]; then put "$here/check-$as.json"; echo; else show check.json "[]"; fi
     fi
     if [ "${1-}" = list ]; then
         box=new
         for a in "$@"; do [ "$a" = --open ] && box=open; done
-        if [ -f "$here/list-$box-$as.json" ]; then /bin/cat "$here/list-$box-$as.json"; echo
+        if [ -f "$here/list-$box-$as.json" ]; then put "$here/list-$box-$as.json"; echo
         else show "list-$box.json" "[]"
         fi
     fi
     if [ "${1-}" = send ] && [ -n "$json" ]; then
         printf '{"id": "2026-10-18-0940-bernstein-to-%s", "to": "%s"}\n' "$to" "$to"
     fi
-    if [ "${1-}" = read ] && [ -f "$here/read-$last.txt" ]; then /bin/cat "$here/read-$last.txt"; fi ;;
+    if [ "${1-}" = read ] && [ -f "$here/read-$last.txt" ]; then put "$here/read-$last.txt"; fi ;;
 conduct)
     if [ "${1-}" = status ]; then
-        if [ -f "$here/status.json" ]; then /bin/cat "$here/status.json"; else printf '%s' "$none"; fi
+        if [ -f "$here/status.json" ]; then put "$here/status.json"; else printf '%s' "$none"; fi
     elif [ "${1-}" = usage ]; then
-        if [ -f "$here/usage.json" ]; then /bin/cat "$here/usage.json"; else echo '{"readings": 0, "newest": null}'; fi
-    elif [ $# -ge 2 ]; then echo "conduct stub: $1 $2"
-    else echo "conduct stub: ${1-}"
+        if [ -f "$here/usage.json" ]; then put "$here/usage.json"; else echo '{"readings": 0, "newest": null}'; fi
+    elif [ $# -ge 2 ]; then printf 'conduct stub: %s %s\n' "$1" "$2"
+    else printf 'conduct stub: %s\n' "${1-}"
     fi ;;
 git)
     verb=
     for a in "$@"; do case "$a" in -*) ;; *) verb=$a; break ;; esac; done
-    if [ -n "$verb" ] && [ -f ".git/stub-$verb" ]; then /bin/cat ".git/stub-$verb"
-    elif [ -n "$verb" ] && [ -f "$here/git-$verb" ]; then /bin/cat "$here/git-$verb"; fi
-    if [ -n "$verb" ] && [ -f ".git/stub-$verb-exit" ]; then exit "$(/bin/cat ".git/stub-$verb-exit")"; fi ;;
+    if [ -n "$verb" ] && [ -f ".git/stub-$verb" ]; then put ".git/stub-$verb"
+    elif [ -n "$verb" ] && [ -f "$here/git-$verb" ]; then put "$here/git-$verb"; fi
+    if [ -n "$verb" ] && [ -f ".git/stub-$verb-exit" ]; then take ".git/stub-$verb-exit"; exit "$took"; fi ;;
 curl)
     asked=$here/github/$method/${url#https://api.github.com/}
     if [ "$method" = POST ]; then
         made=$(/bin/cat "$here/curl-in"); made=${made#*'\"name\": \"'}; asked=$asked/${made%%'\"'*}
     fi
-    if [ -f "$asked" ]; then /bin/cat "$asked"; else printf '{"message": "Not Found"}\n404'; fi ;;
+    if [ -f "$asked" ]; then put "$asked"; else printf '{"message": "Not Found"}\n404'; fi ;;
 claude)
-    if [ "${1-}" = auth ] && [ "${2-}" = status ] && [ -f "$here/auth.json" ]; then /bin/cat "$here/auth.json"; fi
+    if [ "${1-}" = auth ] && [ "${2-}" = status ] && [ -f "$here/auth.json" ]; then put "$here/auth.json"; fi
     if [ "${1-}" = agents ] && [ "${2-}" = --json ]; then show live.json "[]"; fi
     if [ "${1-}" = --bg ]; then
-        if [ -f "$here/bg.txt" ]; then /bin/cat "$here/bg.txt"; fi
+        if [ -f "$here/bg.txt" ]; then put "$here/bg.txt"; fi
         if [ -f "$here/live-after.json" ]; then /bin/cp "$here/live-after.json" "$here/live.json"; fi
     fi
-    if [ "${1-}" = logs ] && [ -f "$here/logs.txt" ]; then /bin/cat "$here/logs.txt"; fi
+    if [ "${1-}" = logs ] && [ -f "$here/logs.txt" ]; then put "$here/logs.txt"; fi
     if [ "${1-}" = stop ]; then
         for a in "live-stopped-${2-}.json" live-stopped.json; do
             if [ -f "$here/$a" ]; then /bin/cp "$here/$a" "$here/live.json"; break; fi
         done
-        echo "stopped ${2-}"
+        printf 'stopped %s\n' "${2-}"
     fi
     if [ "${1-}" = -p ]; then
-        if [ -f "$here/ring.txt" ]; then /bin/cat "$here/ring.txt"; else
+        if [ -f "$here/ring.txt" ]; then put "$here/ring.txt"; else
             asked=${prompt#*"
 {"}; asked="{${asked%%"}
 "*}}"
@@ -109,23 +114,23 @@ python3)
     fi ;;
 ps)
     if [ "${2-}" = "pid=,time=" ]; then
-        if [ -f "$here/ps-time.txt" ]; then /bin/cat "$here/ps-time.txt"; fi
-    elif [ -f "$here/ps.txt" ]; then /bin/cat "$here/ps.txt"; fi ;;
+        if [ -f "$here/ps-time.txt" ]; then put "$here/ps-time.txt"; fi
+    elif [ -f "$here/ps.txt" ]; then put "$here/ps.txt"; fi ;;
 nettop)
-    if [ -f "$here/nettop.txt" ]; then /bin/cat "$here/nettop.txt"; fi
-    if [ -f "$here/nettop-exit" ]; then exit "$(/bin/cat "$here/nettop-exit")"; fi ;;
+    if [ -f "$here/nettop.txt" ]; then put "$here/nettop.txt"; fi
+    if [ -f "$here/nettop-exit" ]; then take "$here/nettop-exit"; exit "$took"; fi ;;
 server-up|server-card)
-    if [ -f "$here/$name.json" ]; then /bin/cat "$here/$name.json"; fi
-    if [ -f "$here/$name-exit" ]; then exit "$(/bin/cat "$here/$name-exit")"; fi ;;
+    if [ -f "$here/$name.json" ]; then put "$here/$name.json"; fi
+    if [ -f "$here/$name-exit" ]; then take "$here/$name-exit"; exit "$took"; fi ;;
 figures)
     # the usage source of podium (USAGE_SOURCE): what figures.json holds, as the command of another project would print it
-    if [ -f "$here/figures.json" ]; then /bin/cat "$here/figures.json"; fi ;;
+    if [ -f "$here/figures.json" ]; then put "$here/figures.json"; fi ;;
 session-check)
     id=; at=
     for a in "$@"; do [ "$at" = --transcript ] && id=$a; at=$a; done
     if [ "${1-}" = context ] && [ -f "$here/context-$id.json" ]; then
-        /bin/cat "$here/context-$id.json"; echo
-        exit "$(/bin/cat "$here/context-$id-exit")"
+        put "$here/context-$id.json"; echo
+        take "$here/context-$id-exit"; exit "$took"
     fi
     echo null
     echo "Cannot tell: no transcript named $id was found." >&2

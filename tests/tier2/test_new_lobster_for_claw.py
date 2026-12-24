@@ -267,6 +267,7 @@ def test_the_command_file_runs_a_for_claw_dry_run_as_a_program(world):
     import sys
     lone_claw(world)
     here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    _ = world.template                       # laid down for a command started without the World's own help
     done = subprocess.run([sys.executable, os.path.join(here, "new-lobster"), "--for-claw", "soups-tools", "--dry-run",
                            "soups"], capture_output=True, text=True, check=False,
                           env={"HOME": world.home, "PATH": world.bin + os.pathsep + "/usr/bin:/bin",
@@ -285,6 +286,7 @@ def test_the_command_file_names_the_kept_copy_for_the_time_of_the_run_in_utc(wor
     here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     utc = datetime.timezone.utc
     stamps = {f"{datetime.datetime.now(utc):%Y-%m-%d-%H%M}"}
+    _ = world.template                       # laid down for a command started without the World's own help
     done = subprocess.run([sys.executable, os.path.join(here, "new-lobster"), "--for-claw", "soups-tools", "--dry-run",
                            "soups"], capture_output=True, text=True, check=False,
                           env={"HOME": world.home, "PATH": world.bin + os.pathsep + "/usr/bin:/bin",

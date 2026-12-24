@@ -45,6 +45,7 @@ def restart(world, *flags, sid=MINE, sleep=None, name="maestro"):
     from bernstein import conduct
     out, err = io.StringIO(), io.StringIO()
     env = {"PATH": world.bin + os.pathsep + "/usr/bin:/bin", "HOME": world.home, "BERNSTEIN_CONF": world.conf}
+    _ = world.template                       # laid down for a command started without the World's own help
     if sid is not None:
         env["CLAUDE_CODE_SESSION_ID"] = sid
     code = conduct.main(["restart", name, *flags], env=env, today=NOW, out=out, err=err,

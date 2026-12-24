@@ -34,6 +34,8 @@ import datetime
 import io
 import json
 import os
+import shutil
+import subprocess
 
 import pytest
 
@@ -68,6 +70,8 @@ def read_calls(path):
             entry = {"prog": value, "args": []}
         elif key == "arg":
             entry["args"].append(value)
+        elif key == "cwd":
+            entry["cwd"] = value[:-1]          # what pwd prints, without its line end
         elif key == "end":
             calls.append(entry)
         else:
@@ -93,6 +97,28 @@ TEMPLATE = {
     "code/tools.conf.example": "# ~/.{{TOOLS}}.conf\n",
     "code/LICENSE": "MIT {{YEAR}}\n",
 }
+
+
+class Spawned(subprocess.Popen):
+    """subprocess.Popen that finds the program on the PATH it is given itself and leaves close_fds off, for then macOS starts it with
+    posix_spawn; otherwise it forks, copying the whole test process each of the many thousand times. Nothing else changes: the program
+    sees the same argv, and Python's own files are never inherited (PEP 446). With a cwd it forks as ever."""
+
+    def __init__(self, args, *more, **how):
+        if not more and how.get("cwd") is None and isinstance(args, (list, tuple)) and not (
+                {"shell", "executable", "preexec_fn", "start_new_session", "pass_fds"} & set(how)):
+            env = how.get("env")
+            found = shutil.which(args[0], path=(os.environ if env is None else env).get("PATH"))
+            if found:
+                how.update(executable=found, close_fds=False)
+        super().__init__(args, *more, **how)
+
+
+subprocess.Popen = Spawned
+
+
+# The conduct verbs that never read the template: a World lays it down (some twenty files and folders) only when something may read it.
+WITHOUT_TEMPLATE = {"stop", "watch", "ring", "waiting", "status", "tokens", "usage", "dormant", "wake", "dream", "reset", "finish", "cancel"}
 
 
 def write_tree(root, files):
@@ -122,25 +148,33 @@ class World:
     def __init__(self, base):
         self.home = os.path.join(base, "home sq")          # a space, on purpose
         self.bin = os.path.join(base, "bin")
-        self.template = os.path.join(base, "tmpl")
+        self.unmade = os.path.join(base, "tmpl")            # the template: see the property
         self.non_code = os.path.join(self.home, "projects", "non-code")
         self.code = os.path.join(self.home, "projects", "code")
         self.mail = os.path.join(self.home, "projects", "mail")
         for d in (self.home, self.bin, self.non_code, self.code, self.mail):
             os.makedirs(d, exist_ok=True)
-        write_tree(self.template, TEMPLATE)
         for prog in ("git", "backlog", "lobster-mail", "python3", "open", "conduct", "claude", "ps", "nettop", "server-up",
                      "server-card", "curl", "session-check", "figures"):
             os.symlink(STUB, os.path.join(self.bin, prog))
         self.conf = os.path.join(base, "bernstein.conf")
         self.write_conf("")
 
+    @property
+    def template(self):
+        """The template's folder, laid down the first time it is asked for: by a test, or by a command that may read it."""
+        path = os.path.join(os.path.dirname(self.bin), "tmpl")
+        if self.unmade:
+            self.unmade = None
+            write_tree(path, TEMPLATE)
+        return path
+
     def write_conf(self, extra):
         with open(self.conf, "w") as f:
             # PS and SESSION_CHECK last, so that a test's own lines keep the numbers its words give them; session-check
             # is the stand-in unless a test names another, so that no test runs the real one
             f.write("TEMPLATE={}\nNON_CODE_DIR={}\nCODE_DIR={}\nMAIL_ROOT={}\nLOBSTER_MAIL={}\nPYTHON={}\n{}{}PS={}\nNETTOP={}\n{}".format(
-                self.template, self.non_code, self.code, self.mail, os.path.join(self.bin, "lobster-mail"),
+                os.path.join(os.path.dirname(self.bin), "tmpl"), self.non_code, self.code, self.mail, os.path.join(self.bin, "lobster-mail"),
                 os.path.join(self.bin, "python3"), extra, "\n" if extra and not extra.endswith("\n") else "",
                 os.path.join(self.bin, "ps"), os.path.join(self.bin, "nettop"),
                 "" if "SESSION_CHECK=" in extra else f"SESSION_CHECK={os.path.join(self.bin, 'session-check')}\n"))
@@ -311,6 +345,8 @@ class World:
 
     def conduct(self, *argv, sleep=None):
         from bernstein import conduct
+        if argv[:1] and argv[0] not in WITHOUT_TEMPLATE:
+            _ = self.template
         out, err = io.StringIO(), io.StringIO()
         env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
         code = conduct.main(list(argv), env=env, today=NOW, out=out, err=err,
@@ -337,6 +373,7 @@ class World:
     def rename(self, *argv, token=None):
         """Run rename-lobster's main; token= puts GITHUB_TOKEN in its environment, as secrets run would."""
         from bernstein import rename
+        _ = self.template
         out, err = io.StringIO(), io.StringIO()
         env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
         if token is not None:
@@ -347,6 +384,7 @@ class World:
     def promote(self, *argv):
         """Run promote-lobster's main."""
         from bernstein import promote
+        _ = self.template
         out, err = io.StringIO(), io.StringIO()
         env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
         code = promote.main(list(argv), env=env, today=NOW, out=out, err=err, sleep=lambda seconds: None)
@@ -354,6 +392,7 @@ class World:
 
     def conform(self, *argv):
         from bernstein import conform
+        _ = self.template
         out, err = io.StringIO(), io.StringIO()
         env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
         code = conform.main(list(argv), env=env, out=out, err=err)
@@ -386,6 +425,7 @@ class World:
         return read_calls(p) if os.path.exists(p) else []
 
     def run(self, *argv):
+        _ = self.template
         out, err = io.StringIO(), io.StringIO()
         env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
         code = newlobster.main(list(argv), env=env, today=datetime.date(2026, 10, 18), out=out, err=err)
