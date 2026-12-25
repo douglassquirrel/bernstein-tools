@@ -1,6 +1,7 @@
 """podium's strip (Request 97, PLAN.md "`podium`'s Now page as a strip, and who waits for whom in one sentence", step 1): the Now page
 as a page for a window about 180 points wide, at `/?strip=1`, and the small link on the full Now page that opens it. Rows are invented."""
 
+import json
 import re
 
 import pytest
@@ -238,3 +239,36 @@ def test_the_page_made_for_the_strip_says_so_in_the_tag_of_its_body_and_the_full
 
 def test_the_script_does_not_stop_on_a_page_with_no_refresh_button():
     assert 'if (again) { again.addEventListener("click", refresh); }' in podium.page("x", current="now", token="s", strip=True)
+
+
+# --- the listing of live sessions could not be read: nothing is said to be so that nobody saw (gardener's Request 61, G; p3) ---
+
+UNREAD = {"live_listing": {"read": False, "why": "claude <gave> no answer in 5 seconds"}}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_the_listing_unread_the_strip_says_that_it_is_not_known_and_why_and_never_that_none_is_open():
+    html = strip([without("soups")], top=UNREAD)
+    assert "No session is open" not in html
+    assert text(html) == ("Which sessions are open is not known: the listing of live sessions could not be read "
+                          "(claude &lt;gave&gt; no answer in 5 seconds).")
+    assert '<p class="error">' in html
+    assert text(strip([without("soups")], top={"live_listing": {"read": True, "why": None}})) == "No session is open."
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_nor_is_the_session_of_an_action_said_to_have_gone():
+    said = {"soups": {"text": "stopping", "failed": False, "at": NOW}, "stews": {"text": "not shut down", "failed": True, "at": NOW}}
+    words = text(strip([], says=said, top=UNREAD))
+    assert "has gone" not in words
+    assert "soups: stopping. Whether its session is open is not known." in words
+    assert "stews: not shut down. Whether its session is open is not known: the whole output is in Activity." in words
+    assert "soups: stopping. Its session has gone." in text(strip([], says=said))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_strip_s_page_is_told_that_the_listing_was_unread():
+    raw = json.dumps({"root": "/m", "mailboxes": [], "skipped": [], **UNREAD})
+    code, _kind, body = podium.respond("GET", f"/?t={TOKEN}&strip=1", TOKEN, lambda: ([], raw, None), NOW)
+    assert code == 200 and "Which sessions are open is not known" in body and "No session is open" not in body
+    assert '<span id="needs" data-needs="0" hidden></span>' in body            # so no count in the title

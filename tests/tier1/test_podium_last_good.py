@@ -198,3 +198,36 @@ def test_the_red_line_takes_its_colours_from_the_pages_error_box_alone():
     (own,) = re.findall(r"^\.oldpicture\.error \{(.*)\}$", podium.PAGE, re.MULTILINE)
     box = ".lost, .error { background: var(--mistake); color: var(--on);"
     assert "color" not in own and podium.PAGE.index(".oldpicture {") < podium.PAGE.index(box)         # of two alike the later one holds
+
+
+# --- a good answer that could not read the listing of live sessions: "not known" is never "none" (gardener's Request 61, G; p3) ---
+
+UNREAD = "claude agents --json gave no answer in 5 seconds"
+WHY = f"the listing of live sessions could not be read ({UNREAD})"
+
+
+def unread(conduct):
+    conduct.out = json.dumps({"root": "/m", "mailboxes": [asked("blind", "2026-10-18T09:30:00Z")], "skipped": [], "live_listing": {"read": False, "why": UNREAD}})
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_answer_that_could_not_read_who_is_alive_leaves_the_last_picture_with_its_reason(panel, conduct):
+    panel.shown()
+    unread(conduct)
+    for minutes in (1, 4):                   # the second look too: an unread answer never becomes the last good one
+        conduct.now = at(minutes)
+        rows, _raw, error, old = panel.shown()
+        assert (names(rows), error, old) == (["soups-1"], None, {"as_of": NOW, "why": WHY})
+    conduct.out, conduct.now = None, at(5)
+    assert names(panel.shown()[0]) == ["soups-4"] and panel.shown()[3] is None
+
+
+def test_after_five_minutes_or_with_no_picture_before_it_the_unread_answer_is_shown_itself(panel, conduct):
+    unread(conduct)
+    assert names(panel.shown()[0]) == ["blind"] and panel.shown()[3] is None
+    conduct.out = None
+    panel.shown()
+    unread(conduct)
+    conduct.now = at(5)
+    rows, _raw, error, old = panel.shown()
+    assert (names(rows), error, old) == (["blind"], None, None)
