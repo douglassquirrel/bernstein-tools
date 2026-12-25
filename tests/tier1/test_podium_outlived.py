@@ -11,7 +11,6 @@ from test_podium_strip_actions import HOLD, Clock, Conduct, Panel, Popens, finis
 
 from bernstein import podium
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 AT = "2026-10-18T09:40:05Z"
 PS = "/bin/ps"
 OURS = f"    1 /sbin/launchd\n{os.getpid():5} /usr/bin/python3 podium\n"      # a listing that is whole holds the one who asked
@@ -254,7 +253,6 @@ def test_a_run_that_still_goes_is_named_at_the_start_with_how_to_end_it(panel, p
     assert panel.clear_left(PS) == [NAMED + TO_END + "\n"]
 
 
-@waiting
 def test_its_project_is_held_until_it_has_ended_and_every_other_is_free(panel, popens, conduct):
     name = left_over(panel, popens)
     processes(panel, GOING)
@@ -277,7 +275,6 @@ def test_its_project_is_held_until_it_has_ended_and_every_other_is_free(panel, p
     finish(panel)
 
 
-@waiting
 @pytest.mark.parametrize("listing, code, why", [("", 1, "/bin/ps -axo pid=,command= failed (exit 1)"), ("", 0, "the listing was not whole"),
                                                 ("    1 /sbin/launchd\n", 0, "the listing was not whole")])
 def test_where_the_processes_cannot_be_listed_it_may_still_go_and_its_project_is_held(panel, popens, listing, code, why):

@@ -302,7 +302,7 @@ def test_the_start_is_timed_before_conduct_runs_so_a_session_opened_while_it_ran
             panel.clock.now += datetime.timedelta(seconds=20)       # conduct start takes its time
         return plain(argv, **kwargs)
 
-    panel.run = slow
+    panel.popen = answering(slow)
     panel.send({"verb": "start", "project": "soups-tools"})
     assert [panel.starts["soups-tools"]["at"]] == before
     rows = [a_row("off", None, live=started(10))]                   # opened ten seconds in, while conduct ran

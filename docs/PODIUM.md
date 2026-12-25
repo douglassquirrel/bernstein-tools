@@ -75,16 +75,16 @@ line under **Just now** at the foot is a card of its own, with an edge and tint 
   already working on NAME (restart): wait for it to finish"), and an action on everything waits for none to be running. `conduct` is
   stopped, and the entry says so, after 15 minutes (Shut down) or an hour (Restart).
 - **It goes on when podium is stopped** (gardener's review, 25 December 2026). `conduct` runs apart from podium, and what it prints goes to a small file
-  beside the log (`podium-run-*.txt`), so neither Ctrl-C nor a closed window breaks off a Shut down, a Restart or a Cancel from the strip. The log has a
+  beside the log (`podium-run-*.txt`), so neither Ctrl-C nor a closed window breaks off a Shut down, a Restart or a Cancel. The log has a
   line when one begins, with its process number: `conduct restart NAME  (begun, process 1234)`. When you stop podium with Ctrl-C it names each that is
   under way and how to end it: "Still under way, and goes on without podium: Restart of NAME (process 1234). To end it: …/conduct cancel NAME". The
   next podium says at its start, in Terminal, what still goes on from before and how to end it, and refuses another action on that project (409) until it
   has ended; it does not show it on the strip. What has ended meanwhile it puts in the log (its exit is not known then), names with the last line it
   printed, and clears. A run that cannot be put in the log keeps its file. Podium's limits (15 minutes, an hour) end with podium; `conduct` keeps its own
   waits. One that hangs after the handover cannot be cancelled: end it with `kill` and the process number in the log.
-- **An action from the Projects page ends with podium.** Its line in the log when it begins ends `(begun)`. Stopped with Ctrl-C meanwhile, podium names it:
-  "Broken off when podium was stopped: conduct stop --all --no-ring. Some of it may have been done, and some not: look with conduct status before you send
-  it again."
+- **An action from the Projects page goes on in the same way**, and so does one on everything: a Stop for all that has told half the projects tells the rest.
+  An action on everything that goes on from before podium was stopped holds every project until it has ended. Only a Stop of one project can be ended with
+  `conduct cancel`; the others end by themselves within minutes.
 - **What happened is said on the entry,** under its link: Shut down: "shutting down", "shut down"; Restart: "stopping, waiting for the
   handover", "handed over, starting the next", "waiting for you to send the form", "restarted"; a failure: "restart failed (exit 5): " and
   conduct's last line (cut at 140 characters; the whole output is in **Activity** and the log). A success stays for 10 minutes, a failure
@@ -313,16 +313,16 @@ It runs only while this command runs: stop it with Ctrl-C.
 ```
 
 - It is a small web server on this machine only (`127.0.0.1`), for as long as the command runs in
-  your Terminal: Ctrl-C or closing the window stops it. Nothing starts at login, and but for an action from the strip that is under way nothing is left
+  your Terminal: Ctrl-C or closing the window stops it. Nothing starts at login, and but for an action that is under way nothing is left
   running.
 - Every address needs the token in the link, which is new each run, so no other page in your browser
   and no other program can read it without the link. Without the token the answer is 403.
-- It runs `conduct` (the one beside it) and nothing else, but for `ps` at its start where an earlier podium left a file: `conduct status --json` each time the page is made,
+- It runs `conduct` (the one beside it) and nothing else, but for `ps` where an earlier podium left an action under way: `conduct status --json` each time the page is made,
   and the verb you sent, as a list of arguments, never through a shell. It never runs
   `lobster-mail` itself, so every refusal and every message is `conduct`'s own.
-- It writes only three things: the log, added to and never written over; what an action from the strip prints, in a file beside the log
-  (`podium-run-*.txt`) that is removed when the action has ended; and a brief you typed, as a
-  temporary file while `conduct` reads it, removed straight afterwards.
+- It writes only two things: the log, added to and never written over; and what an action prints, in a file beside the log
+  (`podium-run-*.txt`) that is removed when the action has ended. A brief you typed goes to `conduct` as its standard input (`--brief /dev/stdin`), and no
+  copy of it is left on the disk.
 - It acts only on a mailbox in the listing it last showed, only with the verbs and options above, only
   one action at a time (a second while one runs is told "busy").
 - `--port N` (or the setting `PODIUM_PORT`, 8417 unless set; 0 for any free port) says where to serve.

@@ -1,4 +1,4 @@
-"""conduct run apart from podium: a Shut down or a Restart that goes on to its end when podium is stopped (gardener's Request 61, G, p4).
+"""conduct run apart from podium: an action sent from its pages goes on to its end when podium is stopped (gardener's Request 61, G, p4).
 
 `begin` starts conduct in a session of its own, so that a Ctrl-C or a closed window meant for podium does not reach it, and with its output
 going to a small file, which outlives podium where a pipe does not. `lines` reads that file as it grows. The file is taken away when the run
@@ -22,6 +22,7 @@ from bernstein import watches
 EVERY = 0.5                 # seconds between two looks at the file while conduct runs; its end is seen at once
 NAME, END = "podium-run-", ".txt"
 WHAT = "what a conduct that podium started prints"
+STDIN = "/dev/stdin"        # how conduct is told to read a file it is given as its standard input
 FIRST_LIMIT = 65536         # bytes read of a first line
 PROCESS_WIDTH = 10          # the process number is known only once conduct runs, so its place in the first line is kept for it
 
@@ -33,13 +34,14 @@ class NotBegun(Exception):
     """conduct was not started; its text says why."""
 
 
-def begin(popen, conduct, argv, env, folder, now):
-    """The Run of conduct with these arguments, started by popen, what it prints in a new file in folder."""
+def begin(popen, conduct, argv, env, folder, now, given=None):
+    """The Run of conduct with these arguments, started by popen, what it prints in a new file in folder. given: the text it is to read from STDIN."""
     what = json.dumps({"podium": WHAT, "argv": argv, "begun": f"{now:%Y-%m-%dT%H:%M:%SZ}"})[:-1] + ', "process": '
     fd, path, reader = _new_file(folder, (what + "null".rjust(PROCESS_WIDTH) + "}\n").encode())
     try:
-        proc = popen([conduct, *argv], env=dict(env, PYTHONUNBUFFERED="1"), stdin=subprocess.DEVNULL, stdout=fd, stderr=subprocess.STDOUT,
-                     start_new_session=True)
+        with _input(given) as stdin:
+            proc = popen([conduct, *argv], env=dict(env, PYTHONUNBUFFERED="1"), stdin=stdin, stdout=fd, stderr=subprocess.STDOUT,
+                         start_new_session=True)
         with contextlib.suppress(OSError):          # conduct runs: without its number the run is known by its command alone (goes_on)
             os.pwrite(fd, str(proc.pid).rjust(PROCESS_WIDTH).encode(), len(what))
     except OSError as why:
@@ -49,6 +51,16 @@ def begin(popen, conduct, argv, env, folder, now):
     finally:
         os.close(fd)
     return Run(proc, path, reader)
+
+
+def _input(given):
+    """What conduct's standard input is to be: a file with no name that holds the text given, so that no copy of it is ever left, or nothing."""
+    if given is None:
+        return contextlib.nullcontext(subprocess.DEVNULL)
+    held = tempfile.TemporaryFile()  # noqa: SIM115 - begin closes it once conduct has its own hold on it
+    held.write(given.encode())
+    held.seek(0)
+    return held
 
 
 def _new_file(folder, first):

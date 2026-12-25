@@ -19,7 +19,6 @@ import secrets
 import shlex
 import signal
 import subprocess
-import tempfile
 import threading
 import urllib.parse
 
@@ -2240,9 +2239,12 @@ def later_command(action, names, kinds):
 
 def shown(argv, brief):
     """The command as it could be typed, for the page and the log. A brief is shown by its length."""
-    text = "conduct " + " ".join(shlex.quote(a) for a in argv)
+    typed = argv[-2:] == ["--brief", apart.STDIN]
+    text = "conduct " + " ".join(shlex.quote(a) for a in (argv[:-2] if typed else argv))
     if brief:
         text += f" --brief <the brief typed in podium, {len(brief)} characters>"
+    elif typed:
+        text += " --brief <the brief typed in podium>"
     return text
 
 
@@ -2263,10 +2265,19 @@ def log_text(entry):
     return f"{entry['time']}  {entry['command']}  ({ended})\n{indented(entry['output'] + entry['error'])}"
 
 
-def action_name(verb, project):
-    """A strip action in the words of its button."""
+def action_name(argv):
+    """An action in the words of its button on the strip, where it is one of those for one project; else as it could be typed."""
+    verb, project = argv[:2]
+    if verb not in (*LATER, ASK, CANCEL) or project.startswith("-"):
+        return shown(argv, None)
     words = {"stop": "Shut down", CANCEL: "Cancel"}.get(verb, "Restart")
     return f"{words} of {project}"
+
+
+def limit_of(argv):
+    """The seconds conduct is given for an action of the Projects page: its wait, and a minute. A stop with no --wait may wait 120 seconds for a
+    background session's handover, and then end it."""
+    return 60 + (int(argv[argv.index("--wait") + 1]) if "--wait" in argv else 180 if argv[0] == "stop" else 0)
 
 
 def last_said(lines, error):
@@ -2292,8 +2303,8 @@ def asked_ended(code, saw, reason):
 class Panel:
     """What podium knows and does between requests: the names in the last listing, what it has run, and
     the one action that may run at a time. It runs conduct, never with --dry-run (there
-    is no preview since 15 November 2026: an action sent is run), and at its start `ps`, only to read; it writes only the brief's temporary
-    file, the log and, beside it, the file of what an action from the strip prints (apart.py)."""
+    is no preview since 15 November 2026: an action sent is run), and `ps`, only to read; it writes only the log and, beside it, the file of
+    what each action prints (apart.py)."""
 
     def __init__(self, conduct, env, clock, log_path, run=subprocess.run, idle_warn=60, server_every=None,
                  server_idle_warn=60, usage_every=None, popen=subprocess.Popen, usage_source="", usage_stale=6, check_every=0, check_state=None,
@@ -2309,9 +2320,8 @@ class Panel:
         self.guard = threading.Lock()   # for active, said and entries
         self.said = {}                  # project -> what the last strip action there says (verb, text, failed, done, when it ended)
         self.cancelling = set()         # the projects whose Shut down or Restart a Cancel is ending now (Request 116)
-        self.running = {}               # project -> (verb, process number, or None until conduct runs) of the strip actions under way
+        self.running = {}               # project (or "*") -> (the arguments, the process number or None until conduct runs) of every action under way
         self.earlier, self.unlisted, self.ps = [], False, None      # the runs of an earlier podium that go on, or may where the processes were not listed
-        self.sending, self.broken = None, []        # the Projects page's action under way, and those a Ctrl-C has ended, as the log shows them
         # the server (Settled 194): None, not looked at; 0, not set up; else the minutes between looks (SERVER_EVERY)
         self.server_every, self.server_idle_warn = server_every, server_idle_warn
         self.server_fallback = {"set_up": False} if server_every == 0 else None     # for the page alone, not /status
@@ -2463,31 +2473,6 @@ class Panel:
         """What became of the Starts podium sent, from the listing just read (start_checks)."""
         return start_checks(self.starts, rows, top, now)
 
-    def call(self, argv, brief):
-        """Run conduct with these arguments: (exit code or None if it did not run to the end, what it
-        printed, what it said on standard error or why it did not run). The brief is a file while it runs."""
-        # a stop with no --wait may wait 120 seconds for a background session's handover, and then end it
-        waits = int(argv[argv.index("--wait") + 1]) if "--wait" in argv else 180 if argv[0] == "stop" else 0
-        seconds = 60 + waits
-        full, path = [self.conduct, *argv], None
-        try:
-            if brief:
-                handle, path = tempfile.mkstemp(prefix="podium-brief-", suffix=".txt")
-                with os.fdopen(handle, "w", encoding="utf-8") as f:
-                    f.write(brief)
-                full += ["--brief", path]
-            try:
-                done = self.run(full, env=self.env, capture_output=True, text=True, check=False, timeout=seconds)
-            except subprocess.TimeoutExpired:
-                return None, "", (f"conduct was stopped after {seconds} seconds without finishing; some of it may "
-                                  "have been done: look at the page before trying again")
-            except OSError as why:
-                return None, "", f"{self.conduct} could not be run ({why.strerror})"
-            return done.returncode, done.stdout, done.stderr
-        finally:
-            if path:
-                os.remove(path)
-
     def take(self, project, verb):
         """None once project (None: everything) is taken for verb, or the 409 that says why not. A project has one action at a time, whoever
         sent it, and an action on everything has none beside it."""
@@ -2509,6 +2494,7 @@ class Panel:
     def let_go(self, project):
         with self.guard:
             self.active.pop(project or "*", None)
+            self.running.pop(project or "*", None)
 
     def record(self, argv, brief, code, output, error):
         """The run as Activity and the log keep it, made when it ends."""
@@ -2566,12 +2552,16 @@ class Panel:
                 return busy
             try:
                 began = self.clock()                    # before conduct runs: the session of a Start can only be later than this
-                code, output, error = self.sent(argv, brief, began)
+                with self.guard:
+                    self.running[project or "*"] = (argv, None)
+                run, code, lines, error = self.carry_out([*argv, "--brief", apart.STDIN] if brief else argv, limit_of(argv), began,
+                                                         begun=lambda pid: self.has_begun(project, argv, brief, pid, began), given=brief,
+                                                         look="the page before trying again")
                 if argv[0] == "start" and code == 0:
                     self.starts.pop(argv[1], None)                          # a later Start takes the earlier one's place
                     self.starts[argv[1]] = {"at": began.replace(microsecond=0), "entry": len(self.entries),
                                             "right": None}
-                return 200, self.record(argv, brief, code, output, error)
+                return 200, self.finished(run, argv, code, lines, error, brief)
             finally:
                 self.let_go(project)
         finally:
@@ -2613,7 +2603,7 @@ class Panel:
             return busy
         self.say(project, verb, STARTS[verb])
         with self.guard:
-            self.running[project] = (verb, None)
+            self.running[project] = (argv, None)
         thread = threading.Thread(target=self.run_later, args=(verb, project, argv), daemon=True)
         self.threads = [t for t in self.threads if t.is_alive()] + [thread]
         thread.start()
@@ -2644,7 +2634,7 @@ class Panel:
     def run_cancel(self, project, argv):
         """The thread of a Cancel: conduct cancel is run to its end and recorded; if it refused or failed, that is said on the entry."""
         try:
-            run, code, lines, error = self.carry_out(argv, CANCEL_LIMIT)
+            run, code, lines, error = self.carry_out(argv, CANCEL_LIMIT, self.clock())
             self.finished(run, argv, code, lines, error)
             if code != 0:
                 self.say(project, CANCEL, "cancel failed" + (f" (exit {code})" if code is not None else "") + f": {last_said(lines, error)}",
@@ -2653,12 +2643,13 @@ class Panel:
             with self.guard:
                 self.cancelling.discard(project)
 
-    def carry_out(self, argv, limit, begun=None, hear=None):
+    def carry_out(self, argv, limit, now, begun=None, hear=None, given=None, look="the project"):
         """(the Run or None, its exit code or None, the lines it printed, why it did not run to its end) of conduct with these arguments, run apart
-        from podium and stopped at its limit. begun is told its process number, hear each line as it comes."""
+        from podium and stopped at its limit. begun is told its process number, hear each line as it comes; given is the text it reads from
+        apart.STDIN, and look what to look at where it was stopped."""
         lines, expired = [], []
         try:
-            run = apart.begin(self.popen, self.conduct, argv, self.env, os.path.dirname(self.log_path), self.clock())
+            run = apart.begin(self.popen, self.conduct, argv, self.env, os.path.dirname(self.log_path), now, given)
         except apart.NotBegun as why:
             return None, None, lines, str(why)
         if begun:
@@ -2679,23 +2670,25 @@ class Panel:
             timer.cancel()
         if expired:
             return run, None, lines, (f"conduct was stopped after {limit:g} seconds without finishing; some of it may have been done: "
-                                      "look at the project")
+                                      f"look at {look}")
         return run, run.proc.returncode, lines, ""
 
-    def finished(self, run, argv, code, lines, error):
+    def finished(self, run, argv, code, lines, error, brief=None):
         """Record what carry_out gave, and take away the file that holds it. Where it is not in the log the file is the only copy that outlives podium:
-        it is kept, and the next start puts it there."""
-        entry = self.record(argv, None, code, "".join(lines), error)
+        it is kept, and the next start puts it there. The entry."""
+        entry = self.record(argv, brief, code, "".join(lines), error)
         if run and entry["log_error"]:
             run.reader.close()
         elif run:
             apart.drop(run)
+        return entry
 
     def run_later(self, verb, project, argv):
         """The thread of a strip action: conduct is read a line at a time, so that the entry can say how far it has got, and stopped at its limit."""
         saw = {"handed": False, "already": False, "ended": False, "asked": False, "up": False}      # what conduct said of the handover
         try:
-            run, code, lines, error = self.carry_out(argv, LATER_LIMITS[verb], begun=lambda pid: self.has_begun(verb, project, argv, pid),
+            now = self.clock()
+            run, code, lines, error = self.carry_out(argv, LATER_LIMITS[verb], now, begun=lambda pid: self.has_begun(project, argv, None, pid, now),
                                                      hear=lambda line: self.hear(verb, project, line, saw))
             reason = last_said(lines, error)
             well, noun = ENDS.get(verb, ("", ""))
@@ -2720,26 +2713,28 @@ class Panel:
                 self.say(project, verb, f"{noun} failed" + (f" (exit {code})" if code is not None else "") + f": {reason}", failed=True, done=True)
             self.finished(run, argv, code, lines, error)
         finally:
-            with self.guard:
-                self.running.pop(project, None)
             self.let_go(project)
 
-    def has_begun(self, verb, project, argv, pid):
-        """Keep, and write in the log at once, that a strip action's conduct is running, with its process number: it goes on when podium is
+    def has_begun(self, project, argv, brief, pid, now):
+        """Keep, and write in the log at once, that an action's conduct is running, with its process number: it goes on when podium is
         stopped, and must be found then. A log that cannot be written is said when the run is recorded."""
         with self.guard:
-            self.running[project] = (verb, pid)
-            self.to_log(f"{self.clock():%Y-%m-%dT%H:%M:%SZ}  {shown(argv, None)}  (begun, process {pid})\n")
+            self.running[project or "*"] = (argv + (["--brief", apart.STDIN] if brief else []), pid)
+            self.to_log(f"{now:%Y-%m-%dT%H:%M:%SZ}  {shown(argv, brief)}  (begun, process {pid})\n")
+
+    def under_way(self, project):
+        """How far the strip's action on a project has got, in its words, or None where none is under way. The caller holds guard."""
+        said = self.said.get(project)
+        return said["text"] if said and not said["done"] else None
 
     def going_on(self):
-        """A line for each action under way, for the Terminal podium is being stopped in: the strip's go on, the Projects page's are broken off."""
+        """A line for each action under way, for the Terminal podium is being stopped in: they go on without it."""
         with self.guard:
-            running = [(project, verb, pid, (self.said.get(project) or {}).get("text"), project in self.cancelling)
-                       for project, (verb, pid) in sorted(self.running.items())]
-            broken = self.broken + ([self.sending] if self.sending else [])
+            running = [(project, argv, pid, self.under_way(project), project in self.cancelling)
+                       for project, (argv, pid) in sorted(self.running.items())]
         said = []
-        for project, verb, pid, text, cancelling in running:
-            what = action_name(verb, project)
+        for project, argv, pid, text, cancelling in running:
+            what, verb = action_name(argv), argv[0]
             cancel = f"{shlex.quote(self.conduct)} {CANCEL} {project}"
             if cancelling:
                 how = f"It is being cancelled; to do it again: {cancel}"
@@ -2750,11 +2745,10 @@ class Panel:
             elif text in AFTER_HANDOVER:
                 how = "Its session has handed over: there is nothing to cancel."
             else:
-                how = f"To end it: {cancel}"
+                how = self.to_end(argv)
             said.append((f"Just being started as podium stopped: {what}. Whether it goes on is not known: look in the project." if pid is None else
                          f"Still under way, and goes on without podium: {what} (process {pid}).") + f" {how}\n")
-        return said + [f"Broken off when podium was stopped: {what}. Some of it may have been done, and some not: look with conduct status before you "
-                       "send it again.\n" for what in broken]
+        return said
 
     def clear_left(self, ps):
         """At podium's start: look at what the strip actions of an earlier podium left (look_left); a line for the Terminal for each."""
@@ -2770,11 +2764,11 @@ class Panel:
             listing, why = None, "the listing was not whole"
         said, going = [], []
         for one in found:
-            what = f"{action_name(*one.argv[:2])} (process {one.process or 'not known'}, begun {one.begun})"
+            what = f"{action_name(one.argv)} (process {one.process or 'not known'}, begun {one.begun})"
             if listing is None or apart.goes_on(one, listing):
                 going.append(one)
                 said.append(("Still under way from before podium was stopped" if listing is not None else "It may still be under way from before podium "
-                             f"was stopped, for the processes on this Mac could not be listed ({why})") + f": {what}. {self.to_end(one)}\n")
+                             f"was stopped, for the processes on this Mac could not be listed ({why})") + f": {what}. {self.to_end(one.argv)}\n")
                 continue
             with apart.taken(one) as printed, self.guard:
                 if printed is None:
@@ -2783,16 +2777,17 @@ class Panel:
                        f"begun {one.begun}, ended after podium was stopped: its exit is not known")
                 if self.to_log(f"{self.clock():%Y-%m-%dT%H:%M:%SZ}  {shown(one.argv, None)}  ({how})\n{indented(printed)}") is None:
                     apart.clear(one.path)
-                    said.append(f"Ended after podium was stopped: {action_name(*one.argv[:2])} (begun {one.begun}). The last it said: "
+                    said.append(f"Ended after podium was stopped: {action_name(one.argv)} (begun {one.begun}). The last it said: "
                                 f"{last_said(printed.splitlines(), '')}. The rest is in the log, {self.log_path}\n")
         with self.guard:
             self.earlier, self.unlisted = going, listing is None
         return said
 
-    def to_end(self, one):
-        """How a run of an earlier podium is ended, where it can be."""
-        verb, project = one.argv[:2]
-        return f"To end it: {shlex.quote(self.conduct)} {CANCEL} {project}" if verb in LATER else "It ends by itself"
+    def to_end(self, argv):
+        """How an action under way is ended from Terminal, where it can be."""
+        verb, project = argv[:2]
+        return (f"To end it: {shlex.quote(self.conduct)} {CANCEL} {project}" if verb in LATER and not project.startswith("-") else
+                "It ends by itself.")
 
     def still_held(self, project):
         """The 409 for an action on project (None: on everything) while a run of an earlier podium still goes on there, or may; else None. The
@@ -2800,10 +2795,10 @@ class Panel:
         if self.earlier:
             self.look_left(self.earlier)
         for one in self.earlier:
-            if project in (None, one.argv[1]):
+            if project is None or one.argv[1] in (project, "--all"):
                 goes = "may still be under way" if self.unlisted else "is still under way"
-                return 409, {"error": f"a {action_name(*one.argv[:2])} from before podium was stopped {goes} (process {one.process or 'not known'}): "
-                                      f"wait for it to finish. {self.to_end(one)}"}
+                return 409, {"error": f"{action_name(one.argv)} from before podium was stopped {goes} (process {one.process or 'not known'}): "
+                                      f"wait for it to finish. {self.to_end(one.argv)}"}
         return None
 
     def hear(self, verb, project, line, saw):

@@ -6,7 +6,6 @@ import threading
 import urllib.error
 import urllib.request
 
-import pytest
 from conftest import NOW, tree
 
 from bernstein import podium
@@ -299,7 +298,6 @@ def acted(world):
     return [c["args"] for c in world.calls() if c["prog"] == "conduct" and c["args"][:1] not in (["status"], ["usage"])]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_action_is_sent_at_once_with_no_dry_run_and_logged(world):
     world.status(RAW)
     log = os.path.join(world.home, ".bernstein", "podium.log")      # the default place, under HOME
@@ -321,13 +319,13 @@ def test_an_action_is_sent_at_once_with_no_dry_run_and_logged(world):
                                      "log_error": None}
     assert acted(world) == [["stop", "lone-tools", "--no-ring"]]
     with open(log, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --no-ring  (begun, process N)\n"
+        assert re.sub("process [0-9]+", "process N", f.read()) == (
+                            "2026-10-18T09:40:00Z  conduct stop lone-tools --no-ring  (begun, process N)\n"
                             "2026-10-18T09:40:00Z  conduct stop lone-tools --no-ring  (exit 0)\n"
                             "  conduct stub: stop lone-tools\n")
     assert "<h2>Activity</h2>" in got["view"][2] and "<code>conduct stop lone-tools --no-ring</code>" in got["view"][2]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_log_goes_where_the_setting_says(world, tmp_path):
     world.status(RAW)
     log = str(tmp_path / "my logs" / "podium é.log")
@@ -338,12 +336,13 @@ def test_the_log_goes_where_the_setting_says(world, tmp_path):
 
     assert serving(world, talk) == (0, "")
     with open(log, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:00Z  conduct wake --all --no-ring  (begun, process N)\n"
+        assert re.sub("process [0-9]+", "process N", f.read()) == (
+                            "2026-10-18T09:40:00Z  conduct wake --all --no-ring  (begun, process N)\n"
                             "2026-10-18T09:40:00Z  conduct wake --all --no-ring  (exit 0)\n  conduct stub: wake --all\n")
     assert not os.path.exists(os.path.join(world.home, ".bernstein"))
 
 
-def test_a_brief_typed_in_the_page_reaches_conduct_as_a_file_word_for_word_and_is_then_removed(world):
+def test_a_brief_typed_in_the_page_reaches_conduct_word_for_word_with_no_file_of_it_left(world):
     world.status(RAW)
     brief = 'Line one.\n"quotes" \\ $HOME `id` $(id) ; rm -rf / </script> café 日本\n'
     got = {}
@@ -355,8 +354,8 @@ def test_a_brief_typed_in_the_page_reaches_conduct_as_a_file_word_for_word_and_i
     assert serving(world, talk) == (0, "")
     calls = [c for c in world.calls() if c["prog"] == "conduct" and c["args"][:1] == ["start"]]
     assert [c["brief"] for c in calls] == [brief]
-    assert calls[0]["args"][:5] == ["start", "lone-tools", "--pace", "relaxed", "--brief"]
-    assert len(calls[0]["args"]) == 6 and not os.path.exists(calls[0]["args"][5])
+    assert calls[0]["args"] == ["start", "lone-tools", "--pace", "relaxed", "--brief", "/dev/stdin"]
+    assert os.listdir(os.path.join(world.home, ".bernstein")) == ["podium.log"]
     assert got["run"][1]["reminder"].startswith("Now in the desktop app: confirm the folder")
     assert got["run"][1]["command"] == ("conduct start lone-tools --pace relaxed --brief <the brief typed in podium, "
                                         f"{len(brief)} characters>")

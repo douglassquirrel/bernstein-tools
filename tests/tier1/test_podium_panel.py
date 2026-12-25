@@ -40,7 +40,6 @@ class Conduct:
         return [argv[1:] for argv, _ in self.calls if argv[1:] != ["status", "--json"]]
 
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 @pytest.fixture
@@ -62,7 +61,7 @@ def test_an_action_is_run_for_real_at_once_and_recorded(panel, conduct):
     assert conduct.actions() == [["dream", "--all", "--minutes", "30", "--then", "stop", "--no-ring"]]
     argv, kwargs = conduct.calls[-1]
     assert argv[0] == "/x/conduct"
-    assert kwargs == {"env": {"HOME": "/h"}, "capture_output": True, "text": True, "check": False, "timeout": 60}
+    assert kwargs["env"] == {"HOME": "/h", "PYTHONUNBUFFERED": "1"} and kwargs["start_new_session"] is True and "shell" not in kwargs
     assert panel.entries == [entry]
 
 
@@ -88,8 +87,8 @@ def test_an_action_conduct_refuses_is_recorded_with_its_message(panel, conduct):
     conduct.answer = (3, "", "conduct: a session is already running for recipes\n")
     code, entry = panel.send({"verb": "start", "project": "recipes"})
     assert code == 200 and (entry["command"], entry["exit"], entry["output"], entry["reminder"]) == (
-        "conduct start recipes", 3, "", None)
-    assert entry["error"] == "conduct: a session is already running for recipes\n"
+        "conduct start recipes", 3, "conduct: a session is already running for recipes\n", None)
+    assert entry["error"] == ""                                # both are in one file, in the order they were printed
     assert panel.entries == [entry]
 
 
@@ -125,7 +124,6 @@ def test_a_second_action_while_one_runs_is_409_busy_and_is_not_run(panel, conduc
     assert panel.send({"verb": "wake", "project": "recipes"})[0] == 200       # free again afterwards
 
 
-@waiting
 def test_each_run_is_appended_to_the_log_file_whose_folder_is_made(panel, conduct, tmp_path):
     for verb, answer in (("stop", (0, "Sent the Stop message to recipes.\n", "")),
                          ("start", (3, "", "conduct: a session is already running for recipes\n  mac since 09:00\n"))):
@@ -141,7 +139,6 @@ def test_each_run_is_appended_to_the_log_file_whose_folder_is_made(panel, conduc
         "    mac since 09:00\n")
 
 
-@waiting
 def test_the_log_is_added_to_never_written_over(panel, conduct, tmp_path):
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs" / "podium.log").write_text("earlier line\n", encoding="utf-8")
@@ -180,7 +177,6 @@ def test_stop_never_passes_keep_so_a_background_session_is_ended(panel, conduct)
 
 # --- run apart from podium, as the strip's are (gardener's reading of 25 December 2026, I4) ---
 
-@waiting
 def test_a_brief_goes_to_conduct_as_what_it_reads_and_never_as_a_file_with_a_name(panel, conduct, tmp_path, monkeypatch):
     monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
     names = []
@@ -202,14 +198,12 @@ def test_conduct_that_cannot_be_run_is_said_in_the_answer(panel, conduct, tmp_pa
     assert entry["error"] == "/x/conduct could not be run (No such file or directory)" and os.listdir(tmp_path / "logs") == ["podium.log"]
 
 
-@waiting
 def test_a_stop_is_given_the_time_conduct_may_wait_for_a_background_session():
     assert podium.limit_of(["stop", "recipes", "--no-ring"]) == 240          # its 120 seconds, and two minutes
     assert podium.limit_of(["stop", "recipes", "--wait", "30", "--no-ring"]) == 90
     assert podium.limit_of(["dormant", "recipes", "--no-ring"]) == podium.limit_of(["start", "recipes"]) == 60
 
 
-@waiting
 def test_a_run_that_does_not_finish_in_time_says_some_of_it_may_have_been_done(panel, monkeypatch):
     limits = []
 
@@ -238,7 +232,6 @@ def test_when_the_log_cannot_be_written_the_run_still_counts_and_says_so(conduct
     assert panel.entries == [entry]
 
 
-@waiting
 def test_where_what_it_prints_cannot_be_kept_nothing_is_run_and_the_answer_says_so(conduct, tmp_path):
     (tmp_path / "file").write_text("x")
     panel = podium.Panel("/x/conduct", {}, lambda: NOW, str(tmp_path / "file" / "podium.log"), run=conduct, popen=answering(conduct))
@@ -247,7 +240,6 @@ def test_where_what_it_prints_cannot_be_kept_nothing_is_run_and_the_answer_says_
     assert conduct.actions() == []
 
 
-@waiting
 @pytest.mark.parametrize("action, said", [
     ({"verb": "stop", "all": True, "wait": 60}, "conduct stop --all --wait 60 --no-ring (process 3999). It ends by itself.\n"),
     ({"verb": "stop", "project": "recipes"}, "Shut down of recipes (process 3999). To end it: /x/conduct cancel recipes\n"),
@@ -261,7 +253,6 @@ def test_one_that_runs_when_podium_is_stopped_is_named_and_goes_on(panel, conduc
     assert seen == ["Still under way, and goes on without podium: " + said] and panel.going_on() == []
 
 
-@waiting
 def test_a_stop_for_all_from_before_podium_was_stopped_holds_every_project(panel, conduct, tmp_path):
     (tmp_path / "logs").mkdir()
     first = {"podium": "what a conduct that podium started prints", "argv": ["stop", "--all", "--no-ring"], "begun": "2026-10-18T08:00:00Z",
