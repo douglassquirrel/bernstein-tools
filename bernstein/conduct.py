@@ -1125,12 +1125,13 @@ def app_sessions(store, transcripts=None, names=None):
     """The newest Claude Code session that is not archived, for each folder one was opened in, from the
     desktop app's own store: {real folder: {id, link, app, last_activity, focused, summary}}. A run that a scheduled task started is
     never one (Request 151). With names, {real folder: the project's name}, the newest titled as conduct start titles the project's own is
-    taken before any other in its folder, and `titled` says whether it is. The store is the app's, not ours:
+    taken before any other in its folder, and `titled` says whether it is; `newer` is then the newest of the others where that was active later (one
+    that has just begun has not its name yet), as {id, link, last_activity}, else None. The store is the app's, not ours:
     it is only read, anything in it that is not a session as expected is passed over, and a store that
     is missing or unreadable gives nothing rather than an error. With the folder of transcripts, a summary also says whether its
     newest reply answers a keep-warm prompt (`passed_over`) and which reply is the newest real one (`real`, a uuid or None), as
     `context.turn_of` tells; where the transcript cannot be read the summary is as it was (Request 107)."""
-    newest = {}
+    newest, strangers = {}, {}
     for path in glob.glob(os.path.join(glob.escape(store), "*", "*", "local_*.json")):
         try:
             with open(path, encoding="utf-8") as f:
@@ -1150,8 +1151,14 @@ def app_sessions(store, transcripts=None, names=None):
             newest[folder] = ((titled, last), {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "app": "code",
                                      "last_activity": f"{when:%Y-%m-%dT%H:%M:%SZ}",
                                      "focused": app_stamp(data.get("lastFocusedAt")), "summary": app_summary(data),
-                                     **({} if name is None else {"titled": titled})},
+                                     **({} if name is None else {"titled": titled, "newer": None})},
                               data.get("cliSessionId"))
+        if name is not None and not titled and last > strangers.get(folder, (0,))[0]:
+            strangers[folder] = (last, {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "last_activity": f"{when:%Y-%m-%dT%H:%M:%SZ}"})
+    for folder, (last, stranger) in strangers.items():
+        (titled, chosen), found, _cli = newest[folder]
+        if titled and last > chosen:
+            found["newer"] = stranger
     if transcripts is not None:         # only the newest session of each folder: a transcript can be many megabytes
         for _, found, cli in newest.values():
             turn = turn_of(transcripts, cli) if found["summary"] is not None else None
@@ -1322,6 +1329,9 @@ def status_text(rows, now, looked=None):
             line += "  " + live.text(r["live"], r["live_note"], looked[r["mailbox"]])
         if (r.get("session") or {}).get("titled") is False:
             line += f'  its session: the newest in its folder, since none there is titled "{title_begins(r["mailbox"])}..."'
+        newer = (r.get("session") or {}).get("newer")
+        if newer:
+            line += f"  a newer session in its folder has another title (last active {newer['last_activity']})"
         found = r.get("context")
         if found and "startup" in found:
             line += "  tokens: " + tokenbudget.facts(found) + "".join("  " + mark for mark in tokenbudget.marks(found, found["budget"]))

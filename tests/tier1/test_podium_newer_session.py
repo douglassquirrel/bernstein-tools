@@ -14,7 +14,6 @@ def page(newer):
     return podium.view([r], NOW)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_newer_session_has_a_link_of_its_own_beside_the_first():
     html = page({"id": "x", "link": LINK, "last_activity": "2026-10-18T09:33:21Z"})
     assert (f'">Open</a> <a class="open" href="{LINK}" title="A newer session in its folder, with another title: it may have just begun, or be a chat of '

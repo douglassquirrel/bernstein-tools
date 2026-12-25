@@ -274,7 +274,18 @@ def open_link(row, now):
         return ""
     when = stamp(found.get("last_activity"))
     title = "Open its newest session in the Claude app" + (f" (last active {clock(when, now)})" if when else "")
-    return f'<a class="open" href="{e(link)}" title="{e(title)}">Open</a>'
+    return f'<a class="open" href="{e(link)}" title="{e(title)}">Open</a>' + newer_link(found.get("newer"), now)
+
+
+def newer_link(newer, now):
+    """A second link, to a newer session of the project's folder that has not the project's name, when conduct says there is one."""
+    link = newer.get("link") if isinstance(newer, dict) else None
+    if not isinstance(link, str) or not OPEN_LINK.fullmatch(link):
+        return ""
+    when = stamp(newer.get("last_activity"))
+    title = ("A newer session in its folder, with another title: it may have just begun, or be a chat of your own"
+             + (f" (last active {clock(when, now)})" if when else ""))
+    return f' <a class="open" href="{e(link)}" title="{e(title)}">Open the newer one</a>'
 
 
 def e(text):

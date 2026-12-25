@@ -184,7 +184,7 @@ def test_status_gives_each_project_the_link_to_its_newest_session_in_the_desktop
     rows = {r["mailbox"]: r for r in json.loads(out)["mailboxes"]}
     assert (code, err) == (0, "")
     assert rows["recipes-tools"]["session"] == {"id": SID, "link": "claude://claude.ai/epitaxy/" + SID,
-                                                "app": "code", "titled": False, "last_activity": "2026-11-11T12:58:12Z", "focused": None,
+                                                "app": "code", "titled": False, "newer": None, "last_activity": "2026-11-11T12:58:12Z", "focused": None,
                                                 "summary": None}
     assert rows["video-tools"]["session"] is None           # its only session is archived
     assert rows["recipes"]["session"] is None               # no Claude Code session was opened in its folder
@@ -208,7 +208,7 @@ def test_status_json_carries_when_he_last_opened_the_session_and_the_apps_accoun
     assert (code, err) == (0, "")
     assert rows["recipes-tools"]["session"] == {
         "id": SID, "link": "claude://claude.ai/epitaxy/" + SID, "app": "code", "last_activity": "2026-11-11T12:58:12Z",
-        "titled": False, "focused": "2026-11-11T12:43:20Z",
+        "titled": False, "newer": None, "focused": "2026-11-11T12:43:20Z",
         "summary": {"category": "blocked", "detail": "Two proposals put", "needs_action": "Say yes to each", "asks_user": True,
                     "newest": True}}
     assert "a private title" not in out

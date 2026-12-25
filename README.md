@@ -1191,7 +1191,9 @@ until you next talk to it.
   "last_activity"}`, or `null` when there is none. A run that one of the app's scheduled tasks started is never it. Of the
   others not archived in the folder it is the newest whose title begins with the project's name and ` · `, as `conduct start` names a session, and
   `titled` is `true`; with none so titled, the newest, `titled` is `false`, and the text form ends the project's line with `its session: the newest
-  in its folder, since none there is titled "NAME · ..."`: it may be a chat of your own. The link opens that session in the app. `app` says
+  in its folder, since none there is titled "NAME · ..."`: it may be a chat of your own. `newer` is the newest of the sessions with
+  another title where that was active later than the one titled so (`{"id", "link", "last_activity"}`), else `null`: a session that has just begun has not
+  its name yet. The text form says `a newer session in its folder has another title`, and podium's Projects page has a second link, "Open the newer one". The link opens that session in the app. `app` says
   which kind it is:
   - `code`: a Claude Code session whose folder is the project's, the newest that is not archived
     (`claude://claude.ai/epitaxy/<id>`), with when it was last active. Read from the app's session files
