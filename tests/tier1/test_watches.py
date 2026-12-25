@@ -103,3 +103,10 @@ def test_a_session_s_own_watch_descends_from_it():
 def test_with_no_process_number_for_the_session_any_watch_for_the_mailbox_counts():
     assert watches.own(FAMILY, "stews", [None]) is True
     assert watches.own(FAMILY, "pies", [None]) is False
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_listing_that_is_no_text_is_said_to_be_unread():
+    def run(argv, **kwargs):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+    assert watches.read("/bin/ps", {}, run) == (None, "/bin/ps -axo pid=,command= printed what is not text")

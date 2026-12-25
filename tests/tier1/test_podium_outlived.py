@@ -11,8 +11,10 @@ from test_podium_strip_actions import HOLD, Clock, Conduct, Panel, Popens, finis
 
 from bernstein import podium
 
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 AT = "2026-10-18T09:40:05Z"
 PS = "/bin/ps"
+OURS = f"    1 /sbin/launchd\n{os.getpid():5} /usr/bin/python3 podium\n"      # a listing that is whole holds the one who asked
 
 
 @pytest.fixture
@@ -169,7 +171,7 @@ def processes(panel, text, code=0):
 
 def test_what_a_run_that_has_ended_printed_goes_to_the_log_and_its_file_is_cleared(panel, popens):
     left_over(panel, popens)
-    calls = processes(panel, "    1 /sbin/launchd\n")
+    calls = processes(panel, OURS)
     panel.clear_left(PS)
     assert calls == [[PS, "-axo", "pid=,command="]] and state(panel) == []
     assert log_of(panel) == (f"{AT}  conduct restart soups  (begun 2026-10-18T08:00:00Z, ended after podium was stopped: its exit is not known)\n"
@@ -177,7 +179,7 @@ def test_what_a_run_that_has_ended_printed_goes_to_the_log_and_its_file_is_clear
     assert panel.entries == []                          # Activity is what this podium has run
 
 
-@pytest.mark.parametrize("listing, code", [("  4321 /usr/bin/python3 /x y/conduct restart soups\n", 0), ("", 1)])
+@pytest.mark.parametrize("listing, code", [(OURS + "  4321 /usr/bin/python3 /x y/conduct restart soups\n", 0), ("", 1)])
 def test_one_that_still_runs_or_may_is_left_alone(panel, popens, listing, code):
     name = left_over(panel, popens)
     processes(panel, listing, code)
@@ -188,7 +190,7 @@ def test_one_that_still_runs_or_may_is_left_alone(panel, popens, listing, code):
 def test_what_cannot_be_put_in_the_log_is_not_cleared(panel, popens):
     name = left_over(panel, popens)
     os.mkdir(panel.log_path)
-    processes(panel, "    1 /sbin/launchd\n")
+    processes(panel, OURS)
     panel.clear_left(PS)
     assert state(panel) == [name]
 
@@ -209,7 +211,7 @@ def test_one_that_goes_while_the_processes_are_listed_is_no_fault_and_the_next_i
 
     def ps(argv, **kwargs):
         os.unlink(os.path.join(folder, name))
-        return subprocess.CompletedProcess(argv, 0, "    1 /sbin/launchd\n", "")
+        return subprocess.CompletedProcess(argv, 0, OURS, "")
     panel.run = ps
     panel.clear_left(PS)
     assert state(panel) == [] and log_of(panel).count("ended after podium was stopped") == 1
@@ -220,7 +222,7 @@ def test_one_that_another_podium_is_still_reading_is_left_to_it(panel, popens):
     panel.send_later({"verb": "restart", "project": "soups"})
     assert popens.procs[0].held.wait(10)
     before, listed = log_of(panel), panel.run
-    processes(panel, "    1 /sbin/launchd\n")                  # its conduct has ended, and that podium has not recorded it yet
+    processes(panel, OURS)                  # its conduct has ended, and that podium has not recorded it yet
     panel.clear_left(PS)
     assert len(state(panel)) == 1 and log_of(panel) == before
     panel.run = listed
@@ -235,7 +237,89 @@ def test_one_that_podium_did_not_live_to_see_begun_is_not_said_to_have_run(panel
         held = f.read()
     with open(path, "w", encoding="utf-8") as f:
         f.write(held.replace("4321", "null"))
-    processes(panel, "    1 /sbin/launchd\n")
+    processes(panel, OURS)
     panel.clear_left(PS)
     assert log_of(panel) == f"{AT}  conduct restart soups  (podium was stopped as it began it, 2026-10-18T08:00:00Z: whether it ran is not known)\n"
     assert state(panel) == []
+
+
+GOING = OURS + "  4321 /usr/bin/python3 /x y/conduct restart soups\n"
+NAMED = "Still under way from before podium was stopped: Restart of soups (process 4321, begun 2026-10-18T08:00:00Z). "
+TO_END = "To end it: '/x y/conduct' cancel soups"
+
+
+@waiting
+def test_a_run_that_still_goes_is_named_at_the_start_with_how_to_end_it(panel, popens):
+    left_over(panel, popens)
+    processes(panel, GOING)
+    assert panel.clear_left(PS) == [NAMED + TO_END + "\n"]
+
+
+@waiting
+def test_its_project_is_held_until_it_has_ended_and_every_other_is_free(panel, popens, conduct):
+    name = left_over(panel, popens)
+    processes(panel, GOING)
+    panel.clear_left(PS)
+    panel.names, panel.kinds = {"soups", "stews"}, {}
+    held = (409, {"error": f"a Restart of soups from before podium was stopped is still under way (process 4321): wait for it to finish. {TO_END}"})
+    assert panel.send_later({"verb": "stop", "project": "soups"}) == held
+    assert panel.send({"verb": "stop", "project": "soups"}) == held and panel.send({"verb": "stop", "all": True}) == held
+    assert popens.procs == [] and state(panel) == [name] and not os.path.exists(panel.log_path)
+    popens.script = ["stews has handed over.\n"]
+    assert panel.send_later({"verb": "stop", "project": "stews"})[0] == 202
+    finish(panel)
+    processes(panel, OURS)                                      # it has ended meanwhile
+    popens.script = ["soups has handed over.\n"]
+    assert panel.send_later({"verb": "stop", "project": "soups"})[0] == 202
+    finish(panel)
+    assert state(panel) == [] and "ended after podium was stopped: its exit is not known" in log_of(panel)
+    calls = processes(panel, OURS)
+    assert panel.send_later({"verb": "stop", "project": "soups"})[0] == 202 and calls == []         # nothing is left to look for
+    finish(panel)
+
+
+@waiting
+@pytest.mark.parametrize("listing, code, why", [("", 1, "/bin/ps -axo pid=,command= failed (exit 1)"), ("", 0, "the listing was not whole"),
+                                                ("    1 /sbin/launchd\n", 0, "the listing was not whole")])
+def test_where_the_processes_cannot_be_listed_it_may_still_go_and_its_project_is_held(panel, popens, listing, code, why):
+    name = left_over(panel, popens)
+    processes(panel, listing, code)
+    assert panel.clear_left(PS) == [("It may still be under way from before podium was stopped, for the processes on this Mac could not be listed "
+                                    f"({why}): Restart of soups (process 4321, begun 2026-10-18T08:00:00Z). {TO_END}\n")]
+    panel.names, panel.kinds = {"soups"}, {}
+    assert panel.send_later({"verb": "stop", "project": "soups"}) == (
+        409, {"error": f"a Restart of soups from before podium was stopped may still be under way (process 4321): wait for it to finish. {TO_END}"})
+    assert state(panel) == [name]
+
+
+@waiting
+def test_what_has_ended_is_said_at_the_start_with_its_last_line(panel, popens):
+    left_over(panel, popens)
+    processes(panel, OURS)
+    assert panel.clear_left(PS) == [("Ended after podium was stopped: Restart of soups (begun 2026-10-18T08:00:00Z). The last it said: conduct: it went "
+                                     f"wrong. The rest is in the log, {panel.log_path}\n")]
+
+
+@waiting
+def test_a_run_with_no_process_number_that_printed_something_did_run(panel, popens):
+    path = os.path.join(os.path.dirname(panel.log_path), left_over(panel, popens))
+    with open(path, encoding="utf-8") as f:
+        held = f.read()
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(held.replace("4321", "null"))
+    processes(panel, OURS)
+    panel.clear_left(PS)
+    assert "(begun 2026-10-18T08:00:00Z, ended after podium was stopped: its exit is not known)" in log_of(panel)
+
+
+@waiting
+def test_the_file_of_a_run_that_could_not_be_put_in_the_log_is_kept_for_the_next_start(panel, popens):
+    os.makedirs(panel.log_path)
+    popens.script, popens.code = ["conduct: it went wrong\n"], 5
+    panel.send_later({"verb": "restart", "project": "soups"})
+    finish(panel)
+    assert len(state(panel)) == 1 and "could not be written" in panel.entries[0]["log_error"]
+    os.rmdir(panel.log_path)
+    processes(panel, OURS)
+    panel.clear_left(PS)
+    assert state(panel) == [] and log_of(panel).endswith("  conduct: it went wrong\n")

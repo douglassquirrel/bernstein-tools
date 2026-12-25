@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 
+import pytest
 from test_podium import RAW, acted, get, post, serving
 
 from bernstein import podium
@@ -139,9 +140,24 @@ def test_at_its_next_start_podium_logs_and_clears_what_a_run_that_has_ended_left
                  "begun": "2026-10-18T09:00:00Z", "process": process}
         with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
             f.write(json.dumps(first) + "\nlone-tools has handed over.\n")
-    world.processes(" 4322 /usr/bin/python3 /x/conduct stop lone-tools --wait 600\n")
+    world.processes(f" {os.getpid()} /usr/bin/python3 podium\n 4322 /usr/bin/python3 /x/conduct stop lone-tools --wait 600\n")
     assert world.podium("--port", "0", "--no-open")[0] == 0
     assert sorted(n for n in os.listdir(folder) if n.startswith("podium")) == ["podium-run-b.txt", "podium.log"]
     with open(os.path.join(folder, "podium.log"), encoding="utf-8") as f:
         assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --wait 600  (begun 2026-10-18T09:00:00Z, ended after podium was "
                             "stopped: its exit is not known)\n  lone-tools has handed over.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_start_names_what_goes_on_from_before_and_a_fault_in_looking_does_not_keep_podium_from_serving(world, monkeypatch):
+    monkeypatch.setattr(podium.Panel, "clear_left", lambda self, ps: ["Still under way from before.\n"])
+    code, out, err = world.podium("--port", "0", "--no-open")
+    assert (code, err) == (0, "") and out.endswith("stop it with Ctrl-C.\nStill under way from before.\npodium stopped.\n")
+
+    def fault(self, ps):
+        raise RuntimeError("nobody expected it")
+    monkeypatch.setattr(podium.Panel, "clear_left", fault)
+    code, out, err = world.podium("--port", "0", "--no-open")
+    assert code == 0 and "podium is serving at" in out
+    assert err == ("podium: what was under way when podium was last stopped could not be looked at (RuntimeError: nobody expected it): "
+                   "serving all the same\n")
