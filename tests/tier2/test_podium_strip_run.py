@@ -119,7 +119,7 @@ def test_stopped_with_a_restart_under_way_podium_says_that_it_goes_on_and_how_to
 
     def serve(server):
         panels[0].send_later({"verb": "restart", "project": "lone-tools"})
-        assert until(lambda: panels[0].going_on())
+        assert until(lambda: "(process 4321)" in "".join(panels[0].going_on()))
         raise KeyboardInterrupt
     try:
         code, out, err = world.podium("--port", "0", "--no-open", serve=serve)

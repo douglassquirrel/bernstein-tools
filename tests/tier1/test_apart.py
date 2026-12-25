@@ -103,6 +103,17 @@ def test_a_full_disk_when_the_first_line_is_written_leaves_no_file_and_nothing_i
     assert ran == [] and os.listdir(tmp_path) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_file_that_cannot_be_opened_to_be_read_is_said_in_the_same_way_and_nothing_is_run(apart, tmp_path, monkeypatch):
+    def none_left(*args, **kwargs):
+        raise OSError(24, "Too many open files")
+    monkeypatch.setattr(apart, "open", none_left, raising=False)
+    ran = []
+    with pytest.raises(apart.NotBegun, match=r"could not be made \(Too many open files\)$"):
+        apart.begin(lambda *a, **k: ran.append(a), "/x/conduct", RESTART, {}, str(tmp_path), BEGAN)
+    assert ran == [] and os.listdir(tmp_path) == []
+
+
 # --- reading ---
 
 def test_each_line_is_given_once_it_is_whole_and_the_last_one_even_without_its_end(apart, tmp_path):
@@ -128,12 +139,15 @@ def test_a_file_that_cannot_be_taken_away_is_said_to_be_there_still(apart, tmp_p
 
 # --- what an earlier podium left ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_file_left_over_is_known_by_its_first_line(apart, tmp_path):
     run = begun(apart, tmp_path, b"Restart of soups, step 1 of 3\n", b"half")
     list(apart.lines(run))
     (left,) = apart.left(str(tmp_path))
     assert (left.path, left.argv, left.begun, left.process) == (run.path, RESTART, "2026-10-18T09:40:05Z", 4321)
-    assert apart.printed(left) == "Restart of soups, step 1 of 3\nhalf"
+    run.reader.close()
+    with apart.taken(left) as printed:
+        assert printed == "Restart of soups, step 1 of 3\nhalf"
 
 
 @pytest.mark.parametrize("held", [
@@ -183,3 +197,30 @@ def test_a_podium_killed_before_it_wrote_the_process_number_leaves_a_run_known_b
     assert left.process is None
     assert apart.goes_on(left, "  77 /usr/bin/python3 /x/conduct restart soups\n") is True
     assert apart.goes_on(left, "  77 /usr/bin/python3 /x/conduct restart stews\n") is False
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_file_is_taken_by_one_podium_at_a_time_and_not_from_one_that_still_reads_it(apart, tmp_path):
+    run = begun(apart, tmp_path, b"step 1\n")
+    list(apart.lines(run))
+    (left,) = apart.left(str(tmp_path))
+    with apart.taken(left) as printed:
+        assert printed is None                              # the podium that began it is alive
+    run.reader.close()                                      # as its end closes it
+    with apart.taken(left) as printed:
+        assert printed == "step 1\n"
+        with apart.taken(left) as second:
+            assert second is None
+    apart.clear(left.path)
+    with apart.taken(left) as printed:
+        assert printed is None
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_file_cleared_by_another_between_its_opening_and_its_taking_is_not_taken(apart, tmp_path, monkeypatch):
+    run = begun(apart, tmp_path)
+    run.reader.close()
+    (left,) = apart.left(str(tmp_path))
+    monkeypatch.setattr(apart.fcntl, "flock", lambda f, how: os.unlink(left.path))
+    with apart.taken(left) as printed:
+        assert printed is None

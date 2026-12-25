@@ -3,10 +3,15 @@ what podium says when it is stopped, and what it does with what an earlier podiu
 
 import json
 import os
+import subprocess
+import threading
 
 import pytest
 from test_podium_strip_actions import HOLD, Clock, Conduct, Panel, Popens, finish
 
+from bernstein import podium
+
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 AT = "2026-10-18T09:40:05Z"
 PS = "/bin/ps"
 
@@ -57,22 +62,28 @@ def test_where_its_output_cannot_be_kept_nothing_is_run_and_the_entry_says_so(po
     assert len(popens.procs) == 0 and said["failed"] is True and said["text"].startswith("restart failed: nothing was run: what conduct prints is kept in")
 
 
-def test_a_cancel_is_not_broken_off_with_podium_either(panel, popens):
-    seen = []
+@waiting
+def test_a_cancel_is_not_broken_off_with_podium_either_for_it_is_started_as_they_are(panel, popens):
+    seen, start = [], popens.start
 
-    def ordinary(argv, **kwargs):
-        if argv[1] == "cancel":
-            seen.append(kwargs.get("start_new_session"))
-            popens.procs[0].code = -15
-            popens.procs[0].release()
-        return Conduct()(argv, **kwargs)
-    panel.run = ordinary
+    def watched(argv, kwargs):
+        seen.append((argv, kwargs))
+        return start(argv, kwargs)
+    popens.start = watched
+
+    def cancel(argv):
+        popens.procs[0].code = -15
+        popens.procs[0].release()
+        return subprocess.CompletedProcess(argv, 0, "Ended conduct stop soups (process 4000).\n", "")
+    popens.cancel = cancel
     popens.script = [HOLD]
     panel.send_later({"verb": "stop", "project": "soups"})
     assert popens.procs[0].held.wait(10)
     panel.send_later({"verb": "cancel", "project": "soups"})
     finish(panel)
-    assert seen == [True]
+    _stop, (argv, kwargs) = seen
+    assert argv == ["/x y/conduct", "cancel", "soups"] and kwargs["start_new_session"] is True and kwargs["stdout"] >= 0
+    assert state(panel) == [] and "  Ended conduct stop soups (process 4000).\n" in log_of(panel)
 
 
 # --- when podium is stopped ---
@@ -105,6 +116,38 @@ def test_stopped_podium_names_what_goes_on_without_it_and_how_to_end_it(panel, p
     assert panel.going_on() == []
 
 
+@waiting
+def test_one_stopped_before_its_conduct_is_known_to_run_is_named_too(panel, popens):
+    asked, go, start = threading.Event(), threading.Event(), popens.start
+
+    def slow(argv, kwargs):
+        asked.set()
+        go.wait(10)
+        return start(argv, kwargs)
+    popens.start = slow
+    podium.Panel.send_later(panel, {"verb": "restart", "project": "soups"})
+    assert asked.wait(10)
+    assert panel.going_on() == [("Just being started as podium stopped: Restart of soups. Whether it goes on is not known: look in the project. To "
+                                "end it: '/x y/conduct' cancel soups\n")]
+    go.set()
+    finish(panel)
+    assert panel.going_on() == []
+
+
+@waiting
+def test_a_conductors_restart_not_yet_sent_when_podium_stops_is_said_not_to_count(panel, popens):
+    popens.script = [HOLD, "Sent the Restart message to roost: 2026-10-18-0940-podium-x\n", HOLD]
+    panel.send_later({"verb": "ask-restart", "project": "roost"})
+    assert popens.procs[0].held.wait(10)
+    assert panel.going_on() == [("Still under way, and goes on without podium: Restart of roost (process 4000). Its message was not sent yet, and "
+                                "roost will not act on one sent now: ask again when podium runs.\n")]
+    popens.procs[0].release()
+    assert popens.procs[0].held.wait(10)
+    assert "It only waits to see roost restart itself." in panel.going_on()[0]
+    popens.procs[0].release()
+    finish(panel)
+
+
 # --- what an earlier podium left ---
 
 def left_over(panel, popens, printed=("Restart of soups, step 1 of 3: stop its session\n", "conduct: it went wrong\n")):
@@ -122,7 +165,6 @@ def processes(panel, text, code=0):
     calls = []
 
     def ps(argv, **kwargs):
-        import subprocess
         calls.append(argv)
         return subprocess.CompletedProcess(argv, code, text, "")
     panel.run = ps
@@ -162,3 +204,45 @@ def test_a_file_that_is_not_podiums_is_never_touched_and_with_none_left_the_proc
     calls = processes(panel, "")
     panel.clear_left(PS)
     assert state(panel) == ["podium-run-mine.txt"] and calls == []
+
+
+@waiting
+def test_one_that_goes_while_the_processes_are_listed_is_no_fault_and_the_next_is_still_cleared(panel, popens):
+    folder, name = os.path.dirname(panel.log_path), left_over(panel, popens)
+    with open(os.path.join(folder, name), encoding="utf-8") as f, open(os.path.join(folder, "podium-run-later.txt"), "w", encoding="utf-8") as g:
+        g.write(f.read())
+
+    def ps(argv, **kwargs):
+        os.unlink(os.path.join(folder, name))
+        return subprocess.CompletedProcess(argv, 0, "    1 /sbin/launchd\n", "")
+    panel.run = ps
+    panel.clear_left(PS)
+    assert state(panel) == [] and log_of(panel).count("ended after podium was stopped") == 1
+
+
+@waiting
+def test_one_that_another_podium_is_still_reading_is_left_to_it(panel, popens):
+    popens.script = [HOLD]
+    panel.send_later({"verb": "restart", "project": "soups"})
+    assert popens.procs[0].held.wait(10)
+    before, listed = log_of(panel), panel.run
+    processes(panel, "    1 /sbin/launchd\n")                  # its conduct has ended, and that podium has not recorded it yet
+    panel.clear_left(PS)
+    assert len(state(panel)) == 1 and log_of(panel) == before
+    panel.run = listed
+    popens.procs[0].release()
+    finish(panel)
+    assert state(panel) == []
+
+
+@waiting
+def test_one_that_podium_did_not_live_to_see_begun_is_not_said_to_have_run(panel, popens):
+    path = os.path.join(os.path.dirname(panel.log_path), left_over(panel, popens, printed=()))
+    with open(path, encoding="utf-8") as f:
+        held = f.read()
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(held.replace("4321", "null"))
+    processes(panel, "    1 /sbin/launchd\n")
+    panel.clear_left(PS)
+    assert log_of(panel) == f"{AT}  conduct restart soups  (podium was stopped as it began it, 2026-10-18T08:00:00Z: whether it ran is not known)\n"
+    assert state(panel) == []

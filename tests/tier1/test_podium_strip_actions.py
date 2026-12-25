@@ -79,6 +79,7 @@ class Popens:
 
     def __init__(self):
         self.script, self.code, self.procs, self.error, self.asked = [], 0, [], None, 0
+        self.cancel = None              # what a conduct cancel does and gives, called with its arguments; it is none of procs
 
     def __call__(self, argv, **kwargs):
         try:
@@ -87,6 +88,9 @@ class Popens:
             self.asked += 1
 
     def start(self, argv, kwargs):
+        if argv[1] == "cancel":
+            done = self.cancel(argv)
+            return Proc(argv, kwargs, [done.stdout + done.stderr], done.returncode, pid=3999)
         if self.error:
             raise self.error
         proc = Proc(argv, kwargs, list(self.script), self.code, pid=4000 + len(self.procs))

@@ -33,6 +33,7 @@ def conduct():
 
 @pytest.fixture
 def panel(conduct, popens, tmp_path):
+    popens.cancel = conduct
     return Panel("/x/conduct", {"HOME": "/h"}, Clock(), str(tmp_path / "logs" / "podium.log"), run=conduct, popen=popens)
 
 
@@ -151,7 +152,7 @@ def test_a_cancel_conduct_refuses_is_said_on_the_entry_as_a_failure_in_its_words
         if argv[1:2] == ["cancel"]:
             return subprocess.CompletedProcess(argv, 3, "", "conduct: soups's session has handed over already: a Stop cannot be taken back\n")
         return conduct(argv, **kwargs)
-    panel.run = refuse
+    panel.run = popens.cancel = refuse
     assert panel.send_later({"verb": "cancel", "project": "soups"})[0] == 202
     panel.threads[-1].join(10)                        # the Cancel's own thread; the Shut down's is still held
     said = panel.says()["soups"]
