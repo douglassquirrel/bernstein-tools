@@ -1416,7 +1416,10 @@ it, since its session cannot be seen from the Mac.
 | `GONE` | no session is alive in its folder, or the one there has handed over | tells bernstein; not while a Start less than 10 minutes old waits unread |
 | `HELD UP` | mail unread for over 20 minutes behind one turn, behind a question to Squirrel, or while something of its own runs | tells bernstein |
 | `OUT OF SIGHT` | its project, its mail or its handover cannot be read | tells bernstein |
+| (no word) `in a state that is not known (the app says "…")` | the app gives its session a state that this command has no name for, or none | nothing; it is **not counted as awake** and is listed by itself |
 
+- **Where no session of two projects or more is in a state that is known,** the app's listing has changed: the check says `NOT SEEN: no session is in a state that is known
+  (the app says "…"), so who is awake is not known`, tells bernstein once that it is blind, and ends with 4. A state that is known is busy, idle or waiting for an answer.
 - **Something of its own running** is a command the session started in the background, for the first 60 minutes of that command, or a helper agent that
   is writing: its end wakes the session, so it is awake ("idle, with a command of its own running ("the whole suite", for 12 minutes)"). A
   `keep-warm` is not counted, since it always runs. A command is named by the description the session gave it, never by its command line.
@@ -2786,6 +2789,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **`conduct check` no longer counts a session as awake whose state it does not know** (the app gives none, or one with a name that is new to us). It is listed by itself, on podium too, and "all awake" is not said. Where no session's state is known, the check says that it is blind, and tells bernstein. Podium's own check runs the new code at its next look; no restart is needed for it.
 - 25 December 2026 (gardener's review): **podium's strip no longer says "No session is open." where the listing of live sessions could not be read.** It keeps its last good picture for five minutes, and then says that it is not known, and why; the other pages keep the last good picture in the same way. Restart podium to have it.
 - 25 December 2026 (gardener's review): **`conduct cancel` also takes back a Stop that the session has closed already.** Such a session may be writing its handover at that moment. Before, the command said that nothing had been sent in the last hour, sent nothing, and the session went down. A Stop that a session obeyed, and handed over for, is still not counted. The dry run now says when the processes could not be listed.
 - 25 December 2026 (gardener's review): **`conduct cancel` ends only a `conduct stop` or `restart` of its own project.** Before, it also took a shell whose line ran such a command and named the project anywhere after it: `cancel stews` ended a shell running `conduct stop soups … && conduct start stews …`. The shell that runs the command is no longer ended with it: it goes on with what comes next in its line.

@@ -801,7 +801,6 @@ def test_a_gathering_past_or_no_time_and_urgent_mail_left_unread_are_rung_as_eve
 ODD = "in a state that is not known (the app says \"compacting é\")"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_in_a_state_we_do_not_know_is_not_counted_awake_and_its_state_is_said(factory):
     factory.has(SOUPS, "compacting é").has(STEWS, "idle").has("pies-tools", None)
     code, out, err = factory.look(0)
@@ -815,7 +814,6 @@ def test_a_session_in_a_state_we_do_not_know_is_not_counted_awake_and_its_state_
         ("pies-tools", None, []), (SOUPS, None, []), (STEWS, True, [])]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_no_session_s_state_is_known_the_check_is_blind_and_bernstein_is_told_once(factory):
     factory.has(SOUPS, "resting").has(STEWS, "resting")
     for minutes in range(8):
@@ -825,14 +823,12 @@ def test_where_no_session_s_state_is_known_the_check_is_blind_and_bernstein_is_t
     assert subject == "Factory check: the check is blind" and "no session is in a state that is known" in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_project_alone_in_such_a_state_is_no_blindness(factory):
     factory.has(SOUPS, "resting")
     code, out, _err = factory.look(0)
     assert code == 0 and "NOT SEEN" not in out and out.startswith("2026-10-18T09:40Z: 1 expected at work, 0 awake.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_podium_lists_it_by_itself_and_never_says_all_awake(factory):
     from bernstein import awake
     factory.has(SOUPS, "compacting é").has(STEWS, "idle").look(0)

@@ -4449,6 +4449,9 @@ class FactoryLook:
                 faults[name] = {"blind": why}
         if self.records is None:                # who is expected is not known: every spell stands
             unsure.update({name: set(factorycheck.KINDS) for name in state["spells"] if name})
+        unknown = factorycheck.all_unknown(self.facts.values())
+        if unknown:
+            self.blind.append(unknown)
         if self.blind:
             faults[""] = {"blind": "; ".join(self.blind)}
         if self.blind or any(self.refused.values()):
@@ -4615,7 +4618,7 @@ class FactoryLook:
                       for kind in factorycheck.KINDS if kind in spells]
             lasting = next((fault for fault in faults if fault["lasting"]), None)
             known = one is not None
-            rows.append({"project": name, "awake": bool(factorycheck.present(one)) and lasting is None if known else None,
+            rows.append({"project": name, "awake": factorycheck.awake(one, lasting is not None) if known else None,
                          "says": lasting["what"] if lasting else factorycheck.well(one, self.now) if known else "not known at this look",
                          "since": lasting["since"] if lasting else None, "on_since": self.records[name]["since"], "faults": faults})
         return sorted(rows, key=lambda row: row["awake"] is True)

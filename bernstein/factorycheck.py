@@ -88,14 +88,37 @@ def gone_words(one):
     return said + (f"; its Start of {one['start']:%H:%M}Z waits unread" if one["start"] else "")
 
 
+UNKNOWN = "in a state that is not known"
+
+
 def doing(one):
-    """What its sessions are doing, in a word or two: "idle" only when every one is."""
+    """What its sessions are doing, in a word or two: "idle" only when every one is, and UNKNOWN for a state that we have no name for."""
     states = [session["status"] for session in present(one)]
     if "busy" in states:
         return "busy"
     if "waiting" in states:
         return "at a question to Squirrel"
-    return "idle" if all(state == "idle" for state in states) else "in a state that is not known"
+    return "idle" if all(state == "idle" for state in states) else UNKNOWN
+
+
+def app_says(ones):
+    """What the app calls the states that we have no name for, in brackets."""
+    named = sorted({session["status"] for one in ones for session in present(one) if session["status"] not in ("busy", "waiting", "idle", None)})
+    return f"(the app says {', '.join(json.dumps(name, ensure_ascii=False) for name in named)})" if named else "(the app gives none)"
+
+
+def all_unknown(ones):
+    """Why nobody can be said to be awake, where of two projects or more with a session no one's state is known: it is then the app's listing that
+    has changed, and not one session; else None."""
+    there = [one for one in ones if present(one)]
+    if len(there) < 2 or any(doing(one) != UNKNOWN for one in there):
+        return None
+    return f"no session is in a state that is known {app_says(there)}, so who is awake is not known"
+
+
+def awake(one, wrong):
+    """Whether a project is awake: True, False where no session is there or something is wrong with it, None where its state is not known."""
+    return False if wrong or not present(one) else None if doing(one) == UNKNOWN else True
 
 
 def left_unread(one, now):
@@ -127,6 +150,8 @@ def well(one, now):
     """What is said of a project with nothing wrong."""
     if not present(one):
         return f"starting (its Start of {one['start']:%H:%M}Z waits for its session to open)" if one["start"] else "not there yet"
+    if doing(one) == UNKNOWN:
+        return f"{UNKNOWN} {app_says([one])}"
     if doing(one) != "idle":
         return doing(one)
     return {True: "idle, its mail watch running", False: f"idle, with {will_wake(one) or 'no mail watch running'}"}.get(
