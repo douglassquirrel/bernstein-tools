@@ -2518,23 +2518,6 @@ class Panel:
             return why.strerror
         return None
 
-    def sent(self, argv, brief, began):
-        """What call gives for an action of the Projects page, which ends with podium (gardener's reading, I4): the log says first that it has begun,
-        and while it runs, or where the Ctrl-C meant for podium has ended it, it is kept to be named (going_on)."""
-        what = shown(argv, brief)
-        with self.guard:
-            self.sending = what
-            self.to_log(f"{began:%Y-%m-%dT%H:%M:%SZ}  {what}  (begun)\n")
-        code = None
-        try:
-            code, output, error = self.call(argv, brief)
-            return code, output, error
-        finally:
-            with self.guard:
-                self.sending = None
-                if code == -signal.SIGINT:
-                    self.broken.append(what)
-
     def send(self, action):
         """(status, the run as recorded) for an action the page sent: it is run for real, at once."""
         if not self.lock.acquire(blocking=False):
