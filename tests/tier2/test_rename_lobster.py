@@ -213,6 +213,20 @@ def test_with_github_a_rename_github_refuses_is_exit_5_and_nothing_on_the_mac_ha
     assert os.path.isdir(folder) and os.path.isdir(os.path.join(world.mail, "voice-tools"))
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("status, body", [("", ""), (502, {"message": "bad gateway"})])
+def test_where_github_s_answer_to_the_rename_did_not_come_it_is_said_to_be_not_known_and_what_to_do(world, status, body):
+    folder = voice(world)
+    hub(world)
+    world.github("PATCH", "repos/douglassquirrel/voice-tools", status, body)
+    code, _, err = world.rename("voice-tools", "cast-tools", "--github", token=TOKEN)
+    assert code == 5 and os.path.isdir(folder) and os.path.isdir(os.path.join(world.mail, "voice-tools"))
+    assert err.endswith("; whether douglassquirrel/voice-tools was renamed is not known: look at https://github.com/douglassquirrel/cast-tools. Nothing on "
+                        "this Mac was changed. If it was renamed, run this again without --github, then set the origin as it says; if not, run it "
+                        "again as it was\n")
+    assert "nothing was changed" not in err
+
+
 # --- refusals ---
 
 @pytest.mark.parametrize("make, code, words", [
@@ -373,6 +387,51 @@ def test_a_folder_that_cannot_be_renamed_is_exit_4_with_nothing_done(world):
     assert code == 4 and "could not be renamed" in err and "Done: nothing. Left: the folder, the mailbox" in err
 
 
+def public(world):
+    """voice-tools as a public claw, whose checkout is inside its folder; that folder."""
+    outer = world.project("voice-tools", "code", public=True, sister="")
+    world.repo(os.path.join(outer, "voice-tools"))
+    mailbox(world, "voice-tools")
+    world.listing([entry("voice-tools", None)])
+    return outer
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_the_outer_folder_cannot_be_renamed_the_checkout_gets_its_old_name_back(world):
+    folder = public(world)
+    before = tree(folder)
+    os.chmod(world.code, 0o555)
+    try:
+        code, _, err = world.rename("voice-tools", "cast-tools")
+    finally:
+        os.chmod(world.code, 0o755)
+    assert code == 4 and "could not be renamed" in err and "Done: nothing. Left: the folder, the mailbox" in err
+    assert tree(folder) == before and os.path.isdir(os.path.join(folder, "voice-tools"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_checkout_that_cannot_get_its_old_name_back_is_said_under_done(world, monkeypatch):
+    folder = public(world)
+    real, made = os.rename, []
+
+    def rename(source, target):
+        made.append((source, target))
+        if len(made) > 1:
+            raise PermissionError(13, "Permission denied")
+        real(source, target)
+    monkeypatch.setattr(os, "rename", rename)
+    code, _, err = world.rename("voice-tools", "cast-tools")
+    assert code == 4 and (f"Done: the checkout inside renamed to {folder}/cast-tools, which could not be put back (Permission denied): rename it to "
+                          f"{folder}/voice-tools by hand. Left: the folder, the mailbox") in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_shortened_flag_is_refused(world):
+    voice(world)
+    code, out, err = world.rename("voice-tools", "cast-tools", "--dry")
+    assert (code, out) == (2, "") and "unrecognized arguments: --dry" in err
+
+
 def test_another_project_s_file_that_cannot_be_kept_is_exit_4_saying_what_was_done(world):
     voice(world)
     film, _speaker = others(world)
@@ -405,15 +464,41 @@ def test_a_kept_copy_already_there_is_never_written_over(world):
     assert "voice-tools" in conf(os.path.join(film, "_to_delete", f"before-rename-{STAMP}-2"))
 
 
-def test_a_project_whose_lobster_conf_is_not_text_is_passed_over(world):
-    voice(world)
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("extra", [(), ("--dry-run",)])
+def test_another_project_s_conf_that_cannot_be_read_as_text_and_may_name_it_stops_it_before_anything(world, extra):
+    folder = voice(world)
     odd = world.project("odd", "non-code", claws=("voice-tools",))
     with open(os.path.join(odd, "lobster.conf"), "ab") as f:
         f.write(b"\xff\xfe")
     world.listing([entry("voice-tools", None), entry("odd", None)])
+    code, out, err = world.rename("voice-tools", "cast-tools", *extra)
+    assert (code, out) == (4, "") and os.path.isdir(folder)
+    assert err == (f"rename-lobster: {odd}/lobster.conf cannot be read (it is not UTF-8 text), so whether it names voice-tools is not known: put it right "
+                   "first; nothing was changed\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
+def test_another_project_s_conf_that_cannot_be_opened_stops_it_before_anything(world):
+    folder = voice(world)
+    odd = os.path.join(world.project("odd", "non-code", claws=()), "lobster.conf")
+    world.listing([entry("voice-tools", None), entry("odd", None)])
+    os.chmod(odd, 0)
+    try:
+        code, _, err = world.rename("voice-tools", "cast-tools")
+    finally:
+        os.chmod(odd, 0o644)
+    assert code == 4 and f"{odd} cannot be read (Permission denied), so whether it names voice-tools" in err and os.path.isdir(folder)
+
+
+def test_another_project_s_conf_that_is_not_text_and_cannot_name_it_holds_nothing_back(world):
+    voice(world)
+    odd = world.project("odd", "non-code", claws=())
+    with open(os.path.join(odd, "lobster.conf"), "ab") as f:
+        f.write(b"\xff\xfe")
+    world.listing([entry("voice-tools", None), entry("odd", None)])
     assert world.rename("voice-tools", "cast-tools")[0] == 0
-    with open(os.path.join(odd, "lobster.conf"), "rb") as f:
-        assert b"CLAWS=voice-tools" in f.read()
 
 
 # --- Claude Code's history for the folder moves with it (Settled 211) ---
