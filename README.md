@@ -1841,7 +1841,7 @@ work, two sizes in tokens (input, cache creation and cache read), from the main 
 - **the fixed load:** the session's first request, before it has read anything of its work: what the app, its tools, `CLAUDE.md` with what it names, and
   the start hook put there.
 - **the start-up:** the request with which it answered its Start (the first that `lobster-mail reply` says is its `Re: Start: PROJECT`), wherever its turn
-  ends; for a session with no Start, the first request that ended its turn. The line says which. This is not the `startup` of `conduct status`, which is
+  ends, or the one that closed the Start where no answer is seen; for a session with no Start, the first request that ended its turn. The line says which. This is not the `startup` of `conduct status`, which is
   always the end of the first turn: a session told to carry on ends that hundreds of requests into its work.
 
 ```
@@ -1869,7 +1869,7 @@ Claude Cowork; a folder with no transcripts; `NOT SEEN: ...` for a transcript th
 start-up is the size after it, and a line says so.
 
 `--json`: `now` and `projects`, each with `project`, `folder`, `session` (the whole id), `alive` (null where not known), `note` (why there is nothing more, or null) and, with no
-note, `began`, `fixed_load`, `startup`, `request` (its number), `rule` (`answered` or `first turn`), `why` (null, or why there is no start-up), `compacted`, `hook`
+note, `began`, `fixed_load`, `startup`, `request` (its number), `rule` (`answered`, `closed` or `first turn`), `why` (null, or why there is no start-up), `compacted`, `hook`
 (`bytes` given, `whole_bytes` printed; or null), `read_bytes` and `read`: all of it, each `kind` (`file`, `command`, `tool`, `message`, `hook`), `what`, `bytes` (or null),
 `lines` (`from`, `to`, `of`, or null) and `command` (its first 200 characters, or null).
 

@@ -4,7 +4,6 @@ Every transcript, project and session is invented."""
 import json
 import os
 
-import pytest
 from conftest import tree
 from test_conduct_live import listed
 from test_conduct_status import entry
@@ -203,7 +202,6 @@ def test_help_names_it(world):
     assert "conduct startup [PROJECT ...] [--json]\n" in world.conduct("--help")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_listed_without_its_id_is_not_seen(world):
     folder = claw(world)
     kept(world, folder, ONE, session(folder))
@@ -211,7 +209,6 @@ def test_a_session_listed_without_its_id_is_not_seen(world):
     assert world.conduct("startup", "soups-tools")[1] == HEAD + "soups-tools: NOT SEEN: the listing of live sessions does not give its session's id.\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_that_was_closed_without_an_answer_seen_is_said_so(world):
     folder = claw(world)
     talk = Talk(folder).hook("mail\n" + listing()).asked("m1", 80_000, ("a", "Bash", {"command": "x"})).got("a", closed())

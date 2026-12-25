@@ -4253,9 +4253,11 @@ def startup_row(name, folder, runs_in, s, env, alive, timed):
     row["alive"] = None if alive is None else here is not None
     if here is not None:
         row["session"] = here["id"]
-        found = glob.glob(os.path.join(glob.escape(store), "*", glob.escape(str(here["id"])) + ".jsonl"))
+        if here["id"] is None:
+            return dict(row, note="NOT SEEN: the listing of live sessions does not give its session's id.")
+        found = glob.glob(os.path.join(glob.escape(store), "*", glob.escape(here["id"]) + ".jsonl"))
         if len(found) != 1:
-            return dict(row, note=f"NOT SEEN: the transcript of its session {str(here['id'])[:8]} was not found.")
+            return dict(row, note=f"NOT SEEN: the transcript of its session {here['id'][:8]} was not found.")
         path = found[0]
     else:
         path = newest_transcript(store, folder, timed)

@@ -161,7 +161,6 @@ def test_lines_and_figures_not_of_the_shape_expected_are_never_an_error_nor_a_wr
     assert [(one["what"], one["bytes"]) for one in found["read"]] == [("a tool's result", 3), ("a tool's result", None)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("seen", [closed(), closed().splitlines()[1]])
 def test_a_start_closed_with_no_answer_seen_ends_the_start_up(tmp_path, seen):
     talk = started().got("c1", "x").asked("m2", 90_000, ("c2", "Bash", REPLY)).got("c2", seen).asked("m3", 95_000, ends=True)
@@ -178,3 +177,37 @@ def test_an_answer_and_a_closing_in_one_result_are_an_answer(tmp_path):
 def test_an_older_start_or_another_project_s_closed_ends_nothing(tmp_path, other):
     found = read(started().got("c1", other).asked("m2", 90_000, ends=True), tmp_path)
     assert (found["startup"], found["why"]) == (None, "it has not answered its Start yet")
+
+
+def test_an_older_start_listed_later_does_not_take_the_place_of_the_newest(tmp_path):
+    talk = started().got("c1", listing(minute="2026-10-17-0859")).asked("m2", 90_000, ("c2", "Bash", REPLY)).got("c2", closed())
+    assert read(talk, tmp_path)["rule"] == "closed"
+
+
+def test_the_request_that_ends_the_start_up_may_have_no_size(tmp_path):
+    talk = Talk().asked("m1", 80_000, ends=True)
+    talk.rows[-1]["message"]["usage"] = None
+    found = read(talk, tmp_path)
+    assert (found["startup"], found["request"], found["why"]) == (None, None, "the transcript does not give the size of that request")
+
+
+def test_when_a_transcript_began(tmp_path):
+    from bernstein import startups
+    path = Talk().row("user").write(str(tmp_path / "t" / "one.jsonl"))
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    for before, began in (('[]\n{"type": "mode"}\n{"timestamp": "soon"}\n' + text, "2026-10-18T09:00:00Z"), ('{"type": "mode"}\n', None)):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(before)
+        assert startups.began(path) == began
+    assert startups.began(str(tmp_path / "none.jsonl")) is None
+
+
+def test_the_hook_s_own_words_never_end_the_start_up(tmp_path):
+    talk = Talk().hook("the last session said: " + answer(minute="2026-10-18-0900") + "\n" + listing()).asked("m1", 80_000, ends=True)
+    assert read(talk, tmp_path)["why"] == "it has not answered its Start yet"
+
+
+def test_a_call_whose_id_is_not_text_is_no_error(tmp_path):
+    talk = Talk().asked("m1", 80_000, (["odd"], "Bash", LS)).got({"odd": 1}, "abc").asked("m2", 90_000, ends=True)
+    assert [one["bytes"] for one in read(talk, tmp_path)["read"]] == [3]

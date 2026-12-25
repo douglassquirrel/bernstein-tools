@@ -1,7 +1,7 @@
 """The start-up of a session, read from its transcript (Request 148; PLAN.md, "Request 148").
 
 `read` gives a session's fixed load (the size of its first request, before it has read anything of its work), its start-up (the size of the request
-that sent the answer to its Start; for a session with no Start, of the first that ended its turn) and what it read between the two. A session told to
+that sent the answer to its Start, or closed it where no answer is seen; for a session with no Start, of the first that ended its turn) and what it read between the two. A session told to
 carry on ends its first turn hundreds of requests into its work, so the end of a turn says nothing of the start-up of one that a Start opened. Where
 the end of the start-up cannot be told there is no figure, and `why` says so: never another figure in its place. A size is in tokens for a request (its
 input, cache creation and cache read) and in bytes for a thing read, as the session was given it. `lines` says a row in words. Only a file is read, no
@@ -24,8 +24,8 @@ NO_SIZE = ("image", "tool_reference")       # parts of a result whose size the t
 
 
 def start_waits(name):
-    """The line in which lobster-mail lists the Start that waits for a project."""
-    return re.compile(rf"^\d{{4}}-\d\d-\d\d-\d{{4}}-bernstein-{re.escape(('start-' + name)[:SLUG].rstrip('-'))}(-\d+)?  ", re.MULTILINE)
+    """The line in which lobster-mail lists the Start that waits for a project, with its id."""
+    return re.compile(rf"^(\d{{4}}-\d\d-\d\d-\d{{4}}-bernstein-{re.escape(('start-' + name)[:SLUG].rstrip('-'))}(?:-\d+)?)  ", re.MULTILINE)
 
 
 def start_answered(name):
@@ -78,13 +78,13 @@ class Reading:
         self.calls = {}             # a call's id: (the number of the request that made it, the tool, its input)
         self.items = []             # (the number of the request that a thing read went into, the thing)
         self.hook = None
-        self.opened = False         # a Start waited for the session
-        self.ended = self.answered = None       # the number of the request that did it
+        self.start = None           # the id of the Start that waited for the session, the newest of them
+        self.ended = self.answered = self.closed = None       # the number of the request that did it
         self.compacted = None       # the number of the first request after a compaction
 
     @property
     def done(self):
-        return self.answered is not None or (self.ended is not None and not self.opened)
+        return self.answered is not None or self.closed is not None or (self.ended is not None and self.start is None)
 
     def take(self, row):
         if not isinstance(row, dict) or row.get("isSidechain"):
@@ -113,7 +113,7 @@ class Reading:
         for part in content if isinstance(content, list) else []:
             if isinstance(part, dict) and part.get("type") == "tool_use":
                 inputs = part.get("input")
-                self.calls[part.get("id")] = (self.numbers[ident], part.get("name"), inputs if isinstance(inputs, dict) else {})
+                self.calls[str(part.get("id"))] = (self.numbers[ident], part.get("name"), inputs if isinstance(inputs, dict) else {})
 
     def given(self, row, message):
         """A line of what the session was given: a message, or the results of calls."""
@@ -128,7 +128,7 @@ class Reading:
 
     def result(self, row, part):
         text = text_of(part.get("content"))
-        number, tool, inputs = self.calls.get(part.get("tool_use_id"), (len(self.sizes), None, {}))
+        number, tool, inputs = self.calls.get(str(part.get("tool_use_id")), (len(self.sizes), None, {}))
         if tool == "Read" and isinstance(inputs.get("file_path"), str):
             self.item("file", short(inputs["file_path"], self.folder, self.home), text, lines=lines_read(row))
         elif tool == "Bash":
@@ -139,14 +139,23 @@ class Reading:
             self.item("tool", tool if isinstance(tool, str) else "a tool's result", text)
         self.look(text or "", number)
 
+    def listed(self, text):
+        """The Start that waits for the session, where what it was given lists one: the newest."""
+        for found in self.waits.finditer(text):
+            self.start = max(self.start or "", found.group(1))
+
     def look(self, text, number):
-        """Whether what the session was given shows the Start that waits for it, or that request `number` answered it."""
-        if self.ended is None and self.waits.search(text):
-            self.opened = True
-        if self.opened and self.answered is None and self.began is not None:
-            since = f"{self.began[:10]}-{self.began[11:13]}{self.began[14:16]}"
-            if any(found.group(1) >= since for found in self.answers.finditer(text)):
-                self.answered = number
+        """Whether a result of request `number` shows that it answered the Start, or closed it: a session that shows only the end of what lobster-mail
+        printed can have answered unseen, and it closes a Start after it has answered."""
+        if self.ended is None:
+            self.listed(text)
+        if self.start is None or self.began is None:
+            return
+        since = f"{self.began[:10]}-{self.began[11:13]}{self.began[14:16]}"
+        if any(found.group(1) >= since for found in self.answers.finditer(text)):
+            self.answered = number
+        elif re.search(rf"(?:\bDone |/done/){re.escape(self.start)}(?![a-z0-9-])", text):
+            self.closed = number
 
     def attachment(self, attached):
         kind = attached.get("type")
@@ -157,8 +166,8 @@ class Reading:
                 return
             before = self.hook or {"bytes": 0, "whole_bytes": 0}
             self.hook = {"bytes": before["bytes"] + bytes_of(given), "whole_bytes": before["whole_bytes"] + bytes_of(whole.strip() or given)}
-            self.look(whole, 0)
-            self.look(given, 0)
+            self.listed(whole)
+            self.listed(given)
         elif kind == "nested_memory" and isinstance(attached.get("content"), dict):       # a folder's own CLAUDE.md, put in with the first file read there
             self.item("file", short(str(attached.get("path")), self.folder, self.home), text_of(attached["content"].get("content")))
         elif kind == "queued_command":
@@ -172,12 +181,12 @@ class Reading:
 
     def row(self):
         """The figures, as conduct startup --json gives them."""
-        number, rule = (self.answered, "answered") if self.opened else (self.ended, "first turn")
+        number, rule = (self.ended, "first turn") if self.start is None else (self.closed, "closed") if self.answered is None else (self.answered, "answered")
         why = None
         if not self.sizes:
             why = "it has made no request yet"
         elif number is None:
-            why = "it has not answered its Start yet" if self.opened else "its first turn has not ended yet"
+            why = "it has not answered its Start yet" if self.start is not None else "its first turn has not ended yet"
         elif self.sizes[number - 1] is None:
             why = "the transcript does not give the size of that request"
         found = {"began": self.began, "fixed_load": self.sizes[0] if self.sizes else None, "startup": None, "request": None, "rule": None, "why": why,
@@ -213,6 +222,10 @@ def read(path, name, folder, home):
     return found.row()
 
 
+RULES = {"answered": "which answered its Start", "closed": "which closed its Start (no answer to it was seen)",
+         "first turn": "the first to end its turn (it had no Start)"}
+
+
 def tokens_said(size):
     return "not known" if size is None else f"{size:,}"
 
@@ -229,8 +242,7 @@ def lines(row):
     name = row["project"]
     if row["note"] is not None:
         return [f"{name}: {row['note']}"]
-    how = f"not known: {row['why']}" if row["why"] else f"{row['startup']:,}, at request {row['request']}, " + (
-        "which answered its Start" if row["rule"] == "answered" else "the first to end its turn (it had no Start)")
+    how = f"not known: {row['why']}" if row["why"] else f"{row['startup']:,}, at request {row['request']}, {RULES[row['rule']]}"
     began = "at a time not known" if row["began"] is None else row["began"][:16] + "Z"
     said = [f"{name}: fixed load {tokens_said(row['fixed_load'])}; start-up {how}; session {row['session'][:8]}, began {began}"]
     if row["compacted"]:
