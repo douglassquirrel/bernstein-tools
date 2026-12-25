@@ -222,6 +222,11 @@ def render_into(o, env, today, out):
         if half == "non-code":
             says_its_session(o, rendered)
         files.update({f"{half}/{rel}": text for rel, text in rendered.items()})
+    put_rendered(o, what, files, out)
+
+
+def put_rendered(o, what, files, out):
+    """Write rendered files into the new folder --render-into names; a dry run lists them and writes nothing."""
     if o.dry_run:
         out.write(f"Would render the template for {what} into {o.render_into}: {len(files)} files\n")
         out.write("".join(f"  {rel}\n" for rel in sorted(files)))
@@ -328,11 +333,7 @@ def make_feeler(o, env, today, out):
     if o.render_into:
         if os.path.lexists(o.render_into):
             raise Stop(3, f"{o.render_into} already exists; nothing was written")
-        os.makedirs(o.render_into)
-        write_files(o.render_into, {f"feeler/{rel}": text for rel, text in rendered.items()})
-        out.write(f"Rendered the template for the feeler {o.name} into {o.render_into}: {len(rendered)} files. "
-                  "Nothing else was written.\n")
-        return
+        return put_rendered(o, f"the feeler {o.name}", {f"feeler/{rel}": text for rel, text in rendered.items()}, out)
     folder = os.path.join(o.non_code_dir, o.name)
     in_the_way(o, env, (folder,), (o.name,))
     if o.dry_run:

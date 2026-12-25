@@ -508,7 +508,6 @@ def test_a_feeler_can_be_rendered_into_a_new_folder_for_an_existing_one_off_fold
     assert os.listdir(world.non_code) == [] and [c["prog"] for c in world.calls()] == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_of_a_feeler_s_rendering_lists_the_files_and_writes_nothing(world, tmp_path):
     write_tree(world.template, FEELER)
     into = str(tmp_path / "render")
