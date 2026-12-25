@@ -452,7 +452,6 @@ def test_where_the_listing_is_lost_after_the_session_was_ended_whether_it_is_ope
                         "(exit 1)): nothing was started\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)])
 def test_with_nobody_on_duty_and_the_listing_unread_it_is_not_said_that_no_session_is_alive(world, extra):
     soups(world, None)

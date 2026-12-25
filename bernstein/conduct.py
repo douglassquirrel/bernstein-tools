@@ -1979,7 +1979,7 @@ def look_for(entry, mine, off, get, waits=None):
         return RING, there
     there, unread = get()
     if there is None:
-        return (UNREAD, []) if unread and entry.get("duty") is not None else (PLAIN, [])
+        return (UNREAD if unread else PLAIN), []
     if len(there) > 1:
         return SEVERAL, there
     if not there or (resting and there[0]["status"] != "idle"):
@@ -1989,6 +1989,7 @@ def look_for(entry, mine, off, get, waits=None):
 
 NEVER = "bernstein's own session and a conductor's are never stopped or restarted"
 NOTHING_TO_STOP = "nobody is watching its mail and no session is alive in its folder: there is nothing to stop"
+ALIVE_UNKNOWN = "whether a session is alive is not known (the listing of live sessions could not be read)"
 
 
 def stop_offer(entry, mine, there, unread):
@@ -2006,12 +2007,13 @@ def stop_offer(entry, mine, there, unread):
     if what == SEVERAL:
         return {"ok": False, "why": f"{len(there)} sessions are alive in its folder: which to ring is not clear"}
     if what == UNREAD:
-        return {"ok": False, "why": "whether a session is alive is not known (the listing of live sessions could not be read)"}
+        return {"ok": False, "why": ALIVE_UNKNOWN}
     return {"ok": False, "why": NOTHING_TO_STOP}
 
 
-def restart_offer(entry, mine, kind, there, stop):
-    """What a Restart would do for a row (Request 105): conduct restart's own refusals, then its Stop's rule (stop is stop_offer's answer)."""
+def restart_offer(entry, mine, kind, there, stop, unread=None):
+    """What a Restart would do for a row (Request 105): conduct restart's own refusals, then its Stop's rule (stop is stop_offer's answer). unread:
+    why the listing of live sessions could not be read, or None."""
     if mine:
         return {"ok": False, "why": NEVER}
     if kind == "feeler":
@@ -2019,7 +2021,8 @@ def restart_offer(entry, mine, kind, there, stop):
     if state_of(entry) == "dormant":
         return {"ok": False, "why": "it is dormant: speak to its session in the app first"}
     if entry.get("duty") is None and not there:
-        return {"ok": False, "why": "nobody is on duty and no session is alive in its folder: there is nothing to restart"}
+        return {"ok": False, "why": ALIVE_UNKNOWN if there is None and unread else
+                "nobody is on duty and no session is alive in its folder: there is nothing to restart"}
     return stop
 
 
@@ -2028,7 +2031,7 @@ def offers_for(entry, name, kind, there, unread):
     to restart itself would (`ask_restart`, Request 136)."""
     mine = name == "bernstein" or kind == "conductor"
     stop = stop_offer(entry, mine, there, unread)
-    return {"stop": stop, "restart": restart_offer(entry, mine, kind, there, stop),
+    return {"stop": stop, "restart": restart_offer(entry, mine, kind, there, stop, unread),
             **({"ask_restart": askrestart.offer(entry, there)} if kind == "conductor" else {})}
 
 
@@ -2066,8 +2069,18 @@ class Bells:
     def __init__(self, s, env, kind, off, conductor=False):
         self.s, self.env, self.kind, self.off = s, env, kind, off
         self.conductor = conductor          # the one verb that rings a conductor's session: ask-restart
-        self.alive, self.looked, self.failures, self.signed_out = Alive(s, env), {}, [], None
+        self.alive, self.looked, self.failed, self.signed_out = Alive(s, env), {}, [], None
         self.processes, self.unlisted = None, set()     # the processes on the Mac, read once; the mailboxes whose watch could not be looked for
+        self.unseen = []                    # those with nobody on duty, of whom it is not known whether a session is there
+
+    @property
+    def failures(self):
+        """What went wrong, one text for each; for all those with nobody on duty of whom it is not known whether a session is there, one together."""
+        if not self.unseen:
+            return self.failed
+        whom = self.unseen[0] if len(self.unseen) == 1 else f"{len(self.unseen)} projects ({', '.join(self.unseen)})"
+        return [*self.failed, (f"nobody is on duty for {whom}, and whether a session is alive there is not known (the listing of live sessions could not "
+                               f"be read: {self.alive.read[1]}), so no {self.kind} was sent and nothing was rung")]
 
     def waits(self, name):
         """The mail watches running for a mailbox (watches.found), or None when the processes could not be listed (Request 116, part 3)."""
@@ -2105,7 +2118,10 @@ class Bells:
         """What is said of a mailbox the message is not sent to because of what is alive there, or None."""
         what, there = self.look(name, entry)
         if what == UNREAD and not fresh(entry):
-            self.failures.append(f"whether a session is alive for {name} is not known (the listing of live sessions could "
+            if entry.get("duty") is None:
+                self.unseen.append(name)
+                return None
+            self.failed.append(f"whether a session is alive for {name} is not known (the listing of live sessions could "
                                  f"not be read: {self.alive.read[1]}), so no {self.kind} was sent and nothing was rung")
             return None
         if what != SEVERAL or fresh(entry):
@@ -2134,7 +2150,7 @@ class Bells:
         what, there = self.look(name, entry)
         sent = f"the {self.kind} message was sent to {name}, but"
         if what == UNREAD:
-            self.failures.append(f"{sent} whether its session should be rung is not known (the listing of live sessions "
+            self.failed.append(f"{sent} whether its session should be rung is not known (the listing of live sessions "
                                  f"could not be read: {self.alive.read[1]}), so nothing was rung. Speak to that session "
                                  "in the app.")
         elif what == SEVERAL:
@@ -2152,9 +2168,9 @@ class Bells:
             out.write(f"Rang {name}'s session ({shown}): the line {'was' if heard != 'queued behind its turn' else 'is'} "
                       f"{heard}.\n")
         elif done == "wrongly":
-            self.failures.append(f"{sent} its session ({shown}) was rung wrongly: {why}. Look at that session in the app.")
+            self.failed.append(f"{sent} its session ({shown}) was rung wrongly: {why}. Look at that session in the app.")
         else:
-            self.failures.append(f"{sent} its session ({shown}) was not rung: {why}. Speak to that session in the app.")
+            self.failed.append(f"{sent} its session ({shown}) was not rung: {why}. Speak to that session in the app.")
 
     def finish(self):
         """Stop with the failures, if there were any: the messages were sent all the same."""
@@ -2514,7 +2530,7 @@ def stop(a, s, env, today, out, err, sleep):
         for name in over:
             ends.choose(name, out)
         if not targets and not ends.open:
-            out.write(passed + "Nobody is on duty anywhere but bernstein: nothing to stop.\n")
+            out.write(passed + ("" if bells.unseen else "Nobody is on duty anywhere but bernstein: nothing to stop.\n"))
             finish()
             return
     else:
@@ -2866,7 +2882,7 @@ def dormant(a, s, env, today, out, err, sleep):
     else:
         passed, nothing = "", (passed_over(a.project) or (nothing if not bells.failures else "")) if nothing else None
     if nothing is not None:
-        out.write(passed + nothing)
+        out.write(passed + ("" if bells.unseen else nothing))
         bells.finish()
         return
     out.write(jobs_note(found, bells, s, env, today, "A DORMANT MESSAGE ASKS ITS SESSION TO STOP WATCHING MAIL, WHICH MAY NOT END THESE JOBS BUT "
@@ -2909,7 +2925,9 @@ def wake(a, s, env, today, out, err, sleep):
     bells = Bells(s, env, "Wake", a.no_ring)
     found, nothing, boxes = targets_for(a, s, env, sleep, "wake", bells, stale_too=True)
     if nothing:
-        out.write((None if a.all else bells.refused(a.project, boxes[a.project], "wake it")) or nothing)
+        said = None if a.all else bells.refused(a.project, boxes[a.project], "wake it")
+        out.write(said or ("" if bells.unseen else nothing))
+        bells.finish()
         return
 
     def plan(name):
@@ -3539,6 +3557,9 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     if state_of(entry) == "dormant":
         raise Stop(3, f"{a.project} is dormant: speak to its session in the app first: nothing was sent")
     if entry.get("duty") is None and not old:
+        if on_the_mac and not old_known:
+            raise Stop(4, f"nobody is on duty for {a.project}, and whether a session is alive in its folder is not known ({unread}): nothing was "
+                          "sent. Run this again, or look in the app and start it with conduct start")
         raise Stop(3, f"nobody is on duty for {a.project} and no session is alive in its folder: there is nothing to "
                       "restart; start it with conduct start: nothing was sent")
     brief = CARRY_ON + ("\n" + extra if extra else "")

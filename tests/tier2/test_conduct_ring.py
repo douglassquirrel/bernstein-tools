@@ -342,7 +342,6 @@ def test_what_is_sent_today_is_still_sent_with_the_listing_unread_and_said_not_t
 # Nobody on duty and the listing unread: a session may be there that would have been rung. Until 25 December 2026 this was "nothing to stop", exit 0
 # (gardener's Request 61, G; c6).
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", ["stop", "dormant", "dream", "wake"])
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)])
 def test_nobody_on_duty_with_the_listing_unread_is_not_nothing_to_stop(world, verb, extra):
@@ -361,7 +360,6 @@ def test_nobody_on_duty_for_a_project_whose_sessions_cannot_be_seen_from_the_mac
     assert world.conduct("stop", "recipes") == (0, "Nobody is on duty for recipes: nothing to stop.\n", "")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_all_with_the_listing_unread_says_it_once_for_all_who_have_nobody_on_duty(world):
     for name in ("soups-tools", "stews-tools", "pies-tools", "jams-tools"):
         world.project(name, "code", sister="")
