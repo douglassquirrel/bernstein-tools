@@ -794,3 +794,49 @@ def test_a_gathering_past_or_no_time_and_urgent_mail_left_unread_are_rung_as_eve
     for minutes in range(9):
         factory.look(minutes)
     assert factory.did()[0] == ("ring", "soups-tools 0")
+
+
+# --- a session whose state is not known is not said to be awake (gardener's Request 61, G; c5) ---
+
+ODD = "in a state that is not known (the app says \"compacting é\")"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_in_a_state_we_do_not_know_is_not_counted_awake_and_its_state_is_said(factory):
+    factory.has(SOUPS, "compacting é").has(STEWS, "idle").has("pies-tools", None)
+    code, out, err = factory.look(0)
+    assert (code, err, factory.did()) == (0, "", [])
+    assert out == ("2026-10-18T09:40Z: 3 expected at work, 1 awake.\n"
+                   "pies-tools: in a state that is not known (the app gives none)\n"
+                   f"soups-tools: {ODD}\n"
+                   "stews-tools: awake (idle, its mail watch running)\n")
+    said = json.loads(factory.look(1, "--json")[1])
+    assert said["awake"] == 1 and [(row["project"], row["awake"], row["faults"]) for row in said["projects"]] == [
+        ("pies-tools", None, []), (SOUPS, None, []), (STEWS, True, [])]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_no_session_s_state_is_known_the_check_is_blind_and_bernstein_is_told_once(factory):
+    factory.has(SOUPS, "resting").has(STEWS, "resting")
+    for minutes in range(8):
+        code, out, _err = factory.look(minutes)
+        assert code == 4 and "NOT SEEN: no session is in a state that is known (the app says \"resting\"), so who is awake is not known\n" in out
+    ((_send, _me, _to, subject, body),) = factory.did()
+    assert subject == "Factory check: the check is blind" and "no session is in a state that is known" in body
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_project_alone_in_such_a_state_is_no_blindness(factory):
+    factory.has(SOUPS, "resting")
+    code, out, _err = factory.look(0)
+    assert code == 0 and "NOT SEEN" not in out and out.startswith("2026-10-18T09:40Z: 1 expected at work, 0 awake.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_podium_lists_it_by_itself_and_never_says_all_awake(factory):
+    from bernstein import awake
+    factory.has(SOUPS, "compacting é").has(STEWS, "idle").look(0)
+    told = {"look": factory.state("check-state.json")["look"], "why": None, "every": 1, "order": []}
+    trouble, html = awake.block(told, at(0))
+    assert trouble and "all awake" not in html and "At work: 1 of 2 awake" in html
+    assert '<span class="name">soups-tools</span> in a state that is not known (the app says &quot;compacting é&quot;)' in html
