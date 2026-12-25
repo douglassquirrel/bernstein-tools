@@ -287,6 +287,18 @@ It runs only while this command runs: stop it with Ctrl-C.
   If that port is in use, a free one is used and podium says so.
 - `--no-open` prints the link without opening the browser. If the browser cannot be opened, podium
   says so and serves all the same.
+- **The load word** (Request 145) stands first on the strip, over the Fuel block, and first on Fuel and server, when the setting `LOAD_WORD` names a file of
+  `KEY=value` lines (read at each refresh, never run or written):
+
+  ```
+  WORD=HOLD LOAD
+  SINCE=2026-12-25T03:40Z
+  NOTE=two long jobs run
+  ```
+
+  `RAISE LOAD`: start more work. `HOLD LOAD`: start a new job only when one ends. `REDUCE LOAD`: start nothing new. `SHED LOAD`: pause the least important
+  work. The hover says this, since when, and the note. With no such file, no `WORD` or another word it says "no load word", and the hover why. It does
+  not wait for `conduct status`, so it is fresh even over an old picture.
 - **When the Mac is busy podium keeps its last good picture** (Request 144). It runs one `conduct status` at a time, whoever asks, and gives it up to
   120 seconds. A page waits up to 10 seconds for the answer; then, or where it fails, it shows the last good one with a line first on the page, the
   strip too: "As of 10:12Z, 3 min ago: conduct status has not answered yet." (or the reason it failed). The time is when that answer was begun; one that

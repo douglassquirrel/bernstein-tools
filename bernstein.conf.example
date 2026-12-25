@@ -132,3 +132,5 @@
 #PROJECT_ORDER=
 # podium: a file with a mailbox's name a line, highest first: the order of "Needs you" on Now and on the strip (empty: the longest wait first).
 #NEEDS_ORDER=
+# podium: a file with WORD=RAISE LOAD, HOLD LOAD, REDUCE LOAD or SHED LOAD, SINCE=2026-01-31T09:00Z and NOTE=a few words, shown over the Fuel block (empty: none).
+#LOAD_WORD=~/load-word.conf

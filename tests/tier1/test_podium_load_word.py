@@ -37,26 +37,22 @@ def strip(panel, **more):
     return nowpage.strip_view([alive("soups-tools")], NOW, token=TOKEN, load=panel.load_word(), **more)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("word", MEANS)
 def test_each_word_stands_as_it_is_with_its_meaning_since_when_and_the_note_in_the_hover(panel, word):
     kept(panel, FILE.format(word, "two jobs run"))
     assert shown(strip(panel)) == (word, f"{word}: {MEANS[word]}. Since 03:40Z on 18 October 2026. two jobs run.", "load-" + word.split()[0].lower())
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_note_leaves_nothing_behind_and_one_that_ends_in_a_stop_has_no_second(panel):
     assert shown(strip(kept(panel, FILE.format("HOLD LOAD", ""))))[1].endswith("Since 03:40Z on 18 October 2026.")
     assert shown(strip(kept(panel, FILE.format("HOLD LOAD", "A film."))))[1].endswith("2026. A film.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_word_changed_in_the_file_is_the_new_one_at_the_next_look(panel):
     assert shown(strip(kept(panel, FILE.format("RAISE LOAD", ""))))[0] == "RAISE LOAD"
     assert shown(strip(kept(panel, FILE.format("SHED LOAD", ""))))[0] == "SHED LOAD"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("text", "why"), [
     (None, "the load word's file could not be read (No such file or directory)"), ("", "its file has no WORD"), (FILE.format("", "x"), "its file has no WORD"),
     (FILE.format("GO", ""), '"GO" is not one of the four'), (FILE.format("raise load", ""), '"raise load" is not one of the four'),
@@ -68,14 +64,12 @@ def test_no_file_no_word_and_a_word_that_is_none_of_the_four_are_no_load_word_an
     assert shown(html) == ("no load word", f"no load word: {why}.", "load-none") and "soups-tools" in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("since", ["", "lately"])
 def test_a_time_that_cannot_be_read_is_said_not_to_be_known(panel, since):
     kept(panel, f"WORD=HOLD LOAD\nSINCE={since}\n")
     assert shown(strip(panel))[1] == "HOLD LOAD: start a new job only when one ends. Since when is not known."
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_the_file_says_is_text_never_markup(panel):
     html = strip(kept(panel, FILE.format("RAISE LOAD", '<b>x</b> "y"')))
     assert "<b>x" not in html and '<b>x</b> "y"' in shown(html)[1]
@@ -83,20 +77,17 @@ def test_what_the_file_says_is_text_never_markup(panel):
     assert "<i>" not in html and shown(html)[0] == "no load word"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_stands_first_on_the_strip_above_podiums_own_lines_and_with_an_error_too(panel):
     kept(panel, FILE.format("RAISE LOAD", ""))
     for html in (strip(panel), strip(panel, error="conduct status failed (exit 4)")):
         assert html.startswith('<p class="load ') and html.index("data-fuel-end") < html.index('class="strip"')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_file_set_nothing_is_said_of_it(tmp_path):
     panel = podium.Panel("/x/conduct", {}, lambda: NOW, str(tmp_path / "podium.log"))
     assert panel.load_word() is None and 'class="load' not in strip(panel)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("where", "there"), [("/&strip=1", True), ("/fuel", True), ("/", False), ("/projects", False)])
 def test_the_pages_that_show_it_and_that_an_old_picture_does_not_make_it_old(panel, where, there):
     kept(panel, FILE.format("HOLD LOAD", ""))
@@ -107,7 +98,6 @@ def test_the_pages_that_show_it_and_that_an_old_picture_does_not_make_it_old(pan
     assert code == 200 and ('class="load load-hold"' in body) is there
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_file_that_is_no_text_is_no_load_word(panel):
     with open(panel.load_path, "wb") as f:
         f.write(b"WORD=\xff\xfe")

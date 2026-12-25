@@ -80,6 +80,7 @@ DEFAULTS = {
     "CHECK_EVERY": "0",
     "PROJECT_ORDER": "",
     "NEEDS_ORDER": "",
+    "LOAD_WORD": "",
 }
 
 # settings that are whole numbers: the least and the most each may be. CHECK_EVERY: over 5 minutes between two looks is a gap to conduct check
@@ -98,7 +99,7 @@ PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "P
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",
          "WATCH_STATE", "TOKEN_PRICES", "SESSION_CHECK", "USAGE_READINGS", "LOBSTER_TOOLS_CONF",
          "BACKGROUND_LINKS", "LOOKS", "NETTOP", "USAGE_SOURCE", "AT_WORK", "CHECK_STATE", "CHECK_LOG", "PROJECT_ORDER",
-         "NEEDS_ORDER")
+         "NEEDS_ORDER", "LOAD_WORD")
 
 
 def expand(value, home):

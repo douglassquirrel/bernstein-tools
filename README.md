@@ -273,6 +273,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 3; 0: podium does not run it) | |
 | `PROJECT_ORDER` | empty (a file with a project's name a line, the most important first: the order in which podium names those not awake) | |
 | `NEEDS_ORDER` | empty (a file with a mailbox's name a line, highest first: the order of podium's "Needs you") | |
+| `LOAD_WORD` | empty (a file that says whether to send more work, in one of four words, for podium's strip: see docs/PODIUM.md) | |
 
 ### The template
 
@@ -2755,6 +2756,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 145): **podium's strip can show a load word over the Fuel block:** `RAISE LOAD`, `HOLD LOAD`, `REDUCE LOAD` or `SHED LOAD`, with its meaning, since when and a note in the hover; first on Fuel and server too. Set `LOAD_WORD=PATH` to the file that holds it, and restart podium.
 - 25 December 2026 (Request 146): **`conduct restart` starts nothing where no Stop was sent and nobody has handed over** (exit 5). Before, with a stale duty and two sessions alive in the folder, it opened the next session beside them after two minutes and said "Started, in the right folder". **And a run that one of the app's scheduled tasks started is no longer taken for the project's session by any command:** `stop`, `dormant`, `wake`, `dream`, `ring`, `reset`, `status`, `waiting`, `watch` and `ask-restart` now pass it over as `start`, `restart` and `check` do. `conduct status --json` lists such runs apart, in `timed_runs`, and no longer in a mailbox's `live` or in `live_elsewhere`. `promote` and `rename` still refuse while anything at all is alive in the folder.
 - 25 December 2026 (Request 144): **podium keeps its last good picture when `conduct status` is slow or fails**, in place of showing only the error, with a line that says how old it is and why; it never runs two `conduct status` at once, and gives one 120 seconds in place of 30. `/status` puts `podium` (`as_of`, `why`) into an old answer. Restart podium to have it.
 - 25 December 2026 (Settled 260): **`conduct check` no longer rings a session whose mail watch is gathering mail, and `conduct`'s Stop, Finish, Dormant, Wake, Dream and withdrawn Stop are sent as urgent mail**, so that a gathering watch hands them over at once and not up to ten minutes later. Listings put `URGENT: ` before their subjects. **Needs the `lobster-tools` of 25 December 2026** (`lobster-mail send --urgent`): with an older one these messages are not sent, and the run says so (exit 4).
