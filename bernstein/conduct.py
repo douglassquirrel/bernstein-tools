@@ -10,6 +10,7 @@ PLAN.md's "`conduct waiting`": it reads only, and is 0 whenever its report is ma
 """
 
 import argparse
+import contextlib
 import datetime
 import glob
 import io
@@ -68,6 +69,7 @@ from bernstein.usage import span
 PACES = ("eager", "normal", "relaxed")
 WAIT_STEP = 10
 START_WAIT = datetime.timedelta(minutes=10)   # how long an unread Start holds off another (PLAN.md, Settled 140)
+PROJECT_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 CONDUCT_SUBJECTS = ("Start: ", "Stop: ", "Finish: ", "Dormant: ", "Wake: ", "Dream: ")   # what conduct itself sends
 CHANGING_TRIES = 3
 WATCH_TIMEOUT = 2700    # conduct watch's: 45 minutes, as a mail watch's, under the hour a session's cache lasts
@@ -1606,6 +1608,25 @@ def old_beside(project, entry, s, env, now):
     except (ValueError, KeyError, TypeError, AttributeError):
         raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}")
     raise Stop(3, f"{sessions_alive(there)}, and the next one is not opened beside it: {why}; {beside.UNDONE}")
+
+
+@contextlib.contextmanager
+def one_start(a, s):
+    """Hold the lock of the project conduct start or restart is about, from its first look until its form is opened or its session listed: between
+    the look at who is alive and the opening there may be minutes, and two runs that both looked would both open one. A second run is refused at
+    once. A dry run writes nothing, so it takes no lock. The system lets a lock go when its process ends, so conduct cancel needs none."""
+    if a.dry_run or not PROJECT_NAME.fullmatch(a.project or ""):          # any other name is refused by what follows, and never makes a file
+        yield
+        return
+    with contextlib.ExitStack() as held:
+        try:
+            got = held.enter_context(keeping.locked(os.path.join(s["STARTS"], a.project), wait=0))
+        except OSError as why:
+            raise Stop(4, f"whether another conduct is starting {a.project} cannot be told ({s['STARTS']}: {why.strerror}): nothing was sent or opened")
+        if not got:
+            raise Stop(3, f"another conduct is starting or restarting {a.project} at this moment: nothing was sent or opened. Run this again once that one "
+                          "has ended (conduct status shows what is alive)")
+        yield
 
 
 def start(a, s, env, today, out, err, sleep):
@@ -4659,7 +4680,7 @@ def main(argv, env, today, out, err, sleep, clock=None):
             if a.wait is not None and a.wait < 1:
                 raise Stop(2, "--wait must be 1 second or more (conduct --help shows the form)")
             return ask_restart(a, s, env, today, out, err, sleep, clock)
-        verbs = {"start": start, "stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
+        verbs = {"stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
                  "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb,
                  "tokens": tokens_report, "usage": usage_verb, "cancel": cancel}
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
@@ -4669,10 +4690,14 @@ def main(argv, env, today, out, err, sleep, clock=None):
             return check(a, s, env, today, out, err, sleep, clock)
         if a.verb == "watch":
             return watch(a, s, env, today, out, err, sleep, clock)
-        if a.verb == "restart":
-            if conductor_folder(a.project, s["CODE_DIR"]):
-                return restart_conductor(a, s, env, today, out, err, sleep, clock)
-            return restart(a, s, env, today, out, err, sleep, clock)
+        if a.verb in ("start", "restart"):
+            with one_start(a, s):
+                if a.verb == "start":
+                    start(a, s, env, today, out, err, sleep)
+                    return 0
+                if conductor_folder(a.project, s["CODE_DIR"]):
+                    return restart_conductor(a, s, env, today, out, err, sleep, clock)
+                return restart(a, s, env, today, out, err, sleep, clock)
         verbs[a.verb](a, s, env, today, out, err, sleep)
     except Stop as stopped:
         err.write(f"conduct: {stopped.message}\n")

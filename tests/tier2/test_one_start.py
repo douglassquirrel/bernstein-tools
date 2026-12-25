@@ -13,7 +13,6 @@ from test_conduct_status import entry
 
 from bernstein.settings import read_settings
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 SAID = ("conduct: another conduct is starting or restarting soups-tools at this moment: nothing was sent or opened. Run this again once that one has ended "
         "(conduct status shows what is alive)\n")
 
@@ -43,7 +42,6 @@ def nothing_done(world):
     return sent(world) == [] and opened(world) == [] and not [c for c in world.calls() if c["prog"] == "claude" and "--bg" in c["args"]]
 
 
-@waiting
 @pytest.mark.parametrize("more", [(), ("--again",), ("--background",), ("--beside",)])
 def test_a_start_while_another_is_under_way_is_refused_with_nothing_done(held, more):
     free(held)
@@ -51,14 +49,12 @@ def test_a_start_while_another_is_under_way_is_refused_with_nothing_done(held, m
     assert (code, out, err) == (3, "", SAID) and nothing_done(held)
 
 
-@waiting
 def test_a_restart_while_another_is_under_way_is_refused_before_its_stop(held):
     folder = soups(held)
     code, out, err = held.conduct("restart", "soups-tools", sleep=handing_over(held, folder))
     assert (code, out, err) == (3, "", SAID) and nothing_done(held)
 
 
-@waiting
 def test_a_conductor_s_own_restart_is_refused_too(held):
     held.conductor("maestro", "maestro-tools")
     with open(lock(held, "maestro"), "w", encoding="utf-8") as f:
@@ -82,7 +78,6 @@ def test_it_is_free_again_once_the_other_has_ended(world):
     assert world.conduct("start", "soups-tools")[0] == 0 and len(opened(world)) == 1          # a file left behind hinders nobody
 
 
-@waiting
 def test_two_starts_really_at_once_open_one_form(world):
     """The first waits for its old session to go; the second is run meanwhile, by another thread."""
     folder = world.project("soups-tools", "code", sister="")
@@ -101,7 +96,6 @@ def test_two_starts_really_at_once_open_one_form(world):
     assert code == 0 and second == [(3, "", SAID)] and len(opened(world)) == len(sent(world)) == 1
 
 
-@waiting
 def test_a_restart_holds_it_until_the_new_session_is_listed_and_a_look_and_a_cancel_are_let_by(world):
     folder = soups(world)
     inner, seen = handing_over(world, folder, after=3), []
@@ -133,10 +127,9 @@ def test_a_dry_run_writes_no_lock(world):
     assert world.conduct("restart", "soups-tools", "--dry-run", sleep=handing_over(world, folder))[0] == 0
     world.listing([entry("soups-tools", None)])
     world.live([])
-    assert world.conduct("start", "soups-tools", "--dry-run")[0] == 0 and tree(world.home) == before
+    assert world.conduct("start", "soups-tools", "--dry-run")[0] == 0 and tree(world.home) == before and not os.path.exists(lock(world))
 
 
-@waiting
 def test_where_the_lock_cannot_be_made_nothing_is_started(world, tmp_path):
     free(world)
     (tmp_path / "a file").write_text("", encoding="utf-8")
@@ -152,6 +145,5 @@ def test_a_name_that_is_no_project_s_makes_no_file(world, name):
     assert code != 0 and not os.path.exists(os.path.join(world.home, ".bernstein"))
 
 
-@waiting
 def test_the_setting_is_a_folder_of_bernstein_s_own_by_default():
     assert read_settings("", "/h")["STARTS"] == "/h/.bernstein/starts" and read_settings("STARTS=~/mine\n", "/h")["STARTS"] == "/h/mine"

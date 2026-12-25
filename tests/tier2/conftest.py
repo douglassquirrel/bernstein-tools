@@ -151,10 +151,12 @@ def write_tree(root, files):
 
 
 def tree(root):
-    """Every file under root, with its bytes."""
+    """Every file under root, with its bytes, but for the empty locks conduct start and restart take in ~/.bernstein/starts (test_one_start.py)."""
     found = {}
     for here, _, names in os.walk(root):
         for n in names:
+            if here.endswith(os.path.join(".bernstein", "starts")) and n.endswith(".lock"):
+                continue
             p = os.path.join(here, n)
             with open(p, "rb") as f:
                 found[os.path.relpath(p, root)] = f.read()

@@ -269,6 +269,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `OPUS_ONLY` | empty (project names separated by spaces, or `none`: the projects `set-model` never lowers from opus; empty means `set-model` refuses every run) | |
 | `AT_WORK` | `~/.bernstein/at-work.json` (the list of who is expected at work, kept by `conduct check` and the verbs that let a session go) | `--in`, `--out` |
 | `FIGURES` | `~/.bernstein/figures.json` (the context figures `conduct status` keeps, each until its transcript changes) | |
+| `STARTS` | `~/.bernstein/starts` (the folder of the locks by which `conduct start` and `restart` keep to one start of a project at a time) | |
 | `CHECK_STATE` | `~/.bernstein/check-state.json` (what `conduct check` remembers from one look to the next, and its last look) | |
 | `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
 | `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 3; 0: podium does not run it) | |
@@ -700,6 +701,10 @@ which waits for Squirrel's OK). It reads who is on duty with `lobster-mail duty 
 --all` and, at a start, the project's unread mail with `lobster-mail check`, and writes in a project's folder only to bring the template's global files up to date
 at a start (below). Only `reset` acts in a project's mailbox as the project itself.
 
+- **One start of a project at a time** (since 25 December 2026). From its first look until the form is opened or the new session is listed, `start` and `restart` (a conductor's own too)
+  hold a lock for the project: an empty file `NAME.lock` in the folder `STARTS` names. A second one meanwhile, from a Terminal, podium or another session, is refused at once: exit 3,
+  `another conduct is starting or restarting NAME at this moment: nothing was sent or opened`. Every other verb goes on as ever, `cancel` first of all. The system lets the lock go when the
+  command ends, however it ends, so a file left there hinders nobody. A dry run takes none. Where the folder cannot be made or written: exit 4, nothing sent.
 - **`start`** refuses if a session is already on duty for the project, or if one is alive in its folder (`claude agents
   --json`; a Claude Code session on the Mac only), since a second is never started there: exit 3. Where the listing
   cannot be read, it says so and goes on. One exception (Settled 208): when nobody is on duty and the project's own
@@ -2775,6 +2780,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **one start of a project at a time:** a `conduct start` or `conduct restart` of a project while another of the two is under way for it is refused at once, exit 3, nothing sent or opened. Before, both could go through and open two sessions in one folder. A restart holds its project until the new session is listed (or it gives up). A dry run takes no lock. New setting `STARTS`, the folder of the locks (`~/.bernstein/starts`).
 - 25 December 2026 (gardener's review): **`conduct stop` no longer ends a background session while a command or helper agent of its own is running,** or where that cannot be told. It waits for it as for a busy one, then leaves it open (exit 5), names what runs, and gives the line to end it later and the one to end it now. Before, it ended the session and whatever ran under it without a word. `stop --all`, podium's Stop and `conduct restart` do the same.
 - 25 December 2026 (gardener's review): **a `BERNSTEIN_CONF` that names no readable file, or is set to nothing, stops every command with exit 2 and nothing done.** Before, the command went by the defaults without a word: the real mail root and the real projects. Nothing changes where the variable is not set, or names a file that is there.
 - 25 December 2026 (Request 144): **`conduct status` asks for a session's context figure again only when its transcript has changed,** in place of reading every transcript whole at every look. The figures are kept in `~/.bernstein/figures.json` (a new setting, `FIGURES`); nothing has to be set or restarted, and what `conduct status` prints is as it was.
