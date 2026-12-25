@@ -39,7 +39,7 @@ class Parser(argparse.ArgumentParser):
 
 
 def parser():
-    p = Parser(prog="rename-lobster", description="Rename a lone claw or a ganglion: its folder, its mailbox, SELF in its "
+    p = Parser(prog="rename-lobster", allow_abbrev=False, description="Rename a lone claw or a ganglion: its folder, its mailbox, SELF in its "
                "lobster.conf, the lines of other projects that name it, and with --github its GitHub repository and "
                f"its checkout's origin.\n\n  {FORM}", formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("old", metavar="OLD", help="the project's name now")
@@ -142,8 +142,13 @@ def others_naming(old, new, folder, new_folder, s, boxes, home):
             try:
                 data = read_text(conf)
                 text = data.decode("utf-8")
-            except (OSError, UnicodeDecodeError):
+            except FileNotFoundError:
                 continue
+            except (OSError, UnicodeDecodeError) as why:
+                if isinstance(why, UnicodeDecodeError) and old.encode() not in data:
+                    continue
+                said = "it is not UTF-8 text" if isinstance(why, UnicodeDecodeError) else why.strerror
+                raise Stop(4, f"{conf} cannot be read ({said}), so whether it names {old} is not known: put it right first; {NOTHING}")
             values = lines_naming(text, old, new, folder, new_folder, home)
             if not values:
                 continue
@@ -328,25 +333,38 @@ def run(a, s, env, today, out):
         ["the origin remote"] if a.github else [])
     done = []
 
-    def failed(code, what):
+    def failed(code, what, half=()):
+        """Stop part way. half: what was begun of the next step and not finished, in words: that step is still left."""
         rest = steps[len(done):]
-        raise Stop(code, f"{what}. Done: {' '.join(done) if done else 'nothing'}. Left: "
+        raise Stop(code, f"{what}. Done: {' '.join([*done, *half]) or 'nothing.'} Left: "
                          f"{joined(rest + ['what its own session does'])}.")
 
     if a.github:
+        unknown = (f"whether {OWNER}/{old} was renamed is not known: look at https://github.com/{OWNER}/{new}. Nothing on this Mac was changed. If it was "
+                   "renamed, run this again without --github, then set the origin as it says; if not, run it again as it was")
         try:
             status, answer = r.hub.call("PATCH", f"repos/{OWNER}/{old}", [], data={"name": new})
         except newlobster.Stop as stopped:
-            raise Stop(stopped.code, f"{stopped.message}; {NOTHING}")
+            raise Stop(stopped.code, f"{stopped.message}; {unknown}")
+        if status >= 500:
+            raise Stop(5, f"GitHub failed at renaming {OWNER}/{old} ({status}{r.hub.said(answer)}); {unknown}")
         if status != 200:
             raise Stop(5, f"GitHub would not rename {OWNER}/{old} ({status}{r.hub.said(answer)}); {NOTHING}")
         out.write(f"Renamed on GitHub: {OWNER}/{old} -> {OWNER}/{new}\n")
         done.append(f"the repository renamed to {OWNER}/{new} on GitHub.")
+    moved_so_far = []
     try:
         for source, target in r.moves:
             os.rename(source, target)
+            moved_so_far.append((source, target))
     except OSError as why:
-        failed(4, f"the folder {r.folder} could not be renamed to {r.new_folder} ({why.strerror})")
+        half = []
+        for source, target in moved_so_far:            # the checkout inside: with its new name in the old folder, conduct would not find it
+            try:
+                os.rename(target, source)
+            except OSError as stuck:
+                half.append(f"the checkout inside renamed to {target}, which could not be put back ({stuck.strerror}): rename it to {source} by hand.")
+        failed(4, f"the folder {r.folder} could not be renamed to {r.new_folder} ({why.strerror})", half)
     out.write(f"Renamed the folder: {r.folder} -> {r.new_folder}\n")
     done.append(f"the folder renamed to {r.new_folder}.")
     try:

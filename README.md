@@ -2357,12 +2357,13 @@ rename-lobster OLD NEW [--github] [--facts-to FILE] [--dry-run]
 
 It renames a lone claw (`SISTER` empty) or a ganglion, never one half of a pair (`NAME` and `NAME-tools`), a feeler or a
 conductor. Every check comes first, and nothing is changed if any fails: NEW a good name and free as a folder, a mailbox
-and a project; OLD with a mailbox; nobody on duty for it, nor for any project whose `lobster.conf` would change; no session
+and a project; OLD with a mailbox; every other project's `lobster.conf` readable (exit 4 where one that may name OLD is not); nobody on duty for it, nor for any project whose `lobster.conf` would change; no session
 alive in its folder. Then, in order:
 
 1. with `--github`, its repository on GitHub, by its name alone (`PATCH repos/OWNER/OLD`), with `GITHUB_TOKEN` from
-   lobster-tools' `secrets run github --need GITHUB_TOKEN -- …`, so that nothing on the Mac moves if GitHub refuses;
-2. its folder (for `OLD-code/OLD`, both levels);
+   lobster-tools' `secrets run github --need GITHUB_TOKEN -- …`, so that nothing on the Mac moves if GitHub refuses. Where its
+   answer does not come, whether it was renamed is not known, and the message says where to look and what to run then (exit 5);
+2. its folder (for `OLD-code/OLD`, both levels; where the second cannot be renamed, the first gets its old name back);
 3. its mailbox, moved whole, every message where it was;
 3b. Claude Code's history for its folder (its transcripts and auto-memory under `APP_TRANSCRIPTS`), moved, never copied, to the
    new path's name when there is one (one already there for the new name is exit 3);
@@ -2834,6 +2835,7 @@ Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.m
 Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/NOTES-FOR-USERS-to-2026-12-24.md) (moved there whole; this section keeps the newer ones).
 
 - 25 December 2026 (gardener's review): **`new-lobster --feeler --render-into DIR --dry-run` writes nothing.** It wrote the files; now it lists them, as the dry run for a pair or a claw does.
+- 25 December 2026 (gardener's review): **`rename-lobster` says what is not known, and leaves nothing half renamed.** Where GitHub's answer to the rename does not come it said `nothing was changed`; now it says that this is not known, where to look and what to run then. Where the folder round a public claw's checkout cannot be renamed, the checkout inside gets its old name back. Another project's `lobster.conf` that cannot be read, and may name the project, stops it before anything is changed (exit 4); it was passed over. A shortened flag (`--dry`) is refused (exit 2).
 - 25 December 2026 (gardener's review): **`conduct restart` goes on where the old session has handed over and gone.** With nobody on duty, no session in the folder and a handover waiting, it said that there was nothing to restart (exit 3); now it sends no Stop, says `its old session has gone; opening the next from its handover of TIME`, and opens the next, told to carry on. So the line that a stopped restart gives to run again works then too. With no handover waiting it refuses as before. And run again after an exit 8 it never sends a second Start: where one sent after the handover still waits unread, it stops with exit 3 and gives the link that opens the form again.
 - 25 December 2026 (gardener's review): **`conduct restart` opens nothing where it cannot tell whether the old session is still open.** Where the listing of live sessions still cannot be read when the wait for the old session has run out, it stops with exit 5 and gives the line to run again; until now it opened the next session all the same. A look that fails while there is time left ends nothing any more, for `conduct start` just after a handover too. The message of each stop after the handover begins `it has handed over and nothing was opened: …`, also where the old session is still at work (it began `its old session, …`), and its line to run again keeps the `--wait` you gave. Where the stop itself failed (exit 5 or 7) and the handover is there, the message has that line too.
 - 25 December 2026 (Squirrel's word): **`conduct rods in` and `conduct rods out`: every project expected at work to the relaxed pace on purpose, and back.** `conduct check` goes by it: with the rods in it leaves a relaxed pace alone, does not ring a session for having no mail watch, and rings for mail that is not urgent only after an hour. Until now the check set a relaxed pace back to normal, and had to be switched off by hand (`CHECK_EVERY=0`); that is no longer needed. Run it with `--dry-run` first. New setting `RODS`; `conduct check --json` has `rods_in`. podium says "Rods in since …" where it says who is awake: restart podium to have that line.

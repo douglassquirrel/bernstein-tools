@@ -213,7 +213,6 @@ def test_with_github_a_rename_github_refuses_is_exit_5_and_nothing_on_the_mac_ha
     assert os.path.isdir(folder) and os.path.isdir(os.path.join(world.mail, "voice-tools"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("status, body", [("", ""), (502, {"message": "bad gateway"})])
 def test_where_github_s_answer_to_the_rename_did_not_come_it_is_said_to_be_not_known_and_what_to_do(world, status, body):
     folder = voice(world)
@@ -396,7 +395,6 @@ def public(world):
     return outer
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_outer_folder_cannot_be_renamed_the_checkout_gets_its_old_name_back(world):
     folder = public(world)
     before = tree(folder)
@@ -409,7 +407,6 @@ def test_where_the_outer_folder_cannot_be_renamed_the_checkout_gets_its_old_name
     assert tree(folder) == before and os.path.isdir(os.path.join(folder, "voice-tools"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_checkout_that_cannot_get_its_old_name_back_is_said_under_done(world, monkeypatch):
     folder = public(world)
     real, made = os.rename, []
@@ -425,7 +422,6 @@ def test_a_checkout_that_cannot_get_its_old_name_back_is_said_under_done(world, 
                           f"{folder}/voice-tools by hand. Left: the folder, the mailbox") in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shortened_flag_is_refused(world):
     voice(world)
     code, out, err = world.rename("voice-tools", "cast-tools", "--dry")
@@ -464,7 +460,6 @@ def test_a_kept_copy_already_there_is_never_written_over(world):
     assert "voice-tools" in conf(os.path.join(film, "_to_delete", f"before-rename-{STAMP}-2"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)])
 def test_another_project_s_conf_that_cannot_be_read_as_text_and_may_name_it_stops_it_before_anything(world, extra):
     folder = voice(world)
@@ -478,7 +473,6 @@ def test_another_project_s_conf_that_cannot_be_read_as_text_and_may_name_it_stop
                    "first; nothing was changed\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads anything")
 def test_another_project_s_conf_that_cannot_be_opened_stops_it_before_anything(world):
     folder = voice(world)
