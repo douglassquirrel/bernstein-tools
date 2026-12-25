@@ -111,6 +111,8 @@
 #FIXED_LOAD_BUDGET=0    # its first request, before it has read anything (0: no budget; else 1000 to 100000000)
 #STARTUP_BUDGET=0       # its size once it has answered its Start (0: no budget; else 1000 to 100000000)
 #REQUEST_BUDGET=250000  # any one request: what it reads, the whole conversation again (1000 to 100000000)
+#GROWTH_BUDGET=0        # tokens gained for each reply over the last GROWTH_STRETCH replies (0: no budget; else 100 to 1000000): conduct growth
+#GROWTH_STRETCH=50      # replies (10 to 1000)
 
 # whether the jobs a session runs of its own are moving (Request 100): two looks at the programs under each job
 #MOVE_CPU=0.1           # seconds of processor time between two looks 15 seconds apart that make a job moving (a number over 0)

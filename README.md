@@ -1883,7 +1883,7 @@ start-up is the size after it, and a line says so. No more than the first 16 MB 
 start-up is not over by then, that is said and there is no figure.
 
 `--json`: `now` and `projects`, each with `project`, `folder`, `session` (the whole id), `alive` (null where not known), `note` (why there is nothing more, or null) and, with no
-note, `began`, `fixed_load`, `startup`, `request` (its number), `rule` (`answered`, `closed` or `first turn`), `why` (null, or why there is no start-up), `compacted`, `hook`
+note, `began`, `fixed_load`, `startup`, `request` (its number), `rule` (`answered`, `closed` or `first turn`), `why` (null, or why there is no start-up), `over_at` (when it was over), `compacted`, `hook`
 (`bytes` given, `whole_bytes` printed; or null), `read_bytes` and `read`: all of it, each `kind` (`file`, `command`, `tool`, `message`, `hook`), `what`, `bytes` (or null),
 `lines` (`from`, `to`, `of`, or null) and `command` (its first line, up to 200 characters, or null). `what` and `command` are the
 session's own words and may be private: do not keep this output in a repository, mail it whole or show `command` on a page.
@@ -2946,6 +2946,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026, to 17:47Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 150, first step): **new verb `conduct growth [PROJECT ...] [--json]`: how fast each session's conversation has grown over its last 50 replies, the fastest first, and what it read in them.** It only reads. New settings `GROWTH_STRETCH` (50) and `GROWTH_BUDGET` (0, none), which marks a session over it. See "conduct growth".
 - 25 December 2026 (Request 148, third step): **`conduct check` tells bernstein once, by mail, of each session that started over `FIXED_LOAD_BUDGET` or `STARTUP_BUDGET`,** with both figures and the three largest things it read. Nothing is said until a budget is set; the first look after that judges everybody at work. Look first with `conduct check --dry-run`. podium runs it as before, and needs no restart for it.
 - 25 December 2026 (Request 148, second step): **"START-UP OVER BUDGET" goes by the true start-up, and by no budget until you set one.** `conduct status`, `waiting`, `watch` and podium held the end of a session's first turn against 90,000 tokens, and so marked nearly everybody. Now `startup` is the size at the request that answered the Start, and there is `fixed_load`, the first request, with a budget of its own. Set `FIXED_LOAD_BUDGET` and `STARTUP_BUDGET` in `~/.bernstein.conf`; both are 0, none, until then. The old figure is `first_turn` in `--json`. podium shows the new start-up at once, and the words FIXED LOAD OVER BUDGET after a restart.
 - 25 December 2026 (Request 151, a mend): **where a newer session in a project's folder has another title, `conduct status` says so** and podium's Projects page has a second link, "Open the newer one" (after a restart of podium): a session that has just begun has not its name yet.
