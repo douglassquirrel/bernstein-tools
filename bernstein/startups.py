@@ -21,6 +21,7 @@ SLUG = 40           # characters of a subject that lobster-mail keeps in a messa
 SAID = 10           # things read that the text names
 WHAT = 100          # characters of a thing's name in the text
 COMMAND = 200       # characters of a command in --json
+FAR = 16 << 20      # characters of a transcript that are read: of 911 real start-ups the longest took 6.5 million bytes
 NO_SIZE = ("image", "tool_reference")       # parts of a result whose size the transcript does not hold
 
 
@@ -93,6 +94,7 @@ class Reading:
         self.start = None           # the id of the Start that waited for the session, the newest of them
         self.ended = self.answered = self.closed = None       # the number of the request that did it
         self.undated = False        # an answer was seen, and the transcript gives no time to tell its age by
+        self.cut = False            # the start-up was not over where the reading stopped
         self.compacted = None       # the number of the first request after a compaction
 
     @property
@@ -204,6 +206,8 @@ class Reading:
             why = "it has made no request yet"
         elif self.undated:
             why = "its transcript gives no time, so whether an answer to a Start is its own cannot be told"
+        elif number is None and self.cut:
+            why = "it was not over in the first part of its transcript, further than any start-up goes"
         elif number is None:
             why = "it has not answered its Start yet" if self.start is not None else "its first turn has not ended yet"
         elif self.sizes[number - 1] is None:
@@ -228,9 +232,13 @@ def began(path):
 
 def read(path, name, folder, home):
     """The start-up of the session of project `name`, in `folder`, whose transcript is at `path`. OSError where it cannot be read."""
-    found = Reading(name, folder, home)
+    found, far = Reading(name, folder, home), 0
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
+            far += len(line)
+            if far > FAR:
+                found.cut = True
+                break
             try:
                 row = json.loads(line)
             except ValueError:

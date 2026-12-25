@@ -246,7 +246,6 @@ def test_where_the_transcript_gives_no_time_an_answer_s_age_is_not_known_nor_the
     assert found["why"] == "its transcript gives no time, so whether an answer to a Start is its own cannot be told"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_transcript_is_read_no_further_than_so_far_and_that_is_said(tmp_path, monkeypatch):
     from bernstein import startups
     assert startups.FAR == 16 << 20

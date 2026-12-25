@@ -1452,6 +1452,13 @@ it, since its session cannot be seen from the Mac.
 - **The message** comes from the mailbox `podium` (made once for `conduct ask-restart`), says each fault once for as long as it lasts, and puts all that is
   new at one look in one message. Of mail it says the sender and the subject, never the words. bernstein itself is on the list and is rung when it is
   asleep, but is never mailed about itself.
+- **A session that started over a token budget** (Request 148) is told to bernstein once, in a mail of its own: with `FIXED_LOAD_BUDGET` or `STARTUP_BUDGET` set, each
+  session of a project expected at work is judged once, at the first look after its start-up is over (see "conduct startup"), and never again, whatever the
+  budgets become. The mail (`Started over budget: PROJECT`, or `3 sessions started over budget`) has both figures against their budgets and the three largest
+  things the session read on the way; nothing is done to the session. The first look with a budget set judges everybody at work, in one mail. A session still in its
+  start-up is looked at again at the next look; one that has handed over is not judged; a transcript that cannot be read is said (`PROJECT: its start-up
+  is NOT SEEN: …`) and is no fault. With neither budget set no transcript is read. A mail that could not be sent is tried at the next look. It costs about 10
+  milliseconds a look for each session not judged yet, and nothing for the others.
 - **What it cannot read** (the duty listing, the live sessions, the processes, the list itself) it says (`NOT SEEN: …`), and tells bernstein. A project is
   never called gone, or awake, on a listing that could not be read.
 - **After more than 5 minutes without a look** (the Mac slept, or nobody ran it) every wait begins again and old mail counts from that look on. So a
@@ -1871,7 +1878,8 @@ tools a search loads (`?`), and what the app adds by itself (lists of tools, ser
 **Which session:** the newest alive in the project's folder; for a project named, with none alive, the one that began last. Runs that the app's scheduled
 tasks started are passed over. **No figure, and why, never another in its place:** a Start not yet answered; a first turn not yet ended; a project in
 Claude Cowork; a folder with no transcripts; `NOT SEEN: ...` for a transcript that is not there or cannot be read. After a compaction on the way the
-start-up is the size after it, and a line says so.
+start-up is the size after it, and a line says so. No more than the first 16 MB of a transcript are read (the longest of 911 real start-ups took 6.5): where the
+start-up is not over by then, that is said and there is no figure.
 
 `--json`: `now` and `projects`, each with `project`, `folder`, `session` (the whole id), `alive` (null where not known), `note` (why there is nothing more, or null) and, with no
 note, `began`, `fixed_load`, `startup`, `request` (its number), `rule` (`answered`, `closed` or `first turn`), `why` (null, or why there is no start-up), `compacted`, `hook`
@@ -2907,6 +2915,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026, to 17:47Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 148, third step): **`conduct check` tells bernstein once, by mail, of each session that started over `FIXED_LOAD_BUDGET` or `STARTUP_BUDGET`,** with both figures and the three largest things it read. Nothing is said until a budget is set; the first look after that judges everybody at work. Look first with `conduct check --dry-run`. podium runs it as before, and needs no restart for it.
 - 25 December 2026 (Request 148, second step): **"START-UP OVER BUDGET" goes by the true start-up, and by no budget until you set one.** `conduct status`, `waiting`, `watch` and podium held the end of a session's first turn against 90,000 tokens, and so marked nearly everybody. Now `startup` is the size at the request that answered the Start, and there is `fixed_load`, the first request, with a budget of its own. Set `FIXED_LOAD_BUDGET` and `STARTUP_BUDGET` in `~/.bernstein.conf`; both are 0, none, until then. The old figure is `first_turn` in `--json`. podium shows the new start-up at once, and the words FIXED LOAD OVER BUDGET after a restart.
 - 25 December 2026 (Request 151, a mend): **where a newer session in a project's folder has another title, `conduct status` says so** and podium's Projects page has a second link, "Open the newer one" (after a restart of podium): a session that has just begun has not its name yet.
 - 25 December 2026 (Request 151): **the link to a project's session, in `conduct status --json` and so on podium, no longer opens a scheduled task's run,** nor a chat of your own opened in the project's folder while the project's own session is there. New key `titled` in `session`; `conduct status` says in a project's line where no session there has the project's name. podium needs no restart.
