@@ -185,7 +185,6 @@ def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_any
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_cannot_be_read_when_the_wait_for_the_old_one_begins_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
@@ -346,7 +345,6 @@ def test_a_project_with_no_mailbox_is_refused_and_nothing_is_sent(world):
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_cannot_be_read_part_way_through_the_wait_for_the_old_one_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
@@ -567,7 +565,6 @@ def test_the_line_to_run_again_keeps_the_wait_that_was_given(world, tmp_path):
     assert code == 5 and err.endswith(f": once the old one has finished, run conduct restart soups-tools --wait 900 --brief {brief}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_line_to_run_again_keeps_the_wait_where_the_listing_could_not_be_read(world):
     soups(world)
     code, _out, err = world.conduct("restart", "soups-tools", "--wait", "900", sleep=steps(world, lambda: world.live("not json")))

@@ -1513,7 +1513,8 @@ is high or it has got stuck, in three steps, each with a line and the time:
    on duty for the project meanwhile. Only idle, or at its archive card: `Its old session is still alive after N seconds, and does nothing any more: opening
    the link beside it.`, and the Start message names it, for the new session to archive. **Where the listing of live sessions cannot be read**
    in this wait, asked for up to 3 times at once, nothing is sent or opened either, exit 5: `whether its old session is still open is not known
-   (why): …`, with the same line to run again. An old session gone with its handover is not waited for or mentioned (Settled 208).
+   (why): …`, with the same line to run again, and `conduct start NAME` for where that cannot tell either. The same where it could not be read at the
+   start nor after the handover, so that no old session was ever seen (Request 138 let that go on until 25 December 2026). An old session gone with its handover is not waited for or mentioned (Settled 208).
 3. **Wait for Squirrel to open it**: up to `RESTART_OPEN_WAIT` seconds (default 900), every 10, for a session that was not
    alive before the Start: in the project's folder, `Started, in the right folder: "NAME".` and exit 0; in another folder,
    a line saying so, and the wait goes on. If no new session is alive anywhere `RESTART_REOPEN_WAIT` seconds (default 60)

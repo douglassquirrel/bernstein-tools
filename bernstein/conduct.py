@@ -1470,14 +1470,13 @@ def compaction_hook(project, s, env, today, hook_found, guard_found, guard_text)
 
 def folder_free(project, s, env, undone, allowed=(), out=None):
     """Stop if a session is alive in this project's folder, on duty or not; undone is what was not done ("opened" or
-    "started"). allowed: the ids of sessions that may be (conduct restart's own, which have handed over), or None for any (a restart that
-    could not read which they were). out: where each timed run passed over is said. Returns why the listing could not be read, or None: then it
+    "started"). allowed: the ids of sessions that may be (conduct restart's own, which have handed over). out: where each timed run passed over is said. Returns why the listing could not be read, or None: then it
     is known that none other is."""
     found, timed, why = everyone(s, env)
     if found is None:
         return why
     every = live.there(found, project.folder)
-    there = [session for session in every if allowed is not None and session["id"] not in {*allowed, *timed}]
+    there = [session for session in every if session["id"] not in {*allowed, *timed}]
     if there:
         one = len(there) == 1
         raise Stop(3, f"{sessions_alive(there)}: {'a second one' if one else 'another'} is never started there. Speak to "
@@ -1596,6 +1595,12 @@ def left_unopened(name, once, again):
     run then."""
     return (f"no Start was sent and nothing was opened. It has handed over, so nobody is on duty for {name} until the next one is opened: "
             f"{once}run {again}")
+
+
+def not_seen(name, why, again):
+    """The end of a restart that cannot tell whether the old session is still open: it was there a moment before, so not known is not quiet."""
+    return Stop(5, f"whether its old session is still open is not known ({why}): {left_unopened(name, '', again)}; where that cannot tell either, "
+                   f"look in the app, and start it with conduct start {name}")
 
 
 def quiet_beside(project, there, waited, again, s, env, now):
@@ -1752,7 +1757,7 @@ def start(a, s, env, today, out, err, sleep):
         isolation = a.isolation or s["BACKGROUND_ISOLATION"]
         bg = background.command(s["CLAUDE"], name, project.model, project.effort, mode, code_line(project, name), isolation)
     elif project.session == "code":
-        allowed = None if getattr(a, "old_unread", False) else set(restarting or ())
+        allowed = set(restarting or ())
         entry = boxes[a.project]
         if old:
             allowed.add(old["id"])
@@ -3618,11 +3623,14 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                                background=False, isolation=None, permission_mode=None, dry_run=a.dry_run, facts_to=None,
                                restarting=old)
     if a.dry_run:
+        if on_the_mac and not old_known:          # looked for again, as the run does after the handover
+            found, _ = read_live(s, env)
+            old = starting.restarting = {x["id"] for x in live.there(found or {}, project.folder)}
         stop(stopping, s, env, today, out, err, napping)
         if not stopping.sent and not handed_over(entry):
             raise Stop(5, f"{a.project}: no Stop would be sent and it has not handed over: nothing would be started")
         out.write(f"Would wait up to {a.wait} seconds for its handover, then start the next session.\n")
-        if old:
+        if old or (on_the_mac and found is None):
             out.write(f"Would wait up to {gone} seconds for its old session to leave its folder before opening the link, and open nothing if it is "
                       "still at work then, or if whether it is there cannot be read.\n")
         start(starting, s, env, today, out, err, napping)
@@ -3649,9 +3657,10 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                                           else "no Stop was sent and it has not handed over") + ": nothing was started")
     say("Step 2 of 3: start the next session.")
     if on_the_mac and not old_known:           # nothing is opened yet, so whatever is alive in the folder now is an old session
-        found, _ = read_live(s, env)
-        old = starting.restarting = {x["id"] for x in live.there(found, project.folder)} if found is not None else set()
-        starting.old_unread = found is None
+        found, unread = read_live(s, env)
+        if found is None:
+            raise not_seen(a.project, unread, again)
+        old = starting.restarting = {x["id"] for x in live.there(found, project.folder)}
     if old:
         found, unread = read_live(s, env)
         how, said = ("unread", unread) if found is None else (None, None)
@@ -3662,8 +3671,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
             found, unread = read_live(s, env)                       # read again, for what each is doing now
             there = [x for x in live.there(found or {}, project.folder) if x["id"] in old]
             how, said = ("unread", unread) if found is None else ("alive" if there else "gone", said)
-        if how == "unread":                    # it was alive a moment before: not known is not taken for quiet
-            raise Stop(5, f"whether its old session is still open is not known ({said}): " + left_unopened(a.project, "", again))
+        if how == "unread":
+            raise not_seen(a.project, said, again)
         if how == "gone":
             say(f"Its old session has left its folder, after {said} seconds.")
         elif how == "alive":

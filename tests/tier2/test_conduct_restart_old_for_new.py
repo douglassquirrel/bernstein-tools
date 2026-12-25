@@ -159,7 +159,6 @@ def test_one_reading_that_fails_in_the_wait_for_the_old_session_is_asked_for_aga
     assert code == 8 and "Its old session is still alive after 120 seconds, and does nothing any more: opening the link beside it." in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_what_the_old_session_does_cannot_be_read_when_the_wait_has_run_out_nothing_is_opened(world, monkeypatch):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
@@ -181,7 +180,6 @@ def test_where_what_the_old_session_does_cannot_be_read_when_the_wait_has_run_ou
                    "nobody is on duty for soups-tools until the next one is opened: run conduct restart soups-tools" + OR_START)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_old_session_could_never_be_seen_nothing_is_sent_or_opened(world, monkeypatch):
     folder = soups(world)
     made = failing(monkeypatch, *range(1, 9))                       # three at the start, two in the stop, three after the handover
@@ -193,7 +191,6 @@ def test_where_the_old_session_could_never_be_seen_nothing_is_sent_or_opened(wor
     assert "Step 3 of 3" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_where_the_old_session_cannot_be_seen_says_that_nothing_would_be_opened_then(world):
     soups(world)
     world.fail("claude:agents")
@@ -201,7 +198,6 @@ def test_the_dry_run_where_the_old_session_cannot_be_seen_says_that_nothing_woul
     assert code == 0 and "and open nothing if it is still at work then, or if whether it is there cannot be read.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_looks_again_for_the_old_session_as_the_run_would(world, monkeypatch):
     soups(world)
     plain = world.conduct("restart", "soups-tools", "--dry-run")
