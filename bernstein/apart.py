@@ -126,18 +126,27 @@ def _left(path):
     if not isinstance(first, dict) or first.get("podium") != WHAT:
         return None
     argv, begun, process = first.get("argv"), first.get("begun"), first.get("process")
-    if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv) and isinstance(begun, str)
+    if not (isinstance(argv, list) and len(argv) > 1 and all(isinstance(a, str) for a in argv) and isinstance(begun, str)
             and (process is None or type(process) is int)):
         return None
     return Left(path, argv, begun, process)
 
 
+def whole(listing):
+    """Whether what `ps -axo pid=,command=` printed holds this very process: one that does not was cut short, and says nothing of who has gone."""
+    return any(int(m.group(1)) == os.getpid() for m in map(watches.LINE.match, listing.splitlines()) if m)
+
+
 def goes_on(one, listing):
     """Whether the run of a Left is still running, by what `ps -axo pid=,command=` printed (watches.read): a process with its number (any, where
-    that is not known) that is conduct with its very arguments. Its number alone may be another process's by now."""
+    that is not known) that is conduct with its very arguments. Its number alone may be another process's by now; but where `ps` gives only a
+    name in brackets, which it does for a command it could not read, the number has to do."""
     command = "/conduct " + " ".join(one.argv)
-    found = [m for m in map(watches.LINE.match, listing.splitlines()) if m]
-    return any(m.group(2).endswith(command) and one.process in (None, int(m.group(1))) for m in found)
+    for m in filter(None, map(watches.LINE.match, listing.splitlines())):
+        pid, running = int(m.group(1)), m.group(2)
+        if running.endswith(command) and one.process in (None, pid) or running.startswith("(") and one.process == pid:
+            return True
+    return False
 
 
 @contextlib.contextmanager

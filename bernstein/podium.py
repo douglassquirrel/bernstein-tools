@@ -2055,14 +2055,19 @@ def main(argv, env, out, err, conduct=None, token=None, serve=None, clock=None, 
         return stopped.code
     stop = threading.Event()
     try:
-        panel.clear_left(s["PS"])
+        try:
+            before = panel.clear_left(s["PS"])
+        except Exception as fault:  # noqa: BLE001 - whatever it is, it must not keep podium from serving, at this start and every later one
+            before = []
+            err.write(f"podium: what was under way when podium was last stopped could not be looked at ({type(fault).__name__}: {fault}): "
+                      "serving all the same\n")
         if panel.check_every:
             begin(panel.keep_checking, stop)
         serving = server.server_address[1]
         if busy is not None:
             out.write(f"Port {busy} is in use: using {serving} instead.\n")
         link = f"http://127.0.0.1:{serving}/?t={urllib.parse.quote(token, safe='')}"
-        out.write(f"podium is serving at {link}\nIt runs only while this command runs: stop it with Ctrl-C.\n")
+        out.write(f"podium is serving at {link}\nIt runs only while this command runs: stop it with Ctrl-C.\n" + "".join(before))
         out.flush()   # the link must be readable now, also when the output is a file or a pipe
         if not a.no_open:
             open_in_browser(link, env, err)
@@ -2258,6 +2263,12 @@ def log_text(entry):
     return f"{entry['time']}  {entry['command']}  ({ended})\n{indented(entry['output'] + entry['error'])}"
 
 
+def action_name(verb, project):
+    """A strip action in the words of its button."""
+    words = {"stop": "Shut down", CANCEL: "Cancel"}.get(verb, "Restart")
+    return f"{words} of {project}"
+
+
 def last_said(lines, error):
     """In a few words, why conduct did not run to its end or, where it did, the last thing it printed."""
     said = error or next((x.strip() for x in reversed(lines) if x.strip()), "conduct printed nothing")
@@ -2299,6 +2310,7 @@ class Panel:
         self.said = {}                  # project -> what the last strip action there says (verb, text, failed, done, when it ended)
         self.cancelling = set()         # the projects whose Shut down or Restart a Cancel is ending now (Request 116)
         self.running = {}               # project -> (verb, process number, or None until conduct runs) of the strip actions under way
+        self.earlier, self.unlisted, self.ps = [], False, None      # the runs of an earlier podium that go on, or may where the processes were not listed
         # the server (Settled 194): None, not looked at; 0, not set up; else the minutes between looks (SERVER_EVERY)
         self.server_every, self.server_idle_warn = server_every, server_idle_warn
         self.server_fallback = {"set_up": False} if server_every == 0 else None     # for the page alone, not /status
@@ -2478,6 +2490,9 @@ class Panel:
     def take(self, project, verb):
         """None once project (None: everything) is taken for verb, or the 409 that says why not. A project has one action at a time, whoever
         sent it, and an action on everything has none beside it."""
+        held = self.still_held(project)
+        if held:
+            return held
         with self.guard:
             if project is None:
                 if self.active:
@@ -2650,9 +2665,12 @@ class Panel:
         return run, run.proc.returncode, lines, ""
 
     def finished(self, run, argv, code, lines, error):
-        """Record what carry_out gave, and only then take away the file that holds it."""
-        self.record(argv, None, code, "".join(lines), error)
-        if run:
+        """Record what carry_out gave, and take away the file that holds it. Where it is not in the log the file is the only copy that outlives podium:
+        it is kept, and the next start puts it there."""
+        entry = self.record(argv, None, code, "".join(lines), error)
+        if run and entry["log_error"]:
+            run.reader.close()
+        elif run:
             apart.drop(run)
 
     def run_later(self, verb, project, argv):
@@ -2702,7 +2720,7 @@ class Panel:
                        for project, (verb, pid) in sorted(self.running.items())]
         said = []
         for project, verb, pid, text, cancelling in running:
-            what = f"{'Shut down' if verb == 'stop' else 'Restart'} of {project}"
+            what = action_name(verb, project)
             cancel = f"{shlex.quote(self.conduct)} {CANCEL} {project}"
             if cancelling:
                 how = f"It is being cancelled; to do it again: {cancel}"
@@ -2719,20 +2737,54 @@ class Panel:
         return said
 
     def clear_left(self, ps):
-        """At podium's start: what a strip action printed that ended after an earlier podium was stopped goes to the log, and its file is taken
-        away. One still running, or that may be, or that another podium reads, is left for a later start; so is one that cannot be put in the log."""
-        found = apart.left(os.path.dirname(self.log_path))
-        listing = watches.read(ps, self.env, self.run)[0] if found else None
-        if listing is None:
-            return
+        """At podium's start: look at what the strip actions of an earlier podium left (look_left); a line for the Terminal for each."""
+        self.ps = ps
+        return self.look_left(apart.left(os.path.dirname(self.log_path)))
+
+    def look_left(self, found):
+        """What is to be said of each of these runs of an earlier podium. One that has ended: what it printed goes to the log, and its file is taken
+        away. One still running, or that may be, is kept in earlier, and its project held (still_held). One that another podium reads, or that
+        cannot be put in the log, is left for a later start."""
+        listing, why = watches.read(self.ps, self.env, self.run) if found else ("", None)
+        if found and listing is not None and not apart.whole(listing):
+            listing, why = None, "the listing was not whole"
+        said, going = [], []
         for one in found:
-            if apart.goes_on(one, listing):
+            what = f"{action_name(*one.argv[:2])} (process {one.process or 'not known'}, begun {one.begun})"
+            if listing is None or apart.goes_on(one, listing):
+                going.append(one)
+                said.append(("Still under way from before podium was stopped" if listing is not None else "It may still be under way from before podium "
+                             f"was stopped, for the processes on this Mac could not be listed ({why})") + f": {what}. {self.to_end(one)}\n")
                 continue
-            how = (f"podium was stopped as it began it, {one.begun}: whether it ran is not known" if one.process is None else
-                   f"begun {one.begun}, ended after podium was stopped: its exit is not known")
             with apart.taken(one) as printed, self.guard:
-                if printed is not None and self.to_log(f"{self.clock():%Y-%m-%dT%H:%M:%SZ}  {shown(one.argv, None)}  ({how})\n{indented(printed)}") is None:
+                if printed is None:
+                    continue
+                how = (f"podium was stopped as it began it, {one.begun}: whether it ran is not known" if one.process is None and not printed else
+                       f"begun {one.begun}, ended after podium was stopped: its exit is not known")
+                if self.to_log(f"{self.clock():%Y-%m-%dT%H:%M:%SZ}  {shown(one.argv, None)}  ({how})\n{indented(printed)}") is None:
                     apart.clear(one.path)
+                    said.append(f"Ended after podium was stopped: {action_name(*one.argv[:2])} (begun {one.begun}). The last it said: "
+                                f"{last_said(printed.splitlines(), '')}. The rest is in the log, {self.log_path}\n")
+        with self.guard:
+            self.earlier, self.unlisted = going, listing is None
+        return said
+
+    def to_end(self, one):
+        """How a run of an earlier podium is ended, where it can be."""
+        verb, project = one.argv[:2]
+        return f"To end it: {shlex.quote(self.conduct)} {CANCEL} {project}" if verb in LATER else "It ends by itself"
+
+    def still_held(self, project):
+        """The 409 for an action on project (None: on everything) while a run of an earlier podium still goes on there, or may; else None. The
+        processes are listed again for it, and only while there is such a run."""
+        if self.earlier:
+            self.look_left(self.earlier)
+        for one in self.earlier:
+            if project in (None, one.argv[1]):
+                goes = "may still be under way" if self.unlisted else "is still under way"
+                return 409, {"error": f"a {action_name(*one.argv[:2])} from before podium was stopped {goes} (process {one.process or 'not known'}): "
+                                      f"wait for it to finish. {self.to_end(one)}"}
+        return None
 
     def hear(self, verb, project, line, saw):
         """What one line of conduct's output tells of how far a strip action has got (Request 104, 105): a restart's three steps; a stop's

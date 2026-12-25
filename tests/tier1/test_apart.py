@@ -13,7 +13,6 @@ import pytest
 
 BEGAN = datetime.datetime(2026, 10, 18, 9, 40, 5, tzinfo=datetime.timezone.utc)
 RESTART = ["restart", "soups"]
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 @pytest.fixture
@@ -153,7 +152,7 @@ def test_a_file_left_over_is_known_by_its_first_line(apart, tmp_path):
     b"", b"my own notes\n", b"{}\n", b"[]\n", b"\xff\xfe\n", b'{"podium": "what a conduct that podium started prints"}\n',
     b'{"podium": "something else", "argv": ["restart", "soups"], "begun": "2026-10-18T09:40:05Z", "process": 1}\n',
     b'{"podium": "what a conduct that podium started prints", "argv": "restart soups", "begun": "2026-10-18T09:40:05Z", "process": 1}\n',
-    pytest.param(b'{"podium": "what a conduct that podium started prints", "argv": ["restart"], "begun": "2026-10-18T09:40:05Z", "process": 1}\n', marks=waiting),
+    b'{"podium": "what a conduct that podium started prints", "argv": ["restart"], "begun": "2026-10-18T09:40:05Z", "process": 1}\n',
     b'{"podium": "what a conduct that podium started prints", "argv": [], "begun": "2026-10-18T09:40:05Z", "process": 1}\n',
     b'{"podium": "what a conduct that podium started prints", "argv": ["restart", 5], "begun": "2026-10-18T09:40:05Z", "process": 1}\n',
     b'{"podium": "what a conduct that podium started prints", "argv": ["restart", "soups"], "begun": 5, "process": 1}\n',
@@ -178,7 +177,7 @@ def test_nor_is_one_with_the_first_line_and_another_name_a_link_or_a_folder(apar
     ("  4321 /usr/bin/python3 /x/conduct restart soups\n", True),
     ("  4321 /usr/bin/python3 /x/conduct restart soups-tools\n", False),        # another run has that number now
     ("  4321 /usr/bin/vim notes.txt\n", False),
-    pytest.param("  4321 (python3.9)\n", True, marks=waiting),                #  ps could not read its command: it may be that conduct
+    ("  4321 (python3.9)\n", True),                                            #  ps could not read its command: it may be that conduct
     ("  4321 /usr/bin/python3 /x/misconduct restart soups\n", False),
     ("  999 /usr/bin/python3 /x/conduct restart soups\n", False),               # that one is somebody else's
     ("", False)])

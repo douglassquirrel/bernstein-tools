@@ -11,7 +11,6 @@ from test_podium_strip_actions import HOLD, Clock, Conduct, Panel, Popens, finis
 
 from bernstein import podium
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 AT = "2026-10-18T09:40:05Z"
 PS = "/bin/ps"
 OURS = f"    1 /sbin/launchd\n{os.getpid():5} /usr/bin/python3 podium\n"      # a listing that is whole holds the one who asked
@@ -248,14 +247,12 @@ NAMED = "Still under way from before podium was stopped: Restart of soups (proce
 TO_END = "To end it: '/x y/conduct' cancel soups"
 
 
-@waiting
 def test_a_run_that_still_goes_is_named_at_the_start_with_how_to_end_it(panel, popens):
     left_over(panel, popens)
     processes(panel, GOING)
     assert panel.clear_left(PS) == [NAMED + TO_END + "\n"]
 
 
-@waiting
 def test_its_project_is_held_until_it_has_ended_and_every_other_is_free(panel, popens, conduct):
     name = left_over(panel, popens)
     processes(panel, GOING)
@@ -278,7 +275,6 @@ def test_its_project_is_held_until_it_has_ended_and_every_other_is_free(panel, p
     finish(panel)
 
 
-@waiting
 @pytest.mark.parametrize("listing, code, why", [("", 1, "/bin/ps -axo pid=,command= failed (exit 1)"), ("", 0, "the listing was not whole"),
                                                 ("    1 /sbin/launchd\n", 0, "the listing was not whole")])
 def test_where_the_processes_cannot_be_listed_it_may_still_go_and_its_project_is_held(panel, popens, listing, code, why):
@@ -292,7 +288,6 @@ def test_where_the_processes_cannot_be_listed_it_may_still_go_and_its_project_is
     assert state(panel) == [name]
 
 
-@waiting
 def test_what_has_ended_is_said_at_the_start_with_its_last_line(panel, popens):
     left_over(panel, popens)
     processes(panel, OURS)
@@ -300,7 +295,6 @@ def test_what_has_ended_is_said_at_the_start_with_its_last_line(panel, popens):
                                      f"wrong. The rest is in the log, {panel.log_path}\n")]
 
 
-@waiting
 def test_a_run_with_no_process_number_that_printed_something_did_run(panel, popens):
     path = os.path.join(os.path.dirname(panel.log_path), left_over(panel, popens))
     with open(path, encoding="utf-8") as f:
@@ -312,7 +306,6 @@ def test_a_run_with_no_process_number_that_printed_something_did_run(panel, pope
     assert "(begun 2026-10-18T08:00:00Z, ended after podium was stopped: its exit is not known)" in log_of(panel)
 
 
-@waiting
 def test_the_file_of_a_run_that_could_not_be_put_in_the_log_is_kept_for_the_next_start(panel, popens):
     os.makedirs(panel.log_path)
     popens.script, popens.code = ["conduct: it went wrong\n"], 5

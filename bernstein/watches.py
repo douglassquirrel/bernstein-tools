@@ -52,6 +52,8 @@ def read(command, env, run=subprocess.run, limit=LIMIT):
         return None, f"{command} could not be run ({why.strerror})"
     except subprocess.TimeoutExpired:
         return None, f"{asked} gave no answer in {limit} seconds"
+    except UnicodeDecodeError:
+        return None, f"{asked} printed what is not text"
     if done.returncode != 0:
         return None, f"{asked} failed (exit {done.returncode})"
     return done.stdout, None

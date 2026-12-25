@@ -11,7 +11,6 @@ import subprocess
 import threading
 import time
 
-import pytest
 from test_podium import RAW, acted, get, post, serving
 
 from bernstein import podium
@@ -148,7 +147,6 @@ def test_at_its_next_start_podium_logs_and_clears_what_a_run_that_has_ended_left
                             "stopped: its exit is not known)\n  lone-tools has handed over.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_names_what_goes_on_from_before_and_a_fault_in_looking_does_not_keep_podium_from_serving(world, monkeypatch):
     monkeypatch.setattr(podium.Panel, "clear_left", lambda self, ps: ["Still under way from before.\n"])
     code, out, err = world.podium("--port", "0", "--no-open")
