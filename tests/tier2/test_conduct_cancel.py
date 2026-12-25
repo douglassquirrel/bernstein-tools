@@ -360,3 +360,23 @@ def test_a_withdrawal_older_than_the_stop_or_from_another_sender_is_no_withdrawa
     code, out, err = world.conduct("cancel", BOX)
     assert (code, err) == (0, "") and "Sent the withdrawal of the Stop of 09:12Z (m1) to soups-tools.\n" in out
     assert len(sends(world)) == 1
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_shell_whose_chain_stops_one_project_and_starts_another_is_not_ended_for_the_other(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 5))
+    world.processes("  300 /bin/zsh -c ./conduct stop stews-tools --wait 600 && ./conduct start soups-tools --beside\n"
+                    "  301 /usr/bin/python3 ./conduct stop stews-tools --wait 600\n")
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, err) == (0, "") and signals.sent == []
+    assert out.startswith("No conduct stop or restart for soups-tools is running.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_of_a_shell_and_the_conduct_it_runs_only_the_conduct_is_ended(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 5))
+    world.processes("  300 /bin/zsh -c /x/conduct stop soups-tools --wait 600\n" + WORKING)
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, err) == (0, "") and signals.sent == [(4242, signal.SIGTERM)] and out.count("Ended conduct stop") == 1
