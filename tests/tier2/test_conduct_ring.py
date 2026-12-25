@@ -374,6 +374,28 @@ def test_all_with_the_listing_unread_says_it_once_for_all_who_have_nobody_on_dut
     assert code == 6 and "nothing to stop" not in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("extra", [(), ("--dry-run",)])
+def test_wake_all_with_nobody_on_duty_and_the_listing_unread_names_the_projects(world, extra):
+    for name in ("soups-tools", "stews-tools"):
+        world.project(name, "code", sister="")
+    world.listing([entry("soups-tools", None), entry("stews-tools", None), entry("bernstein", "fresh")])
+    world.fail("claude:agents")
+    code, out, err = world.conduct("wake", "--all", *extra)
+    assert (code, out) == (6, "") and sent(world) == [] and ran(world, "-p") == []
+    assert err == (f"conduct: nobody is on duty for 2 projects (soups-tools, stews-tools), and whether a session is alive there is not known ({UNREAD}), "
+                   "so no Wake was sent and nothing was rung\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_wake_all_with_nobody_on_duty_names_a_project_with_several_sessions_alive(world):
+    claw(world, None, sessions=2)
+    code, out, err = world.conduct("wake", "--all")
+    assert (code, err) == (0, "") and sent(world) == [] and ran(world, "-p") == []
+    assert out.startswith("Nobody is on duty for soups-tools and ") and "no Wake was sent" in out
+    assert out.endswith("Nobody is on duty anywhere but bernstein: nothing to wake.\n")
+
+
 def test_all_with_the_listing_unread_names_each_stale_duty_once(world):
     for name in ("soups-tools", "stews-tools", "pies-tools"):
         world.project(name, "code", sister="")
