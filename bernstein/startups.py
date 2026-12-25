@@ -92,11 +92,12 @@ class Reading:
         self.hook = None
         self.start = None           # the id of the Start that waited for the session, the newest of them
         self.ended = self.answered = self.closed = None       # the number of the request that did it
+        self.undated = False        # an answer was seen, and the transcript gives no time to tell its age by
         self.compacted = None       # the number of the first request after a compaction
 
     @property
     def done(self):
-        return self.answered is not None or self.closed is not None or (self.ended is not None and self.start is None)
+        return self.undated or self.answered is not None or self.closed is not None or (self.ended is not None and self.start is None)
 
     def take(self, row):
         if not isinstance(row, dict) or row.get("isSidechain"):
@@ -163,8 +164,10 @@ class Reading:
         answers one that they did not have."""
         if self.ended is None:
             self.listed(text)
-        since = "" if self.began is None else f"{self.began[:10]}-{self.began[11:13]}{self.began[14:16]}"
-        if any(found.group(1) >= since for found in self.answers.finditer(text)):
+        answers = [found.group(1) for found in self.answers.finditer(text)]
+        if answers and self.began is None:
+            self.undated = True
+        elif answers and max(answers) >= f"{self.began[:10]}-{self.began[11:13]}{self.began[14:16]}":
             self.answered = number
         elif self.start is not None and re.search(rf"(?:\bDone |/done/){re.escape(self.start)}(?![a-z0-9-])", text):
             self.closed = number
@@ -199,6 +202,8 @@ class Reading:
         why = None
         if not self.sizes:
             why = "it has made no request yet"
+        elif self.undated:
+            why = "its transcript gives no time, so whether an answer to a Start is its own cannot be told"
         elif number is None:
             why = "it has not answered its Start yet" if self.start is not None else "its first turn has not ended yet"
         elif self.sizes[number - 1] is None:
