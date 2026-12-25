@@ -244,3 +244,16 @@ def test_where_the_transcript_gives_no_time_an_answer_s_age_is_not_known_nor_the
     found = read(talk, tmp_path)
     assert (found["began"], found["startup"], found["request"], found["rule"]) == (None, None, None, None)
     assert found["why"] == "its transcript gives no time, so whether an answer to a Start is its own cannot be told"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_transcript_is_read_no_further_than_so_far_and_that_is_said(tmp_path, monkeypatch):
+    from bernstein import startups
+    assert startups.FAR == 16 << 20
+    talk = started().got("c1", "x" * 3000).asked("m2", 90_000, ("c2", "Bash", REPLY)).got("c2", answer())
+    monkeypatch.setattr(startups, "FAR", 2000)
+    found = read(talk, tmp_path)
+    assert (found["fixed_load"], found["startup"]) == (80_000, None)
+    assert found["why"] == "it was not over in the first part of its transcript, further than any start-up goes"
+    monkeypatch.setattr(startups, "FAR", 20_000)
+    assert read(talk, tmp_path)["startup"] == 90_000
