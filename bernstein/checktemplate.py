@@ -14,7 +14,7 @@ from bernstein import budget, hook
 from bernstein.conduct import conf_settings
 from bernstein.globalfiles import declared
 from bernstein.render import TemplateRefused, render_half, values_for, version
-from bernstein.settings import SettingsRefused, read_settings
+from bernstein.settings import SettingsRefused, settings_of
 
 # session: for a non-code or feeler way, the kind of session it is rendered for ("code" is a Claude Code session
 # on the Mac, and the way's name has the word mac); None for a tools project's way.
@@ -235,15 +235,10 @@ def parser():
 def main(argv, env, today, out, err):
     """Run new-lobster --check-template; return its exit code."""
     try:
-        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-        conf = ""
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                conf = f.read()
         try:
-            s = read_settings(conf, env["HOME"])
+            s = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         try:
             a = parser().parse_args(argv)
         except SettingsRefused as why:

@@ -191,7 +191,7 @@ def test_model_and_effort_come_from_the_settings_or_the_flags(world):
 
 
 def test_without_a_settings_file_the_defaults_are_used_and_a_missing_lobster_mail_is_a_plain_error(world):
-    os.remove(world.conf)
+    world.conf = None
     code, _out, err = world.run("recipes")
     assert code == 5
     assert err.startswith("new-lobster: lobster-mail duty status --all could not be run in ")

@@ -59,7 +59,8 @@ from bernstein.settings import (
     SettingsRefused,
     check_isolation,
     check_mode,
-    read_settings,
+    conf_path,
+    settings_of,
     time_of,
 )
 from bernstein.usage import span
@@ -3245,7 +3246,7 @@ def source_name(key):
 
 def card_short_line(env):
     """(the settings file, the number of its line that sets CARD_SHORT), or (the file, None) when none does."""
-    path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
+    path = conf_path(env)
     try:
         with open(path, encoding="utf-8") as f:
             lines = f.read().splitlines()
@@ -4613,15 +4614,10 @@ def main(argv, env, today, out, err, sleep, clock=None):
         out.write(parser().format_help())
         return 0
     try:
-        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-        text = ""
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
         try:
-            s = read_settings(text, env["HOME"])
+            s = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         try:
             a = parser().parse_args(argv)
         except SettingsRefused as why:

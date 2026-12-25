@@ -9,8 +9,8 @@ import json
 import os
 import subprocess
 
-from bernstein.newlobster import Stop, read_conf, run_program
-from bernstein.settings import SettingsRefused, read_settings
+from bernstein.newlobster import Stop, run_program
+from bernstein.settings import SettingsRefused, settings_of
 
 MESSAGE = "Start of this folder's local history (no remote)"
 NOTHING = " Nothing was made."
@@ -189,11 +189,10 @@ def start(folder, found, env, made):
 
 
 def run(a, env, out):
-    path, text = read_conf(env)
     try:
-        s = read_settings(text, env["HOME"])
+        s = settings_of(env)
     except SettingsRefused as why:
-        raise Stop(2, f"{path}: {why}")
+        raise Stop(2, str(why))
     folders = []
     for given in a.folders:
         folder = os.path.realpath(given)

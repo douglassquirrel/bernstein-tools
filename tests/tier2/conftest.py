@@ -200,6 +200,12 @@ class World:
                 os.path.join(self.bin, "ps"), os.path.join(self.bin, "nettop"),
                 "" if "SESSION_CHECK=" in extra else f"SESSION_CHECK={os.path.join(self.bin, 'session-check')}\n"))
 
+    def env(self):
+        """The environment a command is run in: BERNSTEIN_CONF names the world's settings file, or is not set where a test makes `conf` None, and
+        the command then goes by ~/.bernstein.conf in the invented home folder."""
+        found = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home}
+        return found if self.conf is None else dict(found, BERNSTEIN_CONF=self.conf)
+
     def fail(self, *progs):
         with open(os.path.join(self.bin, "fail"), "w") as f:
             f.write(" ".join(progs))
@@ -378,7 +384,7 @@ class World:
         if argv[:1] and argv[0] not in WITHOUT_TEMPLATE:
             _ = self.template
         out, err = io.StringIO(), io.StringIO()
-        env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
+        env = self.env()
         code = conduct.main(list(argv), env=env, today=now, out=out, err=err,
                             sleep=sleep or (lambda seconds: None))
         return code, out.getvalue(), err.getvalue()
@@ -392,7 +398,7 @@ class World:
         """Run podium's main against the conduct stub. Without serve= it serves nothing and returns at once."""
         from bernstein import podium
         out, err = io.StringIO(), io.StringIO()
-        env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
+        env = self.env()
         injected.setdefault("conduct", os.path.join(self.bin, "conduct"))
         injected.setdefault("token", "tok-en")
         injected.setdefault("serve", lambda server: None)
@@ -405,7 +411,7 @@ class World:
         from bernstein import rename
         _ = self.template
         out, err = io.StringIO(), io.StringIO()
-        env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
+        env = self.env()
         if token is not None:
             env["GITHUB_TOKEN"] = token
         code = rename.main(list(argv), env=env, today=NOW, out=out, err=err, sleep=lambda seconds: None)
@@ -416,7 +422,7 @@ class World:
         from bernstein import promote
         _ = self.template
         out, err = io.StringIO(), io.StringIO()
-        env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
+        env = self.env()
         code = promote.main(list(argv), env=env, today=NOW, out=out, err=err, sleep=lambda seconds: None)
         return code, out.getvalue(), err.getvalue()
 
@@ -424,7 +430,7 @@ class World:
         from bernstein import conform
         _ = self.template
         out, err = io.StringIO(), io.StringIO()
-        env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
+        env = self.env()
         code = conform.main(list(argv), env=env, out=out, err=err)
         return code, out.getvalue(), err.getvalue()
 
@@ -457,7 +463,7 @@ class World:
     def run(self, *argv):
         _ = self.template
         out, err = io.StringIO(), io.StringIO()
-        env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin", "HOME": self.home, "BERNSTEIN_CONF": self.conf}
+        env = self.env()
         code = newlobster.main(list(argv), env=env, today=datetime.date(2026, 10, 18), out=out, err=err)
         return code, out.getvalue(), err.getvalue()
 

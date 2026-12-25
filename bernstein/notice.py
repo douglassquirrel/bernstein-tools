@@ -11,7 +11,7 @@ import os
 
 from bernstein import conduct, facts
 from bernstein.render import PLACEHOLDER
-from bernstein.settings import SettingsRefused, read_settings
+from bernstein.settings import SettingsRefused, settings_of
 
 SENDER = "bernstein"            # as conduct sends: every project acts on mail from this mailbox
 NOTHING = "nothing was sent"
@@ -238,15 +238,10 @@ def main(argv, env, today, out, err, sleep):
         out.write(parser().format_help())
         return 0
     try:
-        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-        text = ""
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
         try:
-            s = read_settings(text, env["HOME"])
+            s = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         try:
             a = parser().parse_args(argv)
             run(a, s, env, today, out, err, sleep)

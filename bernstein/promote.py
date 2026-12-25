@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from bernstein import conduct, conform, facts, globalfiles, live, newlobster, rename, setconf
 from bernstein.names import NameRefused, check_name
 from bernstein.render import TemplateRefused, render_half, values_for
-from bernstein.settings import SettingsRefused, options_for_new_lobster, read_settings
+from bernstein.settings import SettingsRefused, options_for_new_lobster, settings_of
 
 Stop = rename.Stop
 NOTHING = rename.NOTHING
@@ -352,15 +352,10 @@ def main(argv, env, today, out, err, sleep):
         out.write(parser().format_help())
         return 0
     try:
-        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-        text = ""
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
         try:
-            s = read_settings(text, env["HOME"])
+            s = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         try:
             a = parser().parse_args(argv)
         except SettingsRefused as why:

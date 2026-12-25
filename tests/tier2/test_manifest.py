@@ -16,7 +16,7 @@ from bernstein import manifest
 
 def run(world, *argv):
     out, err = io.StringIO(), io.StringIO()
-    env = {"PATH": world.bin + os.pathsep + "/usr/bin:/bin", "HOME": world.home, "BERNSTEIN_CONF": world.conf}
+    env = world.env()
     code = manifest.main(list(argv), env=env, now=NOW, out=out, err=err)
     return code, out.getvalue(), err.getvalue()
 
@@ -129,7 +129,7 @@ def test_a_file_that_cannot_be_written_is_said_and_with_no_settings_file_the_usu
             2, "", f"manifest: {path} cannot be written (Permission denied); nothing was saved\n")
     finally:
         os.chmod(shut, 0o755)
-    os.remove(world.conf)               # no settings file: ~/projects/non-code and ~/projects/code, under HOME
+    world.conf = None               # no settings file: ~/projects/non-code and ~/projects/code, under HOME
     path = os.path.join(world.home, "before.json")
     assert run(world, "save", path, "recipes") == (
         0, f"recipes: 7 files in {nc}\nSaved to {path}. Nothing else was written.\n", "")

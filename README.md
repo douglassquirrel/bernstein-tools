@@ -276,6 +276,11 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `NEEDS_ORDER` | empty (a file with a mailbox's name a line, highest first: the order of podium's "Needs you"; its lines `== NAME` are the results of podium's page By result: see docs/PODIUM.md) | |
 | `LOAD_WORD` | empty (a file that says whether to send more work, in one of four words, for podium's strip: see docs/PODIUM.md) | |
 
+**`BERNSTEIN_CONF`, once it is set, must name a file that is there and can be read** (since 25 December 2026). With one wrong letter in it, or set to nothing, every command
+stops with exit 2 and nothing done: `BERNSTEIN_CONF names PATH, which cannot be read (No such file or directory): nothing was done. Name a settings file that is there, or unset
+it to go by ~/.bernstein.conf`. Before, it went by the defaults, which are the real mail root and the real projects, so that a trial on scratch folders could be carried out on the
+real ones. Only `~/.bernstein.conf` itself may be missing (then the defaults hold); one that is there and cannot be read stops every command too. `--help` is given all the same.
+
 ### The template
 
 A folder with `common/sections/` (text shared by both halves), `common/inbox/README.md`,
@@ -2766,6 +2771,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **a `BERNSTEIN_CONF` that names no readable file, or is set to nothing, stops every command with exit 2 and nothing done.** Before, the command went by the defaults without a word: the real mail root and the real projects. Nothing changes where the variable is not set, or names a file that is there.
 - 25 December 2026 (Request 144): **`conduct status` asks for a session's context figure again only when its transcript has changed,** in place of reading every transcript whole at every look. The figures are kept in `~/.bernstein/figures.json` (a new setting, `FIGURES`); nothing has to be set or restarted, and what `conduct status` prints is as it was.
 - 25 December 2026 (Request 11): **podium has a fifth page, By result, beside Now:** what everybody does for each result, and beside each how many need you (since Request 12, the same day, without a list of all who need you at its top). It goes by the file `NEEDS_ORDER` names: put `== NAME` lines in it, each over the mailbox names that serve that result, and restart podium once; after that the file is read at every refresh. The order of "Needs you" is not changed by such lines.
 - 25 December 2026 (Request 145): **podium's strip can show a load word over the Fuel block:** `RAISE LOAD`, `HOLD LOAD`, `REDUCE LOAD` or `SHED LOAD`, with its meaning, since when and a note in the hover; first on Fuel and server too. Set `LOAD_WORD=PATH` to the file that holds it, and restart podium.

@@ -27,7 +27,7 @@ from bernstein import fuel, loadword, tokenbudget
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.ranks import MODELS, lower, rank
-from bernstein.settings import SettingsRefused, check_port, read_settings
+from bernstein.settings import SettingsRefused, check_port, settings_of
 from bernstein.usage import drawn_early_said, rate_note
 from bernstein.usage import span as length_said
 
@@ -2020,15 +2020,10 @@ def main(argv, env, out, err, conduct=None, token=None, serve=None, clock=None, 
         out.write(parser().format_help())
         return 0
     try:
-        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-        text = ""
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
         try:
-            s = read_settings(text, env["HOME"])
+            s = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         try:
             a = parser().parse_args(argv)
             if a.port is not None:

@@ -129,7 +129,7 @@ def test_a_bad_settings_file_is_refused_with_exit_2(world):
 
 
 def test_with_no_settings_file_the_defaults_are_used(world):
-    os.remove(world.conf)
+    world.conf = None
     served = []
     assert world.podium("--port", "0", "--no-open", serve=served.append)[0] == 0 and len(served) == 1
 

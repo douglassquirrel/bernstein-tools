@@ -2,6 +2,7 @@
 
 import argparse
 import datetime
+import os
 import re
 from types import SimpleNamespace
 
@@ -226,6 +227,37 @@ def read_settings(text, home):
     for key in PATHS:
         found[key] = expand(found[key], home)
     return found
+
+
+INSTEAD = "Name a settings file that is there, or unset it to go by ~/.bernstein.conf"
+
+
+def conf_path(env):
+    """The settings file a command goes by: the one BERNSTEIN_CONF names, else ~/.bernstein.conf."""
+    named = env.get("BERNSTEIN_CONF")
+    if named == "":
+        raise SettingsRefused(f"BERNSTEIN_CONF is set and names no file: nothing was done. {INSTEAD}")
+    return named or os.path.join(env["HOME"], ".bernstein.conf")
+
+
+def settings_of(env):
+    """The settings every command goes by. Only the usual ~/.bernstein.conf may be missing, which gives the defaults: the real mail root and the real
+    projects. A file that BERNSTEIN_CONF names must be there, for a trial with one wrong letter in it would else be carried out on the real ones."""
+    path = conf_path(env)
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, ValueError) as why:
+        reason = getattr(why, "strerror", None) or "it is not text"
+        if "BERNSTEIN_CONF" in env:
+            raise SettingsRefused(f"BERNSTEIN_CONF names {path}, which cannot be read ({reason}): nothing was done. {INSTEAD}")
+        if not isinstance(why, FileNotFoundError):
+            raise SettingsRefused(f"{path} cannot be read ({reason}): nothing was done")
+        text = ""
+    try:
+        return read_settings(text, env["HOME"])
+    except SettingsRefused as why:
+        raise SettingsRefused(f"{path}: {why}")
 
 
 class Parser(argparse.ArgumentParser):

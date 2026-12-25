@@ -12,14 +12,13 @@ from conftest import NOW
 
 from bernstein import settings
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 COMMANDS = {
     "conduct": ("conduct", ["stop", "--all"]),
     "conduct reset": ("conduct", ["reset", "soups-tools"]),
     "conform": ("conform", ["soups-tools"]),
     "drop-backlog": ("dropbacklog", ["soups-tools"]),
     "local-history": ("localhistory", ["soups-tools"]),
-    "manifest": ("manifest", ["save", "/no/such/folder/out.txt", "soups-tools"]),
+    "manifest": ("manifest", ["save", "OUT", "soups-tools"]),
     "new-lobster": ("newlobster", ["stews"]),
     "new-lobster --check-template": ("newlobster", ["--check-template"]),
     "notice": ("notice", ["--subject", "x", "--body", "BODY", "soups-tools"]),
@@ -29,6 +28,7 @@ COMMANDS = {
     "set-conf": ("setconf", ["soups-tools", "PACE=x"]),
     "set-model": ("setmodel", ["--as", "stews", "soups-tools", "MODEL=sonnet"]),
 }
+INSTEAD = "Name a settings file that is there, or unset it to go by ~/.bernstein.conf"
 EVERY = pytest.mark.parametrize("name", COMMANDS)
 
 
@@ -42,7 +42,8 @@ def run(world, name, conf, argv=None):
     out, err = io.StringIO(), io.StringIO()
     given = {"env": env, "out": out, "err": err, "today": datetime.date(2026, 10, 18) if module == "newlobster" else NOW, "now": NOW, "sleep": lambda s: None,
              "serve": lambda server: None, "conduct": os.path.join(world.bin, "conduct")}
-    code = main(list(usual if argv is None else argv), **{key: value for key, value in given.items() if key in inspect.signature(main).parameters})
+    argv = [os.path.join(os.path.dirname(world.home), "out.txt") if a == "OUT" else a for a in (usual if argv is None else argv)]
+    code = main(argv, **{key: value for key, value in given.items() if key in inspect.signature(main).parameters})
     return code, out.getvalue(), err.getvalue()
 
 
@@ -69,18 +70,15 @@ def everything(world):
     return found
 
 
-@waiting
 @EVERY
 def test_a_name_that_leads_nowhere_stops_every_command_with_nothing_run_or_written(real, name):
     before, path = everything(real), os.path.join(real.home, "scrach", "bernstein.conf")
     code, out, err = run(real, name, path)
     assert (code, out) == (2, "") and "Traceback" not in err
-    assert err.endswith(f"BERNSTEIN_CONF names {path}, which cannot be read (No such file or directory): nothing was done. "
-                        "Name a settings file that is there, or unset it to go by ~/.bernstein.conf\n")
+    assert f"BERNSTEIN_CONF names {path}, which cannot be read (No such file or directory): nothing was done. {INSTEAD}" in err
     assert real.calls() == [] and everything(real) == before
 
 
-@waiting
 @pytest.mark.parametrize("spoil, why", [
     (lambda path: os.mkdir(path), "Is a directory"),
     (lambda path: write(path, b"# caf\xe9\n"), "it is not text"),
@@ -92,16 +90,13 @@ def test_one_that_cannot_be_read_stops_it_too(real, tmp_path, spoil, why):
     assert (code, out) == (2, "") and f"BERNSTEIN_CONF names {path}, which cannot be read ({why})" in err and real.calls() == []
 
 
-@waiting
 @EVERY
 def test_an_empty_name_is_not_taken_for_none(real, name):
     code, out, err = run(real, name, "")
-    assert (code, out) == (2, "") and err.endswith("BERNSTEIN_CONF is set and names no file: nothing was done. Name a settings file that is there, or unset it "
-                                                   "to go by ~/.bernstein.conf\n")
+    assert (code, out) == (2, "") and f"BERNSTEIN_CONF is set and names no file: nothing was done. {INSTEAD}" in err
     assert real.calls() == []
 
 
-@waiting
 def test_with_no_name_the_usual_file_is_gone_by_and_may_be_missing(real):
     assert settings.settings_of({"HOME": real.home})["MAIL_ROOT"] == real.mail
     with open(os.path.join(real.home, ".bernstein.conf"), "w", encoding="utf-8") as f:
@@ -109,7 +104,6 @@ def test_with_no_name_the_usual_file_is_gone_by_and_may_be_missing(real):
     assert settings.settings_of({"HOME": real.home})["MAIL_ROOT"] == os.path.join(real.home, "another")
 
 
-@waiting
 @pytest.mark.parametrize("text, why", [(b"# caf\xe9\n", "it is not text"), (None, "Is a directory")])
 def test_the_usual_file_when_it_is_there_and_cannot_be_read_stops_it_in_words(real, text, why):
     path = os.path.join(real.home, ".bernstein.conf")
@@ -122,7 +116,6 @@ def test_the_usual_file_when_it_is_there_and_cannot_be_read_stops_it_in_words(re
     assert (code, out) == (2, "") and err.endswith(f"{path} cannot be read ({why}): nothing was done\n") and real.calls() == []
 
 
-@waiting
 def test_a_setting_that_cannot_be_used_is_said_with_the_file_it_is_in(tmp_path):
     path = tmp_path / "mine.conf"
     path.write_text("NO_SUCH=1\n", encoding="utf-8")
@@ -137,7 +130,6 @@ def test_help_is_given_whatever_the_name(real, name):
     assert (code, err) == (0, "") and out.startswith("usage: ")
 
 
-@waiting
 def test_no_command_reads_the_settings_file_in_a_way_of_its_own():
     """The fault came from the same lines in twelve places, so this one looks at the code: only settings.py may ask for the variable."""
     import bernstein

@@ -25,7 +25,7 @@ from bernstein.conduct import (
 )
 from bernstein.newlobster import OUTER_FILES, OUTER_FOLDERS
 from bernstein.render import INCLUDE, PLACEHOLDER, TemplateRefused, fill, values_for
-from bernstein.settings import SettingsRefused, read_settings
+from bernstein.settings import SettingsRefused, settings_of
 
 # A template heading with one of these names the pair, so every pair's CLAUDE.md must have it.
 PAIR_NAMES = {"NAME", "TOOLS", "SELF", "SISTER"}
@@ -710,15 +710,10 @@ def main(argv, env, out, err):
         out.write(parser().format_help())
         return 0
     try:
-        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-        text = ""
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
         try:
-            s = read_settings(text, env["HOME"])
+            s = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         s["HOME"] = env["HOME"]
         a = parser().parse_args(argv)
         if a.all and a.project:

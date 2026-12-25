@@ -22,7 +22,7 @@ from bernstein.settings import (
     SettingsRefused,
     options_for_new_lobster,
     parser_for_new_lobster,
-    read_settings,
+    settings_of,
 )
 
 # Files of a public tools project that stay in the outer folder, beside the checkout.
@@ -37,14 +37,6 @@ class Stop(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
-
-
-def read_conf(env):
-    path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-    if not os.path.exists(path):
-        return path, ""
-    with open(path, encoding="utf-8") as f:
-        return path, f.read()
 
 
 def run_program(argv, cwd, env, what, made):
@@ -807,11 +799,10 @@ def main(argv, env, today, out, err, now=None, sleep=time.sleep):
     if "--check-template" in argv:
         return checktemplate.main(argv, env, today, out, err)
     try:
-        path, text = read_conf(env)
         try:
-            settings = read_settings(text, env["HOME"])
+            settings = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         try:
             o = options_for_new_lobster(argv, settings)
         except SettingsRefused as why:

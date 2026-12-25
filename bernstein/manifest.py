@@ -13,7 +13,7 @@ import re
 import stat
 
 from bernstein.conduct import ProjectRefused, find_folder
-from bernstein.settings import SettingsRefused, read_settings
+from bernstein.settings import SettingsRefused, settings_of
 
 KINDS = ("changed", "moved", "added", "gone")
 
@@ -148,15 +148,10 @@ def parser():
 
 def folders_of(names, env):
     """[(name, folder)] for the projects named, found as conduct finds them."""
-    path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-    text = ""
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
     try:
-        s = read_settings(text, env["HOME"])
+        s = settings_of(env)
     except SettingsRefused as why:
-        raise Stop(2, f"{path}: {why}")
+        raise Stop(2, str(why))
     found = []
     for name in names:
         try:

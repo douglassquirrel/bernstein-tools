@@ -11,7 +11,7 @@ import stat
 from collections import namedtuple
 
 from bernstein import conduct, facts
-from bernstein.settings import SettingsRefused, check_effort, check_model, read_settings
+from bernstein.settings import SettingsRefused, check_effort, check_model, settings_of
 
 # was, now: the line before and after, without its ending (was is None for a line that is added).
 # on_lines: the numbers of the lines that set the key in the text as it was, from 1.
@@ -257,15 +257,10 @@ def main(argv, env, today, out, err, sleep):
         out.write(parser().format_help())
         return 0
     try:
-        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-        text = ""
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
         try:
-            s = read_settings(text, env["HOME"])
+            s = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         try:
             a = parser().parse_args(argv)
         except SettingsRefused as why:

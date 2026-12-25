@@ -241,7 +241,7 @@ def test_a_template_that_is_not_there_is_exit_4_and_template_names_another(world
 
 
 def test_with_no_settings_file_the_usual_template_folder_is_looked_for(world):
-    os.remove(world.conf)
+    world.conf = None
     usual = os.path.join(world.home, "projects", "code", "bernstein-code", "templates", "lobster")
     assert world.run("--check-template") == (
         4, "", f"new-lobster: the template cannot be used: the template folder {usual} is not there\n")

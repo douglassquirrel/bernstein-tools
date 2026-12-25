@@ -8,12 +8,11 @@ that must stay on opus lowered below it, never a conductor, never a project's ow
 
 import argparse
 import json
-import os
 
 from bernstein import conduct, facts, setconf
 from bernstein.names import NameRefused, check_name
 from bernstein.setconf import Stop
-from bernstein.settings import EFFORTS, SettingsRefused, read_settings
+from bernstein.settings import EFFORTS, SettingsRefused, conf_path, settings_of
 
 KEYS = ("MODEL", "EFFORT")
 MODELS = ("opus", "sonnet", "fable")
@@ -132,15 +131,10 @@ def main(argv, env, today, out, err, sleep):
         out.write(parser().format_help())
         return 0
     try:
-        path = env.get("BERNSTEIN_CONF") or os.path.join(env["HOME"], ".bernstein.conf")
-        text = ""
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
         try:
-            s = read_settings(text, env["HOME"])
+            s = settings_of(env)
         except SettingsRefused as why:
-            raise Stop(2, f"{path}: {why}")
+            raise Stop(2, str(why))
         try:
             a = parser().parse_args(argv)
             check_name(a.mailbox, claw=True)
@@ -148,7 +142,7 @@ def main(argv, env, today, out, err, sleep):
             raise Stop(2, f"{why} (set-model --help shows the form)")
         except NameRefused as why:
             raise Stop(2, f"--as: {why} (set-model --help shows the form)")
-        run(a, s, env, today, out, err, sleep, path)
+        run(a, s, env, today, out, err, sleep, conf_path(env))
     except Stop as stop:
         err.write(f"set-model: {stop.message}\n")
         return stop.code
