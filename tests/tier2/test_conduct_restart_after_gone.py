@@ -19,7 +19,6 @@ def gone(world, date="2026-10-18T09:35:00Z", *others):
     return folder
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_next_session_is_opened_from_the_handover_that_waits_with_no_stop(world, tmp_path):
     folder = gone(world)
     brief = tmp_path / "next.md"
@@ -38,7 +37,6 @@ def test_the_next_session_is_opened_from_the_handover_that_waits_with_no_stop(wo
     assert CARRY_ON + "\nLook at the taps first.\n" in start_body(world) and "An earlier session" not in start_body(world)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_line_given_beside_an_old_session_at_work_works_once_that_session_has_gone(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
@@ -49,7 +47,6 @@ def test_the_line_given_beside_an_old_session_at_work_works_once_that_session_ha
     assert code == 8 and GONE.format("09:35Z") in out and subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("date, words", [("2026-10-16T21:05:00Z", "21:05Z on 16 October"), (None, "a time that is not known")])
 def test_a_handover_of_another_day_is_said_with_its_day_and_one_not_listed_as_not_known(world, date, words):
     gone(world, date)
@@ -57,7 +54,6 @@ def test_a_handover_of_another_day_is_said_with_its_day_and_one_not_listed_as_no
     assert GONE.format(words) in world.conduct("restart", "soups-tools", sleep=lambda seconds: None)[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_names_the_handover_and_sends_and_opens_nothing(world):
     gone(world)
     code, out, err = world.conduct("restart", "soups-tools", "--dry-run")
@@ -67,7 +63,6 @@ def test_the_dry_run_names_the_handover_and_sends_and_opens_nothing(world):
     assert "Would wait up to 900 seconds for Squirrel to open it." in out and out.endswith("Dry run: nothing was sent or opened.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)])
 def test_a_start_still_waiting_unread_is_not_followed_by_a_second_one(world, extra):
     gone(world, "2026-10-18T09:30:00Z", ("bernstein", "2026-10-18T09:36:00Z", "Start: soups-tools"))
@@ -76,7 +71,6 @@ def test_a_start_still_waiting_unread_is_not_followed_by_a_second_one(world, ext
     assert sent(world) == [] and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_appears_in_the_folder_meanwhile_is_not_opened_beside(world, monkeypatch):
     folder = gone(world)
     from bernstein import live
@@ -92,7 +86,6 @@ def test_a_session_that_appears_in_the_folder_meanwhile_is_not_opened_beside(wor
     assert code == 3 and "a second one is never started there" in err and sent(world) == [] and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_mail_that_cannot_be_read_stops_it_with_nothing_sent(world):
     gone(world)
     world.waiting("not json")

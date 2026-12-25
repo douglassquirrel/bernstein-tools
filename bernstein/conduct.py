@@ -1597,6 +1597,16 @@ def left_unopened(name, why, once, lines, code=5, after=""):
                       f"one is opened: {f'{once}, ' if once else ''}run {lines[0]}{otherwise}")
 
 
+def newest_handover_at(name, s, env, now):
+    """When the newest handover waiting in a project's mailbox was sent, in words."""
+    text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
+    try:
+        handed, _ = succession.handover(json.loads(text), name, None)
+        return succession.said(handed["date"], now) if handed else "a time that is not known"
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}: {beside.UNDONE}")
+
+
 def quiet_beside(project, there, waited, lines, s, env, now):
     """What the Start says of the old sessions of a restart that are still there when its wait has run out (Settled 264). Stops where one of them is
     still at work, or may be: nothing is opened beside it. lines: as left_unopened takes them."""
@@ -1606,12 +1616,7 @@ def quiet_beside(project, there, waited, lines, s, env, now):
         if why:
             raise left_unopened(name, f"its old session, {beside.named(old)}, is still at work after {waited} seconds ({why})",
                            "once the old one has finished", lines)
-    text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
-    try:
-        handed, _ = succession.handover(json.loads(text), name, None)
-        at = succession.said(handed["date"], now) if handed else "a time that is not known"
-    except (ValueError, KeyError, TypeError, AttributeError):
-        raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}: {beside.UNDONE}")
+    at = newest_handover_at(name, s, env, now)
     return "".join(beside.message(old, at) for old in there)
 
 
@@ -2048,7 +2053,8 @@ def stop_offer(entry, mine, there, unread):
 
 def restart_offer(entry, mine, kind, there, stop, unread=None):
     """What a Restart would do for a row (Request 105): conduct restart's own refusals, then its Stop's rule (stop is stop_offer's answer). unread:
-    why the listing of live sessions could not be read, or None."""
+    why the listing of live sessions could not be read, or None. A project that has handed over and gone is not offered one, though conduct restart
+    would open its next: many stand like that on purpose."""
     if mine:
         return {"ok": False, "why": NEVER}
     if kind == "feeler":
@@ -3602,7 +3608,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     old, old_known = {x["id"] for x in live.there(found, project.folder)} if found is not None else set(), found is not None
     if state_of(entry) == "dormant":
         raise Stop(3, f"{a.project} is dormant: speak to its session in the app first: nothing was sent")
-    if entry.get("duty") is None and not old:
+    has_gone = entry.get("duty") is None and on_the_mac and old_known and not old and handed_over(entry)       # the next is opened from its handover
+    if entry.get("duty") is None and not old and not has_gone:
         if on_the_mac and not old_known:
             raise Stop(4, f"nobody is on duty for {a.project}, and whether a session is alive in its folder is not known ({unread}): nothing was "
                           "sent. Run this again, or look in the app and start it with conduct start")
@@ -3613,17 +3620,22 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     gone = int(s["RESTART_GONE_WAIT"])
     reopen = int(s["RESTART_REOPEN_WAIT"])
     stopping = SimpleNamespace(project=a.project, all=False, wait=a.wait, dry_run=a.dry_run, keep=False, no_ring=False, restarting=True)
-    starting = SimpleNamespace(project=a.project, brief=None, brief_text=brief, pace=None, name=None, again=True,
+    # again: the Stop has just made any earlier Start old. With no Stop, one still unread may have its form open (Settled 140)
+    starting = SimpleNamespace(project=a.project, brief=None, brief_text=brief, pace=None, name=None, again=not has_gone,
                                background=False, isolation=None, permission_mode=None, dry_run=a.dry_run, facts_to=None,
                                restarting=old)
+    handed_at = newest_handover_at(a.project, s, env, now_of()) if has_gone else None
     if a.dry_run:
         if on_the_mac and not old_known:          # looked for again, as the run does after the handover
             found, _ = read_live(s, env)
             old = starting.restarting = {x["id"] for x in live.there(found or {}, project.folder)}
-        stop(stopping, s, env, today, out, err, napping)
-        if not stopping.sent and not handed_over(entry):
-            raise Stop(5, f"{a.project}: no Stop would be sent and it has not handed over: nothing would be started")
-        out.write(f"Would wait up to {a.wait} seconds for its handover, then start the next session.\n")
+        if has_gone:
+            out.write(f"Its old session has gone: no Stop would be sent, and the next would be opened from its handover of {handed_at}.\n")
+        else:
+            stop(stopping, s, env, today, out, err, napping)
+            if not stopping.sent and not handed_over(entry):
+                raise Stop(5, f"{a.project}: no Stop would be sent and it has not handed over: nothing would be started")
+            out.write(f"Would wait up to {a.wait} seconds for its handover, then start the next session.\n")
         if old or (on_the_mac and found is None):
             out.write(f"Would wait up to {gone} seconds for its old session to leave its folder before opening the link, and open nothing if it is "
                       "still at work then, or if whether it is there cannot be read.\n")
@@ -3634,21 +3646,24 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                       "opened (never a second Start).\n")
         out.write("Dry run: nothing was sent or opened.\n")
         return 0
-    say(f"Restart of {a.project}, step 1 of 3: stop its session and wait up to {a.wait} seconds for its handover.")
-    try:
-        stop(stopping, s, env, today, out, err, napping)
-    except Stop as stopped:
-        if not handed_over(listing(s, env, napping).get(a.project)):
-            raise Stop(stopped.code, f"{stopped.message}\nconduct: the Stop was sent and the handover has not come: nothing was started")
-        found, unread = read_live(s, env) if on_the_mac else (None, "it runs in Claude Cowork, which cannot be seen from the Mac")
-        left, known = old_session(None if found is None else live.there(found, project.folder), unread, old if old_known else None)
-        if not left and stopped.code != NOT_RUNG:         # a ring only brings the handover sooner: once that is here, a failed one holds nothing back
-            raise left_unopened(a.project, known, None if found is None else "once the old one has ended", lines, stopped.code, f"{stopped.message}\nconduct: ")
-        err.write(f"conduct: {stopped.message}\n")
-        say("It has handed over all the same: going on.")
-    if not handed_over(listing(s, env, napping).get(a.project)):         # stop returns too where it sent nothing (Request 146)
-        raise Stop(5, f"{a.project}: " + ("the Stop was sent, and no handover of its is waiting" if stopping.sent
-                                          else "no Stop was sent and it has not handed over") + ": nothing was started")
+    if has_gone:
+        say(f"Restart of {a.project}: its old session has gone; opening the next from its handover of {handed_at}.")
+    else:
+        say(f"Restart of {a.project}, step 1 of 3: stop its session and wait up to {a.wait} seconds for its handover.")
+        try:
+            stop(stopping, s, env, today, out, err, napping)
+        except Stop as stopped:
+            if not handed_over(listing(s, env, napping).get(a.project)):
+                raise Stop(stopped.code, f"{stopped.message}\nconduct: the Stop was sent and the handover has not come: nothing was started")
+            found, unread = read_live(s, env) if on_the_mac else (None, "it runs in Claude Cowork, which cannot be seen from the Mac")
+            left, known = old_session(None if found is None else live.there(found, project.folder), unread, old if old_known else None)
+            if not left and stopped.code != NOT_RUNG:         # a ring only brings the handover sooner: once that is here, a failed one holds nothing back
+                raise left_unopened(a.project, known, None if found is None else "once the old one has ended", lines, stopped.code, f"{stopped.message}\nconduct: ")
+            err.write(f"conduct: {stopped.message}\n")
+            say("It has handed over all the same: going on.")
+        if not handed_over(listing(s, env, napping).get(a.project)):         # stop returns too where it sent nothing (Request 146)
+            raise Stop(5, f"{a.project}: " + ("the Stop was sent, and no handover of its is waiting" if stopping.sent
+                                              else "no Stop was sent and it has not handed over") + ": nothing was started")
     say("Step 2 of 3: start the next session.")
     if old or (on_the_mac and not old_known):
         ids = old if old_known else None           # None: nothing is opened yet, so whatever is alive in the folder now is an old session

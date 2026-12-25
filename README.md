@@ -1510,7 +1510,7 @@ is high or it has got stuck, in three steps, each with a line and the time:
    limit, what it is doing decides** (Settled 264). Still at work, **nothing is sent or opened, exit 5**: it is busy, a command, mail watch or
    helper agent of its own runs, it waits at a card that is not its archive card, or which of these is so cannot be told. The message says which,
    and gives the line to run once it has finished: `conduct restart NAME` again (with the `--wait` and `--brief` that were given), which finds the
-   handover and goes on from there (where the old session has gone from the list by then, it says so, and `conduct start NAME` is the way). Nobody is
+   handover and goes on from there, also where the old session has gone by then (below). Nobody is
    on duty for the project meanwhile. Only idle, or at its archive card: `Its old session is still alive after N seconds, and does nothing any more: opening
    the link beside it.`, and the Start message names it, for the new session to archive. **Where the listing of live sessions cannot be read**
    in this wait, the restart looks on until the wait has run out. No answer at the last look, asked for up to 3 times at once: nothing is sent or opened
@@ -1536,8 +1536,14 @@ is high or it has got stuck, in three steps, each with a line and the time:
    time then, it cannot be told from an old one: the form is not opened again, and the end is exit 8 with its name and "look at it in the app
    before anything else". The same holds for a conductor's restart, whose own session never counts and which then never says "archive this one".
 
+**A project that has handed over and gone:** with nobody on duty, no session alive in its folder and its handover waiting in its mailbox, there is no
+Stop to send: `Restart of NAME: its old session has gone; opening the next from its handover of TIME.`, then steps 2 and 3, `--brief` included. Many
+projects stand like that on purpose, so look at the time it names, in the dry run first: it opens a session for each project you name, however long ago
+it handed over and whatever its handover says of carrying on. A Start from the last ten minutes that still waits unread holds it back, as it does
+`conduct start` (exit 3): its form may be open. Not for a project in Claude Cowork, whose sessions cannot be seen.
+
 It refuses (exit 3, nothing sent) a feeler (finished with `conduct finish`, not restarted), a dormant session
-(speak to it first), and a project with nobody on duty and no session alive in its folder (that is a plain `conduct
+(speak to it first), and a project with nobody on duty, no session alive in its folder and no handover waiting (that is a plain `conduct
 start`); exit 2 for a `--wait` under 1 or a brief that cannot be read. `--dry-run` says what each step would do, sends
 nothing and opens nothing. For a conductor it does another thing, which the next section describes.
 
@@ -2824,6 +2830,7 @@ Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.m
 
 Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/NOTES-FOR-USERS-to-2026-12-24.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **`conduct restart` goes on where the old session has handed over and gone.** With nobody on duty, no session in the folder and a handover waiting, it said that there was nothing to restart (exit 3); now it sends no Stop, says `its old session has gone; opening the next from its handover of TIME`, and opens the next, told to carry on. So the line that a stopped restart gives to run again works then too. With no handover waiting it refuses as before.
 - 25 December 2026 (gardener's review): **`conduct restart` opens nothing where it cannot tell whether the old session is still open.** Where the listing of live sessions still cannot be read when the wait for the old session has run out, it stops with exit 5 and gives the line to run again; until now it opened the next session all the same. A look that fails while there is time left ends nothing any more, for `conduct start` just after a handover too. The message of each stop after the handover begins `it has handed over and nothing was opened: …`, also where the old session is still at work (it began `its old session, …`), and its line to run again keeps the `--wait` you gave. Where the stop itself failed (exit 5 or 7) and the handover is there, the message has that line too.
 - 25 December 2026 (Squirrel's word): **`conduct rods in` and `conduct rods out`: every project expected at work to the relaxed pace on purpose, and back.** `conduct check` goes by it: with the rods in it leaves a relaxed pace alone, does not ring a session for having no mail watch, and rings for mail that is not urgent only after an hour. Until now the check set a relaxed pace back to normal, and had to be switched off by hand (`CHECK_EVERY=0`); that is no longer needed. Run it with `--dry-run` first. New setting `RODS`; `conduct check --json` has `rods_in`. podium says "Rods in since …" where it says who is awake: restart podium to have that line.
 - 25 December 2026 (Squirrel's word, on gardener's review): **`conduct restart` no longer opens the next session beside an old one that is still at work.** Where the old session is still there when `RESTART_GONE_WAIT` (120 seconds) has run out, it looks at what that session is doing. Busy, or with a command, mail watch or helper agent of its own running, or at a card that is not its archive card, or not known: exit 5, nothing sent or opened, with the reason and the line to run once it has finished (`conduct restart NAME` again). Nobody is on duty for the project until then. Idle, or at its archive card: the next one is opened as before, and its Start message now names the old session. `--dry-run` says so too. On podium's strip it reads `restart failed (exit 5): …` with the reason.
