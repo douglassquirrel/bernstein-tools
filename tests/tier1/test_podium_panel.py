@@ -149,25 +149,30 @@ def test_a_second_action_while_one_runs_is_409_busy_and_is_not_run(panel, conduc
     assert panel.send({"verb": "wake", "project": "recipes"})[0] == 200       # free again afterwards
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_each_run_is_appended_to_the_log_file_whose_folder_is_made(panel, conduct, tmp_path):
     for verb, answer in (("stop", (0, "Sent the Stop message to recipes.\n", "")),
                          ("start", (3, "", "conduct: a session is already running for recipes\n  mac since 09:00\n"))):
         conduct.answer = answer
         assert panel.send({"verb": verb, "project": "recipes"})[1]["log_error"] is None
     assert (tmp_path / "logs" / "podium.log").read_text(encoding="utf-8") == (
+        "2026-10-18T09:40:05Z  conduct stop recipes --no-ring  (begun)\n"
         "2026-10-18T09:40:05Z  conduct stop recipes --no-ring  (exit 0)\n"
         "  Sent the Stop message to recipes.\n"
+        "2026-10-18T09:40:05Z  conduct start recipes  (begun)\n"
         "2026-10-18T09:40:05Z  conduct start recipes  (exit 3)\n"
         "  conduct: a session is already running for recipes\n"
         "    mac since 09:00\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_log_is_added_to_never_written_over(panel, conduct, tmp_path):
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs" / "podium.log").write_text("earlier line\n", encoding="utf-8")
     panel.send({"verb": "wake", "all": True})
     text = (tmp_path / "logs" / "podium.log").read_text(encoding="utf-8")
-    assert text.startswith("earlier line\n2026-10-18T09:40:05Z  conduct wake --all --no-ring  (exit 0)\n")
+    assert text.startswith("earlier line\n2026-10-18T09:40:05Z  conduct wake --all --no-ring  (begun)\n"
+                           "2026-10-18T09:40:05Z  conduct wake --all --no-ring  (exit 0)\n")
 
 
 def test_when_the_log_cannot_be_written_the_run_still_counts_and_says_so(conduct, tmp_path):
@@ -214,3 +219,38 @@ def test_a_stop_is_given_the_time_conduct_may_wait_for_a_background_session(pane
 def test_stop_never_passes_keep_so_a_background_session_is_ended(panel, conduct):
     panel.send({"verb": "stop", "project": "recipes"})
     assert "--keep" not in conduct.actions()[-1]
+
+
+# --- podium stopped meanwhile (gardener's reading of 25 December 2026, I4) ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_log_says_that_an_action_has_begun_before_conduct_is_run(panel, conduct, tmp_path):
+    seen = []
+    conduct.during = lambda: seen.append((tmp_path / "logs" / "podium.log").read_text(encoding="utf-8"))
+    panel.send({"verb": "start", "project": "recipes", "brief": "a private brief"})
+    assert seen == ["2026-10-18T09:40:05Z  conduct start recipes --brief <the brief typed in podium, 15 characters>  (begun)\n"]
+
+
+BROKEN = ("Broken off when podium was stopped: {}. Some of it may have been done, and some not: look with conduct status before you send it "
+          "again.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_action_that_runs_when_podium_is_stopped_is_named_as_broken_off(panel, conduct):
+    seen = []
+    conduct.during = lambda: seen.append(panel.going_on())
+    panel.send({"verb": "stop", "all": True, "wait": 60})
+    panel.send({"verb": "start", "project": "recipes", "brief": "x"})
+    assert seen == [[BROKEN.format("conduct stop --all --wait 60 --no-ring")],
+                    [BROKEN.format("conduct start recipes --brief <the brief typed in podium, 1 characters>")]]
+    assert panel.going_on() == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_so_is_one_the_ctrl_c_has_ended_already_and_none_that_failed_by_itself(panel, conduct):
+    conduct.answer = (4, "", "conduct: open failed\n")
+    panel.send({"verb": "start", "project": "recipes"})
+    assert panel.going_on() == []
+    conduct.answer = (-2, "Sent the Wake message to recipes.\n", "")        # SIGINT went to the whole group, conduct first
+    panel.send({"verb": "wake", "all": True})
+    assert panel.going_on() == [BROKEN.format("conduct wake --all --no-ring")]
