@@ -117,7 +117,7 @@ class Factory:
                 done.append(("send", a[a.index("--as") + 1], a[a.index("--to") + 1], a[a.index("--subject") + 1], c["stdin"]))
             elif c["prog"] == "claude" and a[0] == "-p":
                 (data,) = [line for line in c["stdin"].splitlines() if line.startswith("{")]
-                assert json.loads(data)["message"] == bell.WATCH[0]
+                assert json.loads(data)["message"] in (bell.WATCH[0], getattr(bell, "RELAXED", bell.WATCH)[0])
                 done.append(("ring", json.loads(data)["to"]))
         return done
 

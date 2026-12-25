@@ -8,8 +8,10 @@ import pytest
 from conftest import tree
 from test_conduct_check import SOUPS, STEWS, Factory, at, iso
 
+from bernstein import bell
 from bernstein import rods as rods_kept
 
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 PIES = "pies-tools"
 
 
@@ -94,7 +96,7 @@ def test_a_project_on_the_list_with_no_mailbox_is_passed_over_and_said(three):
     assert code == 0 and "stews-tools has no mailbox: passed over.\n" in out and three.did() == [("pace", SOUPS, "relaxed")]
 
 
-@pytest.mark.parametrize("name", ["at-work.json", "rods.json"])
+@pytest.mark.parametrize("name", ["at-work.json", pytest.param("rods.json", marks=waiting)])
 @pytest.mark.parametrize("way", ["in", "out"])
 def test_a_file_that_cannot_be_read_stops_it_with_nothing_set(three, name, way):
     if (name, way) == ("at-work.json", "out"):
@@ -107,7 +109,8 @@ def test_a_file_that_cannot_be_read_stops_it_with_nothing_set(three, name, way):
     if (name, way) == ("at-work.json", "out"):
         assert code == 0
     else:
-        assert (code, out) == (4, "") and path in err and err.endswith("nothing was set\n") and three.did() == before
+        assert (code, out) == (4, "") and path in err and "nothing was set" in err and three.did() == before
+        assert ("Move the file away and the rods count as out" in err) is (name == "rods.json")
 
 
 @pytest.mark.parametrize("argv", [(), ("up",), ("in", "soups-tools"), ("in", "--dry")])
@@ -169,12 +172,13 @@ def quiet(factory):
     return damped(factory.has(SOUPS, "idle", watch=False), SOUPS)
 
 
+@waiting
 def test_a_relaxed_pace_is_left_alone_and_a_missing_mail_watch_is_no_fault(quiet):
     before = quiet.did()
     for minutes in (1, 3, 5, 7, 9):
         code, out, err = quiet.look(minutes)
         assert (code, err) == (0, "") and out == (f"{at(minutes):%Y-%m-%dT%H:%MZ}: 1 expected at work, 1 awake.\n"
-                                                  "The rods are in since 09:40Z: a relaxed pace is left alone.\n"
+                                                  "The rods are in since 09:40Z: a relaxed pace is left alone (1 project).\n"
                                                   "soups-tools: awake (idle at the relaxed pace, the rods in)\n")
     assert quiet.did() == before
 
@@ -228,6 +232,7 @@ def test_with_the_rods_out_again_a_relaxed_pace_is_set_right_as_before(quiet):
     assert ("pace", SOUPS, "normal") in quiet.did()[before:]
 
 
+@waiting
 def test_where_it_cannot_be_read_whether_the_rods_are_in_that_is_said_and_a_relaxed_project_is_left_alone(quiet):
     path = os.path.join(quiet.world.home, ".bernstein", "rods.json")
     with open(path, "w", encoding="utf-8") as f:
@@ -235,7 +240,7 @@ def test_where_it_cannot_be_read_whether_the_rods_are_in_that_is_said_and_a_rela
     before = [what for what in quiet.did() if what[0] != "send"]
     for minutes in (1, 4, 7):
         code, out, _err = quiet.look(minutes)
-        assert code == 4 and f"NOT SEEN: {path} is not what conduct rods keeps" in out
+        assert code == 4 and f"NOT SEEN: {path} is not what conduct rods keeps" in out and "idle at the relaxed pace; whether the rods are in is not known" in out
     assert [what for what in quiet.did() if what[0] != "send"] == before
 
 
@@ -261,8 +266,9 @@ def test_podium_says_that_the_rods_are_in_where_it_says_who_is_awake(quiet):
     assert "Rods in since 09:40Z on 18 October" in late
 
 
+@waiting
 def test_where_it_cannot_be_kept_in_sets_nobody_and_out_says_what_the_check_still_believes(three, monkeypatch):
-    def refuse(path, state):
+    def refuse(path, change):
         raise rods_kept.NotKept(f"another run holds {path}")
     with monkeypatch.context() as patched:
         patched.setattr(rods_kept, "keep", refuse)
@@ -273,4 +279,64 @@ def test_where_it_cannot_be_kept_in_sets_nobody_and_out_says_what_the_check_stil
     monkeypatch.setattr(rods_kept, "keep", refuse)
     code, out, err = rods(three, "out")
     assert code == 4 and "Set the pace of soups-tools to normal." in out and "The rods are out" not in out
-    assert err.endswith("rods.json: the paces are set, and conduct check still takes the rods to be in\n")
+    assert err.endswith("rods.json; so the rods still count as in for conduct check: run conduct rods out again\n") and "could not be set" not in err
+
+
+# --- after gardener's fresh reading, 25 December 2026 ---
+
+@waiting
+@pytest.mark.parametrize("kept", [True, False])
+def test_out_says_what_was_done_and_keeps_the_rods_in_for_those_that_failed(three, monkeypatch, kept):
+    rods(three, "in")
+    damped(three, SOUPS, STEWS)
+    three.world.fail("lobster-mail:pace")
+    if not kept:
+        def refuse(path, change):
+            raise rods_kept.NotKept(f"{path} cannot be written (No space left on device)")
+        monkeypatch.setattr(rods_kept, "keep", refuse)
+    code, out, err = rods(three, "out", minutes=60)
+    assert code == 4 and "The rods are out" not in out and "the paces are set" not in err
+    assert err.startswith("conduct: the pace of 2 projects could not be set to normal: soups-tools (") and "stews-tools (" in err
+    assert ("cannot be written (No space left on device)" in err) is not kept
+    assert err.endswith("so the rods still count as in for conduct check: run conduct rods out again\n")
+    assert three.state("rods.json") == {"in": True, "since": iso(1), "set": [SOUPS, STEWS]}
+
+
+@waiting
+def test_a_second_out_takes_up_only_those_that_failed(three):
+    rods(three, "in")
+    damped(three, SOUPS, STEWS)
+    three.world.fail("lobster-mail:pace")
+    rods(three, "out", minutes=60)
+    three.world.fail()
+    three.boxes[SOUPS]["pace"] = "normal"
+    code, out, _err = rods(three, "out", minutes=61)
+    assert code == 0 and out == ("soups-tools is at the normal pace: left so.\nSet the pace of stews-tools to normal.\n"
+                                 "The rods are out (they were in since 09:41Z).\n")
+    assert three.state("rods.json")["in"] is False
+
+
+@waiting
+def test_a_relaxed_session_is_rung_with_a_line_that_asks_for_no_mail_watch(quiet):
+    quiet.mail(SOUPS, (0, "bernstein", "Come at once")).gathers(SOUPS, -5, urgent=True)
+    quiet.look(4)
+    quiet.look(6)
+    assert "with this line: " + bell.RELAXED[0] in quiet.look(9, "--dry-run")[1]
+    quiet.look(9)
+    (call,) = [c for c in quiet.world.calls() if c["prog"] == "claude" and c["args"][0] == "-p"]
+    (data,) = [line for line in call["stdin"].splitlines() if line.startswith("{")]
+    assert json.loads(data)["message"] == bell.RELAXED[0]
+
+
+@waiting
+def test_a_start_that_waits_unread_is_rung_for_as_ever(quiet):
+    quiet.mail(SOUPS, (0, "bernstein", "Start: soups-tools"))
+    for minutes in (4, 6, 9):
+        quiet.look(minutes)
+    assert [what for what in quiet.did() if what[0] == "ring"] == [("ring", f"{SOUPS} 0")]
+
+
+@waiting
+def test_one_at_the_eager_pace_is_told_apart_for_out_makes_it_normal(three):
+    three.boxes[SOUPS]["pace"] = "eager"
+    assert "soups-tools is at the eager pace: rods out will set it to normal.\nSet the pace of soups-tools to relaxed.\n" in rods(three, "in")[1]
