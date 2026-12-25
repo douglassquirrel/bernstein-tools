@@ -5,7 +5,6 @@ import os
 import stat
 
 import pytest
-from conftest import tree, write_tree
 
 from bernstein import replacing
 
@@ -13,6 +12,25 @@ WAITING = "waiting for the code"
 OLD = {"RULES.md": "old rules é\n", "inbox/README.md": "old inbox\n", "CLAUDE.md": "the project's own\n"}
 NEW = {"RULES.md": "new rules é\n", "inbox/README.md": "new inbox\n"}
 REAL_OPEN, REAL_REPLACE = os.open, os.replace
+
+
+def write_tree(root, files):
+    for rel, text in files.items():
+        path = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(text.encode())
+
+
+def tree(root):
+    """{relative path: bytes} of every file under root."""
+    found = {}
+    for here, _folders, names in os.walk(root):
+        for name in names:
+            path = os.path.join(here, name)
+            with open(path, "rb") as f:
+                found[os.path.relpath(path, root)] = f.read()
+    return found
 
 
 class Killed(BaseException):
@@ -137,3 +155,14 @@ def test_the_first_free_name(tmp_path):
     os.symlink("nowhere", path)
     (tmp_path / "a-2").mkdir()
     assert replacing.free(path) == path + "-3"
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_a_file_that_no_longer_holds_what_the_caller_read_is_left_as_it_is_now(folder):
+    before = tree(folder)
+    path, kept = os.path.join(folder, "RULES.md"), os.path.join(folder, "_to_delete", "x", "RULES.md")
+    with pytest.raises(replacing.NotReplaced) as stopped:
+        replacing.replace_all([replacing.Change(path, b"new\n", kept, was=b"what was read before somebody changed it\n")])
+    assert str(stopped.value) == "(it has been changed since it was read)" and tree(folder) == before
+    replacing.replace_all([replacing.Change(path, b"new\n", kept, was=before["RULES.md"])])
+    assert tree(folder)["RULES.md"] == b"new\n"
