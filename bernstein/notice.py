@@ -4,14 +4,13 @@ Everything is checked before anything is sent; one message a project goes out as
 """
 
 
-import argparse
 import hashlib
 import json
 import os
 
 from bernstein import conduct, facts
 from bernstein.render import PLACEHOLDER
-from bernstein.settings import SettingsRefused, settings_of
+from bernstein.settings import Parser, SettingsRefused, settings_of
 
 SENDER = "bernstein"            # as conduct sends: every project acts on mail from this mailbox
 NOTHING = "nothing was sent"
@@ -22,11 +21,6 @@ class Stop(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

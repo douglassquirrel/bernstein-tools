@@ -4,13 +4,12 @@ PLAN.md ("A local history for the folder around a public checkout") is the speci
 (or a dry run), 2 bad arguments or settings or a folder that is not there, 3 refused, 5 a program it ran failed.
 """
 
-import argparse
 import json
 import os
 import subprocess
 
 from bernstein.newlobster import Stop, run_program
-from bernstein.settings import SettingsRefused, settings_of
+from bernstein.settings import Parser, SettingsRefused, settings_of
 
 MESSAGE = "Start of this folder's local history (no remote)"
 NOTHING = " Nothing was made."
@@ -77,7 +76,7 @@ def write_exclude(repo, lines):
         f.write(("" if before.endswith("\n") or not before else "\n") + "\n".join(lines) + "\n")
 
 
-class Refusing(argparse.ArgumentParser):
+class Refusing(Parser):
     def error(self, message):
         raise Stop(2, f"{message} (local-history --help shows the form)")
 

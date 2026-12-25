@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 from bernstein import conduct, facts, live, newlobster, replacing, setconf
 from bernstein.names import NameRefused, check_name
-from bernstein.settings import SettingsRefused, settings_of
+from bernstein.settings import Parser, SettingsRefused, settings_of
 
 NOTHING = "nothing was changed"
 OWNER = newlobster.OWNER
@@ -31,11 +31,6 @@ class Stop(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

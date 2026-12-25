@@ -6,23 +6,17 @@ duty refused. What set-model adds is a narrower door: only MODEL (opus, sonnet o
 that must stay on opus lowered below it, never a conductor, never a project's own, and the notice, sent after the change.
 """
 
-import argparse
 import json
 
 from bernstein import conduct, facts, setconf
 from bernstein.names import NameRefused, check_name
 from bernstein.setconf import Stop
-from bernstein.settings import EFFORTS, SettingsRefused, conf_path, settings_of
+from bernstein.settings import EFFORTS, Parser, SettingsRefused, conf_path, settings_of
 
 KEYS = ("MODEL", "EFFORT")
 MODELS = ("opus", "sonnet", "fable")
 LOWER = ("sonnet",)                 # the models below opus, which a project on OPUS_ONLY is never put on
 NOTHING = setconf.NOTHING
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

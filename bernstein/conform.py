@@ -4,7 +4,6 @@ PLAN.md (Settled 55) is the specification. Exit codes: 0 nothing missing, 1 some
 2 bad arguments or settings, 4 the template cannot be read.
 """
 
-import argparse
 import datetime
 import json
 import os
@@ -25,7 +24,7 @@ from bernstein.conduct import (
 )
 from bernstein.newlobster import OUTER_FILES, OUTER_FOLDERS
 from bernstein.render import INCLUDE, PLACEHOLDER, TemplateRefused, fill, values_for
-from bernstein.settings import SettingsRefused, settings_of
+from bernstein.settings import Parser, SettingsRefused, settings_of
 
 # A template heading with one of these names the pair, so every pair's CLAUDE.md must have it.
 PAIR_NAMES = {"NAME", "TOOLS", "SELF", "SISTER"}
@@ -378,13 +377,13 @@ class Stop(Exception):
         self.message = message
 
 
-class Parser(argparse.ArgumentParser):
+class Refusing(Parser):
     def error(self, message):
         raise Stop(2, f"{message} (conform --help shows the form)")
 
 
 def parser():
-    p = Parser(prog="conform", description="List what an existing lobster pair, or a lone claw (a tools project "
+    p = Refusing(prog="conform", description="List what an existing lobster pair, or a lone claw (a tools project "
                "with no non-code half), lacks against bernstein's lobster-project template. Reads only; changes nothing.")
     p.add_argument("project", nargs="?", help="the non-code project's name; or, alone, a lone claw's or a "
                    "feeler's; or a conductor's, with its claw")

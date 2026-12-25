@@ -5,7 +5,6 @@ Exit codes: 0 every way renders clean, 4 any fault, 6 no fault but a file over i
 2 bad arguments or settings.
 """
 
-import argparse
 import datetime
 import os
 from collections import namedtuple
@@ -14,7 +13,7 @@ from bernstein import budget, hook
 from bernstein.conduct import conf_settings
 from bernstein.globalfiles import declared
 from bernstein.render import TemplateRefused, render_half, values_for, version
-from bernstein.settings import SettingsRefused, settings_of
+from bernstein.settings import Parser, SettingsRefused, settings_of
 
 # session: for a non-code or feeler way, the kind of session it is rendered for ("code" is a Claude Code session
 # on the Mac, and the way's name has the word mac); None for a tools project's way.
@@ -217,11 +216,6 @@ def show(way_name, rel, template, s, home, today, out):
     if rel not in rendered:
         raise Stop(2, f"the way {way_name} has no file {rel}; its files are: {', '.join(sorted(rendered))}")
     out.write(rendered[rel])
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

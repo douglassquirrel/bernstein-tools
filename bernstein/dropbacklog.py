@@ -5,11 +5,10 @@ folder of a project that holds no ticket into that project's _to_delete/, so not
 nothing else there: no commit, no other file. The project's shared rules follow at its next conduct start.
 """
 
-import argparse
 import os
 
 from bernstein import conduct, facts, replacing
-from bernstein.settings import SettingsRefused, settings_of
+from bernstein.settings import Parser, SettingsRefused, settings_of
 
 
 class Stop(Exception):
@@ -17,11 +16,6 @@ class Stop(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

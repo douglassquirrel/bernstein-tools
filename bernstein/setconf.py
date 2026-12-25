@@ -4,13 +4,12 @@ One line of the file changes, or one is added; every other byte stays. The file 
 project's own _to_delete/, the new one arrives by a rename, and nothing is committed or sent.
 """
 
-import argparse
 import os
 import re
 from collections import namedtuple
 
 from bernstein import conduct, facts, replacing
-from bernstein.settings import SettingsRefused, check_effort, check_model, settings_of
+from bernstein.settings import Parser, SettingsRefused, check_effort, check_model, settings_of
 
 # was, now: the line before and after, without its ending (was is None for a line that is added).
 # on_lines: the numbers of the lines that set the key in the text as it was, from 1.
@@ -80,11 +79,6 @@ def setting(argument):
     if "\n" in value or "\r" in value:
         raise Stop(3, f"the value for {key} has a line break in it: a setting is one line; {NOTHING}")
     return key, value.strip()
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

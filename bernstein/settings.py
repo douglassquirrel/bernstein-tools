@@ -263,6 +263,8 @@ def settings_of(env):
 
 
 class Parser(argparse.ArgumentParser):
+    """The parser of every command: what is wrong with the arguments is raised, for the command to say in its own way."""
+
     def error(self, message):
         raise SettingsRefused(message)
 

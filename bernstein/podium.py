@@ -26,7 +26,7 @@ from bernstein import apart, fuel, loadword, tokenbudget, watches
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.ranks import MODELS, lower, rank
-from bernstein.settings import SettingsRefused, check_port, settings_of
+from bernstein.settings import Parser, SettingsRefused, check_port, settings_of
 from bernstein.usage import drawn_early_said, rate_note
 from bernstein.usage import span as length_said
 
@@ -1978,11 +1978,6 @@ class Stop(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

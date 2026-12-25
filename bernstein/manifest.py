@@ -13,7 +13,7 @@ import re
 import stat
 
 from bernstein.conduct import ProjectRefused, find_folder
-from bernstein.settings import SettingsRefused, settings_of
+from bernstein.settings import Parser, SettingsRefused, settings_of
 
 KINDS = ("changed", "moved", "added", "gone")
 
@@ -120,11 +120,6 @@ def record(folder):
             except OSError as why:
                 unreadable(why)
     return files
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

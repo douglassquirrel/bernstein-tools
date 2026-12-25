@@ -18,16 +18,11 @@ from types import SimpleNamespace
 from bernstein import conduct, conform, facts, globalfiles, live, newlobster, rename, setconf
 from bernstein.names import NameRefused, check_name
 from bernstein.render import TemplateRefused, render_half, values_for
-from bernstein.settings import SettingsRefused, options_for_new_lobster, settings_of
+from bernstein.settings import Parser, SettingsRefused, options_for_new_lobster, settings_of
 
 Stop = rename.Stop
 NOTHING = rename.NOTHING
 FORM = "promote-lobster [--public] [--facts-to FILE] [--dry-run] FEELER NEW-NAME"
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():
