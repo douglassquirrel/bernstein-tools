@@ -273,7 +273,8 @@ def said_span(found, said):
     return f'<span class="said">{said}</span>'
 
 
-def session_html(found, by_name, now):
+def session_html(found, by_name, now, under=""):
+    """One live session as an entry of the whole page; under: markup that comes right under its sentence."""
     row, live = found["row"], found["live"]
     waited = minutes_since(found["since"], now)
     group = found["group"]
@@ -317,13 +318,13 @@ def session_html(found, by_name, now):
     bar = thermometer(row)
     marks = (" bg" if group == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return (f'<li class="sess g-{group}{marks}" data-project="{e(row["mailbox"])}"><div class="head">'
-            f'<span class="name">{e(row["mailbox"])}</span>{said_span(found, said)}{ONLY if only_him(found) else ""}{link}</div>{small}{more}{bar}</li>')
+            f'<span class="name">{e(row["mailbox"])}</span>{said_span(found, said)}{ONLY if only_him(found) else ""}{link}</div>{under}{small}{more}{bar}</li>')
 
 
 def foot(rows, top, usage, token, now):
     parts = []
     listing = top.get("live_listing") if isinstance(top, dict) else None
-    unread = isinstance(listing, dict) and listing.get("read") is False
+    unread = listing_unread(top)
     if not unread:
         none = sum(1 for r in rows if r.get("runs_in") == "code" and r.get("live") is None)
         parts.append(f"{none} {'project has' if none == 1 else 'projects have'} no session open")
@@ -377,7 +378,7 @@ def unopened(row):
             "link": link if isinstance(link, str) and link.startswith("claude://") else None}
 
 
-def form_html(found, now, strip):
+def form_html(found, now, strip, under=""):
     """The entry of a Start whose session has not come: on the strip the whole of it is the link, on Now there is Open."""
     name, link = e(found["row"]["mailbox"]), found["link"]
     waited = f" · {span(minutes_since(found['since'], now))}"
@@ -388,7 +389,7 @@ def form_html(found, now, strip):
         return f'<li class="sl g-needs" data-project="{name}">{entry}{ONLY}</li>'
     opens = f'<a class="open" href="{e(link)}">Open</a>' if link else ""
     return (f'<li class="sess g-needs" data-project="{name}"><div class="head"><span class="name">{name}</span>'
-            f'<span class="said">{e(FORM_WAITS + waited)}</span>{ONLY}{opens}</div></li>')
+            f'<span class="said">{e(FORM_WAITS + waited)}</span>{ONLY}{opens}</div>{under}</li>')
 
 
 def in_needs_order(members, now, order):
@@ -439,6 +440,30 @@ def heading(key, title, members, order, old):
     return f'<h2 class="g-{key}">{title} ({len(members)}){beside}</h2>' + (order_line(order) if key == "needs" else "")
 
 
+def by_mailbox(rows):
+    """The rows by their mailbox."""
+    return {r["mailbox"]: r for r in rows if isinstance(r.get("mailbox"), str)}
+
+
+def listing_unread(top):
+    """Whether conduct says that the listing of live sessions could not be read: then no session on the page does not mean that there is none."""
+    listing = top.get("live_listing") if isinstance(top, dict) else None
+    return isinstance(listing, dict) and listing.get("read") is False
+
+
+def entry_html(found, by_name, now, place=None):
+    """One entry of `grouped` as the whole page shows it; place: a few words in small under it (the result it serves, on By result)."""
+    under = f'<span class="small res">{e(place)}</span>' if place else ""
+    return form_html(found, now, False, under) if found.get("form") else session_html(found, by_name, now, under)
+
+
+def groups_html(groups, by_name, now, order=None, old=None):
+    """What `grouped` gave as the sections of the whole page, each with its heading."""
+    return [f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
+            + '<ul class="sessions">' + "".join(entry_html(s, by_name, now) for s in members) + "</ul></section>"
+            for key, title, members in groups]
+
+
 def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None, order=None, old=None):
     """The Now page's view: the groups of sessions, then the foot. The root says how many need you, for the tab's title.
     awake: what is known of the standing check (Panel.awake), or None: trouble above the groups, a quiet line in the foot.
@@ -447,15 +472,11 @@ def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None, 
     if error:
         return f'<div class="now" data-needs="0"><p class="error">{e(error)}</p></div>'
     rows = [r for r in rows if isinstance(r, dict)]
-    by_name = {r["mailbox"]: r for r in rows if isinstance(r.get("mailbox"), str)}
+    by_name = by_mailbox(rows)
     groups = grouped(rows, now, order)
     needs = sum(len(members) for key, _title, members in groups if key == "needs")
-    parts = [f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
-             + '<ul class="sessions">' + "".join(
-                 form_html(s, now, False) if s.get("form") else session_html(s, by_name, now) for s in members) + "</ul></section>"
-             for key, title, members in groups]
-    listing = top.get("live_listing") if isinstance(top, dict) else None
-    if not sessions_in(groups) and not (isinstance(listing, dict) and listing.get("read") is False):
+    parts = groups_html(groups, by_name, now, order, old)
+    if not sessions_in(groups) and not listing_unread(top):
         parts.append('<p class="empty">No session is open.</p>')
     narrow = (f'<p class="stripline"><a class="stripopen" href="{e("/?t=" + urllib.parse.quote(token, safe="") + "&strip=1")}" '
               f'target="podium-strip">Strip</a></p>') if token else ""

@@ -8,12 +8,12 @@ This is the section on podium of the `README.md`, moved here whole and unchanged
 podium [--port N] [--no-open]
 ```
 
-**Four pages (since 19 December 2026, Request 94).** podium is four pages that link to each other under the same four words at
-the top, each link carrying the token: **Now** (the front page, `/`), **Projects** (`/projects`), **Fuel and server** (`/fuel`) and
+**Five pages (four since 19 December 2026, Request 94; By result since the 25th).** podium is five pages that link to each other under the same words at
+the top, each link carrying the token: **Now** (the front page, `/`), **By result** (`/results`), **Projects** (`/projects`), **Fuel and server** (`/fuel`) and
 **Activity** (`/activity`). Nothing it showed before is gone; it has moved. What the rest of this section says of the one page is
 now the **Projects** page, but for the usage strip and the server line, which are on **Fuel and server** with each live session's
 context window and token budgets, and the runs of podium's own commands, which are on **Activity**. Each page makes itself again every 15
-seconds (from `/view?page=now`, `projects`, `fuel` or `activity`; `/view` alone is the one whole view as it was), keeping your
+seconds (from `/view?page=now`, `results`, `projects`, `fuel` or `activity`; `/view` alone is the one whole view as it was), keeping your
 place and any dialog that is open, and the tab's title starts with the count when someone needs you: `(2) podium`.
 
 **The strip (since 19 December 2026, Request 97).** The **Strip** link at the foot of Now opens Now as a page for a window about 184
@@ -117,6 +117,36 @@ session look newly active. The foot says how many projects have no session open,
 allowance, and one short line, linking to Projects, when something is wrong there (a session ended without a handover, a listing that
 could not be read). A listing that cannot be read is said, never shown as "nobody". No word of a transcript is on the page: only a status
 a session reported itself.
+
+**By result (since 25 December 2026, Request 11)** (`/results`, beside Now) answers "what is everybody doing, for which result, and who waits for
+me?" It shows Now's own entries, sorted by the result each project serves, and like Now it only reads. Which project serves which result is
+written by hand in the file the setting `NEEDS_ORDER` names, the one that orders "Needs you"; no other setting is needed. A line `== NAME` in
+it is a result's heading, and the mailbox names under it, down to the next such line, serve that result:
+
+```
+bernstein
+
+== the pond
+soups-tools
+pies-tools
+
+== the stews
+spoons-tools
+```
+
+For the order of "Needs you" on Now and on the strip such a line is nothing. The file is read afresh at each refresh. From the top the page shows:
+
+- **Needs you now:** the entries and order of Now's "Needs you", each with its result's name in small ("not placed" where it has none), or "Nobody needs you now."
+- **Each result,** in the file's order, with how many of its projects need you, and under it every project with a session alive or a Start waiting: those that
+  need you first, then new for you, waiting on a project, working, idle. So one that needs you is on the page twice. A result with nothing alive is one grey line: `the stews: no session`. When
+  the listing of live sessions could not be read it is `not known`, and the foot says why.
+- **Not placed,** last: every project alive that the file puts under no heading, bernstein too, and a name above the first heading.
+- **At the foot, what is wrong in the file:** a name under two headings, which is shown under the first; and a line that begins with `==` but is no heading (nothing
+  after it, or no space), whose names go to "Not placed". A result's name given twice is one result, at its first place. Then Now's own foot.
+
+With no `NEEDS_ORDER`, a file that cannot be read, or no heading in it, one line says which ("Not by result: … As on Now:") and Now's groups follow: a result is never guessed from
+a project's name or words. A Cowork project's session cannot be seen here, as on Now, so a result served only by such projects says "no session". The standing check's lines, the strip's symbols and the
+link to the strip are on Now alone.
 
 `podium` shows what `conduct status` shows, as a page in your browser, with each mailbox on one line
 only, wherever it is used. First comes one card for each non-code project. Under its own line is its home

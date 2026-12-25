@@ -1272,6 +1272,10 @@ body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(
 .fsay { display: block; font-size: 14px; }
 .only { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ordered { margin: 0 0 4px; font-size: 12px; color: var(--muted-on); }
+h2.result { font-size: 18px; text-transform: none; letter-spacing: 0; color: var(--ink); margin-top: 18px; }     /* By result, Request 11 */
+.result .count { font-size: 14px; font-weight: 400; color: var(--muted); white-space: nowrap; margin-left: 6px; }
+.result .count.g-needs { font-weight: 600; color: var(--g-head); }
+.noresult { font-size: 16px; color: var(--muted); margin: 14px 0 0; }
 .fsmall, .fnote { display: block; font-size: 12px; color: var(--muted-on); }
 .fnote { margin-top: 1px; }
 .fnote.strong { color: var(--mistake-text); font-weight: 600; }
@@ -1660,12 +1664,12 @@ h2.g-said { color: var(--muted); }
 """
 
 
-PAGES = (("now", "/", "Now"), ("projects", "/projects", "Projects"), ("fuel", "/fuel", "Fuel and server"),
+PAGES = (("now", "/", "Now"), ("results", "/results", "By result"), ("projects", "/projects", "Projects"), ("fuel", "/fuel", "Fuel and server"),
          ("activity", "/activity", "Activity"))
 
 
 def nav(current, token):
-    """The same four links at the top of every page, each carrying the token, the page you are on marked."""
+    """The same links at the top of every page, each carrying the token, the page you are on marked."""
     carried = urllib.parse.quote(token, safe="")
     here = ' aria-current="page"'
     links = "".join(f'<a href="{path}?t={carried}"{here if name == current else ""}>{words}</a>'
@@ -1678,7 +1682,7 @@ TOP = '<header class="top"><span class="mark" aria-hidden="true">P</span><h1>pod
 
 def page(made, current=None, token="", needs=0, strip=False, old=None):
     """The whole page around a view. The view is made here, in Python; the page's script only fetches
-    a new one and puts it in place. current names the page (Now, Projects, Fuel and server, Activity), which gives
+    a new one and puts it in place. current names the page (Now, By result, Projects, Fuel and server, Activity), which gives
     the navigation, what the script fetches and, with needs, the count that starts the tab's title. strip (Request 97)
     is the page for a window about 180 points wide: no header and no navigation, and one small link to the whole page."""
     title = (f"({needs}) podium" if needs else "podium") + (f", as of {as_of(old)}" if old else "")
@@ -1696,6 +1700,7 @@ def page(made, current=None, token="", needs=0, strip=False, old=None):
 
 CONDUCT_SECONDS = 120           # 84 were seen with the Mac busy; no page waits so long (LOOK_WAIT)
 LOOK_WAIT = 10                  # seconds a page waits for an answer before it shows the last good one
+NO_ORDER = "no order file is set (NEEDS_ORDER)"
 CHECK_SECONDS = 900             # conduct check rings one session after another, up to 90 seconds each
 LOOKED = (0, 3, 4, 6)           # its exit codes when a look was made, or another is being made: what it says is in the look itself
 SERVER_SECONDS = 20 + 45        # server-up's limit and server-card status's, which conduct gives them (server.py)
@@ -1812,14 +1817,15 @@ class Look:
 
 
 def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=None, server_idle_warn=60,
-            server_fallback=None, usage=None, says=None, awake=None, order=None, load=None):
+            server_fallback=None, usage=None, says=None, awake=None, order=None, load=None, results=None):
     """(status, content type, body) for a request to look. Nothing is answered without the token; fetch,
     which asks conduct and gives (rows, raw, error) and, from Panel.shown, how old they are, is called only for an address that shows the listing. idle_warn is the minutes at
     which the page marks an idle session; check(rows, top, now) says what became of the Starts podium sent;
     usage(), when given, says (what conduct usage said, why it could not), for the strip on the page and the view; says(), when given, gives
     what the strip's own actions say, by project (Request 104), for the strip alone; awake(), when given, gives what is known of the standing
-    check (Panel.awake), for Now and the strip; order(), when given, the order of Needs you (Panel.needs_order), for the same two;
-    load(), when given, the load word (Panel.load_word), for the strip and Fuel and server."""
+    check (Panel.awake), for Now and the strip; order(), when given, the order of Needs you (Panel.needs_order), for the same two and By result;
+    load(), when given, the load word (Panel.load_word), for the strip and Fuel and server; results(), when given, what the order file says of the
+    results (Panel.results), for By result."""
     parts = urllib.parse.urlsplit(target)
     given = urllib.parse.parse_qs(parts.query, keep_blank_values=True).get("t", [])
     if len(given) != 1 or not hmac.compare_digest(given[0].encode("utf-8"), token.encode("utf-8")):
@@ -1860,7 +1866,7 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     if which is None:           # /view with no page named: the whole view, as it was
         return 200, "text/html", view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
                                       server_idle_warn=server_idle_warn, usage=why or told, old=old)
-    from bernstein import nowpage  # here and not above: nowpage uses what this module defines
+    from bernstein import nowpage, resultpage  # not above: they use this module
     needs = 0 if error else nowpage.needs_count(rows, now)
     if which == "now" and narrow:
         made = nowpage.strip_view(rows, now, token=token, error=error, says=says() if says else None, usage=why or told,
@@ -1869,6 +1875,9 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     elif which == "now":
         made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error, awake=awake() if awake else None,
                                 order=order() if order else None, old=old)
+    elif which == "results":
+        made = resultpage.result_view(rows, now, results() if results else resultpage.nothing(NO_ORDER), top=top, token=token, usage=why or told,
+                                      error=error, order=order() if order else None, old=old)
     else:
         made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
                     server_idle_warn=server_idle_warn, usage=why or told, part=which, says=says() if says and which == "projects" else None,
@@ -1908,7 +1917,8 @@ def answer(method, target, body, token, panel, now):
                        server_idle_warn=getattr(panel, "server_idle_warn", 60),
                        server_fallback=getattr(panel, "server_fallback", None),
                        usage=getattr(panel, "usage", None), says=getattr(panel, "says", None),
-                       awake=getattr(panel, "awake", None), order=getattr(panel, "needs_order", None), load=getattr(panel, "load_word", None))
+                       awake=getattr(panel, "awake", None), order=getattr(panel, "needs_order", None), load=getattr(panel, "load_word", None),
+                       results=getattr(panel, "results", None))
     except Exception as fault:  # noqa: BLE001 - the last line of defence for a page someone is looking at
         return 500, "text/plain", (f"podium: something went wrong inside podium ({type(fault).__name__}: {fault}); "
                                    "try Refresh\n")
@@ -2396,17 +2406,28 @@ class Panel:
         """The load word (Request 145), read afresh, or None where no file is set."""
         return loadword.read(self.load_path) if self.load_path else None
 
-    def needs_order(self):
-        """The order of Needs you (Request 140), read afresh: {"names": the mailboxes of the file NEEDS_ORDER names, highest first, or None,
-        "why": why there is none, or None}."""
-        from bernstein import awake
+    def order_text(self):
+        """(the text of the file NEEDS_ORDER names, read afresh, or None; why there is none, or None)."""
         if not self.needs_path:
-            return {"names": None, "why": "no order file is set (NEEDS_ORDER)"}
+            return None, NO_ORDER
         try:
             with open(self.needs_path, encoding="utf-8") as f:
-                return {"names": awake.order_of(f.read()), "why": None}
+                return f.read(), None
         except (OSError, ValueError) as why:
-            return {"names": None, "why": f"the order file could not be read ({getattr(why, 'strerror', None) or 'it is not text'})"}
+            return None, f"the order file could not be read ({getattr(why, 'strerror', None) or 'it is not text'})"
+
+    def needs_order(self):
+        """The order of Needs you (Request 140): {"names": the mailboxes of the order file, highest first, or None, "why": why there is none, or
+        None}."""
+        from bernstein import awake
+        text, why = self.order_text()
+        return {"names": None if text is None else awake.order_of(text), "why": why}
+
+    def results(self):
+        """The results the order file names, and who serves each (Request 11): resultpage.results_of."""
+        from bernstein import resultpage
+        text, why = self.order_text()
+        return resultpage.nothing(why) if text is None else resultpage.results_of(text)
 
     def checks(self, rows, top, now):
         """What became of the Starts podium sent, from the listing just read (start_checks)."""

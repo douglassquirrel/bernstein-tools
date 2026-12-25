@@ -189,9 +189,9 @@ def test_the_script_opens_the_strip_in_a_window_of_its_own_about_184_wide_at_the
     assert "availWidth" not in html and "right edge" not in html and html.count('"podium-strip"') == 1
 
 
-def test_the_four_links_of_the_navigation_are_still_four_with_the_strip_link_beside_them():
+def test_the_navigation_has_its_five_links_with_the_strip_link_beside_them():
     body = asked("/")[2]
-    assert len(re.findall(r"<a ", re.search(r"<nav[^>]*>(.*?)</nav>", body, re.DOTALL).group(1))) == 4
+    assert len(re.findall(r"<a ", re.search(r"<nav[^>]*>(.*?)</nav>", body, re.DOTALL).group(1))) == 5
     assert "Strip</a>" in body
 
 

@@ -13,9 +13,17 @@ STOPPED = "The check of who is awake has stopped"
 NOT_RUN = "CHECK_EVERY is 0, so podium does not run the check"
 
 
-def order_of(text):
-    """The project names of an order file: one a line, highest first; empty lines and lines that begin with # are nothing."""
+HEADING = "=="      # begins a line of the order file that names a result (Request 11): no project's name
+
+
+def lines_of(text):
+    """The lines of an order file that say something: empty ones and those that begin with # do not."""
     return [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
+
+
+def order_of(text):
+    """The project names of an order file: one a line, highest first."""
+    return [line for line in lines_of(text) if not line.startswith(HEADING)]
 
 
 def in_order(rows, order):

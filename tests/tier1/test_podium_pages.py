@@ -12,11 +12,6 @@ from test_podium_requests import NOW, Fetch
 from bernstein import podium
 
 PATHS = {"now": "/", "results": "/results", "projects": "/projects", "fuel": "/fuel", "activity": "/activity"}
-
-
-def new(name):
-    """The mark of what waits for the page By result (Request 11), or none."""
-    return [pytest.mark.xfail(strict=True, reason="waiting for the code")] if name == "results" else []
 ENTRY = {"time": "2026-10-18T09:30:00Z", "command": "conduct start soups-tools", "exit": 0, "output": "started\n",
          "error": "", "reminder": None}
 USAGE = {"newest": {"weekly": 41, "resets_in_hours": 50.0, "age_hours": 1.0, "stale": False, "at": "2026-10-18T08:40:00Z"},
@@ -44,7 +39,7 @@ def asked(path, rows=None, **more):
     return podium.respond("GET", path + ("&" if "?" in path else "?") + "t=secret", "secret", fetch, NOW, **more)
 
 
-@pytest.mark.parametrize("name, path", [pytest.param(*p, marks=new(p[0])) for p in PATHS.items()])
+@pytest.mark.parametrize("name, path", PATHS.items())
 def test_each_page_is_a_whole_page_that_says_which_page_it_is(name, path):
     code, kind, body = asked(path)
     assert (code, kind) == (200, "text/html") and body.startswith("<!doctype html>")
@@ -58,7 +53,6 @@ def test_the_front_page_is_now_and_the_others_have_what_the_request_moves_to_the
     assert "conduct start soups-tools" in asked("/activity")[2]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name, path", PATHS.items())
 def test_every_page_has_the_same_five_links_each_carrying_the_token_and_marks_its_own(name, path):
     body = asked(path)[2]
@@ -71,7 +65,7 @@ def test_every_page_has_the_same_five_links_each_carrying_the_token_and_marks_it
         {"now": "Now", "results": "By result", "projects": "Projects", "fuel": "Fuel and server", "activity": "Activity"}[name]]
 
 
-@pytest.mark.parametrize("name", [pytest.param(p, marks=new(p)) for p in PATHS])
+@pytest.mark.parametrize("name", PATHS)
 def test_the_fragment_of_a_page_is_what_its_refresh_fetches_and_is_inside_the_page(name):
     code, kind, fragment = asked(f"/view?page={name}")
     assert (code, kind) == (200, "text/html")
@@ -118,7 +112,6 @@ def test_activity_has_the_runs_and_says_so_when_there_are_none():
     assert "Nothing has been run yet" in asked("/view?page=activity", entries=[])[2]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_failing_conduct_is_shown_on_every_page_and_never_as_nobody():
     failed = Fetch(rows=[], raw=None, error="conduct status failed (exit 4)")
     for name in PATHS:
@@ -129,7 +122,7 @@ def test_a_failing_conduct_is_shown_on_every_page_and_never_as_nobody():
 # --- the tab's title ---
 
 @pytest.mark.parametrize("count", [0, 1, 2])
-@pytest.mark.parametrize("name", [pytest.param(p, marks=new(p)) for p in PATHS])
+@pytest.mark.parametrize("name", PATHS)
 def test_the_title_starts_with_how_many_need_you_when_someone_does(name, count):
     body = asked(PATHS[name], rows_needing(count))[2]
     assert f"<title>{f'({count}) ' if count else ''}podium</title>" in body
@@ -154,4 +147,4 @@ def test_the_stylesheet_keeps_the_narrow_page_from_scrolling_sideways():
 
 def test_the_token_is_quoted_in_every_link_of_the_navigation():
     html = podium.page("x", current="now", token="a b&c/d")
-    assert html.count("?t=a%20b%26c%2Fd") == 4 and "t=a b" not in html
+    assert html.count("?t=a%20b%26c%2Fd") == 5 and "t=a b" not in html
