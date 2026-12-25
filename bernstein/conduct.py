@@ -1308,11 +1308,11 @@ def status_text(rows, now, looked=None):
     return "".join(lines)
 
 
-def send(s, env, to, subject, body, err):
-    """Send as bernstein. lobster-mail's exit 7 means delivered without bernstein's sent copy: it counts
+def send(s, env, to, subject, body, err, urgent=True):
+    """Send as bernstein, marked urgent, so that a mail watch that gathers mail hands it over at once (Settled 260). lobster-mail's exit 7 means delivered without bernstein's sent copy: it counts
     as sent, is said on standard error, and is never sent again."""
-    done = run([s["LOBSTER_MAIL"], "send", "--as", "bernstein", "--to", to, "--subject", subject, "--root",
-                s["MAIL_ROOT"], "-"], env, f"lobster-mail send to {to}", stdin=body, also_fine=(DELIVERED,))
+    done = run([s["LOBSTER_MAIL"], "send", "--as", "bernstein", "--to", to, "--subject", subject,
+                *(["--urgent"] if urgent else []), "--root", s["MAIL_ROOT"], "-"], env, f"lobster-mail send to {to}", stdin=body, also_fine=(DELIVERED,))
     if isinstance(done, tuple):
         kind = subject.split(":")[0]
         err.write(f"conduct: the {kind} message reached {to}, but bernstein's own copy of it could not be kept "
@@ -1837,7 +1837,7 @@ def start(a, s, env, today, out, err, sleep):
                          compact=said_of(compact_found, compact_text, compact_kept))
     if a.pace:
         pace(s, env, a.project, a.pace)
-    send(s, env, a.project, f"Start: {a.project}", body, err)
+    send(s, env, a.project, f"Start: {a.project}", body, err, urgent=False)       # a new session reads its mail first
     out.write(f"Sent the Start message to {a.project}.\n")
     if not a.background:
         run(["open", link], env, "open")
@@ -4314,7 +4314,8 @@ class FactoryLook:
         if why:
             return None, why
         try:
-            found = [{"id": m["id"] + "", "from": m["from"] + "", "subject": m["subject"] + "", "sent": sent_at(m)} for m in messages]
+            found = [{"id": m["id"] + "", "from": m["from"] + "", "subject": m["subject"] + "", "sent": sent_at(m),
+                      "urgent": m.get("urgent") is True} for m in messages]
         except (KeyError, TypeError):
             return None, NOT_JSON_MAIL
         return (None, "a message's date cannot be read") if any(m["sent"] is None for m in found) else (found, None)
@@ -4328,7 +4329,11 @@ class FactoryLook:
             return None
         starts = [m["sent"] for m in waiting_mail if m["from"] == "bernstein" and m["subject"] == f"Start: {name}"]
         handover = self.handover_of(name)[0] if handed_over(entry) else None
-        return {"sessions": there, "pace": entry.get("pace") or "normal", "handover": handover, "start": max(starts) if starts else None,
+        try:
+            gathering = atwork.when_of((entry.get("duty") or {}).get("gathering_until"))
+        except (TypeError, ValueError):         # none, or no time
+            gathering = None
+        return {"sessions": there, "gathering": gathering, "pace": entry.get("pace") or "normal", "handover": handover, "start": max(starts) if starts else None,
                 "unread": [m for m in waiting_mail if m["from"] != name],
                 "watching": None if processes is None else watches.own(processes, name, [x["pid"] for x in there]),
                 "asks": any(why_not_idle(x, entry) == WAITS for x in there), "work": self.work_of(there, processes)}

@@ -19,7 +19,6 @@ def sends(world):
             for a in (c["args"] for c in world.calls() if c["prog"] == "lobster-mail" and c["args"][0] == "send")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv", [("stop", SOUPS), ("stop", "--all"), ("dormant", SOUPS), ("dormant", "--all"), ("dream", SOUPS), ("dream", "--all"),
                                   ("dream", SOUPS, "--until-work")])
 def test_a_session_that_gathers_mail_is_sent_it_urgent(factory, argv):
@@ -28,7 +27,6 @@ def test_a_session_that_gathers_mail_is_sent_it_urgent(factory, argv):
     assert sends(factory.world) == [(argv[0].capitalize(), True)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_wake_a_withdrawn_stop_and_a_finish_are_urgent_too(factory):
     world = factory.world
     folder = world.project("taster", "non-code", sister="")

@@ -139,7 +139,6 @@ def test_stop_with_nobody_on_duty_sends_nothing_and_exits_0(world):
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_sends_the_stop_message_as_bernstein(world):
     world.duty({"recipes": "fresh"})
     code, out, _err = world.conduct("stop", "recipes")

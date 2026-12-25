@@ -782,7 +782,6 @@ def test_a_second_look_that_cannot_be_read_is_said_as_that(factory, broken):
 
 # --- a watch that gathers mail (lobster-tools' Request 96, Settled 260) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_whose_watch_gathers_is_not_rung_for_the_mail_it_gathers(factory):
     factory.has(SOUPS, "idle").mail(SOUPS, (2, "stews", "Pies")).gathers(SOUPS, 8)
     outs = [factory.look(minutes)[1] for minutes in range(9)]

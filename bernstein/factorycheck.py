@@ -2,7 +2,7 @@
 standing check", Settled 253; Request 137). Everything here is worked out from what conduct read; nothing is read, run or written.
 
 A project's facts are {"sessions": those alive in its folder, "watching": whether a mail watch of its own runs (None: not known), "unread":
-[{"from", "subject", "sent"}], "pace", "handover": {"when", "says"} of one that waits, or None, "start": when a Start that waits unread was sent, or
+[{"from", "subject", "sent", "urgent"}], "gathering": until when its mail watch gathers mail, or None, "pace", "handover": {"when", "says"} of one that waits, or None, "start": when a Start that waits unread was sent, or
 None, "asks": whether it waits for Squirrel's answer, "work": what its sessions run of their own, {"jobs": [{"seconds", "what"}], "helpers": how
 many helper agents are writing}}. A spell is one fault for as long as every look sees it: {"since", "acted": when it was rung
 or set right, "told": when bernstein was told, "what"}.
@@ -98,19 +98,26 @@ def doing(one):
     return "idle" if all(state == "idle" for state in states) else "in a state that is not known"
 
 
+def left_unread(one, now):
+    """The mail that counts as unread: while its watch gathers mail, to hand it over all at once, only what is urgent, which is never gathered."""
+    gathering = one["gathering"] is not None and one["gathering"] >= now
+    return [m for m in one["unread"] if m["urgent"] or not gathering]
+
+
 def judge(one, now, counted_from):
     """{kind: the words} for what is wrong with a project at this look."""
+    unread = left_unread(one, now)
     if not present(one):
         return {} if starting(one, now) else {"gone": gone_words(one)}
     found = {"pace": "its mail pace is relaxed"} if one["pace"] == "relaxed" else {}
     if doing(one) == "idle" and not will_wake(one):
         wrong = ["no mail watch running"] if one["watching"] is False else []
-        mail = unread_words(one["unread"], now, UNREAD, counted_from)
+        mail = unread_words(unread, now, UNREAD, counted_from)
         wrong += [mail] if mail else []
         if wrong:
             found["asleep"] = "idle, with " + " and ".join(wrong)
         return found
-    mail = unread_words(one["unread"], now, HELD, counted_from)
+    mail = unread_words(unread, now, HELD, counted_from)
     if mail:
         found["held"] = f"{doing(one)}, with " + (f"{will_wake(one)} and {mail}" if doing(one) == "idle" else mail)
     return found

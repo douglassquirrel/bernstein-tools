@@ -250,19 +250,18 @@ def test_gone_with_the_old_session_still_at_a_command_of_its_own_says_so_and_nam
 
 # --- a watch that gathers mail (lobster-tools' Request 96, Settled 260) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("status", "minutes"), [("idle", 7), ("idle", 59), ("busy", 25), ("waiting", 25)])
 def test_mail_that_a_watch_is_gathering_is_not_mail_left_unread(status, minutes):
     assert faults(project(status, unread=[mail(minutes)], gathering=3)) == {}
+    assert faults(project(status, unread=[mail(minutes)], gathering=0)) == {}         # not yet past
 
 
-@pytest.mark.parametrize("gathering", [None, 0, -1])
+@pytest.mark.parametrize("gathering", [None, -1])
 def test_once_the_gathering_is_over_mail_counts_from_when_it_was_sent(gathering):
     assert faults(project("idle", unread=[mail(7)], gathering=gathering)) == {
         "asleep": 'idle, with 1 message unread, for 7 minutes ("Pies" from stews)'}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_urgent_message_is_never_gathered_and_is_the_only_one_named():
     assert faults(project("idle", unread=[mail(9), mail(7, subject="Stop", urgent=True)], gathering=3)) == {
         "asleep": 'idle, with 1 message unread, for 7 minutes ("Stop" from stews)'}
