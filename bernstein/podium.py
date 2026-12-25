@@ -2487,14 +2487,21 @@ class Panel:
                  "output": output, "error": error,
                  "reminder": REMINDER if argv[0] == "start" and code == 0 else None, "log_error": None}
         with self.guard:
-            try:
-                os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
-                with open(self.log_path, "a", encoding="utf-8") as log:
-                    log.write(log_text(entry))
-            except OSError as why:
-                entry["log_error"] = f"the log {self.log_path} could not be written ({why.strerror})"
+            why = self.to_log(log_text(entry))
+            if why:
+                entry["log_error"] = f"the log {self.log_path} could not be written ({why})"
             self.entries.append(entry)
         return entry
+
+    def to_log(self, text):
+        """Add text to the log: None, or why it could not be written. The caller holds guard, so that no two entries are mixed."""
+        try:
+            os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+            with open(self.log_path, "a", encoding="utf-8") as log:
+                log.write(text)
+        except OSError as why:
+            return why.strerror
+        return None
 
     def send(self, action):
         """(status, the run as recorded) for an action the page sent: it is run for real, at once."""
@@ -2693,13 +2700,7 @@ class Panel:
         """Write in the log, at once, that the conductor's session was asked, with the message's id: that session looks for it there before it
         acts, and the run's own record comes only when it has ended. None, or why the log could not be written."""
         with self.guard:
-            try:
-                os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
-                with open(self.log_path, "a", encoding="utf-8") as log:
-                    log.write(f"{self.clock():%Y-%m-%dT%H:%M:%SZ}  {shown([ASK, project, '--wait', str(ASK_WAIT)], None)}  (sent {ident})\n")
-            except OSError as why:
-                return why.strerror
-        return None
+            return self.to_log(f"{self.clock():%Y-%m-%dT%H:%M:%SZ}  {shown([ASK, project, '--wait', str(ASK_WAIT)], None)}  (sent {ident})\n")
 
     def idle(self, seconds=None):
         """Wait for the strip's actions that are under way to end (for the tests and for nothing else)."""
