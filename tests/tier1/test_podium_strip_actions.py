@@ -74,12 +74,20 @@ class Proc:
         return self.code
 
 
+def answering(run):
+    """A stand-in for subprocess.Popen that answers as run, a stand-in for subprocess.run, does."""
+    def popen(argv, **kwargs):
+        done = run(argv, **kwargs)
+        return Proc(argv, kwargs, [done.stdout + done.stderr], done.returncode, pid=3999)
+    return popen
+
+
 class Popens:
     """Stands in for subprocess.Popen: the script and code set before an action are what its conduct prints and ends with."""
 
     def __init__(self):
         self.script, self.code, self.procs, self.error, self.asked = [], 0, [], None, 0
-        self.cancel = None              # what a conduct cancel does and gives, called with its arguments; it is none of procs
+        self.ordinary = None            # called with the arguments of a conduct cancel or an action of the Projects page, for what it gives; none of procs
 
     def __call__(self, argv, **kwargs):
         try:
@@ -88,9 +96,8 @@ class Popens:
             self.asked += 1
 
     def start(self, argv, kwargs):
-        if argv[1] == "cancel":
-            done = self.cancel(argv)
-            return Proc(argv, kwargs, [done.stdout + done.stderr], done.returncode, pid=3999)
+        if argv[1] not in ("stop", "restart", "ask-restart") or "--no-ring" in argv:
+            return answering(self.ordinary)(argv, **kwargs)
         if self.error:
             raise self.error
         proc = Proc(argv, kwargs, list(self.script), self.code, pid=4000 + len(self.procs))
@@ -155,6 +162,7 @@ def clock():
 
 @pytest.fixture
 def panel(conduct, popens, clock, tmp_path):
+    popens.ordinary = conduct
     return Panel("/x/conduct", {"HOME": "/h"}, clock, str(tmp_path / "logs" / "podium.log"), run=conduct, popen=popens)
 
 

@@ -113,6 +113,16 @@ def test_a_file_that_cannot_be_opened_to_be_read_is_said_in_the_same_way_and_not
     assert ran == [] and os.listdir(tmp_path) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_text_given_to_conduct_is_read_from_its_standard_input_and_has_no_name(apart, tmp_path, monkeypatch):
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path / "temporary"))
+    (tmp_path / "temporary").mkdir()
+    text = "a brief, café\n" * 9000                          # more than a pipe holds
+    run = apart.begin(subprocess.Popen, "/bin/cat", [apart.STDIN], {}, str(tmp_path / "state"), BEGAN, given=text)
+    assert os.listdir(tmp_path / "temporary") == []
+    assert "".join(apart.lines(run)) == text
+
+
 # --- reading ---
 
 def test_each_line_is_given_once_it_is_whole_and_the_last_one_even_without_its_end(apart, tmp_path):

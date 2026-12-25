@@ -8,6 +8,7 @@ import subprocess
 
 import pytest
 from test_podium_live import LIVE, a_row
+from test_podium_strip_actions import answering
 from test_podium_view import NOW
 
 from bernstein import podium
@@ -198,7 +199,7 @@ class Clock:
 
 
 def a_panel(tmp_path, code=0):
-    return podium.Panel("/x/conduct", {"HOME": "/h"}, Clock(), str(tmp_path / "podium.log"), run=Conduct(code))
+    return podium.Panel("/x/conduct", {"HOME": "/h"}, Clock(), str(tmp_path / "podium.log"), run=Conduct(code), popen=answering(Conduct(code)))
 
 
 def test_a_start_that_worked_is_remembered_from_before_conduct_ran_with_its_place_in_the_activity(tmp_path):

@@ -4,6 +4,7 @@ import os
 import subprocess
 
 import pytest
+from test_podium_strip_actions import answering
 
 from bernstein import podium
 
@@ -25,6 +26,7 @@ class Conduct:
             return subprocess.CompletedProcess(argv, 0, RAW, "")
         if "--brief" in argv:
             path = argv[argv.index("--brief") + 1]
+            path = os.dup(kwargs["stdin"].fileno()) if path == "/dev/stdin" else path
             with open(path, encoding="utf-8") as f:
                 self.briefs.append((path, f.read()))
         if self.during:
@@ -38,6 +40,9 @@ class Conduct:
         return [argv[1:] for argv, _ in self.calls if argv[1:] != ["status", "--json"]]
 
 
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
 @pytest.fixture
 def conduct():
     return Conduct()
@@ -45,7 +50,7 @@ def conduct():
 
 @pytest.fixture
 def panel(conduct, tmp_path):
-    return podium.Panel("/x/conduct", {"HOME": "/h"}, lambda: NOW, str(tmp_path / "logs" / "podium.log"), run=conduct)
+    return podium.Panel("/x/conduct", {"HOME": "/h"}, lambda: NOW, str(tmp_path / "logs" / "podium.log"), run=conduct, popen=answering(conduct))
 
 
 def test_an_action_is_run_for_real_at_once_and_recorded(panel, conduct):
@@ -110,35 +115,6 @@ def test_the_names_come_from_the_last_listing_asked_for_once_if_there_has_been_n
     assert [argv[1:] for argv, _ in conduct.calls].count(["status", "--json"]) == 2
 
 
-def test_a_brief_goes_to_conduct_as_a_file_that_is_gone_afterwards(panel, conduct):
-    brief = 'Line one.\n"quotes" \\ $HOME `id` </script> café\n'
-    code, entry = panel.send({"verb": "start", "project": "recipes", "pace": "eager", "brief": brief})
-    assert code == 200
-    assert [text for _, text in conduct.briefs] == [brief]
-    assert conduct.actions()[0][:5] == ["start", "recipes", "--pace", "eager", "--brief"]
-    assert len(conduct.actions()) == 1 and len(conduct.actions()[0]) == 6
-    assert all(not os.path.exists(path) for path, _ in conduct.briefs)
-    assert entry["command"] == ("conduct start recipes --pace eager --brief <the brief typed in podium, "
-                                f"{len(brief)} characters>")
-
-
-def test_the_brief_file_is_removed_even_when_conduct_cannot_be_run(panel, conduct):
-    conduct.answer = FileNotFoundError(2, "No such file or directory")
-    code, entry = panel.send({"verb": "start", "project": "recipes", "brief": "x"})
-    assert (code, entry["exit"], entry["reminder"]) == (200, None, None)
-    assert entry["error"] == "/x/conduct could not be run (No such file or directory)"
-    assert all(not os.path.exists(path) for path, _ in conduct.briefs) and len(conduct.briefs) == 1
-
-
-def test_a_run_that_does_not_finish_in_time_says_some_of_it_may_have_been_done(panel, conduct):
-    conduct.answer = subprocess.TimeoutExpired(["conduct"], 660)
-    code, entry = panel.send({"verb": "stop", "project": "recipes", "wait": 600})
-    assert conduct.calls[-1][1]["timeout"] == 660          # the wait, and a minute
-    assert code == 200 and entry["exit"] is None and entry["output"] == ""
-    assert entry["error"] == ("conduct was stopped after 660 seconds without finishing; some of it may have been "
-                              "done: look at the page before trying again")
-
-
 def test_a_second_action_while_one_runs_is_409_busy_and_is_not_run(panel, conduct):
     seen = []
     conduct.during = lambda: seen.append(panel.send({"verb": "wake", "project": "recipes"}))
@@ -149,38 +125,30 @@ def test_a_second_action_while_one_runs_is_409_busy_and_is_not_run(panel, conduc
     assert panel.send({"verb": "wake", "project": "recipes"})[0] == 200       # free again afterwards
 
 
+@waiting
 def test_each_run_is_appended_to_the_log_file_whose_folder_is_made(panel, conduct, tmp_path):
     for verb, answer in (("stop", (0, "Sent the Stop message to recipes.\n", "")),
                          ("start", (3, "", "conduct: a session is already running for recipes\n  mac since 09:00\n"))):
         conduct.answer = answer
         assert panel.send({"verb": verb, "project": "recipes"})[1]["log_error"] is None
     assert (tmp_path / "logs" / "podium.log").read_text(encoding="utf-8") == (
-        "2026-10-18T09:40:05Z  conduct stop recipes --no-ring  (begun)\n"
+        "2026-10-18T09:40:05Z  conduct stop recipes --no-ring  (begun, process 3999)\n"
         "2026-10-18T09:40:05Z  conduct stop recipes --no-ring  (exit 0)\n"
         "  Sent the Stop message to recipes.\n"
-        "2026-10-18T09:40:05Z  conduct start recipes  (begun)\n"
+        "2026-10-18T09:40:05Z  conduct start recipes  (begun, process 3999)\n"
         "2026-10-18T09:40:05Z  conduct start recipes  (exit 3)\n"
         "  conduct: a session is already running for recipes\n"
         "    mac since 09:00\n")
 
 
+@waiting
 def test_the_log_is_added_to_never_written_over(panel, conduct, tmp_path):
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs" / "podium.log").write_text("earlier line\n", encoding="utf-8")
     panel.send({"verb": "wake", "all": True})
     text = (tmp_path / "logs" / "podium.log").read_text(encoding="utf-8")
-    assert text.startswith("earlier line\n2026-10-18T09:40:05Z  conduct wake --all --no-ring  (begun)\n"
+    assert text.startswith("earlier line\n2026-10-18T09:40:05Z  conduct wake --all --no-ring  (begun, process 3999)\n"
                            "2026-10-18T09:40:05Z  conduct wake --all --no-ring  (exit 0)\n")
-
-
-def test_when_the_log_cannot_be_written_the_run_still_counts_and_says_so(conduct, tmp_path):
-    (tmp_path / "file").write_text("x")
-    path = str(tmp_path / "file" / "podium.log")            # its folder is a file: it cannot be made
-    panel = podium.Panel("/x/conduct", {}, lambda: NOW, path, run=conduct)
-    code, entry = panel.send({"verb": "wake", "all": True})
-    assert code == 200 and entry["exit"] == 0
-    assert entry["log_error"].startswith(f"the log {path} could not be written (")
-    assert panel.entries == [entry]
 
 
 def test_a_start_that_worked_reminds_him_what_only_he_can_do_in_the_app(panel, conduct):
@@ -205,47 +173,107 @@ def test_the_listing_is_what_ask_conduct_gives_and_a_failed_one_keeps_the_earlie
     assert panel.send({"verb": "stop", "project": "recipes"})[0] == 200
 
 
-def test_a_stop_is_given_the_time_conduct_may_wait_for_a_background_session(panel, conduct):
-    panel.send({"verb": "stop", "project": "recipes"})
-    assert conduct.calls[-1][1]["timeout"] == 240          # its 120 seconds, and two minutes
-    panel.send({"verb": "stop", "project": "recipes", "wait": 30})
-    assert conduct.calls[-1][1]["timeout"] == 90
-    panel.send({"verb": "dormant", "project": "recipes"})
-    assert conduct.calls[-1][1]["timeout"] == 60
-
-
 def test_stop_never_passes_keep_so_a_background_session_is_ended(panel, conduct):
     panel.send({"verb": "stop", "project": "recipes"})
     assert "--keep" not in conduct.actions()[-1]
 
 
-# --- podium stopped meanwhile (gardener's reading of 25 December 2026, I4) ---
+# --- run apart from podium, as the strip's are (gardener's reading of 25 December 2026, I4) ---
 
-def test_the_log_says_that_an_action_has_begun_before_conduct_is_run(panel, conduct, tmp_path):
-    seen = []
-    conduct.during = lambda: seen.append((tmp_path / "logs" / "podium.log").read_text(encoding="utf-8"))
-    panel.send({"verb": "start", "project": "recipes", "brief": "a private brief"})
-    assert seen == ["2026-10-18T09:40:05Z  conduct start recipes --brief <the brief typed in podium, 15 characters>  (begun)\n"]
-
-
-BROKEN = ("Broken off when podium was stopped: {}. Some of it may have been done, and some not: look with conduct status before you send it "
-          "again.\n")
-
-
-def test_an_action_that_runs_when_podium_is_stopped_is_named_as_broken_off(panel, conduct):
-    seen = []
-    conduct.during = lambda: seen.append(panel.going_on())
-    panel.send({"verb": "stop", "all": True, "wait": 60})
-    panel.send({"verb": "start", "project": "recipes", "brief": "x"})
-    assert seen == [[BROKEN.format("conduct stop --all --wait 60 --no-ring")],
-                    [BROKEN.format("conduct start recipes --brief <the brief typed in podium, 1 characters>")]]
-    assert panel.going_on() == []
+@waiting
+def test_a_brief_goes_to_conduct_as_what_it_reads_and_never_as_a_file_with_a_name(panel, conduct, tmp_path, monkeypatch):
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    names = []
+    conduct.during = lambda: names.extend(sorted(n for _d, _f, files in os.walk(tmp_path) for n in files))
+    brief = 'Line one.\n"quotes" \\ $HOME `id` </script> café\n'
+    code, entry = panel.send({"verb": "start", "project": "recipes", "pace": "eager", "brief": brief})
+    assert code == 200 and [text for _, text in conduct.briefs] == [brief]
+    assert conduct.actions() == [["start", "recipes", "--pace", "eager", "--brief", "/dev/stdin"]]
+    assert [n for n in names if not n.startswith("podium-run-")] == []
+    assert entry["command"] == ("conduct start recipes --pace eager --brief <the brief typed in podium, "
+                                f"{len(brief)} characters>")
+    assert os.listdir(tmp_path / "logs") == ["podium.log"]
 
 
-def test_so_is_one_the_ctrl_c_has_ended_already_and_none_that_failed_by_itself(panel, conduct):
-    conduct.answer = (4, "", "conduct: open failed\n")
-    panel.send({"verb": "start", "project": "recipes"})
-    assert panel.going_on() == []
-    conduct.answer = (-2, "Sent the Wake message to recipes.\n", "")        # SIGINT went to the whole group, conduct first
-    panel.send({"verb": "wake", "all": True})
-    assert panel.going_on() == [BROKEN.format("conduct wake --all --no-ring")]
+def test_conduct_that_cannot_be_run_is_said_in_the_answer(panel, conduct, tmp_path):
+    conduct.answer = FileNotFoundError(2, "No such file or directory")
+    code, entry = panel.send({"verb": "start", "project": "recipes", "brief": "x"})
+    assert (code, entry["exit"], entry["reminder"]) == (200, None, None) and conduct.actions()
+    assert entry["error"] == "/x/conduct could not be run (No such file or directory)" and os.listdir(tmp_path / "logs") == ["podium.log"]
+
+
+@waiting
+def test_a_stop_is_given_the_time_conduct_may_wait_for_a_background_session():
+    assert podium.limit_of(["stop", "recipes", "--no-ring"]) == 240          # its 120 seconds, and two minutes
+    assert podium.limit_of(["stop", "recipes", "--wait", "30", "--no-ring"]) == 90
+    assert podium.limit_of(["dormant", "recipes", "--no-ring"]) == podium.limit_of(["start", "recipes"]) == 60
+
+
+@waiting
+def test_a_run_that_does_not_finish_in_time_says_some_of_it_may_have_been_done(panel, monkeypatch):
+    limits = []
+
+    class Timer:                                    # it goes off at once
+        def __init__(self, seconds, what):
+            limits.append(seconds)
+            self.start = what
+
+        def cancel(self):
+            pass
+    monkeypatch.setattr(podium.threading, "Timer", Timer)
+    code, entry = panel.send({"verb": "stop", "project": "recipes", "wait": 600})
+    assert limits == [660]                                  # the wait, and a minute
+    assert code == 200 and entry["exit"] is None
+    assert entry["error"] == ("conduct was stopped after 660 seconds without finishing; some of it may have been "
+                              "done: look at the page before trying again")
+
+
+def test_when_the_log_cannot_be_written_the_run_still_counts_and_says_so(conduct, tmp_path):
+    path = tmp_path / "podium.log"
+    path.mkdir()                                            # a folder is there: it cannot be written
+    panel = podium.Panel("/x/conduct", {}, lambda: NOW, str(path), run=conduct, popen=answering(conduct))
+    code, entry = panel.send({"verb": "wake", "all": True})
+    assert code == 200 and entry["exit"] == 0
+    assert entry["log_error"].startswith(f"the log {path} could not be written (")
+    assert panel.entries == [entry]
+
+
+@waiting
+def test_where_what_it_prints_cannot_be_kept_nothing_is_run_and_the_answer_says_so(conduct, tmp_path):
+    (tmp_path / "file").write_text("x")
+    panel = podium.Panel("/x/conduct", {}, lambda: NOW, str(tmp_path / "file" / "podium.log"), run=conduct, popen=answering(conduct))
+    code, entry = panel.send({"verb": "wake", "all": True})
+    assert code == 200 and entry["exit"] is None and entry["error"].startswith("nothing was run: what conduct prints is kept in a file in ")
+    assert conduct.actions() == []
+
+
+@waiting
+@pytest.mark.parametrize("action, said", [
+    ({"verb": "stop", "all": True, "wait": 60}, "conduct stop --all --wait 60 --no-ring (process 3999). It ends by itself.\n"),
+    ({"verb": "stop", "project": "recipes"}, "Shut down of recipes (process 3999). To end it: /x/conduct cancel recipes\n"),
+    ({"verb": "dormant", "project": "recipes"}, "conduct dormant recipes --no-ring (process 3999). It ends by itself.\n"),
+    ({"verb": "start", "project": "recipes", "brief": "private"},
+     "conduct start recipes --brief <the brief typed in podium> (process 3999). It ends by itself.\n")])
+def test_one_that_runs_when_podium_is_stopped_is_named_and_goes_on(panel, conduct, monkeypatch, action, said):
+    seen, lines = [], podium.apart.lines
+    monkeypatch.setattr(podium.apart, "lines", lambda run: seen.extend(panel.going_on()) or lines(run))
+    assert panel.send(action)[0] == 200
+    assert seen == ["Still under way, and goes on without podium: " + said] and panel.going_on() == []
+
+
+@waiting
+def test_a_stop_for_all_from_before_podium_was_stopped_holds_every_project(panel, conduct, tmp_path):
+    (tmp_path / "logs").mkdir()
+    first = {"podium": "what a conduct that podium started prints", "argv": ["stop", "--all", "--no-ring"], "begun": "2026-10-18T08:00:00Z",
+             "process": 4321}
+    (tmp_path / "logs" / "podium-run-a.txt").write_text(json.dumps(first) + "\n", encoding="utf-8")
+    listed = panel.run
+    panel.listing()
+    panel.run = lambda argv, **how: subprocess.CompletedProcess(argv, 0, f"{os.getpid()} podium\n4321 python3 /x/conduct stop --all --no-ring\n", "")
+    assert panel.clear_left("/bin/ps") == [("Still under way from before podium was stopped: conduct stop --all --no-ring (process 4321, begun "
+                                            "2026-10-18T08:00:00Z). It ends by itself.\n")]
+    refused = (409, {"error": "conduct stop --all --no-ring from before podium was stopped is still under way (process 4321): wait for it to finish. "
+                              "It ends by itself."})
+    assert panel.send({"verb": "wake", "project": "recipes"}) == refused and panel.send({"verb": "wake", "all": True}) == refused
+    panel.run = listed
+    assert conduct.actions() == []

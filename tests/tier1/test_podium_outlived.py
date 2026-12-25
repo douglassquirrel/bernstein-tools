@@ -11,6 +11,7 @@ from test_podium_strip_actions import HOLD, Clock, Conduct, Panel, Popens, finis
 
 from bernstein import podium
 
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 AT = "2026-10-18T09:40:05Z"
 PS = "/bin/ps"
 OURS = f"    1 /sbin/launchd\n{os.getpid():5} /usr/bin/python3 podium\n"      # a listing that is whole holds the one who asked
@@ -70,11 +71,11 @@ def test_a_cancel_is_not_broken_off_with_podium_either_for_it_is_started_as_they
         return start(argv, kwargs)
     popens.start = watched
 
-    def cancel(argv):
+    def cancel(argv, **kwargs):
         popens.procs[0].code = -15
         popens.procs[0].release()
         return subprocess.CompletedProcess(argv, 0, "Ended conduct stop soups (process 4000).\n", "")
-    popens.cancel = cancel
+    popens.ordinary = cancel
     popens.script = [HOLD]
     panel.send_later({"verb": "stop", "project": "soups"})
     assert popens.procs[0].held.wait(10)
@@ -253,12 +254,13 @@ def test_a_run_that_still_goes_is_named_at_the_start_with_how_to_end_it(panel, p
     assert panel.clear_left(PS) == [NAMED + TO_END + "\n"]
 
 
+@waiting
 def test_its_project_is_held_until_it_has_ended_and_every_other_is_free(panel, popens, conduct):
     name = left_over(panel, popens)
     processes(panel, GOING)
     panel.clear_left(PS)
     panel.names, panel.kinds = {"soups", "stews"}, {}
-    held = (409, {"error": f"a Restart of soups from before podium was stopped is still under way (process 4321): wait for it to finish. {TO_END}"})
+    held = (409, {"error": f"Restart of soups from before podium was stopped is still under way (process 4321): wait for it to finish. {TO_END}"})
     assert panel.send_later({"verb": "stop", "project": "soups"}) == held
     assert panel.send({"verb": "stop", "project": "soups"}) == held and panel.send({"verb": "stop", "all": True}) == held
     assert popens.procs == [] and state(panel) == [name] and not os.path.exists(panel.log_path)
@@ -275,6 +277,7 @@ def test_its_project_is_held_until_it_has_ended_and_every_other_is_free(panel, p
     finish(panel)
 
 
+@waiting
 @pytest.mark.parametrize("listing, code, why", [("", 1, "/bin/ps -axo pid=,command= failed (exit 1)"), ("", 0, "the listing was not whole"),
                                                 ("    1 /sbin/launchd\n", 0, "the listing was not whole")])
 def test_where_the_processes_cannot_be_listed_it_may_still_go_and_its_project_is_held(panel, popens, listing, code, why):
@@ -284,7 +287,7 @@ def test_where_the_processes_cannot_be_listed_it_may_still_go_and_its_project_is
                                     f"({why}): Restart of soups (process 4321, begun 2026-10-18T08:00:00Z). {TO_END}\n")]
     panel.names, panel.kinds = {"soups"}, {}
     assert panel.send_later({"verb": "stop", "project": "soups"}) == (
-        409, {"error": f"a Restart of soups from before podium was stopped may still be under way (process 4321): wait for it to finish. {TO_END}"})
+        409, {"error": f"Restart of soups from before podium was stopped may still be under way (process 4321): wait for it to finish. {TO_END}"})
     assert state(panel) == [name]
 
 

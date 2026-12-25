@@ -6,6 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 
+import pytest
 from conftest import NOW, tree
 
 from bernstein import podium
@@ -298,6 +299,7 @@ def acted(world):
     return [c["args"] for c in world.calls() if c["prog"] == "conduct" and c["args"][:1] not in (["status"], ["usage"])]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_action_is_sent_at_once_with_no_dry_run_and_logged(world):
     world.status(RAW)
     log = os.path.join(world.home, ".bernstein", "podium.log")      # the default place, under HOME
@@ -319,12 +321,13 @@ def test_an_action_is_sent_at_once_with_no_dry_run_and_logged(world):
                                      "log_error": None}
     assert acted(world) == [["stop", "lone-tools", "--no-ring"]]
     with open(log, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --no-ring  (begun)\n"
+        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --no-ring  (begun, process N)\n"
                             "2026-10-18T09:40:00Z  conduct stop lone-tools --no-ring  (exit 0)\n"
                             "  conduct stub: stop lone-tools\n")
     assert "<h2>Activity</h2>" in got["view"][2] and "<code>conduct stop lone-tools --no-ring</code>" in got["view"][2]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_log_goes_where_the_setting_says(world, tmp_path):
     world.status(RAW)
     log = str(tmp_path / "my logs" / "podium é.log")
@@ -335,7 +338,7 @@ def test_the_log_goes_where_the_setting_says(world, tmp_path):
 
     assert serving(world, talk) == (0, "")
     with open(log, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:00Z  conduct wake --all --no-ring  (begun)\n"
+        assert f.read() == ("2026-10-18T09:40:00Z  conduct wake --all --no-ring  (begun, process N)\n"
                             "2026-10-18T09:40:00Z  conduct wake --all --no-ring  (exit 0)\n  conduct stub: wake --all\n")
     assert not os.path.exists(os.path.join(world.home, ".bernstein"))
 
