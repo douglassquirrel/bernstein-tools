@@ -108,18 +108,17 @@ def context_events(project, sessions, figure_of, warn):
     return events
 
 
-def budget_events(project, sessions, measures_of, startup_budget, request_budget):
-    """The budget events of the sessions alive in a project's folder (Request 90, D): for each session over its start-up
-    budget one, at the level it has reached (over, or over by 20%, each said once), and for each over its request budget
-    one. measures_of gives a session's figure with the five measures, or None; a session whose measures are not known is
+def budget_events(project, sessions, measures_of, startup_budget, request_budget, fixed_budget=0):
+    """The budget events of the sessions alive in a project's folder (Request 90, D; 148): for each session over its fixed-load budget one, for each
+    over its start-up budget one, at the level it has reached (over, or over by 20%, each said once), and for each over its request budget one. measures_of gives a session's figure with the five measures, or None; a session whose measures are not known is
     never said to be over."""
     events = []
     for session in sessions:
         sid = session.get("id")
         figure = measures_of(sid)
-        found = tokenbudget.verdict(figure, startup_budget, request_budget)
+        found = tokenbudget.verdict(figure, startup_budget, request_budget, fixed_budget)
         said = tokenbudget.marks(figure, found)
-        levels = ([("startup20" if found["startup_over_by_20"] else "startup")] if found and found["startup_over"] else []
+        levels = (["fixed"] if found and found["fixed_over"] else []) + ([("startup20" if found["startup_over_by_20"] else "startup")] if found and found["startup_over"] else []
                   ) + (["request"] if found and found["request_over"] else [])
         for level, mark in zip(levels, said):
             events.append(event(f"budget|{project}|{sid}|{level}", project, "budget", f"{called(session)}: {mark}",

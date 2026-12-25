@@ -6,15 +6,26 @@ import json
 import os
 
 from test_conduct_context import LIVE, MEASURES, listed
-from test_conduct_waiting import a_world
+from test_conduct_tokens import named, store
+from test_conduct_waiting import a_world as the_world
+
+from tests.talk import start_up
 
 OTHER = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
 
 
+def a_world(world):
+    world.write_conf("STARTUP_BUDGET=90000\n")
+    return the_world(world)
+
+
 def over(world, w, startup=95000, latest=308744, ident=LIVE, folder=None, name="a session"):
-    """A session alive in recipes-tools' outer folder (or another) whose measures are these."""
-    world.figure(ident, tokens=latest, measures=dict(MEASURES, startup=startup, latest=latest, growth=latest - startup))
-    return listed(folder or w["outer"], ident, name=name)
+    """A session alive in recipes-tools' outer folder (or another) whose measures are these: the start-up by its transcript's beginning."""
+    folder = folder or w["outer"]
+    project = {w["outer"]: "recipes-tools", w["bernstein"]: "bernstein", w["recipes"]: "recipes"}[folder]
+    start_up(folder, project, 50_000, startup).write(os.path.join(store(world), named(folder), ident + ".jsonl"))
+    world.figure(ident, tokens=latest, measures=dict(MEASURES, startup=464_013, latest=latest, growth=7))
+    return listed(folder, ident, name=name)
 
 
 def test_a_session_over_its_budgets_is_listed_first_with_the_marks(world):
@@ -39,7 +50,7 @@ def test_json_lists_the_sessions_over_as_data_and_an_empty_list_when_none_is(wor
     world.live([over(world, w, name="soups")])
     said = json.loads(world.conduct("waiting", "--json")[1])
     assert said["over_budget"] == [{
-        "project": "recipes-tools", "session": "soups", "startup": 95000, "latest": 308744,
+        "project": "recipes-tools", "session": "soups", "fixed_load": 50000, "startup": 95000, "latest": 308744,
         "marks": ["START-UP OVER BUDGET: 95,000 of 90,000 tokens", "REQUEST OVER BUDGET: 308,744 of 250,000 tokens"]}]
     world.live([over(world, w, startup=60000, latest=120000)])
     assert json.loads(world.conduct("waiting", "--json")[1])["over_budget"] == []

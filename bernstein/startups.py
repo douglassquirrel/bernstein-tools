@@ -8,11 +8,12 @@ input, cache creation and cache read) and in bytes for a thing read, as the sess
 further than the end of the start-up; the app documents none of its shape, so whatever does not fit is passed over.
 """
 
+import glob
 import json
 import os
 import re
 
-from bernstein.context import stamp
+from bernstein.context import TRANSCRIPT_ID, stamp
 from bernstein.doing import cut
 from bernstein.tokens import figures_of, lines_of
 
@@ -237,6 +238,34 @@ def read(path, name, folder, home):
 
 RULES = {"answered": "which answered its Start", "closed": "which closed its Start (no answer to it was seen)",
          "first turn": "the first to end its turn (it had no Start)"}
+
+
+class Starts:
+    """The start-ups of sessions by their transcripts' ids; one that is over is read once, since it does not change afterwards."""
+
+    def __init__(self, transcripts, home):
+        self.transcripts, self.home, self.known = transcripts, home, {}
+
+    def of(self, ident, name, folder):
+        """The row of the session of project `name` in `folder` whose transcript has this id, or None where there is not one transcript that can be read."""
+        if ident in self.known:
+            return self.known[ident]
+        if not isinstance(ident, str) or not TRANSCRIPT_ID.fullmatch(ident):
+            return None
+        found = glob.glob(os.path.join(glob.escape(self.transcripts), "*", ident + ".jsonl"))
+        try:
+            row = read(found[0], name, folder, self.home) if len(found) == 1 else None
+        except OSError:
+            return None
+        if row is not None and row["startup"] is not None:
+            self.known[ident] = row
+        return row
+
+
+def largest(things, many=3, limit=60):
+    """The largest of the things read, in a few words; None where there are none with a size."""
+    said = [f"{one['bytes']:,} {one['kind']}: {cut(one['what'], limit)}" for one in (things or [])[:many] if one["bytes"]]
+    return "; ".join(said) or None
 
 
 def tokens_said(size):

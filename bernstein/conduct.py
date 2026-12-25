@@ -1334,7 +1334,9 @@ def status_text(rows, now, looked=None):
             line += f"  a newer session in its folder has another title (last active {newer['last_activity']})"
         found = r.get("context")
         if found and "startup" in found:
-            line += "  tokens: " + tokenbudget.facts(found) + "".join("  " + mark for mark in tokenbudget.marks(found, found["budget"]))
+            things = startups.largest((found.get("start") or {}).get("read"))
+            line += ("  tokens: " + tokenbudget.facts(found) + (f"  read at its start, in bytes: {things}" if things else "")
+                     + "".join("  " + mark for mark in tokenbudget.marks(found, found["budget"])))
         said = r["reported"]
         if said:
             line += "  reporting " + json.dumps(str(said.get("status", "")), ensure_ascii=False)
@@ -3128,6 +3130,15 @@ def unopened(row, s, env, now, err):
             "link": link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(name, now))}
 
 
+def standing(s, starts, figure, ident, name, folder):
+    """A session's figure with its true start-up (Request 148) and, as `budget`, where it stands against the three budgets; as it is where it has no
+    measures. starts (startups.Starts) reads the beginning of its transcript."""
+    if not figure or "startup" not in figure:
+        return figure
+    figure = tokenbudget.with_start_up(figure, starts.of(ident, name, folder))
+    return dict(figure, budget=tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]), int(s["FIXED_LOAD_BUDGET"])))
+
+
 def status(a, s, env, now, out, err, sleep):
     """Print what every mailbox's session is doing, joined with its project. It reads only: one duty listing
     from lobster-mail, each project's lobster.conf, the desktop app's own files for each session and how
@@ -3151,16 +3162,17 @@ def status(a, s, env, now, out, err, sleep):
     figures = Figures(s["SESSION_CHECK"], env, int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]))      # Settled 210
     kept = KeptFigures(figures, s["APP_TRANSCRIPTS"], s["FIGURES"])                       # asked only for a transcript that has changed (Request 144)
 
-    def context_of(session, live_row):
-        """The figure of a row's session: by the id of the session alive in its folder (a desktop one or a background
-        one), else by the transcript the app's record of a Claude Code session names (a Cowork session's id is not the
-        kind that record has, so it has none)."""
+    def ident_of(session, live_row):
+        """The id of the transcript of a row's session: that of the session alive in its folder (a desktop one or a background
+        one), else the one the app's record of a Claude Code session names (a Cowork session's id is not the kind that record has, so it has none)."""
         ident = (live_row or {}).get("id")
         if not (isinstance(ident, str) and TRANSCRIPT_ID.fullmatch(ident)):
             ident = cli_id_of(s["APP_SESSIONS"], session.get("id") if isinstance(session, dict) else None)
-        figure = kept.of(ident, UNKNOWN if alive is None else (live_row or {}).get("pid"))
-        found = tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]))
-        return figure if found is None else dict(figure, budget=found)
+        return ident
+
+    def context_of(session, live_row):
+        """The figure of a row's session."""
+        return kept.of(ident_of(session, live_row), UNKNOWN if alive is None else (live_row or {}).get("pid"))
     names = {os.path.realpath(folder): name for name in boxes for folder in [folder_of(name)] if folder}
     rows = status_rows(boxes, lambda name: find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"]),
                        sessions=app_sessions(s["APP_SESSIONS"], s["APP_TRANSCRIPTS"], names), folder_of=folder_of,
@@ -3169,6 +3181,10 @@ def status(a, s, env, now, out, err, sleep):
                        alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]), reply=lambda ident: dict(
                            reply_of(s["APP_TRANSCRIPTS"], ident),
                            **stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], ident))))
+    starts = startups.Starts(s["APP_TRANSCRIPTS"], env["HOME"])
+    for row in rows:
+        if row["context"]:
+            row["context"] = standing(s, starts, row["context"], ident_of(row["session"], row["live"]), row["mailbox"], row["folder"])
     unkept = kept.keep(all_asked=alive is not None)
     if unkept:
         err.write(f"conduct status: {unkept}\n")
@@ -3269,8 +3285,8 @@ def listed_mail(s, env, mailbox, closed=False):
 
 
 def sessions_over_budget(s, env, found, err):
-    """The sessions alive in the projects' folders that are over STARTUP_BUDGET or REQUEST_BUDGET (Request 90, D), by
-    project name, each with its marks: [{project, session, startup, latest, marks}]. A listing that cannot be read, or a
+    """The sessions alive in the projects' folders that are over a token budget (Request 90, D; 148), by
+    project name, each with its marks: [{project, session, fixed_load, startup, latest, marks}]. A listing that cannot be read, or a
     session whose figures are not known, is said (once) and leaves nobody listed."""
     alive, why = own_sessions(s, env)
     if alive is None:
@@ -3278,15 +3294,14 @@ def sessions_over_budget(s, env, found, err):
                   "their token budgets is not known\n")
         return []
     figures = Figures(s["SESSION_CHECK"], env, int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]))
-    over = []
+    over, starts = [], startups.Starts(s["APP_TRANSCRIPTS"], env["HOME"])
     for name in sorted(found):
         for folder, _placed in found[name]:
             for session in live.there(alive, folder):
-                figure = figures.of(session.get("id"))
-                said = tokenbudget.marks(figure, tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]),
-                                                                     int(s["REQUEST_BUDGET"])))
+                figure = standing(s, starts, figures.of(session.get("id")), session.get("id"), name, folder)
+                said = tokenbudget.marks(figure, (figure or {}).get("budget"))
                 if said:
-                    over.append({"project": name, "session": session.get("name"), "startup": figure["startup"],
+                    over.append({"project": name, "session": session.get("name"), "fixed_load": figure["fixed_load"], "startup": figure["startup"],
                                  "latest": figure["latest"], "marks": said})
     if figures.why:
         err.write(f"conduct waiting: the context figures are not known ({figures.why})\n")
@@ -3465,6 +3480,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     question_wait = int(s["QUESTION_WAIT"])
     figures, figures_said = Figures(s["SESSION_CHECK"], env, window, warn), False      # Settled 210
 
+    starts = startups.Starts(s["APP_TRANSCRIPTS"], env["HOME"])
     looks = {}                          # one run of session-check for a session in one look, whoever asks
 
     def measures_of(sid):
@@ -3516,7 +3532,8 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
                 found = stuck.question_events(
                     name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now, question_wait)
             events += found + stuck.context_events(name, there, figure_of, warn) + stuck.budget_events(
-                name, there, measures_of, int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]))
+                name, there, lambda sid, name=name, folder=project.folder: standing(s, starts, measures_of(sid), sid, name, folder),
+                int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]), int(s["FIXED_LOAD_BUDGET"]))
             if figures.why and not figures_said:
                 figures_said = True
                 err.write(f"conduct watch: the context figures are not known ({figures.why})\n")

@@ -3,24 +3,35 @@ once, as a new line with the figure and the budget, again if it goes over by 20%
 and its measures are stand-ins (`claude agents --json`, `session-check context`); every figure is invented."""
 
 import json
+import os
 
 from test_conduct_context import MEASURES, checks, use
+from test_conduct_tokens import named, store
 from test_conduct_watch import NAME, SID, alive, soups, watch
+
+from tests.talk import start_up
 
 SINCE = "2026-10-18T09:12:00Z"
 
 
 def reads(world, startup=95000, latest=120000, **more):
-    """session-check says this session's measures (its window is at a low level, so the context warning stays quiet)."""
-    world.figure(SID, tokens=latest, as_of=SINCE, measures=dict(MEASURES, startup=startup, latest=latest,
-                                                                growth=latest - startup if startup else None, **more))
+    """This session's measures: the start-up by its transcript's beginning, the rest by session-check (its window is at a low level, so the context
+    warning stays quiet)."""
+    begins(world, startup)
+    world.figure(SID, tokens=latest, as_of=SINCE, measures=dict(MEASURES, startup=464_013, latest=latest, growth=7, **more))
+
+
+def begins(world, startup):
+    folder = os.path.join(world.code, "soups-tools")
+    folder = folder if os.path.isfile(os.path.join(folder, "lobster.conf")) else folder + "-code"
+    start_up(folder, "soups-tools", 50_000, startup).write(os.path.join(store(world), named(folder), SID + ".jsonl"))
 
 
 def line(mark, name=NAME):
     return f'soups-tools: its session "{name}": {mark} (since {SINCE})\n'
 
 
-def one_session(world, extra=""):
+def one_session(world, extra="STARTUP_BUDGET=90000\n"):
     folder = soups(world)
     alive(world, folder, "busy")
     use(world, extra)
@@ -58,7 +69,7 @@ def test_a_request_over_its_budget_is_said_once_and_again_if_it_falls_and_rises_
         0, line("REQUEST OVER BUDGET: 260,000 of 250,000 tokens"))
 
 
-def test_exactly_at_the_budgets_or_before_the_first_end_of_turn_nothing_is_said(world):
+def test_exactly_at_the_budgets_or_before_the_end_of_the_start_up_nothing_is_said(world):
     one_session(world)
     reads(world, startup=90000, latest=250000)
     assert watch(world, "soups-tools", "--timeout", "10")[0] == 5
@@ -94,6 +105,7 @@ def test_json_gives_the_event_as_a_budget_event(world):
 
 def test_a_session_asked_about_once_a_look_even_with_a_context_event_and_a_budget_event(world):
     one_session(world)
+    begins(world, 95000)
     world.figure(SID, percent=70, warn=True, as_of=SINCE, measures=dict(MEASURES, startup=95000, latest=700000,
                                                                        growth=605000))
     out = watch(world, "soups-tools", "--timeout", "10")[1]
@@ -107,9 +119,9 @@ def test_a_session_whose_figures_are_not_known_says_nothing_of_budgets(world):
 
 
 def test_a_session_that_goes_over_between_two_looks_of_one_watch_is_said_at_the_second_look(world):
-    """The figure of a session is asked for afresh at each look, never kept from the one before."""
-    one_session(world, "WATCH_EVERY=7\n")
-    reads(world, startup=60000)
+    """The figure of a session is asked for afresh at each look, never kept from the one before; its start-up until it is over."""
+    one_session(world, "WATCH_EVERY=7\nSTARTUP_BUDGET=90000\n")
+    reads(world, startup=None)
     slept = []
 
     def sleep(seconds):

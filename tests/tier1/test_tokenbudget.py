@@ -34,7 +34,8 @@ def test_a_request_is_over_above_the_request_budget_only(latest, over):
 
 def test_the_verdict_names_the_budgets_it_was_worked_against_and_nothing_else():
     assert tokenbudget.verdict(figure(), 100000, 150000) == {
-        "startup": 100000, "request": 150000, "startup_over": False, "startup_over_by_20": False, "request_over": False}
+        "fixed": 0, "startup": 100000, "request": 150000, "fixed_over": False, "startup_over": False, "startup_over_by_20": False,
+        "request_over": False}
 
 
 def test_the_marks_are_in_capitals_with_the_figure_and_the_budget_start_up_first():

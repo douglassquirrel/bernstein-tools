@@ -7,10 +7,7 @@ from test_stuck import measures, stuck
 
 from bernstein import podium, tokenbudget
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
-
-@WAITING
 @pytest.mark.parametrize("name", ["FIXED_LOAD_BUDGET", "STARTUP_BUDGET"])
 def test_the_two_start_up_budgets_are_none_until_they_are_set(name):
     assert read_settings("", HOME)[name] == "0" and read_settings(f"{name}=0\n", HOME)[name] == "0"
@@ -21,7 +18,6 @@ def test_the_two_start_up_budgets_are_none_until_they_are_set(name):
         assert str(refused.value) == f"line 1: {name} must be 0 (none) or a whole number from 1000 to 100000000"
 
 
-@WAITING
 def test_a_session_over_its_fixed_load_is_an_event_of_its_own_before_the_others():
     figure = measures(fixed_load=95_000, startup=95_000)
     found = stuck().budget_events("soups-tools", [{"id": "s1", "name": "soups"}], figure, 90_000, 250_000, 94_000)
@@ -30,7 +26,6 @@ def test_a_session_over_its_fixed_load_is_an_event_of_its_own_before_the_others(
         ("budget|soups-tools|s1|startup", 'its session "soups": START-UP OVER BUDGET: 95,000 of 90,000 tokens')]
 
 
-@WAITING
 def test_a_budget_of_0_is_none():
     figure = measures(fixed_load=95_000)("s1")
     found = tokenbudget.verdict(figure, 0, 0, 0)
@@ -38,7 +33,6 @@ def test_a_budget_of_0_is_none():
     assert tokenbudget.marks(figure, found) == []
 
 
-@WAITING
 def test_podium_marks_a_fixed_load_over_its_budget_in_words():
     r = measured(row("lone-tools", "running", duty="mac"), {"fixed": 70_000, "fixed_over": True}, fixed_load=80_000)
     html = podium.view([r], NOW)

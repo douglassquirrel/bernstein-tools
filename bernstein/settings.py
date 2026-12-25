@@ -62,7 +62,8 @@ DEFAULTS = {
     "USD_PER_GBP": "1.33",
     "USAGE_CACHE": "5",
     "LOGIN_WARN": "3",
-    "STARTUP_BUDGET": "90000",
+    "FIXED_LOAD_BUDGET": "0",
+    "STARTUP_BUDGET": "0",
     "REQUEST_BUDGET": "250000",
     "LOBSTER_TOOLS_CONF": "~/.lobster-tools.conf",
     "BACKGROUND_LINKS": "~/.bernstein/background-links.json",
@@ -96,8 +97,10 @@ WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WA
          "PROBLEM_CONTEXT": (1, 100), "QUESTION_WAIT": (1, 1440), "RESTART_GONE_WAIT": (1, 3600),
          "RESTART_REOPEN_WAIT": (1, 3600), "CLAUDE_MD_WARN": (1, 1000000000), "MEMORY_WARN": (1, 1000000000),
          "USAGE_STALE": (1, 168), "USAGE_CACHE": (0, 60), "LOGIN_WARN": (1, 60),
-         "STARTUP_BUDGET": (1000, 100000000), "REQUEST_BUDGET": (1000, 100000000), "MOVE_BYTES": (1, 100000000),
+         "FIXED_LOAD_BUDGET": (1000, 100000000), "STARTUP_BUDGET": (1000, 100000000), "REQUEST_BUDGET": (1000, 100000000), "MOVE_BYTES": (1, 100000000),
          "STILL_MINUTES": (1, 1440), "HELPER_MINUTES": (1, 1440), "CHECK_EVERY": (0, 3)}
+
+OR_NONE = ("FIXED_LOAD_BUDGET", "STARTUP_BUDGET")       # of these, the ones that may be 0: there is none (Request 148)
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",
@@ -180,10 +183,12 @@ def check_time(value, where):
         raise SettingsRefused(f"{where} must be a time in UTC, such as 2026-12-21T19:00Z, or a date")
 
 
-def check_whole(value, where, low, high):
-    """A whole number as text, from low to high."""
+def check_whole(value, where, low, high, or_none=False):
+    """A whole number as text, from low to high; with or_none 0 too, which is none."""
+    if or_none and value == "0":
+        return
     if not re.fullmatch(r"[0-9]{1,9}", value) or not low <= int(value) <= high:
-        raise SettingsRefused(f"{where} must be a whole number from {low} to {high}")
+        raise SettingsRefused(f"{where} must be {'0 (none) or ' if or_none else ''}a whole number from {low} to {high}")
 
 
 def check_rate(value, where, example="1.33"):
@@ -224,7 +229,7 @@ def read_settings(text, home):
         if key == "OPUS_ONLY":
             check_opus_only(value, f"line {number}: OPUS_ONLY")
         if key in WHOLE:
-            check_whole(value, f"line {number}: {key}", *WHOLE[key])
+            check_whole(value, f"line {number}: {key}", *WHOLE[key], or_none=key in OR_NONE)
         found[key] = value
     for key in PATHS:
         found[key] = expand(found[key], home)

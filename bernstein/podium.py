@@ -335,10 +335,13 @@ def tokens_item(row):
     if not ((found["startup"] is None or count(found["startup"]))
             and all(count(found.get(key)) for key in ("requests", "latest", "read"))
             and (growth is None or (isinstance(growth, int) and not isinstance(growth, bool)))
+            and (found.get("fixed_load") is None or count(found["fixed_load"])) and isinstance(found.get("start", {}), dict)
             and isinstance(budget, dict) and count(budget.get("startup")) and count(budget.get("request"))
             and all(isinstance(budget.get(key), bool) for key in ("startup_over", "startup_over_by_20", "request_over"))):
         return ""
-    over = []
+    if not (count(budget.get("fixed")) and count(found.get("fixed_load"))):
+        budget = dict(budget, fixed_over=False)         # a conduct that knows no fixed load, or a session whose own is not known
+    over = ["FIXED LOAD OVER BUDGET"] if budget.get("fixed_over") is True else []
     if budget["startup_over"]:
         over.append("START-UP OVER BUDGET" + (", OVER BY 20%" if budget["startup_over_by_20"] else ""))
     if budget["request_over"]:

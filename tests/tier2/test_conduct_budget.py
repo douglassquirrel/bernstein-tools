@@ -3,6 +3,7 @@ capitals when STARTUP_BUDGET or REQUEST_BUDGET is exceeded, and nothing said of 
 session-check stand-in gives the figures; every id and figure is invented."""
 
 import json
+import os
 
 import pytest
 from test_conduct_context import (
@@ -17,16 +18,21 @@ from test_conduct_context import (
     use,
 )
 from test_conduct_status import SID, a_pair, app_store, entry
+from test_conduct_tokens import named, store
 
-BUDGET = {"startup": 90000, "request": 250000, "startup_over": False, "startup_over_by_20": False, "request_over": False}
+from tests.talk import start_up
+
+BUDGET = {"fixed": 0, "fixed_over": False, "startup": 90000, "request": 250000, "startup_over": False, "startup_over_by_20": False, "request_over": False}
 
 
-def one_session(world, measures, extra=""):
-    """recipes-tools has a session (a desktop one not alive) whose transcript says these measures."""
+def one_session(world, measures, extra="STARTUP_BUDGET=90000\n"):
+    """recipes-tools has a session (a desktop one not alive) whose transcript says these measures: its start-up by its beginning, where the answer to
+    its Start is, and the rest by session-check, which calls another size the start-up."""
     _nc, tools, _video = a_pair(world)
+    start_up(tools, "recipes-tools", 50_000, measures["startup"], results=0).write(os.path.join(store(world), named(tools), CLI + ".jsonl"))
     app_store(world, [(SID, tools, 1794401892175, False)])
     name_transcript(world, SID, CLI)
-    world.figure(CLI, tokens=measures.get("latest", 135719), measures=measures)
+    world.figure(CLI, tokens=measures.get("latest", 135719), measures=dict(measures, startup=464_013, growth=7))
     world.listing([entry("recipes-tools")])
     use(world, extra)
 
@@ -43,7 +49,8 @@ def line_of(out, mailbox):
     ({"startup": 90000, "latest": 250000}, BUDGET),
 ])
 def test_status_json_says_where_each_session_stands_against_the_budgets(world, change, budget):
-    said = {**MEASURES, "startup": 60000, "latest": 120000, "growth": 60000, **change}
+    said = {**MEASURES, "startup": 60000, "latest": 120000, **change}
+    said["growth"] = said["latest"] - said["startup"]
     one_session(world, said)
     code, by_mailbox, err = rows(world)
     assert (code, err) == (0, "")
@@ -55,7 +62,8 @@ def test_the_budgets_are_the_settings(world):
     one_session(world, dict(MEASURES, startup=95000, latest=200000), "STARTUP_BUDGET=100000\nREQUEST_BUDGET=150000\n")
     _code, by_mailbox, _err = rows(world)
     assert by_mailbox["recipes-tools"]["context"]["budget"] == {
-        "startup": 100000, "request": 150000, "startup_over": False, "startup_over_by_20": False, "request_over": True}
+        "fixed": 0, "startup": 100000, "request": 150000, "fixed_over": False, "startup_over": False, "startup_over_by_20": False,
+        "request_over": True}
 
 
 def test_a_figure_with_no_measures_has_no_budget_key(world):
@@ -73,7 +81,7 @@ def test_status_text_gives_each_session_s_measures_and_the_marks_in_capitals_on_
     code, out, err = world.conduct("status")
     assert (code, err) == (0, "")
     assert line_of(out, "recipes-tools").endswith(
-        "  tokens: start-up 108,000, latest 300,000, growth +192,000, read 3,000,000 in 141 requests"
+        "  tokens: fixed load 50,000, start-up 108,000, latest 300,000, growth +192,000, read 3,000,000 in 141 requests"
         "  START-UP OVER BUDGET: 108,000 of 90,000 tokens, OVER BY 20%  REQUEST OVER BUDGET: 300,000 of 250,000 tokens")
     assert checks(world)            # the text form asks session-check too, now
 
@@ -81,14 +89,14 @@ def test_status_text_gives_each_session_s_measures_and_the_marks_in_capitals_on_
 def test_a_session_within_the_budgets_has_its_measures_and_no_mark(world):
     one_session(world, dict(MEASURES, startup=60000, latest=120000, growth=60000))
     line = line_of(world.conduct("status")[1], "recipes-tools")
-    assert line.endswith("  tokens: start-up 60,000, latest 120,000, growth +60,000, read 30,706,507 in 141 requests")
+    assert line.endswith("  tokens: fixed load 50,000, start-up 60,000, latest 120,000, growth +60,000, read 30,706,507 in 141 requests")
     assert "OVER" not in line
 
 
-def test_a_session_before_its_first_end_of_turn_says_so_and_is_never_marked(world):
+def test_a_session_before_the_end_of_its_start_up_says_so_and_is_never_marked(world):
     one_session(world, dict(MEASURES, startup=None, growth=None, latest=400000))
     line = line_of(world.conduct("status")[1], "recipes-tools")
-    assert "start-up not known yet, latest 400,000, growth not known" in line
+    assert "start-up not known (it has not answered its Start yet), latest 400,000, growth not known" in line
     assert "START-UP OVER" not in line and "REQUEST OVER BUDGET: 400,000 of 250,000 tokens" in line
 
 

@@ -51,7 +51,8 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "USD_PER_GBP": "1.33",
         "USAGE_CACHE": "5",
         "LOGIN_WARN": "3",
-        "STARTUP_BUDGET": "90000",
+        "FIXED_LOAD_BUDGET": "0",
+        "STARTUP_BUDGET": "0",
         "REQUEST_BUDGET": "250000",
         "LOBSTER_TOOLS_CONF": "/home/sq/.lobster-tools.conf",
         "BACKGROUND_LINKS": "/home/sq/.bernstein/background-links.json",
@@ -344,8 +345,8 @@ def test_the_login_warning_is_three_days_unless_set():
     assert read_settings("", HOME)["LOGIN_WARN"] == "3" and read_settings("LOGIN_WARN=10\n", HOME)["LOGIN_WARN"] == "10"
 
 
-@pytest.mark.parametrize("name", ["STARTUP_BUDGET", "REQUEST_BUDGET"])
-def test_the_token_budgets_are_whole_numbers_from_1000_to_100000000_and_refused_otherwise(name):
+def test_the_request_budget_is_a_whole_number_from_1000_to_100000000_and_refused_otherwise():
+    name = "REQUEST_BUDGET"
     assert read_settings(f"{name}=1000\n", HOME)[name] == "1000"
     assert read_settings(f"{name}=100000000\n", HOME)[name] == "100000000"
     for bad in ("999", "100000001", "ninety", "90000.5", "90k", "", "-5"):
