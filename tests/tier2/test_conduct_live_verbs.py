@@ -242,7 +242,7 @@ def test_reset_says_first_that_a_session_is_alive_and_still_does_what_it_did(wor
     code, out, err = conduct(world, "reset", "soups-tools")
     assert (code, err) == (0, "")
     assert out.startswith(reset_lead() + ALIVE_RESET.format(ONE))
-    assert out.endswith("soups-tools is reset: conduct start soups-tools will start it afresh.\n")
+    assert "soups-tools is reset" in out
     assert [c["args"][0] for c in world.calls() if c["prog"] == "lobster-mail"][-1] == "handover"
 
 
@@ -271,20 +271,41 @@ def test_reset_names_every_session_alive(world):
         "Reset is for a session that is gone: speak to them in the app, or stop them there, before you reset it.\n")
 
 
-def test_reset_with_the_listing_unread_and_of_a_cowork_project_is_as_before(world):
-    claws(world, reported=DORMANT)
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize(("how", "then"), [
+    ({}, "Would close nothing"), ({"reported": DORMANT}, " It reported itself dormant. A dormant session on the Mac keeps a quiet watch"),
+    ({"pace": "relaxed"}, " Its mail pace is relaxed, at which a live session's duty is stale between turns")])
+def test_reset_with_the_listing_unread_says_first_that_it_could_not_look_and_still_does_what_it_did(world, how, then):
+    claws(world, **how)
     world.fail("claude")
+    lead = reset_lead() + (" Whether a session is alive in its folder is not known (claude agents --json failed (exit 1)): one may be at work there. "
+                           "Look in the app, or run this again, before you reset it.")
     out = conduct(world, "reset", "--dry-run", "soups-tools")[1]
-    assert out.startswith(reset_lead() + " It reported itself dormant. A dormant session on the Mac keeps a quiet "
-                          "watch that keeps its duty fresh, so a stale duty means that watch has ended")
+    assert out.startswith(lead + ("\n" if not how else "") + then)
+    code, out, err = conduct(world, "reset", "soups-tools")
+    assert (code, err) == (0, "") and out.startswith(lead) and out.endswith("soups-tools is reset: conduct start soups-tools will start it afresh.\n")
+
+
+def test_reset_of_a_cowork_project_is_as_before(world):
     folder = ganglion(world)
     world.listing([entry("recipes", "stale", pace="relaxed")])
-    os.remove(os.path.join(world.bin, "fail"))
     world.live([listed(folder)])
     out = conduct(world, "reset", "--dry-run", "recipes")[1]
     assert out.startswith(f"recipes: mac is on duty but stale (last beat {BEAT}). Its mail pace is relaxed, at "
                           "which a live session's duty is stale between turns")
-    assert [c["prog"] for c in world.calls()].count("claude") == 1      # the first run's, not the Cowork project's
+    assert "claude" not in [c["prog"] for c in world.calls()]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_reset_beside_a_live_session_does_not_promise_a_start_that_would_be_refused(world):
+    soups, _stews = claws(world)
+    world.live([listed(soups)])
+    assert conduct(world, "reset", "soups-tools")[1].endswith(
+        "soups-tools is reset. conduct start soups-tools is refused while that session is alive: stop it in the app first.\n")
+    claws(world)
+    world.live([listed(soups, name="First"), listed(soups, name="SECOND")])
+    assert conduct(world, "reset", "soups-tools")[1].endswith(
+        "soups-tools is reset. conduct start soups-tools is refused while those sessions are alive: stop them in the app first.\n")
 
 
 def test_reset_with_nobody_on_duty_does_not_run_claude(world):
