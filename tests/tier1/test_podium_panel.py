@@ -42,6 +42,10 @@ class Conduct:
 
 
 
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
+
 @pytest.fixture
 def conduct():
     return Conduct()
@@ -198,12 +202,32 @@ def test_conduct_that_cannot_be_run_is_said_in_the_answer(panel, conduct, tmp_pa
     assert entry["error"] == "/x/conduct could not be run (No such file or directory)" and os.listdir(tmp_path / "logs") == ["podium.log"]
 
 
-def test_a_stop_is_given_the_time_conduct_may_wait_for_a_background_session():
-    assert podium.limit_of(["stop", "recipes", "--no-ring"]) == 240          # its 120 seconds, and two minutes
-    assert podium.limit_of(["stop", "recipes", "--wait", "30", "--no-ring"]) == 90
-    assert podium.limit_of(["dormant", "recipes", "--no-ring"]) == podium.limit_of(["start", "recipes"]) == 60
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_conduct_is_given_fifteen_minutes_more_than_it_may_itself_wait_so_that_the_limit_only_ends_one_that_hangs():
+    assert podium.limit_of(["stop", "recipes", "--no-ring"], 45) == 900 + 120        # a stop with no --wait may wait so long for a background session
+    assert podium.limit_of(["stop", "--all", "--wait", "600", "--no-ring"], 45) == 900 + 600
+    assert podium.limit_of(["start", "recipes"], 45) == 900 + 45                      # RESTART_GONE_WAIT: for the old session to go
+    assert podium.limit_of(["dormant", "--all", "--no-ring"], 45) == podium.limit_of(["wake", "recipes", "--no-ring"], 45) == 900
 
 
+@pytest.fixture
+def world_of_limits(conduct, tmp_path, monkeypatch):
+    """The limits a Start is given by a Panel with this RESTART_GONE_WAIT."""
+    def limits(gone_wait):
+        seen, timer = [], podium.threading.Timer
+        monkeypatch.setattr(podium.threading, "Timer", lambda seconds, what: seen.append(seconds) or timer(seconds, what))
+        panel = podium.Panel("/x/conduct", {}, lambda: NOW, str(tmp_path / "podium.log"), run=conduct, popen=answering(conduct), gone_wait=gone_wait)
+        panel.send({"verb": "start", "project": "recipes"})
+        return seen
+    return limits
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_start_is_given_the_wait_of_the_settings(world_of_limits):
+    assert world_of_limits(gone_wait=300) == [1200]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_run_that_does_not_finish_in_time_says_some_of_it_may_have_been_done(panel, monkeypatch):
     limits = []
 
@@ -216,9 +240,9 @@ def test_a_run_that_does_not_finish_in_time_says_some_of_it_may_have_been_done(p
             pass
     monkeypatch.setattr(podium.threading, "Timer", Timer)
     code, entry = panel.send({"verb": "stop", "project": "recipes", "wait": 600})
-    assert limits == [660]                                  # the wait, and a minute
+    assert limits == [1500]                                 # the wait, and fifteen minutes
     assert code == 200 and entry["exit"] is None
-    assert entry["error"] == ("conduct was stopped after 660 seconds without finishing; some of it may have been "
+    assert entry["error"] == ("conduct was stopped after 1500 seconds without finishing; some of it may have been "
                               "done: look at the page before trying again")
 
 
@@ -241,11 +265,11 @@ def test_where_what_it_prints_cannot_be_kept_nothing_is_run_and_the_answer_says_
 
 
 @pytest.mark.parametrize("action, said", [
-    ({"verb": "stop", "all": True, "wait": 60}, "conduct stop --all --wait 60 --no-ring (process 3999). It ends by itself.\n"),
+    pytest.param({"verb": "stop", "all": True, "wait": 60}, "conduct stop --all --wait 60 --no-ring (process 3999). It ends by itself; if it hangs: kill 3999\n", marks=waiting),
     ({"verb": "stop", "project": "recipes"}, "Shut down of recipes (process 3999). To end it: /x/conduct cancel recipes\n"),
-    ({"verb": "dormant", "project": "recipes"}, "conduct dormant recipes --no-ring (process 3999). It ends by itself.\n"),
-    ({"verb": "start", "project": "recipes", "brief": "private"},
-     "conduct start recipes --brief <the brief typed in podium> (process 3999). It ends by itself.\n")])
+    pytest.param({"verb": "dormant", "project": "recipes"}, "conduct dormant recipes --no-ring (process 3999). It ends by itself; if it hangs: kill 3999\n", marks=waiting),
+    pytest.param({"verb": "start", "project": "recipes", "brief": "private"},
+     "conduct start recipes --brief <the brief typed in podium> (process 3999). It ends by itself; if it hangs: kill 3999\n", marks=waiting)])
 def test_one_that_runs_when_podium_is_stopped_is_named_and_goes_on(panel, conduct, monkeypatch, action, said):
     seen, lines = [], podium.apart.lines
     monkeypatch.setattr(podium.apart, "lines", lambda run: seen.extend(panel.going_on()) or lines(run))
@@ -253,6 +277,7 @@ def test_one_that_runs_when_podium_is_stopped_is_named_and_goes_on(panel, conduc
     assert seen == ["Still under way, and goes on without podium: " + said] and panel.going_on() == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_for_all_from_before_podium_was_stopped_holds_every_project(panel, conduct, tmp_path):
     (tmp_path / "logs").mkdir()
     first = {"podium": "what a conduct that podium started prints", "argv": ["stop", "--all", "--no-ring"], "begun": "2026-10-18T08:00:00Z",
@@ -262,9 +287,9 @@ def test_a_stop_for_all_from_before_podium_was_stopped_holds_every_project(panel
     panel.listing()
     panel.run = lambda argv, **how: subprocess.CompletedProcess(argv, 0, f"{os.getpid()} podium\n4321 python3 /x/conduct stop --all --no-ring\n", "")
     assert panel.clear_left("/bin/ps") == [("Still under way from before podium was stopped: conduct stop --all --no-ring (process 4321, begun "
-                                            "2026-10-18T08:00:00Z). It ends by itself.\n")]
+                                            "2026-10-18T08:00:00Z). It ends by itself; if it hangs: kill 4321\n")]
     refused = (409, {"error": "conduct stop --all --no-ring from before podium was stopped is still under way (process 4321): wait for it to finish. "
-                              "It ends by itself."})
+                              "It ends by itself; if it hangs: kill 4321"})
     assert panel.send({"verb": "wake", "project": "recipes"}) == refused and panel.send({"verb": "wake", "all": True}) == refused
     panel.run = listed
     assert conduct.actions() == []
