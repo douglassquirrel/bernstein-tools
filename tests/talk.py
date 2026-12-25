@@ -56,3 +56,14 @@ def answer(name="soups-tools", minute="2026-10-18-0901"):
 def closed(name="soups-tools", minute="2026-10-18-0859"):
     """What lobster-mail's done prints when the Start has been closed."""
     return f"Done {minute}-bernstein-start-{name}: open/ -> done/\n  /m/{name}/done/{minute}-bernstein-start-{name}.md\n"
+
+
+def start_up(folder, name, fixed=80_000, startup=112_500, results=1):
+    """A session that answered its Start with `startup` tokens (None: not yet), after `results` things read, the n-th of n thousand bytes."""
+    talk = Talk(folder).hook("mail\n" + listing(name)).asked("m1", fixed, *(
+        (f"c{n}", "Bash", {"command": f"cat private-{n}", "description": f"Look at thing {n}"}) for n in range(1, results + 1)))
+    for n in range(1, results + 1):
+        talk.got(f"c{n}", "x" * (1000 * n))
+    if startup is None:
+        return talk
+    return talk.asked("m2", startup, ("r", "Bash", {"command": "reply"})).got("r", answer(name)).asked("m3", 400_000, ends=True)
