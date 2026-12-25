@@ -60,10 +60,7 @@ class Factory:
 
     def timed(self, name, n):
         """The app's own record of a session says that a scheduled task started it."""
-        folder = os.path.join(self.world.home, "Library", "Application Support", "Claude", "claude-code-sessions", "acct", "org")
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, f"local_{self.ident(name, n)}.json"), "w", encoding="utf-8") as f:
-            json.dump({"cliSessionId": self.ident(name, n), "scheduledTaskId": "hourly"}, f)
+        self.world.app_record(self.ident(name, n), scheduledTaskId="hourly")
         return self
 
     def mail(self, name, *messages):

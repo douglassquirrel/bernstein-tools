@@ -237,6 +237,15 @@ class World:
         with open(os.path.join(self.bin, "live.json"), "w", encoding="utf-8") as f:
             f.write(sessions if isinstance(sessions, str) else json.dumps(sessions))
 
+    def app_record(self, ident, **more):
+        """The app's own record of the session whose id `claude agents` gives as ident, with these fields beside; its path."""
+        folder = os.path.join(self.home, "Library", "Application Support", "Claude", "claude-code-sessions", "acct", "org")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, f"local_{ident}.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"cliSessionId": ident, **more}, f)
+        return path
+
     def figure(self, transcript_id, percent=None, tokens=None, window=1000000, as_of="2026-10-18T09:12:00Z", warn=None,
                code=None, text=None, measures=None):
         """What the session-check stand-in prints for `context --json --transcript ID`: the figure (an object as JSON,
