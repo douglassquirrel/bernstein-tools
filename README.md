@@ -1159,9 +1159,10 @@ do.
 A project made before the lobster template needs these before `conduct` can start it.
 
 **Where what it prints cannot be written** (its output goes to a file on a full disk, or whoever read it has gone), a verb that only reads, and a dry run,
-stops with exit 4: `conduct: what it prints cannot be written (No space left on device): it stopped`. A verb that sends or changes something looks once
-more just before the first thing it does, and stops there in the same way, with `before anything was sent or changed`. After that no line that cannot be
-printed ends it, so a `restart` is never broken off after its Stop: the lines are kept, tried again before each later one, and at the end, and what is
+stops with exit 4: `conduct: what it prints cannot be written (No space left on device): it stopped`. `start`, `stop`, `dormant`, `finish` and `restart`
+look once more just before the first thing they send or change: where a line could not be printed by then, they stop there in the same way, with `before
+anything was sent or changed`. After that, and in every other verb, no line that cannot be printed ends the run, so a `restart` is never broken off
+after its Stop: the lines are kept, tried again before each later one, and at the end, and what is
 still not printed goes to standard error under `conduct: what follows could not be printed where it belongs (why):`. The exit code is then the run's own.
 
 If `lobster-mail` reports exit 7 (the message was delivered, but bernstein's own copy in `sent/`
