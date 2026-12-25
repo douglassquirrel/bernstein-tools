@@ -144,7 +144,42 @@ def test_a_projects_old_session_is_never_its_new_one_whatever_readings_fail(worl
     failing(monkeypatch, *(range(1, number + 1) if upto else (number,)))
     code, out, err = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder, then_new=False, old_for=None))
     assert "Started, in the right folder" not in out
-    assert code == 8 and err.startswith(f"conduct: no new session was opened in {folder} in 40 seconds")
+    if code == 5:                                         # several readings failed on end in the wait for the old one: nothing is opened
+        assert upto and f"whether its old session is still open is not known ({WHY})" in err and opened(world) == []
+    else:
+        assert code == 8 and err.startswith(f"conduct: no new session was opened in {folder} in 40 seconds")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("number", [5, 7, 10])
+def test_one_reading_that_fails_in_the_wait_for_the_old_session_is_asked_for_again_and_the_wait_goes_on(world, monkeypatch, number):
+    folder = soups(world)
+    world.write_conf("RESTART_OPEN_WAIT=20\n")
+    failing(monkeypatch, number)
+    code, out, _err = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder, then_new=False, old_for=None))
+    assert code == 8 and "Its old session is still alive after 120 seconds, and does nothing any more: opening the link beside it." in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_what_the_old_session_does_cannot_be_read_when_the_wait_has_run_out_nothing_is_opened(world, monkeypatch):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
+    real, handed = live.read, handing_over(world, folder, then_new=False, old_for=None)
+    slept, since = [], [0]
+
+    def sleep(seconds):
+        handed(seconds)
+        slept.append(seconds)
+        since[0] = 0
+
+    def read(command, env, **more):
+        since[0] += 1
+        return (None, WHY) if len(slept) == 2 and since[0] > 1 else real(command, env, **more)       # the wait's own look answers, no later one
+    monkeypatch.setattr(live, "read", read)
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert code == 5 and slept == [10, 10] and opened(world) == []
+    assert err == (f"conduct: whether its old session is still open is not known ({WHY}): no Start was sent and nothing was opened. It has handed over, so "
+                   "nobody is on duty for soups-tools until the next one is opened: run conduct restart soups-tools\n")
 
 
 @pytest.mark.parametrize("number", [1, 3, 5, 8, 12, 20])

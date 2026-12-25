@@ -15,6 +15,8 @@ NEW = "22222222-2222-4222-8222-222222222222"
 CARRY_ON = ("Written by bernstein's conduct restart at Squirrel's word.\nThis session follows a restart. Carry on from your "
             "handover: do its next step without waiting to be told, unless it needs Squirrel's word, and ask him if it "
             "does.\n")
+NOT_SEEN = ("conduct: whether its old session is still open is not known (claude agents --json did not print the expected JSON): no Start was sent and "
+            "nothing was opened. It has handed over, so nobody is on duty for soups-tools until the next one is opened: run ")
 
 
 def session(folder, sid=OLD, name="soups-tools · 18 October", status="idle", started=1792051200000):
@@ -182,7 +184,8 @@ def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_any
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
 
 
-def test_a_listing_that_cannot_be_read_while_waiting_for_the_old_one_is_said_and_the_link_opened(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_the_listing_cannot_be_read_when_the_wait_for_the_old_one_begins_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
 
@@ -191,11 +194,9 @@ def test_a_listing_that_cannot_be_read_while_waiting_for_the_old_one_is_said_and
         if len(calls) == 1:
             world.listing([entry("soups-tools", None, handover=True)])
             world.live("not json")
-    code, out, _ = world.conduct("restart", "soups-tools", sleep=sleep)
-    assert code == 8
-    said = [line for line in out.splitlines() if "opening the link without waiting" in line]
-    assert len(said) == 1 and said[0].startswith("09:40Z The listing of live sessions could not be read (")
-    assert calls[1:2] == [10] and len(opened(world)) == 1
+    code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert (code, calls, err) == (5, [10], NOT_SEEN + "conduct restart soups-tools\n")
+    assert subjects(world) == ["Stop: hand over"] and opened(world) == [] and "without waiting" not in out
 
 
 def test_no_new_session_after_the_reopen_wait_opens_the_same_link_once_more_and_sends_one_start(world):
@@ -344,7 +345,8 @@ def test_a_project_with_no_mailbox_is_refused_and_nothing_is_sent(world):
     assert sent(world) == []
 
 
-def test_a_listing_that_cannot_be_read_part_way_through_the_wait_for_the_old_one_is_said_once(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_the_listing_cannot_be_read_part_way_through_the_wait_for_the_old_one_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
 
@@ -354,13 +356,10 @@ def test_a_listing_that_cannot_be_read_part_way_through_the_wait_for_the_old_one
             world.listing([entry("soups-tools", None, handover=True)])
         if len(calls) == 2:
             world.live("not json")
-    code, out, _ = world.conduct("restart", "soups-tools", sleep=sleep)
-    assert code == 8
-    lines = out.splitlines()
-    waits = "09:40Z Waiting up to 120 seconds for its old session to leave its folder before opening the link."
-    said = [line for line in lines if "opening the link without waiting" in line]
-    assert len(said) == 1 and lines.index(waits) < lines.index(said[0])
-    assert said[0].startswith("09:40Z The listing of live sessions could not be read (") and len(opened(world)) == 1
+    code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert (code, calls, err) == (5, [10, 10], NOT_SEEN + "conduct restart soups-tools\n")
+    assert out.splitlines()[-1] == "09:40Z Waiting up to 120 seconds for its old session to leave its folder before opening the link."
+    assert subjects(world) == ["Stop: hand over"] and opened(world) == []
 
 
 def test_the_dry_run_of_a_cowork_project_says_neither_wait(world):
@@ -551,8 +550,26 @@ def test_of_two_old_sessions_each_must_be_quiet(world):
     assert code == 5 and 'its old session, "the second", is still at work' in err and opened(world) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_that_nothing_would_be_opened_beside_one_at_work(world):
     soups(world)
     out = world.conduct("restart", "soups-tools", "--dry-run")[1]
     assert ("Would wait up to 120 seconds for its old session to leave its folder before opening the link, and open nothing if it is still at work "
-            "then.\n") in out
+            "then, or if whether it is there cannot be read.\n") in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_line_to_run_again_keeps_the_wait_that_was_given(world, tmp_path):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=10\n")
+    brief = tmp_path / "next.md"
+    brief.write_text("Look at the taps first.\n", encoding="utf-8")
+    code, _out, err = world.conduct("restart", "soups-tools", "--brief", str(brief), "--wait", "900", sleep=staying(world, folder, status="busy"))
+    assert code == 5 and err.endswith(f": once the old one has finished, run conduct restart soups-tools --wait 900 --brief {brief}\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_line_to_run_again_keeps_the_wait_where_the_listing_could_not_be_read(world):
+    soups(world)
+    code, _out, err = world.conduct("restart", "soups-tools", "--wait", "900", sleep=steps(world, lambda: world.live("not json")))
+    assert (code, err) == (5, NOT_SEEN + "conduct restart soups-tools --wait 900\n")
