@@ -15,9 +15,11 @@ NEW = "22222222-2222-4222-8222-222222222222"
 CARRY_ON = ("Written by bernstein's conduct restart at Squirrel's word.\nThis session follows a restart. Carry on from your "
             "handover: do its next step without waiting to be told, unless it needs Squirrel's word, and ask him if it "
             "does.\n")
-NOT_SEEN = ("conduct: whether its old session is still open is not known (claude agents --json did not print the expected JSON): no Start was sent and "
-            "nothing was opened. It has handed over, so nobody is on duty for soups-tools until the next one is opened: run ")
-OR_START = "; where that cannot tell either, look in the app, and start it with conduct start soups-tools\n"
+UNOPENED = "it has handed over and nothing was opened: "
+NOBODY = ". No Start was sent, and nobody is on duty for soups-tools until the next one is opened: "
+NOT_SEEN = (f"conduct: {UNOPENED}whether its old session is still open is not known (claude agents --json did not print the expected JSON){NOBODY}run ")
+OR_START = ("; where that cannot tell either, look in the app, and start it with conduct start soups-tools{}, which does not tell its session to carry "
+            "on\n")
 
 
 def session(folder, sid=OLD, name="soups-tools · 18 October", status="idle", started=1792051200000):
@@ -185,6 +187,7 @@ def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_any
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_cannot_be_read_when_the_wait_for_the_old_one_begins_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
@@ -195,7 +198,7 @@ def test_where_the_listing_cannot_be_read_when_the_wait_for_the_old_one_begins_n
             world.listing([entry("soups-tools", None, handover=True)])
             world.live("not json")
     code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
-    assert (code, calls, err) == (5, [10], NOT_SEEN + "conduct restart soups-tools" + OR_START)
+    assert (code, calls, err) == (5, [10] * 13, NOT_SEEN + "conduct restart soups-tools" + OR_START.format(""))
     assert subjects(world) == ["Stop: hand over"] and opened(world) == [] and "without waiting" not in out
 
 
@@ -345,6 +348,7 @@ def test_a_project_with_no_mailbox_is_refused_and_nothing_is_sent(world):
     assert sent(world) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_cannot_be_read_part_way_through_the_wait_for_the_old_one_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
@@ -356,7 +360,7 @@ def test_where_the_listing_cannot_be_read_part_way_through_the_wait_for_the_old_
         if len(calls) == 2:
             world.live("not json")
     code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
-    assert (code, calls, err) == (5, [10, 10], NOT_SEEN + "conduct restart soups-tools" + OR_START)
+    assert (code, calls, err) == (5, [10] * 13, NOT_SEEN + "conduct restart soups-tools" + OR_START.format(""))
     assert out.splitlines()[-1] == "09:40Z Waiting up to 120 seconds for its old session to leave its folder before opening the link."
     assert subjects(world) == ["Stop: hand over"] and opened(world) == []
 
@@ -434,21 +438,23 @@ def test_a_ring_that_failed_does_not_hold_the_restart_back_while_the_old_session
     assert sleep.opened == [0, 0, 0, 0, 1]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_old_session_that_could_not_be_ended_is_said_to_be_open_and_nothing_is_started(world):
     background(world)
     world.fail("claude:stop:3")
     code, _out, err = world.conduct("restart", "soups-tools", sleep=steps(world))
     assert code == 7 and subjects(world) == ["Stop: hand over"] and opened(world) == []
-    assert err.endswith("conduct: it has handed over, and its old session is still open: nothing was started\n")
+    assert err.endswith(f"\nconduct: {UNOPENED}its old session is still open{NOBODY}once the old one has ended, run conduct restart soups-tools\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_is_lost_after_the_session_was_ended_whether_it_is_open_is_said_to_be_not_known(world):
     mine = background(world)
     once_stopped(world, mine)
     code, _out, err = world.conduct("restart", "soups-tools", sleep=steps(world, lambda: world.fail("claude:agents")))
     assert code == 7 and subjects(world) == ["Stop: hand over"] and opened(world) == []
-    assert err.endswith("conduct: it has handed over, and whether its old session is still open is not known (claude agents --json failed "
-                        "(exit 1)): nothing was started\n")
+    assert err.endswith(f"\nconduct: {UNOPENED}whether its old session is still open is not known (claude agents --json failed (exit 1)){NOBODY}run "
+                        "conduct restart soups-tools" + OR_START.format(""))
 
 
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)])
@@ -489,6 +495,7 @@ def last_reply(world, tool):
          "message": {"model": "invented-model-7", "content": [{"type": "tool_use", "id": "t1", "name": tool, "input": {}}]}}) + "\n"})
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how, ps, tool, why", [
     ({"status": "busy"}, "", None, "it is busy"),
     ({}, JOB, None, "it has 1 command of its own still running, whose end wakes it"),
@@ -507,9 +514,8 @@ def test_nothing_is_sent_or_opened_beside_an_old_session_still_at_work(world, ho
     code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
     assert code == 5 and sleep.calls == [10, 10, 10]
     assert subjects(world) == ["Stop: hand over"] and opened(world) == []
-    assert err == (f'conduct: its old session, "soups-tools · 18 October", is still at work after 20 seconds ({why}): no Start was sent and nothing was '
-                   "opened. It has handed over, so nobody is on duty for soups-tools until the next one is opened: once the old one has finished, run "
-                   "conduct restart soups-tools\n")
+    assert err == (f'conduct: {UNOPENED}its old session, "soups-tools · 18 October", is still at work after 20 seconds ({why}){NOBODY}once the old one '
+                   "has finished, run conduct restart soups-tools\n")
     assert "Step 3 of 3" not in out and "opening the link anyway" not in out
 
 
@@ -565,7 +571,11 @@ def test_the_line_to_run_again_keeps_the_wait_that_was_given(world, tmp_path):
     assert code == 5 and err.endswith(f": once the old one has finished, run conduct restart soups-tools --wait 900 --brief {brief}\n")
 
 
-def test_the_line_to_run_again_keeps_the_wait_where_the_listing_could_not_be_read(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_both_lines_keep_what_was_given_where_the_listing_could_not_be_read(world, tmp_path):
     soups(world)
-    code, _out, err = world.conduct("restart", "soups-tools", "--wait", "900", sleep=steps(world, lambda: world.live("not json")))
-    assert (code, err) == (5, NOT_SEEN + "conduct restart soups-tools --wait 900" + OR_START)
+    brief = tmp_path / "my brief.txt"
+    brief.write_text("Look at the taps first.\n", encoding="utf-8")
+    code, _out, err = world.conduct("restart", "soups-tools", "--wait", "900", "--brief", str(brief),
+                                    sleep=steps(world, lambda: world.live("not json")))
+    assert (code, err) == (5, NOT_SEEN + f"conduct restart soups-tools --wait 900 --brief '{brief}'" + OR_START.format(f" --brief '{brief}'"))

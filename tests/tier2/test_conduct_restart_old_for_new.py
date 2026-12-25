@@ -6,7 +6,7 @@ import datetime
 import pytest
 from conftest import NOW
 from test_conduct import opened
-from test_conduct_restart import OR_START, handing_over, session, soups, subjects
+from test_conduct_restart import NOBODY, OR_START, UNOPENED, handing_over, session, soups, subjects
 from test_conduct_restart_conductor import MINE, NEW, app_record, maestro, ms, restart
 from test_conduct_restart_conductor import session as conductor_session
 
@@ -159,6 +159,7 @@ def test_one_reading_that_fails_in_the_wait_for_the_old_session_is_asked_for_aga
     assert code == 8 and "Its old session is still alive after 120 seconds, and does nothing any more: opening the link beside it." in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_what_the_old_session_does_cannot_be_read_when_the_wait_has_run_out_nothing_is_opened(world, monkeypatch):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
@@ -176,18 +177,38 @@ def test_where_what_the_old_session_does_cannot_be_read_when_the_wait_has_run_ou
     monkeypatch.setattr(live, "read", read)
     code, _out, err = world.conduct("restart", "soups-tools", sleep=sleep)
     assert code == 5 and slept == [10, 10] and opened(world) == []
-    assert err == (f"conduct: whether its old session is still open is not known ({WHY}): no Start was sent and nothing was opened. It has handed over, so "
-                   "nobody is on duty for soups-tools until the next one is opened: run conduct restart soups-tools" + OR_START)
+    assert err == (f"conduct: {UNOPENED}whether its old session is still open is not known ({WHY}){NOBODY}run conduct restart soups-tools"
+                   + OR_START.format(""))
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_old_session_could_never_be_seen_nothing_is_sent_or_opened(world, monkeypatch):
     folder = soups(world)
-    made = failing(monkeypatch, *range(1, 9))                       # three at the start, two in the stop, three after the handover
+    failing(monkeypatch, *range(1, 200))
     sleep = handing_over(world, folder, then_new=False, old_for=None)
-    code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
-    assert (code, len(made), sleep.calls) == (5, 8, [10]) and subjects(world) == ["Stop: hand over"] and opened(world) == []
-    assert err == (f"conduct: whether its old session is still open is not known ({WHY}): no Start was sent and nothing was opened. It has handed over, so "
-                   "nobody is on duty for soups-tools until the next one is opened: run conduct restart soups-tools" + OR_START)
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert (code, sleep.calls) == (5, [10] * 13) and subjects(world) == ["Stop: hand over"] and opened(world) == []
+    assert err == (f"conduct: {UNOPENED}whether its old session is still open is not known ({WHY}){NOBODY}run conduct restart soups-tools"
+                   + OR_START.format(""))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("first, last", [(1, 8), (4, 6), (6, 15)])         # never seen until the wait; as the wait begins; ten looks on end
+def test_looks_that_fail_do_not_end_the_wait_for_the_old_session_while_it_has_time_left(world, monkeypatch, first, last):
+    folder = soups(world)
+    world.write_conf("RESTART_OPEN_WAIT=20\n")
+    failing(monkeypatch, *range(first, last + 1))
+    code, out, _err = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder, then_new=False, old_for=None))
+    assert code == 8 and "Its old session is still alive after 120 seconds, and does nothing any more: opening the link beside it." in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_old_session_seen_to_have_gone_after_looks_that_failed_is_said_and_the_next_is_opened(world, monkeypatch):
+    folder = soups(world)
+    world.write_conf("RESTART_OPEN_WAIT=20\n")
+    failing(monkeypatch, *range(4, 9))                              # as the wait begins, and its first two looks
+    code, out, _err = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder, then_new=False, old_for=2))
+    assert code == 8 and "Its old session has left its folder, after 30 seconds." in out and len(opened(world)) == 1
     assert "Step 3 of 3" not in out
 
 
