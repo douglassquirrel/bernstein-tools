@@ -448,10 +448,28 @@ def test_a_long_reason_is_cut_to_a_few_words_and_the_whole_is_in_activity(panel,
 
 
 def test_a_failed_exit_with_nothing_printed_still_says_it_failed(panel, popens):
-    popens.code = 9
+    popens.code = 7
     panel.send_later({"verb": "stop", "project": "soups"})
     finish(panel)
-    assert panel.says()["soups"]["text"] == "shut down failed (exit 9): conduct printed nothing"
+    assert panel.says()["soups"]["text"] == "shut down failed (exit 7): conduct printed nothing"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("verb, script, text, failed", [
+    ("restart", [], "restarted", False),
+    ("stop", ["Sent the Stop message to soups.\n", "soups has handed over.\n"], "shut down", False),
+    ("stop", [], "ended, and not all it said could be printed: whether it was sent and has handed over is not known", True)])
+def test_exit_9_is_a_run_that_did_its_work_and_could_not_print_all_of_it(panel, popens, verb, script, text, failed):
+    popens.script, popens.code = script, 9
+    panel.send_later({"verb": verb, "project": "soups"})
+    finish(panel)
+    assert panel.says()["soups"] == {"verb": verb, "text": text, "failed": failed, "done": True}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_exit_9_of_a_conductor_s_asked_restart_is_that_it_has_restarted():
+    saw = {"handed": False, "already": False, "ended": False, "asked": False, "up": False}
+    assert podium.asked_ended(9, saw, "conduct printed nothing") == ("restarted", False)
 
 
 def test_conduct_that_cannot_be_run_is_a_failure_in_words_and_nothing_is_left_active(panel, popens):

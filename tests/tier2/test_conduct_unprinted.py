@@ -9,9 +9,12 @@ import pytest
 from conftest import NOW, tree
 from test_conduct import opened, rolled_out, sent
 from test_conduct_background_notes import agents
-from test_conduct_restart import JOB, handing_over, session, soups, subjects
+from test_conduct_reset import lost, writes
+from test_conduct_restart import JOB, handing_over, session, soups, staying, subjects
 from test_conduct_restart_conductor import MINE, maestro
 from test_conduct_status import entry
+from test_conduct_usage import RECORD, read, readings_path
+from test_conduct_watch import QUESTION_LINE, at_question
 
 from bernstein import conduct
 
@@ -19,6 +22,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WHY = "No space left on device"
 STOPPED = f"conduct: what it prints cannot be written ({WHY}): it stopped"
 BEFORE = " before anything was sent or changed\n"
+GOES_ON = f"conduct: what it prints cannot be written ({WHY}): the run goes on, and keeps what it could not print until it can\n"
+FOLLOWS = f"conduct: what follows could not be printed on standard {{}} ({WHY}):\n"
 
 
 class Full(io.StringIO):
@@ -53,21 +58,82 @@ def filling(world, folder, out, at=1, until=None):
     return sleep
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_whose_disk_fills_after_its_stop_goes_on_to_the_end_and_says_what_was_not_printed(world):
     folder, out = soups(world), Full(full=False)
     code, err = run(world, out, "restart", "soups-tools", sleep=filling(world, folder, out))
     assert code == 0 and subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
     assert "Sent the Stop message to soups-tools." in out.getvalue() and "Step 2 of 3" not in out.getvalue()
-    head, _, rest = err.partition("\n")
-    assert head == f"conduct: what follows could not be printed where it belongs ({WHY}):"
+    head = GOES_ON + FOLLOWS.format("output")
+    assert err.startswith(head)
+    rest = err[len(head):]
     assert rest.splitlines()[0] == "soups-tools has handed over." and "09:40Z Step 2 of 3: start the next session." in rest
     assert rest.endswith('09:40Z Started, in the right folder: "soups-tools · next".\n')
 
 
-def test_with_both_streams_on_the_full_disk_it_still_goes_on_to_the_end(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_both_streams_on_the_full_disk_it_still_goes_on_to_the_end_and_only_its_exit_code_can_tell(world):
     folder, out = soups(world), Full(full=False)
     code, said = run(world, out, "restart", "soups-tools", err=out, sleep=filling(world, folder, out))
-    assert code == 0 and subjects(world) == ["Stop: hand over", "Start: soups-tools"] and "Step 2 of 3" not in said
+    assert code == 9 and subjects(world) == ["Stop: hand over", "Start: soups-tools"] and "Step 2 of 3" not in said
+
+
+def test_a_run_that_fails_keeps_its_own_exit_code_with_nowhere_to_print(world):
+    soups(world)
+    out = Full(full=False)
+
+    def sleep(seconds):
+        out.full = True
+    assert run(world, out, "restart", "soups-tools", "--wait", "20", err=out, sleep=sleep)[0] == 5
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_standard_error_alone_gone_why_it_stopped_and_the_line_to_run_again_go_to_standard_output(world):
+    folder, out = soups(world), Full(full=False)
+    world.write_conf("RESTART_GONE_WAIT=10\n")
+    code, _err = run(world, out, "restart", "soups-tools", err=Full(), sleep=staying(world, folder, status="busy"))
+    assert code == 5 and FOLLOWS.format("error") in out.getvalue() and out.getvalue().endswith("run conduct restart soups-tools\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_what_is_held_is_printed_when_somebody_breaks_the_run_off(world):
+    folder, out = soups(world), Full(full=False)
+    fill, err = filling(world, folder, out), io.StringIO()
+
+    def sleep(seconds):
+        if out.full:
+            raise KeyboardInterrupt
+        fill(seconds)
+    with pytest.raises(KeyboardInterrupt):
+        run(world, out, "restart", "soups-tools", err=err, sleep=sleep)
+    assert err.getvalue().startswith(GOES_ON + FOLLOWS.format("output") + "soups-tools has handed over.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_no_standard_output_at_all_a_stop_goes_on_to_its_end(world):
+    soups(world)
+    code, err = run(world, None, "stop", "soups-tools")
+    assert code == 0 and subjects(world) == ["Stop: hand over"]
+    assert "could not be printed on standard output (it is closed):\nSent the Stop message to soups-tools.\n" in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_reading_that_is_recorded_is_not_said_to_have_stopped(world):
+    code, err = run(world, Full(), *RECORD)
+    assert code == 0 and "Recorded a reading" in err and "it stopped" not in err and len(read(readings_path(world))) == 1
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_event_that_watch_has_marked_as_said_is_said_somewhere(world):
+    at_question(world)
+    code, err = run(world, Full(), "watch", "soups-tools")
+    assert (code, err) == (0, GOES_ON + FOLLOWS.format("output") + QUESTION_LINE)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_reset_whose_warning_cannot_be_printed_changes_nothing(world):
+    lost(world)
+    assert run(world, Full(), "reset", "recipes") == (4, STOPPED + BEFORE) and writes(world) == []
 
 
 def test_once_there_is_room_again_every_line_is_there_in_its_order(world):
@@ -109,6 +175,7 @@ def test_a_conductor_s_restart_opens_no_form_then(world):
     assert err.getvalue() == STOPPED + BEFORE and opened(world) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv, first", [(("stop", "soups-tools"), "Sent the Stop message to soups-tools."),
                                          (("wake", "soups-tools"), "Sent the Wake message to soups-tools; its pace was left at normal."),
                                          (("dream", "soups-tools", "--minutes", "30"), "Sent the Dream message to soups-tools: until 10:10 UTC, then dormant.")])
@@ -116,7 +183,7 @@ def test_a_verb_that_says_nothing_before_it_sends_goes_on_to_its_end_and_says_wh
     soups(world)
     code, err = run(world, Full(), *argv)
     assert code == 0 and len(sent(world)) == 1
-    assert err.startswith(f"conduct: what follows could not be printed where it belongs ({WHY}):\n{first}\n")
+    assert err.startswith(f"{GOES_ON}{FOLLOWS.format('output')}{first}\n")
 
 
 @pytest.mark.parametrize("argv", [("status",), ("restart", "soups-tools", "--dry-run")])
