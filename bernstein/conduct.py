@@ -1597,12 +1597,18 @@ def left_unopened(name, why, once, lines, code=5, after=""):
                       f"one is opened: {f'{once}, ' if once else ''}run {lines[0]}{otherwise}")
 
 
-def newest_handover_at(name, s, env, now):
-    """When the newest handover waiting in a project's mailbox was sent, in words."""
+def after_handover(name, s, env, now):
+    """(when the newest handover waiting in a project's mailbox was sent, when the newest Start from bernstein waiting there was, or None where
+    that one is older than the handover), each in words. A Start whose place cannot be told counts."""
     text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
     try:
-        handed, _ = succession.handover(json.loads(text), name, None)
-        return succession.said(handed["date"], now) if handed else "a time that is not known"
+        listed = json.loads(text)
+        handed, _ = succession.handover(listed, name, None)
+        since = succession.when(handed["date"]) if handed else None
+        starts = [m["date"] for m in listed if m["from"] == "bernstein" and m["subject"] == f"Start: {name}"]
+        later = [at for at in starts if since is None or succession.when(at) is None or succession.when(at) >= since]
+        return (succession.said(handed["date"], now) if handed else "a time that is not known",
+                succession.said(later[-1], now) if later else None)
     except (ValueError, KeyError, TypeError, AttributeError):
         raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}: {beside.UNDONE}")
 
@@ -1616,7 +1622,7 @@ def quiet_beside(project, there, waited, lines, s, env, now):
         if why:
             raise left_unopened(name, f"its old session, {beside.named(old)}, is still at work after {waited} seconds ({why})",
                            "once the old one has finished", lines)
-    at = newest_handover_at(name, s, env, now)
+    at, _ = after_handover(name, s, env, now)
     return "".join(beside.message(old, at) for old in there)
 
 
@@ -3620,11 +3626,17 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     gone = int(s["RESTART_GONE_WAIT"])
     reopen = int(s["RESTART_REOPEN_WAIT"])
     stopping = SimpleNamespace(project=a.project, all=False, wait=a.wait, dry_run=a.dry_run, keep=False, no_ring=False, restarting=True)
-    # again: the Stop has just made any earlier Start old. With no Stop, one still unread may have its form open (Settled 140)
-    starting = SimpleNamespace(project=a.project, brief=None, brief_text=brief, pace=None, name=None, again=not has_gone,
+    starting = SimpleNamespace(project=a.project, brief=None, brief_text=brief, pace=None, name=None, again=True,
                                background=False, isolation=None, permission_mode=None, dry_run=a.dry_run, facts_to=None,
                                restarting=old)
-    handed_at = newest_handover_at(a.project, s, env, now_of()) if has_gone else None
+    link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(a.project, today, None))
+    if handed_over(entry):              # no Stop will be sent, so a restart before this one may have left its Start unread, however long ago
+        handed_at, start_at = after_handover(a.project, s, env, now_of())
+        if start_at:
+            raise Stop(3, f"a Start sent to {a.project} at {start_at}, after its handover, still waits unread in its mailbox: its form may be open, or "
+                          "its session has not read it yet. Nothing was sent or opened. Send the first line in that form, or open it again with "
+                          f"this link:\n  {link}\nWhere you know that there is neither, run {lines[1]} --again, which does not tell its session to "
+                          "carry on")
     if a.dry_run:
         if on_the_mac and not old_known:          # looked for again, as the run does after the handover
             found, _ = read_live(s, env)
@@ -3694,7 +3706,6 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     say(f"Step 3 of 3: wait up to {opening} seconds for Squirrel to open it.")
     if since:
         say(ONLY_LATER.format(unread))
-    link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(a.project, today, None))
     came, unseen = new_session(s, env, project, before, link, opening, reopen, say, napping, " (no second Start)", since)
     if came:
         return 0

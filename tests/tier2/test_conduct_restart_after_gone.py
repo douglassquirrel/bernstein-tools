@@ -68,7 +68,6 @@ HELD = ("conduct: a Start sent to soups-tools at {}, after its handover, still w
         "neither, run conduct start soups-tools --again, which does not tell its session to carry on\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)])
 @pytest.mark.parametrize("handed, start, said", [("2026-10-18T09:30:00Z", "2026-10-18T09:36:00Z", "09:36Z"),
                                                  ("2026-10-18T09:10:00Z", "2026-10-18T09:20:00Z", "09:20Z"),              # over ten minutes old
@@ -82,7 +81,6 @@ def test_a_start_sent_after_the_handover_and_still_unread_is_never_followed_by_a
     assert err == HELD.format(said, link) and link.startswith("claude://")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_same_line_again_after_exit_8_sends_no_second_start_and_gives_the_same_link(world):
     gone(world, "2026-10-18T09:10:00Z")
     code, _out, _err = world.conduct("restart", "soups-tools", sleep=lambda seconds: None)
@@ -94,7 +92,6 @@ def test_the_same_line_again_after_exit_8_sends_no_second_start_and_gives_the_sa
     assert subjects(world) == ["Start: soups-tools"] and len(opened(world)) == forms
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_same_holds_while_the_old_session_is_still_there_and_does_nothing_any_more(world):
     folder = gone(world, "2026-10-18T09:10:00Z", ("bernstein", "2026-10-18T09:20:00Z", "Start: soups-tools"))
     world.live([session(folder)])
@@ -103,7 +100,6 @@ def test_the_same_holds_while_the_old_session_is_still_there_and_does_nothing_an
     assert sent(world) == [] and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_older_than_the_handover_holds_nothing_back(world):
     gone(world, "2026-10-18T09:35:00Z", ("bernstein", "2026-10-18T09:34:00Z", "Start: soups-tools"), ("pies-tools", "2026-10-18T09:36:00Z", "Start: soups-tools"))
     world.write_conf("RESTART_OPEN_WAIT=20\n")
