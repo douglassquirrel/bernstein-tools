@@ -210,7 +210,6 @@ def unread(conduct):
     conduct.out = json.dumps({"root": "/m", "mailboxes": [asked("blind", "2026-10-18T09:30:00Z")], "skipped": [], "live_listing": {"read": False, "why": UNREAD}})
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_answer_that_could_not_read_who_is_alive_leaves_the_last_picture_with_its_reason(panel, conduct):
     panel.shown()
     unread(conduct)

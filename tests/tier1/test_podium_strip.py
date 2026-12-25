@@ -246,7 +246,6 @@ def test_the_script_does_not_stop_on_a_page_with_no_refresh_button():
 UNREAD = {"live_listing": {"read": False, "why": "claude <gave> no answer in 5 seconds"}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_the_listing_unread_the_strip_says_that_it_is_not_known_and_why_and_never_that_none_is_open():
     html = strip([without("soups")], top=UNREAD)
     assert "No session is open" not in html
@@ -256,7 +255,6 @@ def test_with_the_listing_unread_the_strip_says_that_it_is_not_known_and_why_and
     assert text(strip([without("soups")], top={"live_listing": {"read": True, "why": None}})) == "No session is open."
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nor_is_the_session_of_an_action_said_to_have_gone():
     said = {"soups": {"text": "stopping", "failed": False, "at": NOW}, "stews": {"text": "not shut down", "failed": True, "at": NOW}}
     words = text(strip([], says=said, top=UNREAD))
@@ -266,7 +264,6 @@ def test_nor_is_the_session_of_an_action_said_to_have_gone():
     assert "soups: stopping. Its session has gone." in text(strip([], says=said))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_strip_s_page_is_told_that_the_listing_was_unread():
     raw = json.dumps({"root": "/m", "mailboxes": [], "skipped": [], **UNREAD})
     code, _kind, body = podium.respond("GET", f"/?t={TOKEN}&strip=1", TOKEN, lambda: ([], raw, None), NOW)

@@ -329,6 +329,10 @@ It runs only while this command runs: stop it with Ctrl-C.
   `RAISE LOAD`: start more work. `HOLD LOAD`: start a new job only when one ends. `REDUCE LOAD`: start nothing new. `SHED LOAD`: pause the least important
   work. The hover says this, since when, and the note. With no such file, no `WORD` or another word it says "no load word", and the hover why. It does
   not wait for `conduct status`, so it is fresh even over an old picture.
+- **"Not known" is never shown as "none"** (gardener's review, 25 December 2026). Where `conduct status` answers but could not read which sessions are
+  alive, podium keeps its last good picture for five minutes in the same way, with that reason in the line. After that, or where there is no picture
+  before it, the page says it: the strip has "Which sessions are open is not known: the listing of live sessions could not be read (why)." in red, never "No
+  session is open.", and says of a Shut down or Restart just made that whether its session is open is not known, not that it has gone.
 - **When the Mac is busy podium keeps its last good picture** (Request 144). It runs one `conduct status` at a time, whoever asks, and gives it up to
   120 seconds. A page waits up to 10 seconds for the answer; then, or where it fails, it shows the last good one with a line first on the page, the
   strip too: "As of 10:12Z, 3 min ago: conduct status has not answered yet." (or the reason it failed). The time is when that answer was begun; one that

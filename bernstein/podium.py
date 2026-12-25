@@ -923,6 +923,15 @@ def old_line(old, now):
             f'{e(" ".join(old["why"].split()))}.</p>')
 
 
+def unread_said(top):
+    """That the listing of live sessions could not be read, and why, where what conduct status printed says so; else None. No session on a page does
+    not mean then that there is none."""
+    listing = top.get("live_listing") if isinstance(top, dict) else None
+    if not isinstance(listing, dict) or listing.get("read") is not False:
+        return None
+    return f"the listing of live sessions could not be read ({listing.get('why') or 'no reason given'})"
+
+
 def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None, part="all", says=None, old=None, load=None):
     """The part of the page that is made again at every refresh: when, then the usage strip, then the cards or the
     error, then what podium has run. top is everything conduct status --json printed (for whether it read the listing
@@ -964,13 +973,10 @@ def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), s
     found = groups(rows)
     pointed = {r["mailbox"] for _head, _claws, labels in found["cards"] for r, _what in labels}
 
-    listing = top.get("live_listing") if isinstance(top, dict) else None
-    unread = isinstance(listing, dict) and listing.get("read") is False
-
     on_line = {found["project"]: found for found in checks if found["line"]}
 
     def line(r, label=None, claw=False):
-        return row_html(r, now, label, claw, anchor=r["mailbox"] in pointed, unread=unread, idle_warn=idle_warn,
+        return row_html(r, now, label, claw, anchor=r["mailbox"] in pointed, unread=unread_said(top) is not None, idle_warn=idle_warn,
                         check=on_line.get(r["mailbox"]), acted=(says or {}).get(r["mailbox"]))
 
     for head, claws, labels in found["cards"]:
@@ -1869,7 +1875,7 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     from bernstein import nowpage, resultpage  # not above: they use this module
     needs = 0 if error else nowpage.needs_count(rows, now)
     if which == "now" and narrow:
-        made = nowpage.strip_view(rows, now, token=token, error=error, says=says() if says else None, usage=why or told,
+        made = nowpage.strip_view(rows, now, top=top, token=token, error=error, says=says() if says else None, usage=why or told,
                                   awake=awake() if awake else None, order=order() if order else None, old=old,
                                   load=load() if load else None)
     elif which == "now":
@@ -2306,7 +2312,7 @@ class Panel:
         try:
             looking.answer = self.ask()
             looking.seconds = (self.clock() - looking.began).total_seconds()
-            if looking.answer[2] is None:
+            if looking.answer[2] is None and not unread_said(json.loads(looking.answer[1])):
                 self.good = looking
         except Exception as fault:  # noqa: BLE001 - raised again by result() for whoever waits
             looking.fault = fault
@@ -2321,15 +2327,18 @@ class Panel:
 
     def shown(self):
         """What a page shows: (rows, what conduct printed, the error, how old they are). The run under way or a new one is given look_wait seconds;
-        then, or where it fails, the last good answer is shown, with {"as_of": when it was begun, "why": why there is no newer}. The error is given
+        then, or where it fails, the last good answer is shown, with {"as_of": when it was begun, "why": why there is no newer}; so too, for
+        OLD_MINUTES, where the answer could not read who is alive: no answer is good that shows nobody because nobody could look. The error is given
         only where no answer has been good since podium started, and that first answer is waited for to its end."""
         looking = self.asked()
         looking.done.wait(self.look_wait if self.good else None)
         rows, raw, error = looking.result() if looking.done.is_set() else ([], None, UNANSWERED)
-        if error is None:
-            slow = looking.seconds > FRESH
-            return rows, raw, None, {"as_of": looking.began, "why": f"conduct status took {looking.seconds:.0f} seconds to answer"} if slow else None
         good = self.good
+        if error is None:
+            error = unread_said(json.loads(raw))
+            if not error or good is None or self.clock() - good.began >= datetime.timedelta(minutes=OLD_MINUTES):
+                slow = looking.seconds > FRESH
+                return rows, raw, None, {"as_of": looking.began, "why": f"conduct status took {looking.seconds:.0f} seconds to answer"} if slow else None
         if good is None:
             return rows, raw, error, None
         return *good.answer, {"as_of": good.began, "why": error}

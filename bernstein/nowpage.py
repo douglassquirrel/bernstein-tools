@@ -323,8 +323,7 @@ def session_html(found, by_name, now):
 
 def foot(rows, top, usage, token, now):
     parts = []
-    listing = top.get("live_listing") if isinstance(top, dict) else None
-    unread = listing_unread(top)
+    unread = podium.unread_said(top)
     if not unread:
         none = sum(1 for r in rows if r.get("runs_in") == "code" and r.get("live") is None)
         parts.append(f"{none} {'project has' if none == 1 else 'projects have'} no session open")
@@ -340,7 +339,7 @@ def foot(rows, top, usage, token, now):
     html = f'<p class="foot">{e("; ".join(parts))}</p>' if parts else ""
     wrong = []
     if unread:
-        wrong.append(f"the listing of live sessions could not be read ({listing.get('why') or 'no reason given'})")
+        wrong.append(unread)
     named = [f"{r['mailbox']}: {r['live_note']}" for r in rows if isinstance(r.get("live_note"), str) and r["live_note"]]
     wrong.extend(named[:SHOWN])
     if len(named) > SHOWN:
@@ -446,9 +445,8 @@ def by_mailbox(rows):
 
 
 def listing_unread(top):
-    """Whether conduct says that the listing of live sessions could not be read: then no session on the page does not mean that there is none."""
-    listing = top.get("live_listing") if isinstance(top, dict) else None
-    return isinstance(listing, dict) and listing.get("read") is False
+    """Whether conduct says that the listing of live sessions could not be read (podium.unread_said)."""
+    return podium.unread_said(top) is not None
 
 
 def entry_html(found, by_name, now):
@@ -642,13 +640,14 @@ def strip_entry(found, now, says=None):
     return f'<li class="sl g-{found["group"]}{marks}" data-project="{e(name)}">{entry}</li>'
 
 
-def said_apart(says, shown):
+def said_apart(says, shown, unread=False):
     """The foot of the strip: what actions say whose entry is not there, the session having gone (the usual end of a Shut down), so that
-    their words are not lost with it."""
+    their words are not lost with it. unread: who is alive could not be read, so whether it has gone is not known."""
     items = []
     for name in sorted(n for n in says if n not in shown):
         said = says[name]
-        gone = " Its session has gone: the whole output is in Activity." if said.get("failed") else " Its session has gone."
+        gone = (" Whether its session is open is not known" if unread else " Its session has gone") + (
+            ": the whole output is in Activity." if said.get("failed") else ".")
         items.append(f'<li class="said{" failed" if said.get("failed") else ""}" data-project="{e(name)}">'
                      f'{e(name)}: {e(said.get("text") or "")}.{gone}</li>')
     if not items:
@@ -656,13 +655,13 @@ def said_apart(says, shown):
     return f'<section class="grp" data-group="said"><h2 class="g-said">Just now</h2><ul>{"".join(items)}</ul></section>'
 
 
-def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=None, order=None, old=None, load=None):
+def strip_view(rows, now, top=None, token="", error=None, says=None, usage=None, awake=None, order=None, old=None, load=None):
     """The Now page for a window about 180 points wide (Request 97): the same groups, an entry for each session, and nothing else.
     The token is the Fuel block's link to Fuel and server (the page's one link to the whole of Now is made with the page).
     says: what the actions podium has sent say, by project (Request 104). usage: what conduct usage said (a dict), or why it could not
     (text), or None when podium is not to say; the Fuel block (Requests 109 and 110) is the first thing in what is returned, above every
     group, whatever they hold, and an error, and ends in `fuel.MARK` so that the page can lift it above its own lines.
-    awake, order, old: as now_view's. load: the load word (Panel.load_word), which stands first of all (Request 145)."""
+    top, awake, order, old: as now_view's. load: the load word (Panel.load_word), which stands first of all (Request 145)."""
     block = loadword.html(load) + fuel.html(usage, now, token)
     lead = block + fuel.MARK if block else ""
     if error:
@@ -672,9 +671,12 @@ def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=Non
     parts = [f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
              + "<ul>" + "".join(form_html(s, now, True) if s.get("form") else strip_entry(s, now, says) for s in members) + "</ul></section>"
              for key, title, members in groups]
-    if not sessions_in(groups):
+    unread = podium.unread_said(top)
+    if unread:
+        parts.append(f'<p class="error">Which sessions are open is not known: {e(unread)}.</p>')
+    elif not sessions_in(groups):
         parts.append('<p class="empty">No session is open.</p>')
-    parts.append(said_apart(says or {}, sessions_in(groups)))
+    parts.append(said_apart(says or {}, sessions_in(groups), unread is not None))
     needs = needs_count(rows, now)
     above, below = awake_parts(awake, now, strip=True)
     return lead + f'<div class="strip" data-needs="{needs}">' + old_line(old, now) + above + "".join(parts) + below + "</div>"
