@@ -51,7 +51,6 @@ def next_one(folder, **more):
 SOME = [(1,), (1, 2), (1, 2, 3), (1, 2, 3, 4), (1, 2, 3, 5), (2,), (3, 4), tuple(range(1, 9))]
 
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code; some cases hold already")
 @pytest.mark.parametrize("numbers", SOME)
 def test_a_conductors_own_session_is_never_its_next_one_whatever_readings_fail(world, monkeypatch, numbers):
     folder = maestro(world)
@@ -61,7 +60,6 @@ def test_a_conductors_own_session_is_never_its_next_one_whatever_readings_fail(w
     assert "Started, in the right folder" not in out and "archive" not in out + err
 
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code; some cases hold already")
 @pytest.mark.parametrize("numbers", SOME)
 def test_the_conductors_next_session_is_seen_when_it_comes_whatever_readings_failed_before(world, monkeypatch, numbers):
     folder = maestro(world)
@@ -73,7 +71,6 @@ def test_the_conductors_next_session_is_seen_when_it_comes_whatever_readings_fai
     assert out.splitlines()[-1].startswith("Its next session is up")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_listing_that_fails_once_at_the_start_is_asked_for_again_and_every_check_is_made(world, monkeypatch):
     folder = maestro(world, alive=lambda folder: [conductor_session(folder), next_one(folder)])
     failing(monkeypatch, 1, 2)
@@ -82,7 +79,6 @@ def test_a_listing_that_fails_once_at_the_start_is_asked_for_again_and_every_che
     assert folder
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_conductors_listing_that_never_answers_before_the_form_is_said_and_only_a_later_session_counts(world, monkeypatch):
     folder = maestro(world)
     failing(monkeypatch, 1, 2, 3)
@@ -90,7 +86,6 @@ def test_a_conductors_listing_that_never_answers_before_the_form_is_said_and_onl
     assert out.splitlines()[0].startswith(f"The listing of live sessions could not be read ({WHY})") and ONLY_LATER in out.splitlines()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_another_projects_session_alive_before_is_not_said_to_be_in_the_wrong_folder(world, monkeypatch, tmp_path):
     elsewhere = str(tmp_path / "pies-tools")
     stranger = conductor_session(elsewhere, sid=STRANGER, name="pies-tools · 18 October", started=ms(8))
@@ -101,7 +96,6 @@ def test_another_projects_session_alive_before_is_not_said_to_be_in_the_wrong_fo
     assert len(opened(world)) == 2 and folder           # and it does not keep the form from being opened once more
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_opened_later_in_another_folder_is_still_said(world, monkeypatch, tmp_path):
     elsewhere = str(tmp_path / "pies-tools")
     folder = maestro(world)
@@ -110,7 +104,6 @@ def test_one_opened_later_in_another_folder_is_still_said(world, monkeypatch, tm
     assert code == 8 and out.count("it was opened in the wrong folder") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_in_the_folder_with_no_start_known_cannot_be_told_and_nothing_is_to_be_archived(world, monkeypatch):
     folder = maestro(world)
     failing(monkeypatch, 1, 2, 3)
@@ -125,7 +118,6 @@ def test_a_session_with_no_start_known_is_the_new_one_where_the_listing_was_read
     assert code == 0 and 'Started, in the right folder: "maestro · next".' in out and ONLY_LATER not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_session_that_runs_it_is_not_its_next_one_even_where_no_start_is_known(world, monkeypatch):
     maestro(world, alive=lambda folder: [conductor_session(folder, sid=MINE, started=None)])
     failing(monkeypatch, 1, 2, 3)
@@ -133,7 +125,6 @@ def test_the_session_that_runs_it_is_not_its_next_one_even_where_no_start_is_kno
     assert code == 8 and UNTOLD not in err and "Started" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_with_a_failed_reading_opens_nothing_and_prints_the_same(world, monkeypatch):
     maestro(world)
     plain = restart(world, "--dry-run")
@@ -145,7 +136,6 @@ def test_the_dry_run_with_a_failed_reading_opens_nothing_and_prints_the_same(wor
 
 
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code; some cases hold already")
 @pytest.mark.parametrize("upto", [False, True])
 @pytest.mark.parametrize("number", range(1, 26))
 def test_a_projects_old_session_is_never_its_new_one_whatever_readings_fail(world, monkeypatch, number, upto):
@@ -157,7 +147,6 @@ def test_a_projects_old_session_is_never_its_new_one_whatever_readings_fail(worl
     assert code == 8 and err.startswith(f"conduct: no new session was opened in {folder} in 40 seconds")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("number", [1, 3, 5, 8, 12, 20])
 def test_a_projects_new_session_is_seen_when_it_comes_whatever_readings_failed_before(world, monkeypatch, number):
     folder = soups(world)
