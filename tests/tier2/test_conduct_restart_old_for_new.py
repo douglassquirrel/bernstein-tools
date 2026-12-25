@@ -6,7 +6,7 @@ import datetime
 import pytest
 from conftest import NOW
 from test_conduct import opened
-from test_conduct_restart import handing_over, session, soups
+from test_conduct_restart import OR_START, handing_over, session, soups, subjects
 from test_conduct_restart_conductor import MINE, NEW, app_record, maestro, ms, restart
 from test_conduct_restart_conductor import session as conductor_session
 
@@ -159,6 +159,7 @@ def test_one_reading_that_fails_in_the_wait_for_the_old_session_is_asked_for_aga
     assert code == 8 and "Its old session is still alive after 120 seconds, and does nothing any more: opening the link beside it." in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_what_the_old_session_does_cannot_be_read_when_the_wait_has_run_out_nothing_is_opened(world, monkeypatch):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
@@ -177,13 +178,41 @@ def test_where_what_the_old_session_does_cannot_be_read_when_the_wait_has_run_ou
     code, _out, err = world.conduct("restart", "soups-tools", sleep=sleep)
     assert code == 5 and slept == [10, 10] and opened(world) == []
     assert err == (f"conduct: whether its old session is still open is not known ({WHY}): no Start was sent and nothing was opened. It has handed over, so "
-                   "nobody is on duty for soups-tools until the next one is opened: run conduct restart soups-tools\n")
+                   "nobody is on duty for soups-tools until the next one is opened: run conduct restart soups-tools" + OR_START)
 
 
-@pytest.mark.parametrize("number", [1, 3, 5, 8, 12, 20])
-def test_a_projects_new_session_is_seen_when_it_comes_whatever_readings_failed_before(world, monkeypatch, number):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_the_old_session_could_never_be_seen_nothing_is_sent_or_opened(world, monkeypatch):
     folder = soups(world)
-    failing(monkeypatch, *range(1, number + 1))
+    made = failing(monkeypatch, *range(1, 9))                       # three at the start, two in the stop, three after the handover
+    sleep = handing_over(world, folder, then_new=False, old_for=None)
+    code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert (code, len(made), sleep.calls) == (5, 8, [10]) and subjects(world) == ["Stop: hand over"] and opened(world) == []
+    assert err == (f"conduct: whether its old session is still open is not known ({WHY}): no Start was sent and nothing was opened. It has handed over, so "
+                   "nobody is on duty for soups-tools until the next one is opened: run conduct restart soups-tools" + OR_START)
+    assert "Step 3 of 3" not in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_where_the_old_session_cannot_be_seen_says_that_nothing_would_be_opened_then(world):
+    soups(world)
+    world.fail("claude:agents")
+    code, out, _err = world.conduct("restart", "soups-tools", "--dry-run")
+    assert code == 0 and "and open nothing if it is still at work then, or if whether it is there cannot be read.\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_looks_again_for_the_old_session_as_the_run_would(world, monkeypatch):
+    soups(world)
+    plain = world.conduct("restart", "soups-tools", "--dry-run")
+    failing(monkeypatch, 1, 2, 3)
+    assert world.conduct("restart", "soups-tools", "--dry-run") == plain and plain[0] == 0
+
+
+@pytest.mark.parametrize("first, last", [(1, 1), (1, 3), (1, 5), (18, 20), (18, 24), (18, 32)])       # from 18: once the wait for the old one is over
+def test_a_projects_new_session_is_seen_when_it_comes_whatever_readings_failed_before(world, monkeypatch, first, last):
+    folder = soups(world)
+    failing(monkeypatch, *range(first, last + 1))
     calls, handed = [], handing_over(world, folder, then_new=False, old_for=None)
 
     def sleep(seconds):
@@ -201,11 +230,11 @@ def test_a_stranger_alive_before_is_not_said_to_be_in_the_wrong_folder_by_a_proj
     world.write_conf("RESTART_OPEN_WAIT=20\n")
     stranger = session(str(tmp_path / "pies-tools"), sid=STRANGER, name="pies-tools · 18 October")
     world.live([session(folder), stranger])
-    failing(monkeypatch, *range(1, 9))
+    failing(monkeypatch, *range(18, 21))                            # before the form is opened, once the wait for the old one is over
     handed = handing_over(world, folder, then_new=False, old_for=None)
 
     def sleep(seconds):
         handed(seconds)
         world.live([session(folder), stranger])
     code, out, _err = world.conduct("restart", "soups-tools", sleep=sleep)
-    assert code == 8 and "wrong folder" not in out and "pies-tools" not in out
+    assert code == 8 and ONLY_LATER.split("(")[0][7:] in out and "wrong folder" not in out and "pies-tools" not in out
