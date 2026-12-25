@@ -454,7 +454,6 @@ def test_a_failed_exit_with_nothing_printed_still_says_it_failed(panel, popens):
     assert panel.says()["soups"]["text"] == "shut down failed (exit 7): conduct printed nothing"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb, script, text, failed", [
     ("restart", [], "restarted", False),
     ("stop", ["Sent the Stop message to soups.\n", "soups has handed over.\n"], "shut down", False),
@@ -466,7 +465,6 @@ def test_exit_9_is_a_run_that_did_its_work_and_could_not_print_all_of_it(panel, 
     assert panel.says()["soups"] == {"verb": verb, "text": text, "failed": failed, "done": True}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_exit_9_of_a_conductor_s_asked_restart_is_that_it_has_restarted():
     saw = {"handed": False, "already": False, "ended": False, "asked": False, "up": False}
     assert podium.asked_ended(9, saw, "conduct printed nothing") == ("restarted", False)

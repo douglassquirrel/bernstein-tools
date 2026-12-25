@@ -25,6 +25,7 @@ import urllib.parse
 from bernstein import apart, fuel, loadword, tokenbudget, watches
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
+from bernstein.prints import NOT_ALL_PRINTED
 from bernstein.ranks import MODELS, lower, rank
 from bernstein.settings import Parser, SettingsRefused, check_port, settings_of
 from bernstein.usage import drawn_early_said, rate_note
@@ -2184,6 +2185,7 @@ STEPS = ((re.compile(r"step 1 of 3", re.IGNORECASE), "stopping, waiting for the 
          (re.compile(r"step 2 of 3", re.IGNORECASE), "handed over, starting the next"),
          (re.compile(r"step 3 of 3", re.IGNORECASE), "waiting for you to send the form"))
 STARTS = {"stop": "sending the Stop", "restart": "stopping, waiting for the handover", ASK: "asking it to restart"}
+WELL = (0, NOT_ALL_PRINTED)         # conduct's exit codes for a run that did what it was asked
 ENDS = {"stop": ("shut down", "shut down"), "restart": ("restarted", "restart")}      # how it ended well, and its word for a failure
 WAITING_FOR = f"waiting up to {STOP_WAIT // 60} minutes for the handover"
 SENT = re.compile(r"^Sent the Stop message to ")
@@ -2288,7 +2290,7 @@ def last_said(lines, error):
 def asked_ended(code, saw, reason):
     """(what the conductor's line says once conduct ask-restart has ended, whether that is a failure)."""
     reason = reason.removeprefix("conduct: ")
-    if saw["up"]:                   # with exit 6 too: it was not rung, and it has restarted all the same
+    if saw["up"] or code == NOT_ALL_PRINTED:                   # with exit 6 too: it was not rung, and it has restarted all the same
         return "restarted", False
     if code == 5:
         return f"asked {ASK_WAIT // 60} minutes ago, has not handed over", True
@@ -2500,7 +2502,7 @@ class Panel:
         """The run as Activity and the log keep it, made when it ends."""
         entry = {"time": f"{self.clock():%Y-%m-%dT%H:%M:%SZ}", "command": shown(argv, brief), "exit": code,
                  "output": output, "error": error,
-                 "reminder": REMINDER if argv[0] == "start" and code == 0 else None, "log_error": None}
+                 "reminder": REMINDER if argv[0] == "start" and code in WELL else None, "log_error": None}
         with self.guard:
             why = self.to_log(log_text(entry))
             if why:
@@ -2540,7 +2542,7 @@ class Panel:
                 run, code, lines, error = self.carry_out([*argv, "--brief", apart.STDIN] if brief else argv, limit_of(argv, self.gone_wait), began,
                                                          begun=lambda pid: self.has_begun(project, argv, brief, pid, began), given=brief,
                                                          look="the page before trying again")
-                if argv[0] == "start" and code == 0:
+                if argv[0] == "start" and code in WELL:
                     self.starts.pop(argv[1], None)                          # a later Start takes the earlier one's place
                     self.starts[argv[1]] = {"at": began.replace(microsecond=0), "entry": len(self.entries),
                                             "right": None}
@@ -2680,13 +2682,16 @@ class Panel:
                 self.say(project, verb, words, failed=failed, done=True)
             elif code == -signal.SIGTERM:
                 self.say(project, verb, CANCELLED, done=True)       # ended by SIGTERM, which conduct cancel sends (Request 116)
+            elif verb == "stop" and code == NOT_ALL_PRINTED and not (saw["handed"] or saw["ended"]):
+                self.say(project, verb, "ended, and not all it said could be printed: whether it was sent and has handed over is not known", failed=True,
+                         done=True)
             elif verb == "stop" and code == 0 and not (saw["handed"] or saw["ended"]):
                 # conduct ended well and the project has not handed over in this run: it was sent nothing, or had handed over before
                 if saw["already"]:
                     self.say(project, verb, "had handed over already: nothing was sent", done=True)
                 else:
                     self.say(project, verb, f"nothing was sent: {reason}", failed=True, done=True)
-            elif code == 0:
+            elif code in WELL:
                 self.say(project, verb, well, done=True)
             elif verb == "stop" and code == 5:
                 self.say(project, verb, f"asked to stop {STOP_WAIT // 60} minutes ago, has not handed over", failed=True, done=True)

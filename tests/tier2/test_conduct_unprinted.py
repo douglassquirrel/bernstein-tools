@@ -58,7 +58,6 @@ def filling(world, folder, out, at=1, until=None):
     return sleep
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_whose_disk_fills_after_its_stop_goes_on_to_the_end_and_says_what_was_not_printed(world):
     folder, out = soups(world), Full(full=False)
     code, err = run(world, out, "restart", "soups-tools", sleep=filling(world, folder, out))
@@ -71,7 +70,6 @@ def test_a_restart_whose_disk_fills_after_its_stop_goes_on_to_the_end_and_says_w
     assert rest.endswith('09:40Z Started, in the right folder: "soups-tools · next".\n')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_both_streams_on_the_full_disk_it_still_goes_on_to_the_end_and_only_its_exit_code_can_tell(world):
     folder, out = soups(world), Full(full=False)
     code, said = run(world, out, "restart", "soups-tools", err=out, sleep=filling(world, folder, out))
@@ -87,7 +85,6 @@ def test_a_run_that_fails_keeps_its_own_exit_code_with_nowhere_to_print(world):
     assert run(world, out, "restart", "soups-tools", "--wait", "20", err=out, sleep=sleep)[0] == 5
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_standard_error_alone_gone_why_it_stopped_and_the_line_to_run_again_go_to_standard_output(world):
     folder, out = soups(world), Full(full=False)
     world.write_conf("RESTART_GONE_WAIT=10\n")
@@ -95,7 +92,6 @@ def test_with_standard_error_alone_gone_why_it_stopped_and_the_line_to_run_again
     assert code == 5 and FOLLOWS.format("error") in out.getvalue() and out.getvalue().endswith("run conduct restart soups-tools\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_is_held_is_printed_when_somebody_breaks_the_run_off(world):
     folder, out = soups(world), Full(full=False)
     fill, err = filling(world, folder, out), io.StringIO()
@@ -109,7 +105,6 @@ def test_what_is_held_is_printed_when_somebody_breaks_the_run_off(world):
     assert err.getvalue().startswith(GOES_ON + FOLLOWS.format("output") + "soups-tools has handed over.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_standard_output_at_all_a_stop_goes_on_to_its_end(world):
     soups(world)
     code, err = run(world, None, "stop", "soups-tools")
@@ -117,20 +112,17 @@ def test_with_no_standard_output_at_all_a_stop_goes_on_to_its_end(world):
     assert "could not be printed on standard output (it is closed):\nSent the Stop message to soups-tools.\n" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_that_is_recorded_is_not_said_to_have_stopped(world):
     code, err = run(world, Full(), *RECORD)
-    assert code == 0 and "Recorded a reading" in err and "it stopped" not in err and len(read(readings_path(world))) == 1
+    assert code == 0 and "Recorded a reading" in err and "it stopped" not in err and read(readings_path(world)).count("\n") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_event_that_watch_has_marked_as_said_is_said_somewhere(world):
     at_question(world)
     code, err = run(world, Full(), "watch", "soups-tools")
     assert (code, err) == (0, GOES_ON + FOLLOWS.format("output") + QUESTION_LINE)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reset_whose_warning_cannot_be_printed_changes_nothing(world):
     lost(world)
     assert run(world, Full(), "reset", "recipes") == (4, STOPPED + BEFORE) and writes(world) == []
@@ -142,7 +134,7 @@ def test_once_there_is_room_again_every_line_is_there_in_its_order(world):
     assert run(world, plain, "restart", "soups-tools", sleep=filling(world, folder, plain, at=99)) == (0, "")
     soups(world)
     out = Full(full=False)
-    assert run(world, out, "restart", "soups-tools", sleep=filling(world, folder, out, at=1, until=2)) == (0, "")
+    assert run(world, out, "restart", "soups-tools", sleep=filling(world, folder, out, at=1, until=2)) == (0, GOES_ON)
     assert out.getvalue() == plain.getvalue()
 
 
@@ -175,7 +167,6 @@ def test_a_conductor_s_restart_opens_no_form_then(world):
     assert err.getvalue() == STOPPED + BEFORE and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv, first", [(("stop", "soups-tools"), "Sent the Stop message to soups-tools."),
                                          (("wake", "soups-tools"), "Sent the Wake message to soups-tools; its pace was left at normal."),
                                          (("dream", "soups-tools", "--minutes", "30"), "Sent the Dream message to soups-tools: until 10:10 UTC, then dormant.")])

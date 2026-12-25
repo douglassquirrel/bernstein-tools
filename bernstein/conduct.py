@@ -2813,6 +2813,7 @@ def reset(a, s, env, today, out, err, sleep):
         out.write("Dry run: nothing was closed, given up or sent.\n")
         return
     closed = []
+    prints.last_look(err)
     try:
         for ident, subject in closing:
             run([s["LOBSTER_MAIL"], "done", "--as", a.project, ident, "--root", s["MAIL_ROOT"]], env,
@@ -4888,22 +4889,24 @@ class FactoryLook:
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")     # restart: restart_conductor, its own session's
 
 
-ONLY_READ = ("status", "waiting", "watch", "tokens", "usage", "-h", "--help")
+ONLY_READ = ("status", "waiting", "tokens", "usage", "-h", "--help")          # but usage record; watch marks an event as said before it says it
+LOOKS = ("start", "stop", "dormant", "finish", "restart", "reset")            # the verbs with a last_look, before the first thing they send or change
 
 
 def main(argv, env, today, out, err, sleep, clock=None):
     """Run conduct; return its exit code. today is a datetime in UTC (a dream needs the time of day); clock, when given,
     gives the time now, for conduct watch. A line that cannot be printed ends a run only where it has sent or changed nothing (prints)."""
-    acts = "--dry-run" not in argv and argv[:1] != [] and argv[0] not in ONLY_READ
-    out = prints.Printed(out, acts)
-    err = prints.Printed(err, True, beside=out)
+    acts = "--dry-run" not in argv and argv[:1] != [] and (argv[0] not in ONLY_READ or argv[:2] == ["usage", "record"])
+    said = prints.Prints(out, err, acts, looks=argv[:1] != [] and argv[0] in LOOKS)
     try:
-        code = carry_out(argv, env, today, out, err, sleep, clock)
+        code = carry_out(argv, env, today, said.out, said.err, sleep, clock)
     except prints.Unprinted as why:
-        err.write(f"conduct: what it prints cannot be written ({why}): it stopped{' before anything was sent or changed' if acts else ''}\n")
+        said.err.write(f"conduct: what it prints cannot be written ({why}): it stopped{' before anything was sent or changed' if acts else ''}\n")
         return 4
-    prints.at_the_end(out, err)
-    return code
+    except BaseException:           # Ctrl-C, above all: what was done is printed first
+        said.at_the_end()
+        raise
+    return code if said.at_the_end() or code else prints.NOT_ALL_PRINTED
 
 
 def carry_out(argv, env, today, out, err, sleep, clock):
