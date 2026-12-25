@@ -146,31 +146,33 @@ def panel(tmp_path, every):
                         server_every=every), conduct
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_server_is_asked_at_the_first_look_then_only_every_so_many_minutes(tmp_path):
     p, conduct = panel(tmp_path, 15)
     rows, raw, _error = p.listing()
-    assert conduct.calls[-1] == (["status", "--json", "--server"], 30 + 20 + 45)
+    assert conduct.calls[-1] == (["status", "--json", "--server"], 120 + 20 + 45)
     clock.now = NOW + datetime.timedelta(minutes=14, seconds=59)
     rows, raw, _error = p.listing()
-    assert conduct.calls[-1] == (["status", "--json"], 30)
+    assert conduct.calls[-1] == (["status", "--json"], 120)
     top = json.loads(raw)
     assert top["server"]["asked"] == "2026-10-18T09:40:05Z" and rows[0]["card_places"] == [{"job": 241, "place": 0}]
     assert top["mailboxes"][0]["card_places"] == [{"job": 241, "place": 0}]
     clock.now = NOW + datetime.timedelta(minutes=15)
     p.listing()
-    assert conduct.calls[-1] == (["status", "--json", "--server"], 95)
+    assert conduct.calls[-1] == (["status", "--json", "--server"], 185)
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_not_set_up_is_never_asked_and_said_on_the_page_alone_and_no_setting_given_is_as_before(tmp_path):
     p, conduct = panel(tmp_path, 0)
     _rows, raw, _error = p.listing()
-    assert conduct.calls == [(["status", "--json"], 30)] and "server" not in json.loads(raw)   # /status as conduct said
+    assert conduct.calls == [(["status", "--json"], 120)] and "server" not in json.loads(raw)   # /status as conduct said
     assert p.server_fallback == {"set_up": False}
     _code, _kind, made = podium.respond("GET", "/view?t=k", "k", p.listing, NOW, server_fallback=p.server_fallback)
     assert '<p class="server">server: not set up (SERVER_TOOLS, SERVER_SETTINGS)</p>' in made
     p, conduct = panel(tmp_path, None)
     _rows, raw, _error = p.listing()
-    assert conduct.calls == [(["status", "--json"], 30)] and "server" not in json.loads(raw)
+    assert conduct.calls == [(["status", "--json"], 120)] and "server" not in json.loads(raw)
     assert p.server_fallback is None
 
 
