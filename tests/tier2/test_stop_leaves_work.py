@@ -136,6 +136,8 @@ def test_a_restart_that_stops_there_says_that_the_session_is_still_open_and_not_
     world.processes(ONE_JOB)
     code, _out, err = world.conduct("restart", "soups-tools", "--wait", "20", sleep=after(world, handed(world)))
     assert code == 5 and stopped(world) == [] and OPEN.format(JOB) in err
-    assert "it has handed over, and its old session is still open: nothing was started" in err and "the handover has not come" not in err
+    assert err.endswith("\nconduct: it has handed over and nothing was opened: its old session is still open. No Start was sent, and nobody is on duty for "
+                        "soups-tools until the next one is opened: once the old one has ended, run conduct restart soups-tools --wait 20\n")
+    assert "the handover has not come" not in err
 
 
