@@ -15,9 +15,11 @@ def at(minutes):
     return NOW + datetime.timedelta(minutes=minutes)
 
 
-def seen(alive=1, since=-30, dormant=False, handover=None, cowork=False):
-    """What one look saw of a project: since, the minutes from NOW its duty began (None: nobody on duty)."""
-    return {"alive": alive, "since": None if since is None else at(since), "dormant": dormant, "handover": handover, "cowork": cowork}
+def seen(alive=1, since=-30, dormant=False, handover=None, cowork=False, started=None):
+    """What one look saw of a project: since, the minutes from NOW its duty began (None: nobody on duty); started, when its newest session
+    began (None: not known)."""
+    return {"alive": alive, "since": None if since is None else at(since), "dormant": dormant, "handover": handover, "cowork": cowork,
+            "started": None if started is None else at(started)}
 
 
 def on(since=-60, why="it was seen", opening=False):
@@ -77,6 +79,16 @@ def test_a_dormant_session_goes_off_and_comes_back_on_when_it_no_longer_says_so(
 def test_a_session_that_was_sent_its_stop_stays_off_until_another_comes_on_duty():
     assert settled(off(since=-10), seen(since=-30)) == off(since=-10)
     assert settled(off(since=-10), seen(since=-3))["on"] is True
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_next_session_brings_it_back_though_it_took_up_a_duty_nobody_gave_back():
+    assert settled(off(since=-10), seen(since=-30, started=-3))["on"] is True
+    assert settled(off(since=-10), seen(since=-30, started=-10)) == off(since=-10)          # no later than its going off
+
+
+def test_a_later_session_that_is_not_on_duty_does_not_bring_it_back():
+    assert settled(off(since=-10), seen(since=None, started=-3)) == off(since=-10)
 
 
 def test_one_sent_a_dormant_message_is_told_from_one_that_is_dormant():

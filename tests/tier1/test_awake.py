@@ -123,3 +123,14 @@ def test_the_order_is_a_name_a_line_and_nothing_else():
 
 def test_a_look_of_this_minute_is_just_now_with_trouble_too():
     assert said(look(row("soups", GONE), ago=0))[1].startswith("At work: 0 of 1 awake looked just now soups gone")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_of_bernsteins_own_fault_it_says_that_nobody_was_told():
+    html = said(look(row("bernstein", ("asleep", "idle, with no mail watch running", 8, True, True, True)), row("soups", GONE)))[1]
+    assert "bernstein asleep · 8 min idle, with no mail watch running; nobody was told: this is yours to look at soups gone" in html
+    assert "soups gone · 50 min no session is alive in its folder; bernstein was told" in html
+
+
+def test_of_bernstein_rung_it_says_that_it_was_rung():
+    assert said(look(row("bernstein", ASLEEP)))[1].endswith("bernstein asleep · 4 min idle, with no mail watch running; it was rung")

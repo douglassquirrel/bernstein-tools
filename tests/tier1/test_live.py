@@ -283,3 +283,27 @@ def test_a_session_that_is_not_a_background_one_has_no_link_to_give(tmp_path):
     folder = os.path.realpath(str(tmp_path))
     found = {folder: [a_session(kind="interactive", short="0a1b2c3d")]}
     assert "link" not in live.of(found, folder, {"0a1b2c3d": "https://claude.ai/code/session_1"})
+
+
+# --- timed runs (Request 137's corrections, Settled 258) ---
+
+def app_records(tmp_path, *records):
+    folder = tmp_path / "store" / "acct" / "org"
+    folder.mkdir(parents=True)
+    for n, record in enumerate(records):
+        (folder / f"local_{n}.json").write_text(record if isinstance(record, str) else json.dumps(record))
+    return str(tmp_path / "store")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_timed_run_is_a_session_whose_record_in_the_app_names_its_task(tmp_path):
+    store = app_records(tmp_path, {"cliSessionId": "a", "scheduledTaskId": "hourly"}, {"cliSessionId": "b"}, {"cliSessionId": "c", "scheduledTaskId": None},
+                        {"cliSessionId": "d", "title": "\"scheduledTaskId\""}, {"scheduledTaskId": "hourly"}, "{ \"scheduledTaskId\"", "[\"scheduledTaskId\"]")
+    assert live.timed(store) == {"a"}
+    assert live.timed(str(tmp_path / "nowhere")) == set()
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_sessions_without_the_timed_runs():
+    found = {"/p/soups": [{"id": "a"}, {"id": "b"}, {"id": None}], "/p/stews": [{"id": "a"}]}
+    assert live.without(found, {"a"}) == {"/p/soups": [{"id": "b"}, {"id": None}], "/p/stews": []}

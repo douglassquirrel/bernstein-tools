@@ -27,20 +27,43 @@ class Factory:
     """Lone tools projects with, for each, its mailbox's entry, the sessions in its folder and whether its mail watch runs."""
 
     def __init__(self, world):
-        self.world, self.boxes, self.sessions, self.watches, self.pids = world, {}, {}, {}, {}
+        self.world, self.boxes, self.sessions, self.watches, self.pids, self.jobs = world, {}, {}, {}, {}, {}
         os.makedirs(os.path.join(world.mail, "podium"))
 
-    def has(self, name, *statuses, duty="fresh", watch=True, since="2026-10-18T09:00:00Z", folder=None, **how):
+    def has(self, name, *statuses, duty="fresh", watch=True, since="2026-10-18T09:00:00Z", folder=None, started=None, **how):
         if name not in self.pids:
             self.pids[name] = (4000 + 10 * len(self.pids), folder or self.world.project(name, "code", sister=""))
         pid, where = self.pids[name]
         self.boxes[name] = entry(name, duty, **how)
         if duty:
             self.boxes[name]["duty"]["since"] = since
-        self.sessions[name] = [{"pid": pid + n, "cwd": where, "kind": "interactive", "startedAt": 1792051200000 + n,
+        self.sessions[name] = [{"pid": pid + n, "cwd": where, "kind": "interactive", "startedAt": n + (
+                                   1792051200000 if started is None else int(at(started).timestamp() * 1000)),
                                 "sessionId": f"{pid + n:08d}-0000-4000-8000-000000000000", "name": f"{name} {n}", "status": status}
                                for n, status in enumerate(statuses)]
         self.watches[name] = watch and bool(statuses)
+        return self
+
+    def ident(self, name, n=0):
+        return self.sessions[name][n]["sessionId"]
+
+    def runs(self, name, *jobs):
+        """What its session runs of its own: (minutes it has run, its description or None, the program) each; the calls are in its transcript."""
+        self.jobs[name] = jobs
+        folder = os.path.join(self.world.home, ".claude", "projects", "-invented-folder")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, self.ident(name) + ".jsonl"), "w", encoding="utf-8") as f:
+            for _minutes, described, program in jobs:
+                given = {"command": program, "run_in_background": True, **({"description": described} if described else {})}
+                f.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": given}]}}) + "\n")
+        return self
+
+    def timed(self, name, n):
+        """The app's own record of a session says that a scheduled task started it."""
+        folder = os.path.join(self.world.home, "Library", "Application Support", "Claude", "claude-code-sessions", "acct", "org")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, f"local_{self.ident(name, n)}.json"), "w", encoding="utf-8") as f:
+            json.dump({"cliSessionId": self.ident(name, n), "scheduledTaskId": "hourly"}, f)
         return self
 
     def mail(self, name, *messages):
@@ -58,7 +81,15 @@ class Factory:
         self.world.listing(list(self.boxes.values()))
         self.world.live([session for there in self.sessions.values() for session in there])
         self.world.processes("".join(f"{9000 + pid} {pid} 10:00 /usr/bin/python3 /x/lobster-mail wait --as {name} --session mac\n{pid} 1 "
-                                     f"02:00:00 claude\n" for name, (pid, _folder) in self.pids.items() if self.watches[name]))
+                                     f"02:00:00 claude\n" for name, (pid, _folder) in self.pids.items() if self.watches[name])
+                             + "".join(self.job_lines(self.pids[name][0], jobs) for name, jobs in self.jobs.items()))
+
+    @staticmethod
+    def job_lines(pid, jobs):
+        return f"{pid} 1 02:00:00 claude\n" + "".join(
+            f"{100 * pid + 2 * n} {pid} {minutes}:00 /bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-1.sh && eval '{program}'\n"
+            f"{100 * pid + 2 * n + 1} {100 * pid + 2 * n} {minutes}:00 /usr/bin/python3 {program}\n"
+            for n, (minutes, _described, program) in enumerate(jobs))
 
     def state(self, name="at-work.json"):
         with open(os.path.join(self.world.home, ".bernstein", name), encoding="utf-8") as f:
@@ -635,3 +666,116 @@ def test_a_dry_run_says_that_bernstein_is_not_mailed_about_itself(factory):
     factory.has(SOUPS, "idle").has("bernstein", "idle", folder=folder).look(0)
     factory.has("bernstein", duty=None, folder=folder).look(1)
     assert "Would say here only that bernstein is gone: it is not mailed about itself.\n" in factory.look(4, "--dry-run")[1]
+
+
+# --- corrections after bernstein's trial (Settled 258) ---
+
+SUITE = (2, "the whole suite", "/x/pytest")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_idle_session_whose_own_command_still_runs_is_not_called_asleep(factory):
+    factory.has(SOUPS, "idle").look(0)
+    factory.has(SOUPS, "idle", watch=False).runs(SOUPS, SUITE)            # as at 02:46Z on 25 December: its watch had ended, its suite ran
+    outs = [factory.look(minutes)[1] for minutes in range(1, 9)]
+    assert factory.did() == []
+    assert outs[-1] == ("2026-10-18T09:48Z: 1 expected at work, 1 awake.\n"
+                        'soups-tools: awake (idle, with a command of its own running ("the whole suite", for 2 minutes))\n')
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_helper_agent_that_writes_keeps_its_session_awake(factory):
+    factory.has(SOUPS, "idle", watch=False)
+    folder = os.path.join(factory.world.home, ".claude", "projects", "-invented-folder", factory.ident(SOUPS), "subagents")
+    os.makedirs(folder)
+    path = os.path.join(folder, "agent-1.jsonl")
+    open(path, "w").close()
+    for minutes in (0, 1, 2, 3):
+        os.utime(path, (at(minutes).timestamp(),) * 2)
+        out = factory.look(minutes)[1]
+    assert factory.did() == [] and "soups-tools: awake (idle, with a helper agent at work)\n" in out
+
+
+@pytest.mark.parametrize("job", [(60, "a server", "/x/serve"), (2, "keep the cache warm", "/x/keep-warm")])
+def test_a_command_of_an_hour_and_a_keep_warm_hide_nobody(factory, job):
+    factory.has(SOUPS, "idle", watch=False).runs(SOUPS, job)
+    for minutes in (0, 1, 2):
+        factory.look(minutes)
+    assert factory.did() == [("ring", "soups-tools 0")]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_mail_unread_for_twenty_minutes_is_told_though_a_command_runs(factory):
+    factory.has(SOUPS, "idle", watch=False).runs(SOUPS, SUITE).mail(SOUPS, (0, "stews", "Pies"))
+    for minutes in range(26):
+        factory.look(minutes)
+    ((_send, _me, _to, subject, body),) = factory.did()
+    assert subject == "Factory check: soups-tools is held up"
+    assert 'idle, with a command of its own running ("the whole suite", for 2 minutes) and 1 message unread' in body
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_timed_run_beside_the_session_does_not_stop_it_being_rung(factory):
+    factory.has(SOUPS, "idle", "idle", watch=False).timed(SOUPS, 1)
+    for minutes in (0, 1, 2):
+        factory.look(minutes)
+    assert factory.did() == [("ring", "soups-tools 0")]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_timed_run_alone_is_no_session_of_the_project(factory):
+    factory.has(SOUPS, "idle").look(0)
+    factory.has(SOUPS, "idle", watch=False).timed(SOUPS, 0).has(STEWS, "idle").timed(STEWS, 0)
+    out = factory.look(1)[1]
+    assert out.startswith("2026-10-18T09:41Z: 1 expected at work, ")
+    assert "soups-tools: gone for 0 minutes, looked at again: no session is alive in its folder\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_gone_names_the_command_its_old_session_still_runs(factory):
+    factory.has(SOUPS, "idle").look(0)
+    factory.has(SOUPS, "idle", duty=None, watch=False, handover=True).runs(SOUPS, (75, "the proofs", "/x/prove --secret"))
+    factory.mail(SOUPS, (-1, SOUPS, "Handover 2026-10-18 09:41Z"))
+    for minutes in (1, 2, 3, 4):
+        factory.look(minutes)
+    ((_send, _me, _to, subject, body),) = factory.did()
+    assert subject == "Factory check: soups-tools is gone"
+    assert 'its old session is still alive, with a command of its own running ("the proofs", for 75 minutes).\n' in body
+    assert "secret" not in body + factory.log() + json.dumps(factory.state("check-state.json"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_session_after_one_that_ended_without_a_handover_is_expected_again(factory):
+    factory.has(SOUPS, "idle").look(0)
+    factory.world.conduct("stop", SOUPS, now=at(1))
+    factory.has(SOUPS, duty="stale").look(2)
+    assert factory.state()["projects"][SOUPS]["on"] is False
+    factory.has(SOUPS, "idle", started=3).look(4)                 # the duty is taken up with the start it had
+    assert factory.state()["projects"][SOUPS]["on"] is True
+
+
+def second_listing(factory, then):
+    """`claude agents --json` gives the sessions the first time, and runs `then` (shell) in place of an answer after that."""
+    asks, first = os.path.join(factory.world.bin, "claude"), os.path.join(factory.world.bin, "live.json")
+    os.remove(asks)
+    with open(asks, "w") as f:
+        f.write(f"#!/bin/sh\nif [ -e '{asks}.once' ]; then\n{then}\nelse\n: > '{asks}.once'\n/bin/cat '{first}'\nfi\n")
+    os.chmod(asks, 0o755)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("broken", ["the sessions", "the list"])
+def test_a_second_look_that_cannot_be_read_is_said_as_that(factory, broken):
+    factory.has(SOUPS, "idle", watch=False).look(0)
+    factory.look(1)
+    factory.lay()
+    path = os.path.join(factory.world.home, ".bernstein", "at-work.json")
+    live_json = os.path.join(factory.world.bin, "live.json")
+    second_listing(factory, "echo no" if broken == "the sessions" else f"echo no > '{path}'\n/bin/cat '{live_json}'")
+    why = (f"the listing of live sessions cannot be read ({os.path.join(factory.world.bin, 'claude')} agents --json did not print the expected JSON)"
+           if broken == "the sessions" else f"{path} is not the list conduct check keeps")
+    code, out, err = factory.world.conduct("check", now=at(2))
+    assert (code, factory.did()) == (4, [])
+    assert f"Did not ring soups-tools: {why}.\n" in out and "no longer" not in out + factory.log()
+    assert err == f"conduct check: soups-tools was not rung: {why}\n"
+    assert factory.log() == f"2026-10-18T09:42Z soups-tools: idle, with no mail watch running: not rung, {why}\n"

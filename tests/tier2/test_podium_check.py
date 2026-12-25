@@ -140,8 +140,9 @@ def test_trouble_stands_above_the_groups_and_a_quiet_line_below_them(world):
         assert "awake" not in view(rows, NOW, token="t")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_settings(world):
-    for line, code in (("CHECK_EVERY=61", 2), ("CHECK_EVERY=x", 2), ("CHECK_EVERY=60", 0)):
+    for line, code in (("CHECK_EVERY=4", 2), ("CHECK_EVERY=x", 2), ("CHECK_EVERY=3", 0)):
         world.write_conf(line + "\n")
         assert world.podium("--port", "0", "--no-open", begin=lambda loop, stop: None)[0] == code
 

@@ -19,9 +19,14 @@ def mail(minutes, sender="stews", subject="Pies"):
     return {"from": sender, "subject": subject, "sent": at(-minutes)}
 
 
-def project(*statuses, watching=True, unread=(), pace="normal", handover=None, start=None, asks=False):
+def work(*jobs, helpers=0):
+    """What a project's sessions run of their own: (minutes or None, description or None) for each command."""
+    return {"jobs": [{"seconds": None if m is None else m * 60, "what": what} for m, what in jobs], "helpers": helpers}
+
+
+def project(*statuses, watching=True, unread=(), pace="normal", handover=None, start=None, asks=False, runs=None):
     return {"sessions": [{"status": status, "name": f"soups {n}"} for n, status in enumerate(statuses)], "watching": watching,
-            "unread": list(unread), "pace": pace, "handover": handover, "start": start, "asks": asks}
+            "unread": list(unread), "pace": pace, "handover": handover, "start": start, "asks": asks, "work": runs or work()}
 
 
 def faults(one, counted_from=LONG_AGO):
@@ -196,3 +201,51 @@ def test_several_go_in_one_message():
     subject, body = fc.message([tell("soups", "gone", "a"), tell("stews", "asleep", "b"), tell("", "live", "the listing cannot be read")], NOW)
     assert subject == "Factory check: 3 things need you"
     assert "- soups is gone, since 09:36Z: a.\n- stews is asleep, since 09:36Z: b.\n- The check is blind, since 09:36Z: the listing cannot be read.\n" in body
+
+
+# --- something of its own running (Request 137's corrections, Settled 258) ---
+
+SUITE = (12, "the whole suite")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("runs", [work(SUITE), work((59, None)), work(helpers=1), work((90, "a server"), SUITE)])
+def test_an_idle_session_whose_own_command_or_helper_still_runs_is_not_asleep(runs):
+    assert faults(project("idle", watching=False, runs=runs)) == {}
+    assert faults(project("idle", watching=False, runs=runs, unread=[mail(20)])) == {}
+
+
+@pytest.mark.parametrize("runs", [work((60, "a server")), work((None, "of no known age"))])
+def test_a_command_of_an_hour_or_of_no_known_age_hides_nobody(runs):
+    assert faults(project("idle", watching=False, runs=runs)) == {"asleep": "idle, with no mail watch running"}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_mail_unread_over_twenty_minutes_is_told_whatever_an_idle_session_runs():
+    assert faults(project("idle", watching=False, runs=work(SUITE), unread=[mail(21)])) == {
+        "held": 'idle, with a command of its own running ("the whole suite", for 12 minutes) and 1 message unread, for 21 minutes ("Pies" from stews)'}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize(("runs", "said"), [
+    (work(SUITE), 'a command of its own running ("the whole suite", for 12 minutes)'),
+    (work((1, None)), "a command of its own running (with no description, for 1 minute)"),
+    (work(SUITE, (3, None)), '2 commands of its own running ("the whole suite", for 12 minutes; with no description, for 3 minutes)'),
+    (work(helpers=1), "a helper agent at work"),
+    (work(SUITE, helpers=2), 'a command of its own running ("the whole suite", for 12 minutes) and 2 helper agents at work')])
+def test_what_an_idle_session_runs_of_its_own_is_named(runs, said):
+    assert fc.well(project("idle", watching=False, runs=runs), NOW) == "idle, with " + said
+
+
+def test_with_its_watch_running_that_is_what_is_said():
+    assert fc.well(project("idle", runs=work(SUITE)), NOW) == "idle, its mail watch running"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_gone_with_the_old_session_still_at_a_command_of_its_own_says_so_and_names_it():
+    left = {"when": at(-6), "says": "yes"}
+    before = 'it handed over at 09:34Z ("Carry on now: yes") and no session has taken over'
+    assert faults(project("idle", handover=left, runs=work((75, "the proofs")))) == {
+        "gone": before + '; its old session is still alive, with a command of its own running ("the proofs", for 75 minutes)'}
+    assert faults(project("idle", handover=left, runs=work((None, None)))) == {
+        "gone": before + "; its old session is still alive, with a command of its own running (with no description, for a time that is not known)"}
