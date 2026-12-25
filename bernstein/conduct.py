@@ -41,6 +41,7 @@ from bernstein import (
     ownjobs,
     papers,
     replacing,
+    rods,
     server,
     serverwaits,
     stuck,
@@ -781,6 +782,7 @@ def parser():
                       "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check\n"
                       "conduct check [--dry-run] [--json]\n"
                       "conduct check --in PROJECT | --out PROJECT [--dry-run]\n"
+                      "conduct rods in | out [--dry-run]\n"
                       "conduct usage [--json]\n"
                       "conduct usage record --weekly PERCENT --resets TIME [--fable PERCENT] [--spent X] [--cap X] "
                       "[--credits X]\n"
@@ -872,6 +874,10 @@ def parser():
     by_hand.add_argument("--out", dest="take_off", metavar="PROJECT", help="take a project off the list, until its next session; no look")
     v.add_argument("--json", action="store_true", help="print the look as JSON")
     v.add_argument("--dry-run", action="store_true", help="say how everything is and what it would do; write, set, ring and send nothing")
+    r = verbs.add_parser("rods", help="in: set every project expected at work to the relaxed mail pace, on purpose, so that conduct check leaves it "
+                         "alone; out: set those back to normal. It sends no mail (question 192)")
+    r.add_argument("way", choices=("in", "out"))
+    r.add_argument("--dry-run", action="store_true", help="say what would be set; set and keep nothing")
     g = verbs.add_parser("waiting", help="show what is waiting in every project: commits not pushed, files "
                          "uncommitted, bernstein's mail not dealt with, and every PLAN.md and DIARY.md over its "
                          "limit; it reads only")
@@ -4367,6 +4373,72 @@ def check_list(a, s, env, now, out, sleep):
     return 0
 
 
+def rods_verb(a, s, env, now, out, err, sleep):
+    """conduct rods in and conduct rods out (PLAN.md, Settled 265): set every project expected at work to the relaxed pace and keep that it was
+    done on purpose, or set those back to normal. It sends no mail and rings nobody."""
+    kept, why = rods.load(s["RODS"])
+    records, unlisted = atwork.load(s["AT_WORK"]) if a.way == "in" else ({}, None)
+    if why or unlisted:
+        raise Stop(4, f"{why or unlisted}: nothing was set")
+    if a.way == "out" and not kept["in"]:
+        out.write("The rods are not in: nothing was set.\n")
+        return
+    boxes = listing(s, env, sleep)
+    level = "relaxed" if a.way == "in" else "normal"
+    names = [name for name, record in sorted(records.items()) if record["on"] and not own(name, s)] if a.way == "in" else kept["set"]
+    if a.way == "in" and not names:
+        out.write("Nobody is on the list of who is expected at work: nobody's pace was set.\n")
+    names = [name for name in names if to_be_set(name, boxes.get(name), a.way, kept, out)]
+    after = rods.went_in(kept, names, now) if a.way == "in" else rods.went_out(now)
+    if a.dry_run:
+        out.write("".join(f"Would set the pace of {name} to {level}.\n" for name in names)
+                  + f"Would keep that the rods are {a.way}{', so that conduct check leaves the relaxed pace alone' if a.way == 'in' else ''}.\n"
+                  "Dry run: nothing was set or kept.\n")
+        return
+
+    def keep():
+        try:
+            rods.keep(s["RODS"], after)
+        except rods.NotKept as refused:
+            raise Stop(4, str(refused) + (": nothing was set" if a.way == "in" else ": the paces are set, and conduct check still takes the rods to be in"))
+    if a.way == "in":                   # kept first, or a check that looks meanwhile would set the first ones back; at out, last
+        keep()
+    failed = []
+    for name in names:
+        try:
+            pace(s, env, name, level)
+        except Stop as stopped:
+            failed.append(f"{name} ({first_line(stopped)})")
+        else:
+            out.write(f"Set the pace of {name} to {level}.\n")
+    if a.way == "out":
+        keep()
+        out.write(f"The rods are out (they were in since {succession.said(kept['since'], now)}).\n")
+    else:
+        out.write(f"The rods are in since {succession.said(after['since'], now)}. conduct check leaves the relaxed pace alone until: conduct rods out\n")
+    if failed:
+        raise Stop(4, f"the pace of {len(failed)} project{'' if len(failed) == 1 else 's'} could not be set to {level}: {'; '.join(failed)}")
+
+
+def to_be_set(name, entry, way, kept, out):
+    """Whether conduct rods sets the pace of a project, whose mailbox's entry this is (None: it has none). Why not is said, but of one that an
+    earlier `rods in` has set already."""
+    if entry is None:
+        why = "has no mailbox: passed over"
+    elif way == "in":
+        if entry.get("pace") != "relaxed" or name in kept["set"]:
+            return entry.get("pace") != "relaxed"
+        why = "is at the relaxed pace already: it is left so, and rods out will not change it"
+    elif entry.get("pace") != "relaxed":
+        why = f"is at the {entry.get('pace') or 'normal'} pace: left so"
+    elif state_of(entry) == "dormant":
+        why = "is dormant: its pace is left relaxed, and conduct wake sets it to normal"
+    else:
+        return True
+    out.write(f"{name} {why}.\n")
+    return False
+
+
 class FactoryLook:
     """One look of conduct check: `see` reads everything, factorycheck says what is wrong and what is to be done, `act` does it, and `text` and
     `result` say it. A dry run does all of it but `act` and the writing."""
@@ -4376,6 +4448,7 @@ class FactoryLook:
         self.now = clock()
         self.code, self.signed_out = 0, None
         self.blind, self.records, self.folders = [], None, {}
+        self.rods = rods.OUT                      # whether the rods are in, as conduct rods keeps it; None where that cannot be read
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
         self.done, self.steps, self.spells, self.last = [], [], {}, None
 
@@ -4396,6 +4469,9 @@ class FactoryLook:
         boxes = self.source("the duty listing", lambda: (listing(self.s, self.env, self.sleep), None))
         alive = self.source("the listing of live sessions", lambda: own_sessions(self.s, self.env))
         processes = self.source("the process list", lambda: serverwaits.read(self.s["PS"], self.env))
+        self.rods, why = rods.load(self.s["RODS"])
+        if why:
+            self.blind.append(why)
         self.records, why = atwork.load(self.s["AT_WORK"])
         if why:
             self.blind.append(why)
@@ -4502,6 +4578,8 @@ class FactoryLook:
         self.last = state["looked"]
         gap = factorycheck.is_gap(self.last, self.now)
         counted = self.now if gap else atwork.when_of(state["counted_from"])
+        for one in self.facts.values():         # not known whether they are in: a pace that may be relaxed on purpose is left alone
+            one["damped"] = one["pace"] == "relaxed" and (self.rods is None or self.rods["in"])
         faults = {name: factorycheck.judge(one, self.now, counted) for name, one in self.facts.items()}
         unsure = {name: {"asleep"} for name, one in self.facts.items() if one["watching"] is None}
         for name, why in self.refused.items():
@@ -4690,7 +4768,7 @@ class FactoryLook:
         return {"looked": atwork.stamp(self.now), "last_look": self.last, "expected": len(rows), "awake": sum(row["awake"] is True for row in rows),
                 "projects": rows, "not_expected": [{"project": name, "since": record["since"], "why": record["why"]}
                                                    for name, record in sorted((self.records or {}).items()) if not record["on"]],
-                "blind": self.blind, "done": self.done, "dry_run": self.dry}
+                "blind": self.blind, "done": self.done, "dry_run": self.dry, "rods_in": self.rods["since"] if self.rods and self.rods["in"] else None}
 
     def text(self):
         found = self.result()
@@ -4705,6 +4783,8 @@ class FactoryLook:
             lead += f"{found['expected']} expected at work, {found['awake']} awake.\n"
         lines = [self.last_words()] if self.dry else []
         lines += [f"NOT SEEN: {why}\n" for why in self.blind]
+        if found["rods_in"]:
+            lines.append(f"The rods are in since {succession.said(found['rods_in'], self.now)}: a relaxed pace is left alone.\n")
         for row in found["projects"]:
             lines += self.row_lines(row)
         if found["not_expected"]:
@@ -4763,7 +4843,7 @@ def main(argv, env, today, out, err, sleep, clock=None):
             return ask_restart(a, s, env, today, out, err, sleep, clock)
         verbs = {"stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
                  "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb,
-                 "tokens": tokens_report, "usage": usage_verb, "cancel": cancel}
+                 "tokens": tokens_report, "usage": usage_verb, "cancel": cancel, "rods": rods_verb}
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")

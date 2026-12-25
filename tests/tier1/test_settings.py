@@ -62,6 +62,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "LOOKS": "/home/sq/.bernstein/looks.json",
         "FIGURES": "/home/sq/.bernstein/figures.json",
         "STARTS": "/home/sq/.bernstein/starts",
+        "RODS": "/home/sq/.bernstein/rods.json",
         "NETTOP": "/usr/bin/nettop",
         "OPUS_ONLY": "",
         "RATE_CHANGED": "",

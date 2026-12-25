@@ -270,6 +270,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `AT_WORK` | `~/.bernstein/at-work.json` (the list of who is expected at work, kept by `conduct check` and the verbs that let a session go) | `--in`, `--out` |
 | `FIGURES` | `~/.bernstein/figures.json` (the context figures `conduct status` keeps, each until its transcript changes) | |
 | `STARTS` | `~/.bernstein/starts` (the folder of the locks by which `conduct start` and `restart` keep to one start of a project at a time) | |
+| `RODS` | `~/.bernstein/rods.json` (that the rods are in, since when and whom `conduct rods in` set: written by `conduct rods`, read by `conduct check`) | |
 | `CHECK_STATE` | `~/.bernstein/check-state.json` (what `conduct check` remembers from one look to the next, and its last look) | |
 | `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
 | `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 3; 0: podium does not run it) | |
@@ -1445,7 +1446,7 @@ it, since its session cannot be seen from the Mac.
   `done` and `dry_run`. The last look is kept in `CHECK_STATE` under `look`; what was done goes in `CHECK_LOG`, a line each.
 
 **podium runs it for you, and shows it.** Set `CHECK_EVERY=1` in `~/.bernstein.conf` and restart podium: it then runs `conduct check` at once and a
-minute after each look has ended (0 to 3 minutes, since looks over 5 minutes apart mend nothing; **0, the default, is off**, and is what to set, with a restart of podium, for the rods in). A look you
+minute after each look has ended (0 to 3 minutes, since looks over 5 minutes apart mend nothing; **0, the default, is off**). A look you
 make by hand meanwhile is safe: two never look at once. Now and the strip show the last look that was kept, whoever made it:
 - all well: one quiet line at the foot, "13 expected at work, all awake · looked 1 min ago";
 - otherwise, at the top: "At work: 11 of 13 awake", and each that is not, with its fault, for how long and what was done (for bernstein itself: "nobody
@@ -1457,11 +1458,28 @@ make by hand meanwhile is safe: two never look at once. Now and the strip show t
 When podium is not running nothing looks. `conduct check --dry-run` says when the last look was kept ("The last look was kept at 2026-10-18T09:40Z, 47
 minutes ago."), so that a conductor's start can tell.
 
-**With the rods in:** a pace set to relaxed on purpose is set back to normal, since the command cannot tell why it was set. Do not run it then: set
-`CHECK_EVERY=0` and restart podium.
-
 Exit 0 when the look was made, whatever it found; 2 for bad usage; 3 when another look is under way, or `--in` or `--out` is refused (no such mailbox, a
 Cowork project, a dormant one); 4 when something could not be read, set or sent; 6 when a ring failed (bernstein is told).
+
+### conduct rods: every project at the relaxed pace, on purpose
+
+`conduct rods in [--dry-run]` and `conduct rods out [--dry-run]` (Settled 265) put the rods in, to save the allowance, and take them out again.
+
+- **`in`** sets every project on the check's list (who is expected at work) to the relaxed mail pace, but no conductor, and keeps in the file `RODS` that the
+  rods are in, since when, and whom it set. One that is relaxed already is left so and said. Run a second time it sets whoever has come since.
+- **`out`** sets those that `in` set to normal again and leaves the rest: one whose pace was changed meanwhile, one that is dormant.
+- No mail is sent and nobody is rung. **A change of pace ends a running mail watch**, so each session with one is woken once and reads what its new pace asks.
+
+**`conduct check` with the rods in**, for a project at the relaxed pace: the pace is left alone, a missing mail watch is no fault, an idle session is rung
+for urgent mail as ever and for other mail only after an hour, and a busy one is called held up only after an hour. `GONE` is said as ever. A project not at the
+relaxed pace (one you woke with `conduct wake`, or started since) is judged as at any time. The look says `The rods are in since 14:05Z: a relaxed pace is left
+alone.`, `--json` has `rods_in` (the time, or null), and podium says "Rods in since 14:05Z" where it says who is awake. Where the file cannot be read that is
+said (`NOT SEEN: …`, exit 4), and a relaxed project is left alone.
+
+**After `rods out`** the check goes back to its usual rules at its next looks: a relaxed project is set to normal, one that was relaxed before the rods went in
+too, and an idle session with no mail watch is rung, which is what wakes the factory.
+
+Exit 0; 2 for bad usage; 4 when the list, `RODS` or the duty listing cannot be read (nothing is set), or a pace could not be set (the others are).
 
 ### conduct restart: a fresh session that carries on
 
@@ -2795,6 +2813,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Squirrel's word): **`conduct rods in` and `conduct rods out`: every project expected at work to the relaxed pace on purpose, and back.** `conduct check` goes by it: with the rods in it leaves a relaxed pace alone, does not ring a session for having no mail watch, and rings for mail that is not urgent only after an hour. Until now the check set a relaxed pace back to normal, and had to be switched off by hand (`CHECK_EVERY=0`); that is no longer needed. Run it with `--dry-run` first. New setting `RODS`; `conduct check --json` has `rods_in`. podium says "Rods in since …" where it says who is awake: restart podium to have that line.
 - 25 December 2026 (Squirrel's word, on gardener's review): **`conduct restart` no longer opens the next session beside an old one that is still at work.** Where the old session is still there when `RESTART_GONE_WAIT` (120 seconds) has run out, it looks at what that session is doing. Busy, or with a command, mail watch or helper agent of its own running, or at a card that is not its archive card, or not known: exit 5, nothing sent or opened, with the reason and the line to run once it has finished (`conduct restart NAME` again). Nobody is on duty for the project until then. Idle, or at its archive card: the next one is opened as before, and its Start message now names the old session. `--dry-run` says so too. On podium's strip it reads `restart failed (exit 5): …` with the reason.
 - 25 December 2026 (gardener's review): **podium no longer stops a Start, or an action for all, after 60 seconds.** A Start of a project that had just handed over could rightly wait 120 seconds for the old session to go, and was ended before it could say why nothing was opened; and on a busy Mac a Dormant, Wake or Dream for all could be ended half way. podium now waits 15 minutes longer than `conduct` may itself wait. Restart podium to have it.
 - 25 December 2026 (gardener's review): **an action from podium's Projects page goes on to its end when podium is stopped, as the strip's do.** Before, Ctrl-C broke it off: a Stop for all might have told some projects and not others, and a Start could end between its message and its form, with nothing in the log. Now the log has a line `(begun, process N)` first, podium names the action when it is stopped, and the next podium says what still goes on and holds its project. A brief typed in podium is no longer written to a temporary file with a name. What `conduct` prints and its error messages now come together, in their order, in Activity and the log. Restart podium to have it.

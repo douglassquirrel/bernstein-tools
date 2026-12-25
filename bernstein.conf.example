@@ -119,6 +119,7 @@
 #LOOKS=~/.bernstein/looks.json   # where the last look is kept, so that one run has a look before it
 #FIGURES=~/.bernstein/figures.json   # the context figures conduct status keeps, each until its transcript changes
 #STARTS=~/.bernstein/starts   # the locks, an empty file a project, by which conduct start and restart keep to one start of a project at a time
+#RODS=~/.bernstein/rods.json   # whether the rods are in, as conduct rods keeps it and conduct check goes by it
 #NETTOP=/usr/bin/nettop # the program that tells network bytes for each program
 # set-model: the projects it never lowers from opus, names separated by spaces, or none. Empty or missing: set-model
 # refuses every run, so that it never guesses which projects are the complex ones.

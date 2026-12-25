@@ -3,7 +3,7 @@ as one quiet line when everyone expected at work is awake, and otherwise as who 
 never looked, is said as plainly as a project that is gone: it must not look like a quiet factory. Only text is made here; nothing is read or run.
 """
 
-from bernstein import factorycheck
+from bernstein import factorycheck, succession
 from bernstein.atwork import when_of
 from bernstein.podium import e, span
 
@@ -39,6 +39,11 @@ def since_words(when, now):
 def looked_words(when, now):
     ago = since_words(when, now)
     return "looked just now" if ago == span(0) else f"looked {ago} ago"
+
+
+def rods_words(look, now):
+    """That the rods are in, and since when, before what else is said; "" where they are out, or for a look from before conduct kept it."""
+    return f"Rods in since {succession.said(look['rods_in'], now)}" if look and look.get("rods_in") else ""
 
 
 def row_html(row, now, strip):
@@ -81,12 +86,13 @@ def block(told, now, strip=False):
 def made(told, now, strip):
     look = told["look"]
     wrong = stopped_words(told, look, now)
+    rods = rods_words(look, now)
     rows = in_order([row for row in look["projects"] if row["awake"] is not True], told["order"]) if look else []
     if not wrong and not rows:
         count = look["expected"]
         said = f"{count} expected at work, all awake" if count else "nobody is expected at work"
-        return False, f'<p class="foot awake">{said} · {looked_words(look["looked"], now)}</p>'
-    html = f'<p class="wrong">{e(wrong)}</p>' if wrong else ""
+        return False, f'<p class="foot awake">{f"{rods} · " if rods else ""}{said} · {looked_words(look["looked"], now)}</p>'
+    html = (f'<p class="wrong">{e(wrong)}</p>' if wrong else "") + (f'<p class="small">{rods}</p>' if rods else "")
     if rows:
         html += f'<h2 class="g-needs">At work: {look["awake"]} of {look["expected"]} awake</h2>'
         html += "" if strip or wrong else f'<p class="small">{looked_words(look["looked"], now)}</p>'

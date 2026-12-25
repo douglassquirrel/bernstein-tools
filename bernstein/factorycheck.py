@@ -3,7 +3,7 @@ standing check", Settled 253; Request 137). Everything here is worked out from w
 
 A project's facts are {"sessions": those alive in its folder, "watching": whether a mail watch of its own runs (None: not known), "unread":
 [{"from", "subject", "sent", "urgent"}], "gathering": until when its mail watch gathers mail, or None, "pace", "handover": {"when", "says"} of one that waits, or None, "start": when a Start that waits unread was sent, or
-None, "asks": whether it waits for Squirrel's answer, "work": what its sessions run of their own, {"jobs": [{"seconds", "what"}], "helpers": how
+None, "damped": whether its pace is relaxed on purpose, the rods being in, "asks": whether it waits for Squirrel's answer, "work": what its sessions run of their own, {"jobs": [{"seconds", "what"}], "helpers": how
 many helper agents are writing}}. A spell is one fault for as long as every look sees it: {"since", "acted": when it was rung
 or set right, "told": when bernstein was told, "what"}.
 """
@@ -25,6 +25,7 @@ GRACE = {"gone": minutes(3)}        # a restart has no session for a moment, bet
 SHORT = minutes(2)                  # the others': between two watches a session is idle with none
 UNREAD = minutes(5)                 # mail an idle session has not read
 HELD = minutes(20)                  # mail a busy one has not
+DAMPED = minutes(60)                # mail that is not urgent, of a project at the relaxed pace while the rods are in: it is to read its mail seldom
 WAKES = minutes(60)                 # a command of an idle session's own: its end wakes the session, but one this old may never end
 STARTING = minutes(10)              # a Start that waits unread, while Squirrel opens the session
 RING_WAIT = minutes(5)              # after a ring, before bernstein is told
@@ -121,6 +122,11 @@ def awake(one, wrong):
     return False if wrong or not present(one) else None if doing(one) == UNKNOWN else True
 
 
+def damped(one):
+    """Whether it is at the relaxed pace on purpose, the rods being in: it keeps no mail watch then, and is not to be woken for every message."""
+    return one.get("damped", False)
+
+
 def left_unread(one, now):
     """The mail that counts as unread: while its watch gathers mail, to hand it over all at once, only what is urgent, which is never gathered."""
     gathering = one["gathering"] is not None and one["gathering"] >= now
@@ -130,11 +136,13 @@ def left_unread(one, now):
 def judge(one, now, counted_from):
     """{kind: the words} for what is wrong with a project at this look."""
     unread = left_unread(one, now)
+    if damped(one):
+        unread = [m for m in unread if m["urgent"] or now - max(m["sent"], counted_from) > DAMPED]
     if not present(one):
         return {} if starting(one, now) else {"gone": gone_words(one)}
-    found = {"pace": "its mail pace is relaxed"} if one["pace"] == "relaxed" else {}
+    found = {"pace": "its mail pace is relaxed"} if one["pace"] == "relaxed" and not damped(one) else {}
     if doing(one) == "idle" and not will_wake(one):
-        wrong = ["no mail watch running"] if one["watching"] is False else []
+        wrong = ["no mail watch running"] if one["watching"] is False and not damped(one) else []
         mail = unread_words(unread, now, UNREAD, counted_from)
         wrong += [mail] if mail else []
         if wrong:
@@ -154,6 +162,8 @@ def well(one, now):
         return f"{UNKNOWN} {app_says([one])}"
     if doing(one) != "idle":
         return doing(one)
+    if damped(one) and not one["watching"] and not will_wake(one):
+        return "idle at the relaxed pace, the rods in"
     return {True: "idle, its mail watch running", False: f"idle, with {will_wake(one) or 'no mail watch running'}"}.get(
         one["watching"], "idle; whether its mail watch runs is not known")
 
