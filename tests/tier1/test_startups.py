@@ -237,9 +237,11 @@ def test_only_the_first_line_of_a_command_is_given(tmp_path, command, said):
     assert [one["command"] for one in read(talk, tmp_path)["read"]] == [said]
 
 
-def test_an_answer_counts_where_the_transcript_gives_no_time(tmp_path):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_the_transcript_gives_no_time_an_answer_s_age_is_not_known_nor_the_start_up(tmp_path):
     talk = started().got("c1", answer()).asked("m2", 90_000, ends=True)
     for row in talk.rows:
         del row["timestamp"]
     found = read(talk, tmp_path)
-    assert (found["began"], found["request"], found["rule"]) == (None, 1, "answered")
+    assert (found["began"], found["startup"], found["request"], found["rule"]) == (None, None, None, None)
+    assert found["why"] == "its transcript gives no time, so whether an answer to a Start is its own cannot be told"
