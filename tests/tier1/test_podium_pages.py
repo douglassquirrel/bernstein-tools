@@ -1,4 +1,4 @@
-"""podium's four linked pages (Request 94, PLAN.md "`podium` in four linked pages"): Now at `/`, Projects, Fuel and server, and
+"""podium's linked pages (Requests 94 and 11, PLAN.md): Now at `/`, By result, Projects, Fuel and server, and
 Activity, each as a whole page and as the fragment the page refreshes, with the same few words at the top of each, the token
 in every link, and the count of those who need you in the tab's title. Rows and runs are invented."""
 
@@ -11,7 +11,12 @@ from test_podium_requests import NOW, Fetch
 
 from bernstein import podium
 
-PATHS = {"now": "/", "projects": "/projects", "fuel": "/fuel", "activity": "/activity"}
+PATHS = {"now": "/", "results": "/results", "projects": "/projects", "fuel": "/fuel", "activity": "/activity"}
+
+
+def new(name):
+    """The mark of what waits for the page By result (Request 11), or none."""
+    return [pytest.mark.xfail(strict=True, reason="waiting for the code")] if name == "results" else []
 ENTRY = {"time": "2026-10-18T09:30:00Z", "command": "conduct start soups-tools", "exit": 0, "output": "started\n",
          "error": "", "reminder": None}
 USAGE = {"newest": {"weekly": 41, "resets_in_hours": 50.0, "age_hours": 1.0, "stale": False, "at": "2026-10-18T08:40:00Z"},
@@ -39,7 +44,7 @@ def asked(path, rows=None, **more):
     return podium.respond("GET", path + ("&" if "?" in path else "?") + "t=secret", "secret", fetch, NOW, **more)
 
 
-@pytest.mark.parametrize("name, path", PATHS.items())
+@pytest.mark.parametrize("name, path", [pytest.param(*p, marks=new(p[0])) for p in PATHS.items()])
 def test_each_page_is_a_whole_page_that_says_which_page_it_is(name, path):
     code, kind, body = asked(path)
     assert (code, kind) == (200, "text/html") and body.startswith("<!doctype html>")
@@ -53,24 +58,25 @@ def test_the_front_page_is_now_and_the_others_have_what_the_request_moves_to_the
     assert "conduct start soups-tools" in asked("/activity")[2]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name, path", PATHS.items())
-def test_every_page_has_the_same_four_links_each_carrying_the_token_and_marks_its_own(name, path):
+def test_every_page_has_the_same_five_links_each_carrying_the_token_and_marks_its_own(name, path):
     body = asked(path)[2]
     nav = re.search(r'<nav[^>]*>(.*?)</nav>', body, re.DOTALL).group(1)
     links = re.findall(r'<a href="([^"]+)"([^>]*)>([^<]+)</a>', nav)
     assert [(href, words) for href, _rest, words in links] == [
-        ("/?t=secret", "Now"), ("/projects?t=secret", "Projects"), ("/fuel?t=secret", "Fuel and server"),
+        ("/?t=secret", "Now"), ("/results?t=secret", "By result"), ("/projects?t=secret", "Projects"), ("/fuel?t=secret", "Fuel and server"),
         ("/activity?t=secret", "Activity")]
     assert [words for _href, rest, words in links if 'aria-current="page"' in rest] == [
-        {"now": "Now", "projects": "Projects", "fuel": "Fuel and server", "activity": "Activity"}[name]]
+        {"now": "Now", "results": "By result", "projects": "Projects", "fuel": "Fuel and server", "activity": "Activity"}[name]]
 
 
-@pytest.mark.parametrize("name", PATHS)
+@pytest.mark.parametrize("name", [pytest.param(p, marks=new(p)) for p in PATHS])
 def test_the_fragment_of_a_page_is_what_its_refresh_fetches_and_is_inside_the_page(name):
     code, kind, fragment = asked(f"/view?page={name}")
     assert (code, kind) == (200, "text/html")
     assert fragment in asked(PATHS[name])[2]
-    assert {"now": 'class="now"', "projects": 'class="card"', "fuel": 'class="usage', "activity": "<h2>Activity</h2>"}[
+    assert {"now": 'class="now"', "results": 'class="now"', "projects": 'class="card"', "fuel": 'class="usage', "activity": "<h2>Activity</h2>"}[
         name] in fragment
 
 
@@ -83,7 +89,7 @@ def test_view_with_no_page_is_the_whole_view_as_before_and_an_unknown_page_is_no
 
 
 def test_the_pages_are_refused_without_the_token_and_conduct_is_not_asked():
-    for path in ("/projects", "/fuel", "/activity", "/view?page=now", "/projects?t=wrong"):
+    for path in ("/results", "/projects", "/fuel", "/activity", "/view?page=now", "/projects?t=wrong"):
         fetch = Fetch()
         assert podium.respond("GET", path, "secret", fetch, NOW)[0] == 403 and fetch.calls == 0
 
@@ -112,6 +118,7 @@ def test_activity_has_the_runs_and_says_so_when_there_are_none():
     assert "Nothing has been run yet" in asked("/view?page=activity", entries=[])[2]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_failing_conduct_is_shown_on_every_page_and_never_as_nobody():
     failed = Fetch(rows=[], raw=None, error="conduct status failed (exit 4)")
     for name in PATHS:
@@ -122,7 +129,7 @@ def test_a_failing_conduct_is_shown_on_every_page_and_never_as_nobody():
 # --- the tab's title ---
 
 @pytest.mark.parametrize("count", [0, 1, 2])
-@pytest.mark.parametrize("name", PATHS)
+@pytest.mark.parametrize("name", [pytest.param(p, marks=new(p)) for p in PATHS])
 def test_the_title_starts_with_how_many_need_you_when_someone_does(name, count):
     body = asked(PATHS[name], rows_needing(count))[2]
     assert f"<title>{f'({count}) ' if count else ''}podium</title>" in body
