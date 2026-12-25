@@ -129,3 +129,22 @@ def test_the_key_is_in_every_row_of_status_json_and_nothing_else_of_the_row_is_c
                                   "new", "open", "handover_waiting", "reported", "session", "context", "live", "live_note", "runs_in",
                                   "waiting_for", "waiting_since", "offers"])
 
+
+
+# --- the listing could not be read, and nobody is on duty: nothing is said to be so that nobody saw (gardener's Request 61, G; c6) ---
+
+NOT_KNOWN = "whether a session is alive is not known (the listing of live sessions could not be read)"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_nobody_on_duty_and_the_listing_unread_neither_offer_says_that_no_session_is_alive():
+    found = offers(box(None), alive=False)
+    says(found, "stop", False, NOT_KNOWN)
+    says(found, "restart", False, NOT_KNOWN)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_nor_does_the_restart_of_one_that_has_handed_over():
+    found = offers(box(None, handover=True), alive=False)
+    says(found, "stop", False, "its session has handed over already: there is nothing to stop")
+    says(found, "restart", False, NOT_KNOWN)

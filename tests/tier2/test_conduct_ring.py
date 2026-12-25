@@ -339,16 +339,47 @@ def test_what_is_sent_today_is_still_sent_with_the_listing_unread_and_said_not_t
                    f"not known ({UNREAD}), so nothing was rung. Speak to that session in the app.\n")
 
 
-def test_nobody_on_duty_with_the_listing_unread_is_as_before(world):
+# Nobody on duty and the listing unread: a session may be there that would have been rung. Until 25 December 2026 this was "nothing to stop", exit 0
+# (gardener's Request 61, G; c6).
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("verb", ["stop", "dormant", "dream", "wake"])
+@pytest.mark.parametrize("extra", [(), ("--dry-run",)])
+def test_nobody_on_duty_with_the_listing_unread_is_not_nothing_to_stop(world, verb, extra):
     claw(world, None)
     world.fail("claude:agents")
-    assert world.conduct("stop", "soups-tools") == (0, "Nobody is on duty for soups-tools: nothing to stop.\n", "")
+    assert world.conduct(verb, "soups-tools", *extra) == (6, "", (
+        f"conduct: nobody is on duty for soups-tools, and whether a session is alive there is not known ({UNREAD}), so no {WORD[verb]} was sent and "
+        "nothing was rung\n"))
+    assert sent(world) == []
+
+
+def test_nobody_on_duty_for_a_project_whose_sessions_cannot_be_seen_from_the_mac_is_as_before(world):
+    world.project("recipes", "non-code")                 # in Claude Cowork
+    world.listing([entry("recipes", None)])
+    world.fail("claude:agents")
+    assert world.conduct("stop", "recipes") == (0, "Nobody is on duty for recipes: nothing to stop.\n", "")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_all_with_the_listing_unread_says_it_once_for_all_who_have_nobody_on_duty(world):
+    for name in ("soups-tools", "stews-tools", "pies-tools", "jams-tools"):
+        world.project(name, "code", sister="")
+    world.listing([entry("soups-tools", None), entry("stews-tools", None), entry("pies-tools", "fresh"), entry("jams-tools", None, handover=True)])
+    world.fail("claude:agents")
+    code, _out, err = world.conduct("stop", "--all")
+    assert code == 6 and sent(world) == [("pies-tools", "Stop")]
+    assert err == (f"conduct: nobody is on duty for 2 projects (soups-tools, stews-tools), and whether a session is alive there is not known ({UNREAD}), "
+                   "so no Stop was sent and nothing was rung\n")
+    world.listing([entry("soups-tools", None), entry("bernstein", "fresh")])
+    code, out, _err = world.conduct("stop", "--all")
+    assert code == 6 and "nothing to stop" not in out
 
 
 def test_all_with_the_listing_unread_names_each_stale_duty_once(world):
     for name in ("soups-tools", "stews-tools", "pies-tools"):
         world.project(name, "code", sister="")
-    world.listing([entry("soups-tools", "stale"), entry("stews-tools", None), entry("pies-tools", "fresh")])
+    world.listing([entry("soups-tools", "stale"), entry("stews-tools", None, handover=True), entry("pies-tools", "fresh")])
     world.fail("claude:agents")
     code, _out, err = world.conduct("stop", "--all")
     assert code == 6 and sent(world) == [("pies-tools", "Stop")]

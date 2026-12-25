@@ -450,3 +450,14 @@ def test_where_the_listing_is_lost_after_the_session_was_ended_whether_it_is_ope
     assert code == 7 and subjects(world) == ["Stop: hand over"] and opened(world) == []
     assert err.endswith("conduct: it has handed over, and whether its old session is still open is not known (claude agents --json failed "
                         "(exit 1)): nothing was started\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("extra", [(), ("--dry-run",)])
+def test_with_nobody_on_duty_and_the_listing_unread_it_is_not_said_that_no_session_is_alive(world, extra):
+    soups(world, None)
+    world.fail("claude:agents")
+    code, out, err = world.conduct("restart", "soups-tools", *extra)
+    assert (code, out, subjects(world), opened(world)) == (4, "", [], [])
+    assert err == ("conduct: nobody is on duty for soups-tools, and whether a session is alive in its folder is not known (claude agents --json failed "
+                   "(exit 1)): nothing was sent. Run this again, or look in the app and start it with conduct start\n")
