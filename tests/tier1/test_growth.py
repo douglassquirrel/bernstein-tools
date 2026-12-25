@@ -95,3 +95,15 @@ def test_a_growth_is_over_above_its_line_never_at_it_nor_with_none(rate_from, to
     from bernstein import growth
     assert growth.over({"rate": 1, "from": rate_from, "to": to, "replies": 50}, line) is over
     assert growth.over({"rate": None}, line) is False
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_reply_that_ended_the_start_up_bounds_the_stretch_though_its_lines_are_seconds_apart(tmp_path):
+    talk = begun()
+    answered = [n for n, row in enumerate(talk.rows) if (row.get("message") or {}).get("id") == "m2"]
+    later = [dict(talk.rows[answered[0]], timestamp=f"2026-10-18T09:00:0{second}.000Z") for second in range(1, 4)]
+    talk.rows[answered[0] + 1:answered[0] + 1] = later
+    found = read(goes_on(talk, 49, 1_000), tmp_path)
+    assert (found["rate"], found["why"]) == (None, "49 replies since its start-up, of 50")
+    found = read(goes_on(talk, 1, 1_000, size=161_500, first=50), tmp_path)
+    assert (found["rate"], found["from"], len(found["read"])) == (1_000, 112_500, 50)
