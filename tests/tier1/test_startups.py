@@ -99,7 +99,7 @@ def test_each_request_is_counted_once_and_a_helper_s_and_a_made_up_reply_never(t
 def test_the_reading_list_is_largest_first_with_a_file_s_lines(tmp_path):
     talk = started().got("c1", "é" * 40)
     talk.asked("m2", 90_000, ("r1", "Read", {"file_path": "/w/soups/PLAN.md"}), ("r2", "Read", {"file_path": "/home/sq/notes/a.md"}),
-               ("r3", "Read", {"file_path": "/etc/hosts"}), ("t1", "mcp__app__sessions", {"limit": 40}), ("b1", "Bash", {"command": "cat\nx" + "y" * 300}))
+               ("r3", "Read", {"file_path": "/etc/hosts"}), ("t1", "mcp__app__sessions", {"limit": 40}), ("b1", "Bash", {"command": "cat " + "y" * 300}))
     talk.got("r1", "p" * 300_000, {"startLine": 101, "numLines": 200, "totalLines": 900}).got("r2", "q" * 30, {"startLine": 1, "numLines": 12, "totalLines": 12})
     talk.got("r3", "h" * 20).got("t1", [{"type": "text", "text": "s" * 50}, {"type": "text", "text": "s" * 10}]).got("b1", "b")
     found = read(talk.asked("m3", 100_000, ("c3", "Bash", REPLY)).got("c3", answer()), tmp_path)["read"]
@@ -109,7 +109,7 @@ def test_the_reading_list_is_largest_first_with_a_file_s_lines(tmp_path):
         {"kind": "tool", "what": "mcp__app__sessions", "bytes": 60, "lines": None, "command": None},
         {"kind": "file", "what": "~/notes/a.md", "bytes": 30, "lines": {"from": 1, "to": 12, "of": 12}, "command": None},
         {"kind": "file", "what": "/etc/hosts", "bytes": 20, "lines": None, "command": None},
-        {"kind": "command", "what": "no description", "bytes": 1, "lines": None, "command": "cat x" + "y" * 195 + "…"}]
+        {"kind": "command", "what": "no description", "bytes": 1, "lines": None, "command": "cat " + "y" * 196 + "…"}]
 
 
 def test_what_stood_in_the_first_request_or_came_after_the_answer_is_not_in_the_list(tmp_path):
@@ -211,3 +211,32 @@ def test_the_hook_s_own_words_never_end_the_start_up(tmp_path):
 def test_a_call_whose_id_is_not_text_is_no_error(tmp_path):
     talk = Talk().asked("m1", 80_000, (["odd"], "Bash", LS)).got({"odd": 1}, "abc").asked("m2", 90_000, ends=True)
     assert [one["bytes"] for one in read(talk, tmp_path)["read"]] == [3]
+
+
+ACKED = "From: bernstein\nId: 2026-10-18-0859-bernstein-start-soups-tools\n\nStart."
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("seen", [ACKED, "the end of a list that was cut"])
+def test_an_answer_ends_the_start_up_though_no_list_showed_the_start(tmp_path, seen):
+    talk = Talk().hook("mail").asked("m1", 80_000, ("c1", "Bash", LS)).got("c1", seen).asked("m2", 90_000, ("c2", "Bash", REPLY)).got("c2", answer())
+    for n in range(3, 53):
+        talk.asked(f"m{n}", 90_000 + n, ("c3", "Bash", LS)).got("c3", "x")
+    found = read(talk.asked("m53", 300_000, ends=True), tmp_path)
+    assert (found["startup"], found["request"], found["rule"]) == (90_000, 2, "answered")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_start_seen_only_by_ack_and_not_answered_is_a_start_all_the_same(tmp_path):
+    talk = Talk().hook("mail").asked("m1", 80_000, ("c1", "Bash", LS)).got("c1", ACKED).asked("m2", 90_000, ends=True)
+    assert read(talk, tmp_path)["why"] == "it has not answered its Start yet"
+
+
+WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
+@pytest.mark.parametrize("command, said", [
+    pytest.param("cat <<E > a\nprivate words\nE", "cat <<E > a", marks=WAITING), pytest.param(" \n", None, marks=WAITING), ("\n  ls  -l\n", "ls -l"), (7, None)])
+def test_only_the_first_line_of_a_command_is_given(tmp_path, command, said):
+    talk = Talk().asked("m1", 80_000, ("c1", "Bash", {"command": command})).got("c1", "x").asked("m2", 90_000, ends=True)
+    assert [one["command"] for one in read(talk, tmp_path)["read"]] == [said]

@@ -4,6 +4,7 @@ Every transcript, project and session is invented."""
 import json
 import os
 
+import pytest
 from conftest import tree
 from test_conduct_live import listed
 from test_conduct_status import entry
@@ -214,3 +215,13 @@ def test_a_start_that_was_closed_without_an_answer_seen_is_said_so(world):
     talk = Talk(folder).hook("mail\n" + listing()).asked("m1", 80_000, ("a", "Bash", {"command": "x"})).got("a", closed())
     kept(world, folder, ONE, talk.asked("m2", 90_000, ends=True))
     assert "; start-up 80,000, at request 1, which closed its Start (no answer to it was seen); session " in world.conduct("startup", "soups-tools")[1]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_whose_transcript_stands_in_two_folders_is_said_so(world):
+    folder = claw(world)
+    for place in (folder, os.path.join(folder, "sub")):
+        kept(world, place, ONE, session(folder))
+    world.live([listed(folder, sid=ONE)])
+    assert world.conduct("startup", "soups-tools")[1] == HEAD + (
+        f"soups-tools: NOT SEEN: its session 11111111 has 2 transcripts in {store(world)}, and which is its own is not known.\n")
