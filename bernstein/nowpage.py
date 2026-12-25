@@ -410,6 +410,29 @@ def needs_count(rows, now):
             + sum(1 for r in rows if unopened(r)))
 
 
+def grouped(rows, now, order):
+    """The entries of Now: [(group, its title, its members)], the groups that hold any, in their order and each in its own; the Starts whose
+    session has not come are under Needs you, which goes by `order` (Panel.needs_order)."""
+    found = [s for s in (session_of(r, now) for r in rows) if s is not None]
+    made = []
+    for key, title in GROUPS:
+        members = [s for s in found if s["group"] == key]
+        if key == "needs":
+            members = in_needs_order(members + [u for u in map(unopened, rows) if u], now, order)
+        if key == "working":                         # sessions using tokens first, then those working in the background
+            members.sort(key=lambda s: s["background"] is not None)
+        if key in ("new", "project"):                # the longest wait first; one whose time is not known last
+            members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
+        if members:
+            made.append((key, title, members))
+    return made
+
+
+def sessions_in(groups):
+    """The mailboxes with a session alive in what `grouped` gave: a Start whose session has not come is not one."""
+    return {s["row"]["mailbox"] for _key, _title, members in groups for s in members if not s.get("form")}
+
+
 def heading(key, title, members, order, old):
     """A group's heading: Needs you says beside its count when an old picture is from (Request 144), and under it how it is ordered."""
     beside = f' <span class="small">as of {as_of(old)}</span>' if old and key == "needs" else ""
@@ -425,25 +448,14 @@ def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None, 
         return f'<div class="now" data-needs="0"><p class="error">{e(error)}</p></div>'
     rows = [r for r in rows if isinstance(r, dict)]
     by_name = {r["mailbox"]: r for r in rows if isinstance(r.get("mailbox"), str)}
-    found = [s for s in (session_of(r, now) for r in rows) if s is not None]
-    parts, needs = [], 0
-    for key, title in GROUPS:
-        members = [s for s in found if s["group"] == key]
-        if key == "needs":
-            members = in_needs_order(members + [u for u in map(unopened, rows) if u], now, order)
-        if key == "working":                         # sessions using tokens first, then those working in the background
-            members.sort(key=lambda s: s["background"] is not None)
-        if key in ("new", "project"):                # the longest wait first; one whose time is not known last
-            members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
-        if not members:
-            continue
-        if key == "needs":
-            needs = len(members)
-        parts.append(f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
-                     + '<ul class="sessions">' + "".join(
-                         form_html(s, now, False) if s.get("form") else session_html(s, by_name, now) for s in members) + "</ul></section>")
+    groups = grouped(rows, now, order)
+    needs = sum(len(members) for key, _title, members in groups if key == "needs")
+    parts = [f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
+             + '<ul class="sessions">' + "".join(
+                 form_html(s, now, False) if s.get("form") else session_html(s, by_name, now) for s in members) + "</ul></section>"
+             for key, title, members in groups]
     listing = top.get("live_listing") if isinstance(top, dict) else None
-    if not found and not (isinstance(listing, dict) and listing.get("read") is False):
+    if not sessions_in(groups) and not (isinstance(listing, dict) and listing.get("read") is False):
         parts.append('<p class="empty">No session is open.</p>')
     narrow = (f'<p class="stripline"><a class="stripopen" href="{e("/?t=" + urllib.parse.quote(token, safe="") + "&strip=1")}" '
               f'target="podium-strip">Strip</a></p>') if token else ""
@@ -636,22 +648,13 @@ def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=Non
     if error:
         return lead + f'<div class="strip" data-needs="0"><p class="error">{e(error)}</p></div>'
     rows = [r for r in rows if isinstance(r, dict)]
-    found = [s for s in (session_of(r, now) for r in rows) if s is not None]
-    parts = []
-    for key, title in GROUPS:
-        members = [s for s in found if s["group"] == key]
-        if key == "needs":
-            members = in_needs_order(members + [u for u in map(unopened, rows) if u], now, order)
-        if key == "working":
-            members.sort(key=lambda s: s["background"] is not None)
-        if key in ("new", "project"):
-            members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
-        if members:
-            parts.append(f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
-                         + "<ul>" + "".join(form_html(s, now, True) if s.get("form") else strip_entry(s, now, says) for s in members) + "</ul></section>")
-    if not found:
+    groups = grouped(rows, now, order)
+    parts = [f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
+             + "<ul>" + "".join(form_html(s, now, True) if s.get("form") else strip_entry(s, now, says) for s in members) + "</ul></section>"
+             for key, title, members in groups]
+    if not sessions_in(groups):
         parts.append('<p class="empty">No session is open.</p>')
-    parts.append(said_apart(says or {}, {s["row"]["mailbox"] for s in found}))
+    parts.append(said_apart(says or {}, sessions_in(groups)))
     needs = needs_count(rows, now)
     above, below = awake_parts(awake, now, strip=True)
     return lead + f'<div class="strip" data-needs="{needs}">' + old_line(old, now) + above + "".join(parts) + below + "</div>"
