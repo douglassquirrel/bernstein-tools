@@ -273,8 +273,8 @@ def said_span(found, said):
     return f'<span class="said">{said}</span>'
 
 
-def session_html(found, by_name, now, under=""):
-    """One live session as an entry of the whole page; under: markup that comes right under its sentence."""
+def session_html(found, by_name, now):
+    """One live session as an entry of the whole page."""
     row, live = found["row"], found["live"]
     waited = minutes_since(found["since"], now)
     group = found["group"]
@@ -318,7 +318,7 @@ def session_html(found, by_name, now, under=""):
     bar = thermometer(row)
     marks = (" bg" if group == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return (f'<li class="sess g-{group}{marks}" data-project="{e(row["mailbox"])}"><div class="head">'
-            f'<span class="name">{e(row["mailbox"])}</span>{said_span(found, said)}{ONLY if only_him(found) else ""}{link}</div>{under}{small}{more}{bar}</li>')
+            f'<span class="name">{e(row["mailbox"])}</span>{said_span(found, said)}{ONLY if only_him(found) else ""}{link}</div>{small}{more}{bar}</li>')
 
 
 def foot(rows, top, usage, token, now):
@@ -378,7 +378,7 @@ def unopened(row):
             "link": link if isinstance(link, str) and link.startswith("claude://") else None}
 
 
-def form_html(found, now, strip, under=""):
+def form_html(found, now, strip):
     """The entry of a Start whose session has not come: on the strip the whole of it is the link, on Now there is Open."""
     name, link = e(found["row"]["mailbox"]), found["link"]
     waited = f" · {span(minutes_since(found['since'], now))}"
@@ -389,7 +389,7 @@ def form_html(found, now, strip, under=""):
         return f'<li class="sl g-needs" data-project="{name}">{entry}{ONLY}</li>'
     opens = f'<a class="open" href="{e(link)}">Open</a>' if link else ""
     return (f'<li class="sess g-needs" data-project="{name}"><div class="head"><span class="name">{name}</span>'
-            f'<span class="said">{e(FORM_WAITS + waited)}</span>{ONLY}{opens}</div>{under}</li>')
+            f'<span class="said">{e(FORM_WAITS + waited)}</span>{ONLY}{opens}</div></li>')
 
 
 def in_needs_order(members, now, order):
@@ -451,10 +451,9 @@ def listing_unread(top):
     return isinstance(listing, dict) and listing.get("read") is False
 
 
-def entry_html(found, by_name, now, place=None):
-    """One entry of `grouped` as the whole page shows it; place: a few words in small under it (the result it serves, on By result)."""
-    under = f'<span class="small res">{e(place)}</span>' if place else ""
-    return form_html(found, now, False, under) if found.get("form") else session_html(found, by_name, now, under)
+def entry_html(found, by_name, now):
+    """One entry of `grouped` as the whole page shows it."""
+    return form_html(found, now, False) if found.get("form") else session_html(found, by_name, now)
 
 
 def groups_html(groups, by_name, now, order=None, old=None):

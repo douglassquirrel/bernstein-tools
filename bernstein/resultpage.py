@@ -1,4 +1,4 @@
-"""podium's page By result (Request 11, PLAN.md): who works for which result, and who waits for the user, from what `conduct status --json`
+"""podium's page By result (Requests 11 and 12, PLAN.md): who works for which result, and who waits for the user, from what `conduct status --json`
 says and from the file NEEDS_ORDER names, in which a line `== NAME` is a result's heading and the mailbox names under it, down to the next
 such line, serve that result. Nothing is guessed from a project's name or words, and an entry is the very one the page Now shows."""
 
@@ -57,18 +57,11 @@ def result_html(title, members, by_name, now):
             + "".join(nowpage.entry_html(s, by_name, now) for s in members) + "</ul></section>")
 
 
-def by_result(rows, by_name, now, plan, order, old, unread):
-    """The page's parts: who needs the user now, each result in the file's order, then those the file does not place."""
-    groups = nowpage.grouped(rows, now, order)
-    entries = [s for _key, _title, members in groups for s in members]        # in Now's order, which holds within a result too
+def by_result(rows, by_name, now, plan, order, unread):
+    """The page's parts: each result in the file's order, then those the file does not place."""
+    entries = [s for _key, _title, members in nowpage.grouped(rows, now, order) for s in members]      # in Now's order, which holds within a result too
     serves = {name: title for title, names in plan["results"] for name in names}
-    needing = [s for s in entries if s["group"] == "needs"]
     parts = []
-    if needing:
-        parts.append('<section class="grp" data-group="needs">' + nowpage.heading("needs", "Needs you now", needing, None, old) + '<ul class="sessions">'
-                     + "".join(nowpage.entry_html(s, by_name, now, serves.get(s["row"]["mailbox"], NOT_PLACED.lower())) for s in needing) + "</ul></section>")
-    elif not unread:
-        parts.append('<p class="empty">Nobody needs you now.</p>')
     for title, _names in plan["results"]:
         members = [s for s in entries if serves.get(s["row"]["mailbox"]) == title]
         parts.append(result_html(title, members, by_name, now) if members
@@ -85,7 +78,7 @@ def result_view(rows, now, plan, top=None, token="", usage=None, error=None, ord
     rows = [r for r in rows if isinstance(r, dict)]
     by_name = nowpage.by_mailbox(rows)
     if plan["results"]:
-        parts = by_result(rows, by_name, now, plan, order, old, nowpage.listing_unread(top))
+        parts = by_result(rows, by_name, now, plan, order, nowpage.listing_unread(top))
     else:
         parts = [f'<p class="ordered">{e("Not by result: " + plan["why"] + ". As on Now:")}</p>',
                  *nowpage.groups_html(nowpage.grouped(rows, now, order), by_name, now, None, old)]

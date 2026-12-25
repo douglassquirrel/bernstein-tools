@@ -134,11 +134,11 @@ pies-tools
 spoons-tools
 ```
 
-For the order of "Needs you" on Now and on the strip such a line is nothing. The file is read afresh at each refresh. From the top the page shows:
+For the order of "Needs you" on Now and on the strip such a line is nothing. The file is read afresh at each refresh. The page has no list of all who need you: Now and the strip
+have one (Request 12). From the top the page shows:
 
-- **Needs you now:** the entries and order of Now's "Needs you", each with its result's name in small ("not placed" where it has none), or "Nobody needs you now."
 - **Each result,** in the file's order, with how many of its projects need you, and under it every project with a session alive or a Start waiting: those that
-  need you first, then new for you, waiting on a project, working, idle. So one that needs you is on the page twice. A result with nothing alive is one grey line: `the stews: no session`. When
+  need you first, then new for you, waiting on a project, working, idle. A result with nothing alive is one grey line: `the stews: no session`. When
   the listing of live sessions could not be read it is `not known`, and the foot says why.
 - **Not placed,** last: every project alive that the file puts under no heading, bernstein too, and a name above the first heading.
 - **At the foot, what is wrong in the file:** a name under two headings, which is shown under the first; and a line that begins with `==` but is no heading (nothing

@@ -11,9 +11,6 @@ from test_podium_requests import Fetch
 
 from bernstein import awake, podium
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
-
 FILE = """# kept by hand
 bernstein
 
@@ -92,7 +89,6 @@ def test_within_a_result_they_come_as_the_groups_of_now_do():
     assert results(view(rows, file)) == [("the pond", "2 need you", ["e-needs", "f-needs", "d-new", "c-project", "b-busy", "a-idle"])]
 
 
-@waiting
 def test_one_that_needs_him_is_on_the_page_once_first_under_its_heading():
     html = view([alive("ladles-tools", status="busy"), alive("spoons-tools", **waits(["user"])), asked("lone-tools", OLD)],
                 "== the pond\nsoups-tools\n== the stews\nladles-tools\nspoons-tools\n")
@@ -108,7 +104,6 @@ def test_an_entry_is_the_very_one_now_shows():
     assert all(one(now, name) in html for name in ("soups-tools", "pies-tools"))
 
 
-@waiting
 @pytest.mark.parametrize("rows", [[alive("soups-tools")], [asked("soups-tools", OLD)], [without("soups-tools")]], ids=["nobody needs him", "one does", "no session"])
 def test_the_page_begins_with_the_first_result_and_never_says_that_nobody_needs_him(rows):
     html = view(rows)
