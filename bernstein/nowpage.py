@@ -9,7 +9,7 @@ import re
 import urllib.parse
 
 from bernstein import awake as awake_page
-from bernstein import background, fuel, podium
+from bernstein import background, fuel, podium, succession
 from bernstein.podium import e, span, stamp
 
 GROUPS = (("needs", "Needs you"), ("new", "New for you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
@@ -286,6 +286,7 @@ def session_html(found, by_name, now):
             said = said or e(found["why"])
             said += f" · also waiting for {links}" if links else ""
         said += f" · {span(waited)}" if waited is not None else ""
+        said += e(set_words(found, now))
     elif group == "new":
         said = e(found["why"]) + (f" · {span(waited)}" if waited is not None else "")
     elif group == "working" and found["background"]:
@@ -316,7 +317,7 @@ def session_html(found, by_name, now):
     bar = thermometer(row)
     marks = (" bg" if group == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return (f'<li class="sess g-{group}{marks}" data-project="{e(row["mailbox"])}"><div class="head">'
-            f'<span class="name">{e(row["mailbox"])}</span>{said_span(found, said)}{link}</div>{small}{more}{bar}</li>')
+            f'<span class="name">{e(row["mailbox"])}</span>{said_span(found, said)}{ONLY if only_him(found) else ""}{link}</div>{small}{more}{bar}</li>')
 
 
 def foot(rows, top, usage, token, now):
@@ -349,15 +350,70 @@ def foot(rows, top, usage, token, now):
     return html
 
 
+ONLY = '<span class="only">only you</span>'        # on what podium knows for certain that only he can do (Request 140)
+FORM_WAITS = "its Start waits for you to press send in the app's form"
+
+
+def only_him(found):
+    """Whether only he can end this wait, where that is known for certain: a session at an approval or question box."""
+    return found["group"] == "needs" and found["live"].get("status") == "waiting"
+
+
+def set_words(found, now):
+    """" · said at 09:12Z": when the status whose words a session that needs him shows was set, for it is only what it last said; or ""."""
+    if found["group"] != "needs" or not found["words"]:
+        return ""
+    when = found["row"]["reported"].get("set")
+    return "" if stamp(when) is None else f" · said at {succession.said(when, now)}"
+
+
+def unopened(row):
+    """A Start whose session has not come, as an entry of Needs you, or None: conduct's `start_waiting`, and no session alive."""
+    waits = row.get("start_waiting")
+    if not isinstance(waits, dict) or stamp(waits.get("sent")) is None or isinstance(row.get("live"), dict):
+        return None
+    link = waits.get("link")
+    return {"row": row, "group": "needs", "since": waits["sent"], "form": True,
+            "link": link if isinstance(link, str) and link.startswith("claude://") else None}
+
+
+def form_html(found, now, strip):
+    """The entry of a Start whose session has not come: on the strip the whole of it is the link, on Now there is Open."""
+    name, link = e(found["row"]["mailbox"]), found["link"]
+    waited = f" · {span(minutes_since(found['since'], now))}"
+    if strip:
+        inside = (f'<span class="name">{name}</span><span class="line"><span class="words">{e(FORM_WAITS)}</span>'
+                  f'<span class="when">{e(waited)}</span></span>')
+        entry = f'<a class="slink" href="{e(link)}">{inside}</a>' if link else f'<span class="slink" title="link not known">{inside}</span>'
+        return f'<li class="sl g-needs" data-project="{name}">{entry}{ONLY}</li>'
+    opens = f'<a class="open" href="{e(link)}">Open</a>' if link else ""
+    return (f'<li class="sess g-needs" data-project="{name}"><div class="head"><span class="name">{name}</span>'
+            f'<span class="said">{e(FORM_WAITS + waited)}</span>{ONLY}{opens}</div></li>')
+
+
+def in_needs_order(members, now, order):
+    """Needs you in his order: bernstein, then the file's, then the rest; the longest wait first within one place, one not known last."""
+    places = {}
+    for name in ["bernstein", *(order["names"] or [])] if order and order["names"] is not None else []:
+        places.setdefault(name, len(places))
+    return sorted(members, key=lambda s: (places.get(s["row"]["mailbox"], len(places)), stamp(s["since"]) is None, stamp(s["since"]) or now))
+
+
+def order_line(order):
+    return f'<p class="ordered">{e("In order of the longest wait: " + order["why"] + ".")}</p>' if order and order["names"] is None else ""
+
+
 def needs_count(rows, now):
     """How many sessions need you: the number the tab's title starts with."""
-    found = (session_of(r, now) for r in rows if isinstance(r, dict))
-    return sum(1 for s in found if s is not None and s["group"] == "needs")
+    rows = [r for r in rows if isinstance(r, dict)]
+    return (sum(1 for s in (session_of(r, now) for r in rows) if s is not None and s["group"] == "needs")
+            + sum(1 for r in rows if unopened(r)))
 
 
-def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None):
+def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None, order=None):
     """The Now page's view: the groups of sessions, then the foot. The root says how many need you, for the tab's title.
-    awake: what is known of the standing check (Panel.awake), or None: trouble above the groups, a quiet line in the foot."""
+    awake: what is known of the standing check (Panel.awake), or None: trouble above the groups, a quiet line in the foot.
+    order: the order of Needs you (Panel.needs_order), or None: the longest wait first and nothing said of it."""
     if error:
         return f'<div class="now" data-needs="0"><p class="error">{e(error)}</p></div>'
     rows = [r for r in rows if isinstance(r, dict)]
@@ -366,16 +422,19 @@ def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None):
     parts, needs = [], 0
     for key, title in GROUPS:
         members = [s for s in found if s["group"] == key]
+        if key == "needs":
+            members = in_needs_order(members + [u for u in map(unopened, rows) if u], now, order)
         if key == "working":                         # sessions using tokens first, then those working in the background
             members.sort(key=lambda s: s["background"] is not None)
-        if key in ("needs", "new", "project"):       # the longest wait first; one whose time is not known last
+        if key in ("new", "project"):                # the longest wait first; one whose time is not known last
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if not members:
             continue
         if key == "needs":
             needs = len(members)
-        parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2><ul class="sessions">'
-                     + "".join(session_html(s, by_name, now) for s in members) + "</ul></section>")
+        parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2>' + (order_line(order) if key == "needs" else "")
+                     + '<ul class="sessions">' + "".join(
+                         form_html(s, now, False) if s.get("form") else session_html(s, by_name, now) for s in members) + "</ul></section>")
     listing = top.get("live_listing") if isinstance(top, dict) else None
     if not found and not (isinstance(listing, dict) and listing.get("read") is False):
         parts.append('<p class="empty">No session is open.</p>')
@@ -420,7 +479,7 @@ def strip_words(found, now):
     said = (GROUP_SAYS.sub("", found["words"]) if found["words"] else "") or (found["why"] if group in ("needs", "new") else "")
     if group == "project":
         said = "waiting for " + ", ".join(found["others"]) + (f": {said}" if said else "")
-    return said, (f" · {span(waited)}" if waited is not None else "")
+    return said, (f" · {span(waited)}" if waited is not None else "") + set_words(found, now)
 
 
 SQUARE = ('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">'
@@ -531,6 +590,8 @@ def strip_entry(found, now, says=None):
     entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
              else f'<span class="slink" title="link not known">{inside}</span>') + bar      # the bar is the card's bottom edge, not the link's
     said = (says or {}).get(name)
+    if only_him(found):
+        entry += ONLY
     verbs = [] if said and not said.get("done") else podium.strip_verbs(row)
     if verbs:
         entry += symbols_html(name, verbs) + "".join(ask_html(name, found["live"], v, now, row) for v in verbs)
@@ -556,31 +617,34 @@ def said_apart(says, shown):
     return f'<section class="grp" data-group="said"><h2 class="g-said">Just now</h2><ul>{"".join(items)}</ul></section>'
 
 
-def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=None):
+def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=None, order=None):
     """The Now page for a window about 180 points wide (Request 97): the same groups, an entry for each session, and nothing else.
     The token is the Fuel block's link to Fuel and server (the page's one link to the whole of Now is made with the page).
     says: what the actions podium has sent say, by project (Request 104). usage: what conduct usage said (a dict), or why it could not
     (text), or None when podium is not to say; the Fuel block (Requests 109 and 110) is the first thing in what is returned, above every
     group, whatever they hold, and an error, and ends in `fuel.MARK` so that the page can lift it above its own lines.
-    awake: as now_view's."""
+    awake, order: as now_view's."""
     block = fuel.html(usage, now, token)
     lead = block + fuel.MARK if block else ""
     if error:
         return lead + f'<div class="strip" data-needs="0"><p class="error">{e(error)}</p></div>'
-    found = [s for s in (session_of(r, now) for r in rows if isinstance(r, dict)) if s is not None]
+    rows = [r for r in rows if isinstance(r, dict)]
+    found = [s for s in (session_of(r, now) for r in rows) if s is not None]
     parts = []
     for key, title in GROUPS:
         members = [s for s in found if s["group"] == key]
+        if key == "needs":
+            members = in_needs_order(members + [u for u in map(unopened, rows) if u], now, order)
         if key == "working":
             members.sort(key=lambda s: s["background"] is not None)
-        if key in ("needs", "new", "project"):
+        if key in ("new", "project"):
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if members:
-            parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2><ul>'
-                         + "".join(strip_entry(s, now, says) for s in members) + "</ul></section>")
+            parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2>' + (order_line(order) if key == "needs" else "")
+                         + "<ul>" + "".join(form_html(s, now, True) if s.get("form") else strip_entry(s, now, says) for s in members) + "</ul></section>")
     if not found:
         parts.append('<p class="empty">No session is open.</p>')
     parts.append(said_apart(says or {}, {s["row"]["mailbox"] for s in found}))
-    needs = sum(1 for s in found if s["group"] == "needs")
+    needs = needs_count(rows, now)
     above, below = awake_parts(awake, now, strip=True)
     return lead + f'<div class="strip" data-needs="{needs}">' + above + "".join(parts) + below + "</div>"

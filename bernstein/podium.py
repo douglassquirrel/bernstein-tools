@@ -1240,6 +1240,8 @@ body[data-strip="1"] [data-group="said"] { --g-tint: var(--card); --g-edge: var(
 .fstate { margin-left: auto; text-align: right; }
 .fuel-out .fnum, .fuel-soon .fnum, .fuel-used .fnum, .fuel-out .fstate, .fuel-soon .fstate, .fuel-used .fstate { color: var(--mistake-text); font-weight: 700; }
 .fsay { display: block; font-size: 14px; }
+.only { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ordered { margin: 0 0 4px; font-size: 12px; color: var(--muted-on); }
 .fsmall, .fnote { display: block; font-size: 12px; color: var(--muted-on); }
 .fnote { margin-top: 1px; }
 .fnote.strong { color: var(--mistake-text); font-weight: 600; }
@@ -1765,13 +1767,13 @@ BODY_LIMIT = 200000
 
 
 def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=None, server_idle_warn=60,
-            server_fallback=None, usage=None, says=None, awake=None):
+            server_fallback=None, usage=None, says=None, awake=None, order=None):
     """(status, content type, body) for a request to look. Nothing is answered without the token; fetch,
     which asks conduct, is called only for an address that shows the listing. idle_warn is the minutes at
     which the page marks an idle session; check(rows, top, now) says what became of the Starts podium sent;
     usage(), when given, says (what conduct usage said, why it could not), for the strip on the page and the view; says(), when given, gives
     what the strip's own actions say, by project (Request 104), for the strip alone; awake(), when given, gives what is known of the standing
-    check (Panel.awake), for Now and the strip."""
+    check (Panel.awake), for Now and the strip; order(), when given, the order of Needs you (Panel.needs_order), for the same two."""
     parts = urllib.parse.urlsplit(target)
     given = urllib.parse.parse_qs(parts.query, keep_blank_values=True).get("t", [])
     if len(given) != 1 or not hmac.compare_digest(given[0].encode("utf-8"), token.encode("utf-8")):
@@ -1811,9 +1813,10 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     needs = 0 if error else nowpage.needs_count(rows, now)
     if which == "now" and narrow:
         made = nowpage.strip_view(rows, now, token=token, error=error, says=says() if says else None, usage=why or told,
-                                  awake=awake() if awake else None)
+                                  awake=awake() if awake else None, order=order() if order else None)
     elif which == "now":
-        made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error, awake=awake() if awake else None)
+        made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error, awake=awake() if awake else None,
+                                order=order() if order else None)
     else:
         made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
                     server_idle_warn=server_idle_warn, usage=why or told, part=which, says=says() if says and which == "projects" else None)
@@ -1851,7 +1854,7 @@ def answer(method, target, body, token, panel, now):
                        server_idle_warn=getattr(panel, "server_idle_warn", 60),
                        server_fallback=getattr(panel, "server_fallback", None),
                        usage=getattr(panel, "usage", None), says=getattr(panel, "says", None),
-                       awake=getattr(panel, "awake", None))
+                       awake=getattr(panel, "awake", None), order=getattr(panel, "needs_order", None))
     except Exception as fault:  # noqa: BLE001 - the last line of defence for a page someone is looking at
         return 500, "text/plain", (f"podium: something went wrong inside podium ({type(fault).__name__}: {fault}); "
                                    "try Refresh\n")
@@ -1976,7 +1979,7 @@ def main(argv, env, out, err, conduct=None, token=None, serve=None, clock=None, 
                       server_every=int(s["SERVER_EVERY"]) if s["SERVER_TOOLS"] and s["SERVER_SETTINGS"] else 0,
                       server_idle_warn=int(s["SERVER_IDLE_WARN"]), usage_every=int(s["USAGE_CACHE"]), usage_source=s["USAGE_SOURCE"],
                       usage_stale=int(s["USAGE_STALE"]), check_every=int(s["CHECK_EVERY"]), check_state=s["CHECK_STATE"],
-                      order_path=s["PROJECT_ORDER"])
+                      order_path=s["PROJECT_ORDER"], needs_path=s["NEEDS_ORDER"])
         handler = handler_for(token, panel, clock)
         try:
             server, busy = listen(port, handler, make_server)
@@ -2206,7 +2209,7 @@ class Panel:
 
     def __init__(self, conduct, env, clock, log_path, run=subprocess.run, idle_warn=60, server_every=None,
                  server_idle_warn=60, usage_every=None, popen=subprocess.Popen, usage_source="", usage_stale=6, check_every=0, check_state=None,
-                 order_path=""):
+                 order_path="", needs_path=""):
         self.conduct, self.env, self.clock, self.log_path, self.run = conduct, env, clock, log_path, run
         self.idle_warn = idle_warn      # the minutes at which the page marks an idle session (IDLE_WARN)
         self.starts = {}                # the Starts that worked, by project, for start_checks: in memory only
@@ -2228,6 +2231,7 @@ class Panel:
         self.usage_lock = threading.Lock()
         # the standing check (Request 137): the minutes between looks (0: podium makes none), where conduct keeps the last, and the order
         self.check_every, self.check_state, self.order_path, self.check_why = check_every, check_state, order_path, None
+        self.needs_path = needs_path
 
     def listing(self):
         """conduct status --json, remembering the mailboxes it names for the actions that follow. With the server set
@@ -2291,6 +2295,18 @@ class Panel:
             with contextlib.suppress(OSError, ValueError), open(self.order_path, encoding="utf-8") as f:      # no order: by name
                 order = awake.order_of(f.read())
         return {"look": look, "why": self.check_why, "every": self.check_every, "order": order}
+
+    def needs_order(self):
+        """The order of Needs you (Request 140), read afresh: {"names": the mailboxes of the file NEEDS_ORDER names, highest first, or None,
+        "why": why there is none, or None}."""
+        from bernstein import awake
+        if not self.needs_path:
+            return {"names": None, "why": "no order file is set (NEEDS_ORDER)"}
+        try:
+            with open(self.needs_path, encoding="utf-8") as f:
+                return {"names": awake.order_of(f.read()), "why": None}
+        except (OSError, ValueError) as why:
+            return {"names": None, "why": f"the order file could not be read ({getattr(why, 'strerror', None) or 'it is not text'})"}
 
     def checks(self, rows, top, now):
         """What became of the Starts podium sent, from the listing just read (start_checks)."""

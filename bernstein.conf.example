@@ -130,3 +130,5 @@
 # project's name a line, the most important first, for the order in which it names those not awake.
 #CHECK_EVERY=0
 #PROJECT_ORDER=
+# podium: a file with a mailbox's name a line, highest first: the order of "Needs you" on Now and on the strip (empty: the longest wait first).
+#NEEDS_ORDER=

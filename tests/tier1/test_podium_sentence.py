@@ -34,7 +34,7 @@ def test_two_projects_are_named_in_the_one_sentence_and_with_no_words_it_ends_at
 def test_one_that_waits_on_you_and_on_a_project_has_the_project_in_the_same_sentence_after_the_words():
     html = view([alive("a", **waits(["user", "stews-tools"], since=SINCE, words="waiting for user and stews-tools: which spoon"))])
     assert groups(html) == {"needs": ["a"]}
-    assert sentence(html, "a") == "which spoon · also waiting for stews-tools · 40 min"
+    assert sentence(html, "a") == "which spoon · also waiting for stews-tools · 40 min · said at 09:00Z"
 
 
 def test_a_session_that_asks_a_question_and_waits_on_a_project_says_what_it_asks_then_whom():
@@ -108,4 +108,4 @@ def test_the_look_of_a_link_is_given_to_the_names_and_the_old_row_of_buttons_is_
 
 def test_with_nobody_else_waited_for_the_words_under_needs_you_end_at_the_words_and_how_long():
     html = view([alive("a", **waits(["user"], since=SINCE, words="waiting for user: which spoon")), alive("b", asked=True, last=SINCE)])
-    assert sentence(html, "a") == "which spoon · 40 min" and sentence(html, "b") == "its last reply ends in a question · 40 min"
+    assert sentence(html, "a") == "which spoon · 40 min · said at 09:00Z" and sentence(html, "b") == "its last reply ends in a question · 40 min"

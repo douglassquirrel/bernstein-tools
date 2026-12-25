@@ -99,7 +99,6 @@ def test_a_session_waiting_on_two_projects_names_both_and_with_no_words_says_onl
     assert text(entry(html, "b")) == "b waiting for x-tools: a long reason · 30 min"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_needs_you_says_what_it_waits_for_and_how_long_and_working_and_idle_say_what_they_are():
     rows = [alive("a", asked=True, last=WHOLE), alive("b", status="busy"), alive("c", last="2026-10-18T09:28:00Z"),
             alive("d", **waits(["user"], since=WHOLE, words="waiting for user: which spoon"))]

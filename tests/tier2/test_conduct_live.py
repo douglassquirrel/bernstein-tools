@@ -409,7 +409,7 @@ def test_each_row_says_where_its_session_runs(world):
     assert {name: rows[name]["runs_in"] for name in names} == {
         "recipes": "cowork", "recipes-tools": "code", "agents": "cowork", "maestro": "code", "maestro-tools": "code",
         "stews": "code", "stews-tools": "code", "lost": None, "nowhere": None}
-    assert list(rows["recipes"])[-7:] == ["live", "live_note", "runs_in", "offers", "waiting_for", "waiting_since", "server_waits"]
+    assert list(rows["recipes"])[-8:] == ["live", "live_note", "runs_in", "offers", "waiting_for", "waiting_since", "server_waits", "start_waiting"]
     world.fail("claude")
     again = {r["mailbox"]: r["runs_in"] for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]}
     assert again == {name: rows[name]["runs_in"] for name in names}     # whether or not the listing was read

@@ -272,6 +272,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
 | `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 60; 0: podium does not run it) | |
 | `PROJECT_ORDER` | empty (a file with a project's name a line, the most important first: the order in which podium names those not awake) | |
+| `NEEDS_ORDER` | empty (a file with a mailbox's name a line, highest first: the order of podium's "Needs you") | |
 
 ### The template
 
@@ -1265,6 +1266,8 @@ until you next talk to it.
     oldest first, each `{"folder", "name", "status", "kind", "started", "pid"}`; `[]` when there is none,
     `null` when the listing could not be read. A session opened in the wrong folder shows here. The text
     form does not show it, nor the model, effort or reply.
+  - `start_waiting` (since 25 December 2026; `--json` only): `{"sent", "link"}` of the newest Start from bernstein still unread in the mailbox of
+    a project with no session alive, the link being the one that opens its form; else `null`.
   - `server_waits` (since 10 December 2026; `--json` only): what the project waits on, on the rented server, from
     the Mac's own process listing (`PS -axo pid=,ppid=,etime=,command=`, one run): a list, `[]` when nothing,
     each `{"what": "card" or "server", "job", "tool", "pid", "since"}`; `null` when the listing could not be
@@ -2049,7 +2052,13 @@ hide the difference. Each entry and heading has a class of its group (`g-needs`,
 sessions alive on the Mac, each once, in four groups with their counts (an empty group is left out):
 
 - **Needs you:** the listing says the session is waiting (at a question, to accept a plan, to approve a call); or it is idle and its
-  last real reply ends in a question; or it is idle and its status waits for the user. The longest wait is first.
+  last real reply ends in a question; or it is idle and its status waits for the user; or, with no session alive, **a Start from bernstein is still
+  unread in its mailbox**, so its form waits for you to press send (`Open` opens that form; never for a Cowork project, whose sessions cannot be
+  seen). **The order** (Request 140) is that of the file the setting `NEEDS_ORDER` names, a mailbox's name a line, highest first (`#` lines and
+  empty lines are nothing, a name with nothing waiting too), read afresh at each refresh: bernstein first, then the file's, then the rest, the
+  longest wait first within one place. With no such file the longest wait is first, and a line under the heading says so and why. **"only you"** marks
+  what podium knows only you can do: such a form, and an approval or question box; nothing is guessed from words. A status's own words end in when
+  it was set (`which spoon · 40 min · said at 09:00Z`): it is what the session last said, and may be old.
 - **Waiting on a project:** idle, and its status names projects (lobster-tools' Request 95: `waiting_for` in `lobster-mail`'s
   `reported`); empty until a session reports one. A session that waits on you and on projects is shown once, under Needs you, with the
   projects it also waits for.
@@ -2058,7 +2067,7 @@ sessions alive on the Mac, each once, in four groups with their counts (an empty
   and for how long.
 
 Each session has **Open** (the app's own link). A session that waits for a project is **one sentence**: `waiting for stews-tools: the new
-spoon · 40 min` (under Needs you: `which spoon · also waiting for stews-tools · 40 min`), each project's name a small link: it opens that
+spoon · 40 min` (under Needs you: `which spoon · also waiting for stews-tools · 40 min · said at 09:00Z`), each project's name a small link: it opens that
 project's session where one is alive, is a Start (the same dialog as on Projects) where none is, and is plain text where the project has no
 mailbox, cannot be started or has no link to open. A project waited for is never a line of its own. A timer's "Keep-warm check" turns are looked past: they neither hide a question nor make a
 session look newly active. The foot says how many projects have no session open, whether the server is up and the week's
@@ -3015,6 +3024,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 140): **podium's "Needs you" can be in your own order, on Now and on the strip.** Set `NEEDS_ORDER=PATH` in `~/.bernstein.conf` to a file with a mailbox's name a line, highest first, and restart podium; the file is then read afresh at every refresh. New in the list: a Start whose form still waits for you to press send, with its link; "only you" on that and on an approval or question box; and when a status was set. `conduct status --json` has a new key, `start_waiting`.
 - 25 December 2026 (Request 139): **`conduct start PROJECT --beside` opens the next session at once while the handed-over one is still in the folder**, in place of waiting up to 120 seconds and refusing. Dry run first: `conduct start PROJECT --beside --dry-run`. It takes `start`'s other flags but `--background`. It refuses (exit 3, the reason named) wherever the old session could go on working: busy, on duty, with a command, mail watch or helper of its own running, or at a card other than its archive card. `conduct start` without it is unchanged.
 - 25 December 2026 (Request 138): **`conduct restart` never takes an old session for the new one.** Before, one failed reading of the live sessions could make it say "Started, in the right folder" and, to a conductor, "archive this one now" of the old session, with exit 0, before anybody had pressed send. The same for a project. Nothing new to type; the words are as before whenever the sessions can be read. New: a line when they cannot be read before the form is opened, and exit 8 naming a session that cannot be told from an old one.
 - 25 December 2026 (Settled 254, quartermaster-tools' Request 01): **a reading can say whether usage credits are switched on, and podium says it.** New flag `conduct usage record … --credits-switched on|off` (the app's usage tool says which: `extraUsage.enabled`), kept as `credits_on` in the readings file and given as `newest.credits_on` by `conduct usage --json`: `true`, `false`, or `null` when the flag is left out. Lines from before the field read as `null` and stay as they are. podium says "Usage credits are switched on.", "Usage credits are switched off." or, as before, that it is not known. At 100% used with credits off it says "Sessions pause" and "The sessions pause until the reset", and no longer that credits are being drawn. A command named in `USAGE_SOURCE` has to give `newest.credits_on` for podium to say it. A podium already running shows it after a restart. `--spent` may be left out, as it always could. Dry run first: `conduct usage record --weekly 37 --resets 2026-12-26T02:00Z --credits-switched off --dry-run`.

@@ -2914,6 +2914,25 @@ def working_of(row, jobs, said, s, now):
                            row.get("card_places") or [], workflow_helpers=flows)
 
 
+def unopened(row, s, env, now, err):
+    """`start_waiting` of a row (Request 140): {"sent", "link"} of the newest Start from bernstein still unread in the mailbox of a project whose
+    session runs in Claude Code and has none alive, so that its form still waits for Squirrel; or None. A mailbox that cannot be read is said."""
+    name = row["mailbox"]
+    if row["runs_in"] != "code" or row["live"] is not None or not row["new"]:
+        return None
+    try:
+        mail = json.loads(run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}"))
+        sent = [m["date"] for m in mail if m["from"] == "bernstein" and m["subject"] == f"Start: {name}" and succession.when(m["date"])]
+        project = find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"])
+    except (Stop, ValueError, KeyError, TypeError) as why:
+        err.write(f"conduct status: whether a Start waits unopened for {name} is not known (its mailbox could not be read: {why})\n")
+        return None
+    if not sent:
+        return None
+    return {"sent": max(sent, key=succession.when),
+            "link": link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(name, now))}
+
+
 def status(a, s, env, now, out, err, sleep):
     """Print what every mailbox's session is doing, joined with its project. It reads only: one duty listing
     from lobster-mail, each project's lobster.conf, the desktop app's own files for each session and how
@@ -2990,6 +3009,8 @@ def status(a, s, env, now, out, err, sleep):
         for row in rows:
             if row["live"] is not None:
                 row["live"].setdefault("background", None)
+        for row in rows:
+            row["start_waiting"] = None if alive is None else unopened(row, s, env, now, err)
         top = {"root": s["MAIL_ROOT"], "mailboxes": rows, "skipped": skipped,
                "live_listing": {"read": why is None, "why": why},
                "live_elsewhere": None if alive is None else live.elsewhere(
