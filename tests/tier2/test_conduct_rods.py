@@ -8,6 +8,8 @@ import pytest
 from conftest import tree
 from test_conduct_check import SOUPS, STEWS, Factory, at, iso
 
+from bernstein import rods as rods_kept
+
 PIES = "pies-tools"
 
 
@@ -257,3 +259,18 @@ def test_podium_says_that_the_rods_are_in_where_it_says_who_is_awake(quiet):
         assert awake.block({"look": older, "why": None, "every": 1, "order": []}, at(2), strip)[0] is False
     late = awake.block({"look": look, "why": None, "every": 1, "order": []}, at(1440), False)[1]
     assert "Rods in since 09:40Z on 18 October" in late
+
+
+def test_where_it_cannot_be_kept_in_sets_nobody_and_out_says_what_the_check_still_believes(three, monkeypatch):
+    def refuse(path, state):
+        raise rods_kept.NotKept(f"another run holds {path}")
+    with monkeypatch.context() as patched:
+        patched.setattr(rods_kept, "keep", refuse)
+        code, out, err = rods(three, "in")
+        assert code == 4 and "Set the pace" not in out and err.endswith("rods.json: nothing was set\n") and three.did() == []
+    rods(three, "in")
+    damped(three, SOUPS, STEWS)
+    monkeypatch.setattr(rods_kept, "keep", refuse)
+    code, out, err = rods(three, "out")
+    assert code == 4 and "Set the pace of soups-tools to normal." in out and "The rods are out" not in out
+    assert err.endswith("rods.json: the paces are set, and conduct check still takes the rods to be in\n")
