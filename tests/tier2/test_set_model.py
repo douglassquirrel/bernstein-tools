@@ -56,7 +56,7 @@ def test_help_names_the_command_and_its_form(world):
     (("recipes", "MODEL=sonnet"), "the following arguments are required: --as"),
     (("--as", "provisioner", "recipes"), "the following arguments are required: KEY=VALUE"),
     (("--as", "provisioner", "recipes", "MODEL=sonnet", "EFFORT=low"), "unrecognized arguments: EFFORT=low"),
-    (("--dr", "--as", "provisioner", "recipes", "MODEL=sonnet"), "unrecognized arguments: --dr"),
+    (("--dr", "--as", "provisioner", "recipes", "MODEL=sonnet"), "unrecognized arguments: --dr; a flag is written in full: --dry-run"),
     (("--as", "Quarter Master", "recipes", "MODEL=sonnet"),
      "--as: use only lower-case letters, digits and hyphens"),
     (("--as", "provisioner", "recipes", "MODEL"),

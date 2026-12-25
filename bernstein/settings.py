@@ -263,7 +263,20 @@ def settings_of(env):
 
 
 class Parser(argparse.ArgumentParser):
-    """The parser of every command: what is wrong with the arguments is raised, for the command to say in its own way."""
+    """The parser of every command: what is wrong with the arguments is raised, for the command to say in its own way. No flag is taken from its first
+    letters (LOBSTER-RULES.md, non-negotiable 7): a shortened one is refused, and the whole flag is named."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("allow_abbrev", False)
+        super().__init__(*args, **kwargs)
+
+    def parse_known_args(self, args=None, namespace=None):
+        found, left = super().parse_known_args(args, namespace)
+        flags = re.findall(r"--[a-z][a-z-]*", self.format_usage())
+        whole = [flag for word in left if word.startswith("--") and word != "--" for flag in flags if flag.startswith(word.split("=")[0])]
+        if whole:
+            self.error(f"unrecognized arguments: {' '.join(left)}; a flag is written in full: {' or '.join(dict.fromkeys(whole))}")
+        return found, left
 
     def error(self, message):
         raise SettingsRefused(message)

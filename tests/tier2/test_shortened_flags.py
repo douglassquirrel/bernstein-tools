@@ -10,7 +10,6 @@ import pytest
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv, whole", [
     (("new-lobster", "--dry", "soups"), "--dry-run"),
     (("new-lobster", "--check-template", "--sho", "code", "PLAN.md"), "--show"),
@@ -22,11 +21,11 @@ HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
     (("notice", "--subject", "s", "--body", "b", "--dry", "soups-tools"), "--dry-run"),
     (("podium", "--no-op"), "--no-open"),
     (("podium", "--por=8500"), "--port"),
-    (("set-model", "--as", "soups-tools", "--dry", "MODEL=opus"), "--dry-run"),
+    (("set-model", "soups-tools", "MODEL=opus", "--as", "bernstein", "--dry"), "--dry-run"),
     (("rename-lobster", "soups-tools", "pies-tools", "--dry"), "--dry-run"),
     (("promote-lobster", "--dry", "agents", "pies"), "--dry-run"),
     (("conduct", "restart", "soups-tools", "--wai", "30"), "--wait"),
-    (("conduct", "start", "soups-tools", "--b"), "--brief or --background or --beside")])
+    (("conduct", "start", "soups-tools", "--b"), "--brief or --beside or --background")])
 def test_a_shortened_flag_is_refused_and_the_whole_one_named(world, argv, whole):
     world.project("soups-tools", "code", sister="")
     _ = world.template

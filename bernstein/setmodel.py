@@ -20,7 +20,7 @@ NOTHING = setconf.NOTHING
 
 
 def parser():
-    p = Parser(prog="set-model", allow_abbrev=False,
+    p = Parser(prog="set-model",
                description="Set a project's MODEL (opus, sonnet or fable) or EFFORT in its lobster.conf, and send it the "
                "notice, as the mailbox given with --as (the project that decides who runs on which model, say). One line changes and every other byte "
                "stays; the file as it was is kept in the project's _to_delete/. Refused while anyone is on duty for "

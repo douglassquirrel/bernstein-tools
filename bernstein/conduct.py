@@ -60,6 +60,7 @@ from bernstein.ranks import MODELS, shown
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import (
     EFFORTS,
+    Parser,
     SettingsRefused,
     check_isolation,
     check_mode,
@@ -748,15 +749,6 @@ def code_line(project, name):
     return (f"Session title: {name}. This session must work in {project.folder}. If your working folder is anything else, say "
             "\"the app opened me in the wrong folder\" and stop. Otherwise read START-HERE.txt there and do what it says, "
             "starting with its step 0 before anything else.")
-
-
-class Parser(argparse.ArgumentParser):
-    def __init__(self, *args, **kwargs):
-        kwargs.setdefault("allow_abbrev", False)        # no flag is taken from its first letters (Settled 208)
-        super().__init__(*args, **kwargs)
-
-    def error(self, message):
-        raise SettingsRefused(message)
 
 
 def parser():

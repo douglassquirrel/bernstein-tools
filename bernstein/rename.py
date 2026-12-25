@@ -34,7 +34,7 @@ class Stop(Exception):
 
 
 def parser():
-    p = Parser(prog="rename-lobster", allow_abbrev=False, description="Rename a lone claw or a ganglion: its folder, its mailbox, SELF in its "
+    p = Parser(prog="rename-lobster", description="Rename a lone claw or a ganglion: its folder, its mailbox, SELF in its "
                "lobster.conf, the lines of other projects that name it, and with --github its GitHub repository and "
                f"its checkout's origin.\n\n  {FORM}", formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("old", metavar="OLD", help="the project's name now")

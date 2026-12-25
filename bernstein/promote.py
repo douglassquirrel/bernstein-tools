@@ -26,7 +26,7 @@ FORM = "promote-lobster [--public] [--facts-to FILE] [--dry-run] FEELER NEW-NAME
 
 
 def parser():
-    p = Parser(prog="promote-lobster", allow_abbrev=False, formatter_class=argparse.RawDescriptionHelpFormatter,
+    p = Parser(prog="promote-lobster", formatter_class=argparse.RawDescriptionHelpFormatter,
                description="Turn a feeler that runs on the Mac into a ganglion with a sister claw NEW-NAME-tools, in "
                "place: its folder is renamed, its mailbox moved, Claude Code's history for it moved, its lobster.conf "
                "made a ganglion's, the lines in other projects that name it changed, and the claw made. Its own files "
