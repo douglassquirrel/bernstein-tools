@@ -1188,7 +1188,10 @@ until you next talk to it.
 | 9 | It did all it was asked, and not all it said could be printed anywhere (below) |
 
   `session` is the project's newest session in the Claude desktop app: `{"id", "link", "app",
-  "last_activity"}`, or `null` when there is none. The link opens that session in the app. `app` says
+  "last_activity"}`, or `null` when there is none. A run that one of the app's scheduled tasks started is never it. Of the
+  others not archived in the folder it is the newest whose title begins with the project's name and ` · `, as `conduct start` names a session, and
+  `titled` is `true`; with none so titled, the newest, `titled` is `false`, and the text form ends the project's line with `its session: the newest
+  in its folder, since none there is titled "NAME · ..."`: it may be a chat of your own. The link opens that session in the app. `app` says
   which kind it is:
   - `code`: a Claude Code session whose folder is the project's, the newest that is not archived
     (`claude://claude.ai/epitaxy/<id>`), with when it was last active. Read from the app's session files
@@ -2891,6 +2894,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026, to 17:47Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 151): **the link to a project's session, in `conduct status --json` and so on podium, no longer opens a scheduled task's run,** nor a chat of your own opened in the project's folder while the project's own session is there. New key `titled` in `session`; `conduct status` says in a project's line where no session there has the project's name. podium needs no restart.
 - 25 December 2026 (Request 148, first step): **new verb `conduct startup [PROJECT ...] [--json]`: how big a session was when it began and when its start-up was over, and what it read on the way, largest first.** It only reads. The start-up is the size at the request that answered the Start, not at the end of the first turn, as the `startup` of `conduct status` is: that one, the budgets and podium are unchanged by this step. See "conduct startup".
 
 

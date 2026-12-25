@@ -184,7 +184,7 @@ def test_status_gives_each_project_the_link_to_its_newest_session_in_the_desktop
     rows = {r["mailbox"]: r for r in json.loads(out)["mailboxes"]}
     assert (code, err) == (0, "")
     assert rows["recipes-tools"]["session"] == {"id": SID, "link": "claude://claude.ai/epitaxy/" + SID,
-                                                "app": "code", "last_activity": "2026-11-11T12:58:12Z", "focused": None,
+                                                "app": "code", "titled": False, "last_activity": "2026-11-11T12:58:12Z", "focused": None,
                                                 "summary": None}
     assert rows["video-tools"]["session"] is None           # its only session is archived
     assert rows["recipes"]["session"] is None               # no Claude Code session was opened in its folder
@@ -208,7 +208,7 @@ def test_status_json_carries_when_he_last_opened_the_session_and_the_apps_accoun
     assert (code, err) == (0, "")
     assert rows["recipes-tools"]["session"] == {
         "id": SID, "link": "claude://claude.ai/epitaxy/" + SID, "app": "code", "last_activity": "2026-11-11T12:58:12Z",
-        "focused": "2026-11-11T12:43:20Z",
+        "titled": False, "focused": "2026-11-11T12:43:20Z",
         "summary": {"category": "blocked", "detail": "Two proposals put", "needs_action": "Say yes to each", "asks_user": True,
                     "newest": True}}
     assert "a private title" not in out
@@ -346,8 +346,10 @@ def test_the_text_form_of_status_says_nothing_of_the_context_window(world):
     plain = world.conduct("status")
     app_store(world, [(SID, tools, 1794401892175, False)])
     transcript(world, SID, CLI, tokens=990000)
-    assert world.conduct("status") == plain == (
-        0, "recipes-tools  off  code      nobody on duty  new 0  open 0  pace normal  no session alive\n", "")
+    line = "recipes-tools  off  code      nobody on duty  new 0  open 0  pace normal  no session alive"
+    assert plain == (0, line + "\n", "")
+    assert world.conduct("status") == (        # the session's title is not the project's, which is all that is said of it (Request 151)
+        0, line + '  its session: the newest in its folder, since none there is titled "recipes-tools · ..."\n', "")
 
 
 def test_a_context_setting_that_is_not_a_number_stops_status_with_exit_2(world):

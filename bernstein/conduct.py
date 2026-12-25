@@ -100,11 +100,16 @@ def day(today):
 NAME_LIMIT = 60
 
 
+def title_begins(project):
+    """How the title of a project's own session begins, by which it is known among others in its folder (Request 151)."""
+    return f"{project} · "
+
+
 def session_name(project, today, given=None):
     """What the session is called in the app's list: the name given, or the project and the day."""
     if given is not None:
         return given.strip()
-    return f"{project} · {today.day} {MONTHS[today.month - 1]}"
+    return f"{title_begins(project)}{today.day} {MONTHS[today.month - 1]}"
 
 
 def name_refusal(text):
@@ -1116,9 +1121,11 @@ def app_summary(data):
             "asks_user": found.get("asks_user") is True, "newest": isinstance(about, str) and about != "" and about == newest}
 
 
-def app_sessions(store, transcripts=None):
+def app_sessions(store, transcripts=None, names=None):
     """The newest Claude Code session that is not archived, for each folder one was opened in, from the
-    desktop app's own store: {real folder: {id, link, app, last_activity, focused, summary}}. The store is the app's, not ours:
+    desktop app's own store: {real folder: {id, link, app, last_activity, focused, summary}}. A run that a scheduled task started is
+    never one (Request 151). With names, {real folder: the project's name}, the newest titled as conduct start titles the project's own is
+    taken before any other in its folder, and `titled` says whether it is. The store is the app's, not ours:
     it is only read, anything in it that is not a session as expected is passed over, and a store that
     is missing or unreadable gives nothing rather than an error. With the folder of transcripts, a summary also says whether its
     newest reply answers a keep-warm prompt (`passed_over`) and which reply is the newest real one (`real`, a uuid or None), as
@@ -1129,7 +1136,7 @@ def app_sessions(store, transcripts=None):
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
             sid, cwd, last = data["sessionId"], data["cwd"], data["lastActivityAt"]
-            if (data["isArchived"] is not False or not isinstance(cwd, str) or not isinstance(sid, str)
+            if (data["isArchived"] is not False or data.get("scheduledTaskId") or not isinstance(cwd, str) or not isinstance(sid, str)
                     or not SESSION_ID.fullmatch(sid) or os.path.basename(path) != sid + ".json"
                     or isinstance(last, bool) or not isinstance(last, int)):
                 continue
@@ -1137,10 +1144,13 @@ def app_sessions(store, transcripts=None):
         except (OSError, ValueError, KeyError, TypeError, OverflowError):
             continue
         folder = os.path.realpath(cwd)
-        if folder not in newest or last > newest[folder][0]:
-            newest[folder] = (last, {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "app": "code",
+        name, title = (names or {}).get(folder), data.get("title")
+        titled = name is not None and isinstance(title, str) and title.startswith(title_begins(name))
+        if folder not in newest or (titled, last) > newest[folder][0]:
+            newest[folder] = ((titled, last), {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "app": "code",
                                      "last_activity": f"{when:%Y-%m-%dT%H:%M:%SZ}",
-                                     "focused": app_stamp(data.get("lastFocusedAt")), "summary": app_summary(data)},
+                                     "focused": app_stamp(data.get("lastFocusedAt")), "summary": app_summary(data),
+                                     **({} if name is None else {"titled": titled})},
                               data.get("cliSessionId"))
     if transcripts is not None:         # only the newest session of each folder: a transcript can be many megabytes
         for _, found, cli in newest.values():
@@ -1310,6 +1320,8 @@ def status_text(rows, now, looked=None):
                 f"  new {r['new']}  open {r['open']}  pace {r['pace']}")
         if looked is not None and r["mailbox"] in looked:
             line += "  " + live.text(r["live"], r["live_note"], looked[r["mailbox"]])
+        if (r.get("session") or {}).get("titled") is False:
+            line += f'  its session: the newest in its folder, since none there is titled "{title_begins(r["mailbox"])}..."'
         found = r.get("context")
         if found and "startup" in found:
             line += "  tokens: " + tokenbudget.facts(found) + "".join("  " + mark for mark in tokenbudget.marks(found, found["budget"]))
@@ -3139,8 +3151,9 @@ def status(a, s, env, now, out, err, sleep):
         figure = kept.of(ident, UNKNOWN if alive is None else (live_row or {}).get("pid"))
         found = tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]))
         return figure if found is None else dict(figure, budget=found)
+    names = {os.path.realpath(folder): name for name in boxes for folder in [folder_of(name)] if folder}
     rows = status_rows(boxes, lambda name: find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"]),
-                       sessions=app_sessions(s["APP_SESSIONS"], s["APP_TRANSCRIPTS"]), folder_of=folder_of,
+                       sessions=app_sessions(s["APP_SESSIONS"], s["APP_TRANSCRIPTS"], names), folder_of=folder_of,
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
                        context=context_of,
                        alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]), reply=lambda ident: dict(

@@ -7,8 +7,6 @@ import os
 import pytest
 from test_conduct_status import entry
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 OWN, OLD, TIMER, CHAT = (f"local_{n * 8}-0000-4000-8000-000000000000" for n in "1234")
 LATE = 1792316000000
 SIGN = '  its session: the newest in its folder, since none there is titled "soups-tools · ..."'
@@ -36,7 +34,6 @@ def chosen(world):
     return row["session"]
 
 
-@WAITING
 def test_a_newer_scheduled_run_is_never_the_project_s_session(world):
     folder = claw(world)
     kept(world, folder, OWN, LATE, "soups-tools · 18 October", lastFocusedAt=LATE)
@@ -46,7 +43,6 @@ def test_a_newer_scheduled_run_is_never_the_project_s_session(world):
     assert found["last_activity"] == found["focused"] == "2026-10-18T09:33:20Z"
 
 
-@WAITING
 def test_twenty_finished_runs_change_nothing(world):
     folder = claw(world)
     kept(world, folder, OWN, LATE, "soups-tools · 18 October")
@@ -55,13 +51,11 @@ def test_twenty_finished_runs_change_nothing(world):
     assert chosen(world)["id"] == OWN
 
 
-@WAITING
 def test_with_scheduled_runs_alone_there_is_no_session(world):
     kept(world, claw(world), TIMER, LATE, "soups-tools · 18 October", scheduledTaskId="stir")
     assert chosen(world) is None
 
 
-@WAITING
 def test_a_newer_chat_with_another_title_does_not_take_its_place(world):
     folder = claw(world)
     kept(world, folder, OWN, LATE, "soups-tools · 18 October")
@@ -78,7 +72,6 @@ def test_of_two_with_the_project_s_name_it_is_the_newer(world):
 
 
 @pytest.mark.parametrize("title", ["What is a stock cube?", None, 7, "soups-tools", "soups-tools-two · 18 October"])
-@WAITING
 def test_where_none_has_the_project_s_name_it_is_the_newest_and_the_line_says_so(world, title):
     folder = claw(world)
     kept(world, folder, OLD, LATE, "Something else")
@@ -87,7 +80,6 @@ def test_where_none_has_the_project_s_name_it_is_the_newest_and_the_line_says_so
     assert SIGN in world.conduct("status")[1]
 
 
-@WAITING
 def test_a_conductor_s_own_session_is_known_by_its_name_too(world):
     folder = world.conductor("maestro")
     world.listing([entry("maestro")])
@@ -96,7 +88,6 @@ def test_a_conductor_s_own_session_is_known_by_its_name_too(world):
     assert (chosen(world)["id"], chosen(world)["titled"]) == (OWN, True)
 
 
-@WAITING
 def test_a_record_that_cannot_be_read_is_passed_over(world):
     folder = claw(world)
     kept(world, folder, OWN, LATE, "soups-tools · 18 October")
