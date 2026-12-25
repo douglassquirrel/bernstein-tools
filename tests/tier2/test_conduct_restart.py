@@ -3,12 +3,14 @@
 
 
 import json
+import os
 
 import pytest
 from conftest import write_tree
 from test_conduct import feeler, opened, sent
 from test_conduct_status import entry
 
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 OLD = "00000000-0000-4000-8000-000000000000"
 NEW = "22222222-2222-4222-8222-222222222222"
 CARRY_ON = ("Written by bernstein's conduct restart at Squirrel's word.\nThis session follows a restart. Carry on from your "
@@ -158,17 +160,19 @@ def test_an_old_session_gone_with_its_handover_is_not_waited_for_or_mentioned(wo
     assert "old session" not in out
 
 
+@waiting
 def test_the_wait_for_the_old_session_is_a_setting(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\n")
     sleep = handing_over(world, folder, old_for=None, after=2)
     code, out, _ = world.conduct("restart", "soups-tools", sleep=sleep)
     assert code == 0 and sleep.opened == [0, 0, 1]
-    assert "09:40Z Its old session is still alive after 10 seconds: opening the link anyway." in out
+    assert "09:40Z Its old session is still alive after 10 seconds, and does nothing any more: opening the link beside it." in out
     world.listing([entry("soups-tools", "fresh")])
     assert "Would wait up to 10 seconds for its old session" in world.conduct("restart", "soups-tools", "--dry-run")[1]
 
 
+@waiting
 def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_anyway(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=30\n")
@@ -177,7 +181,7 @@ def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_any
     assert (code, err) == (0, "")
     assert sleep.opened == [0, 0, 0, 0, 1]
     assert "09:40Z Waiting up to 30 seconds for its old session to leave its folder before opening the link." in out
-    assert "09:40Z Its old session is still alive after 30 seconds: opening the link anyway." in out
+    assert "09:40Z Its old session is still alive after 30 seconds, and does nothing any more: opening the link beside it." in out
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
 
 
@@ -371,13 +375,14 @@ def test_the_dry_run_of_a_cowork_project_says_neither_wait(world):
     assert "Would wait up to 900 seconds for Squirrel to open it." in out
 
 
+@waiting
 def test_a_wait_for_the_old_session_that_is_not_a_multiple_of_ten_seconds_ends_at_its_limit(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=15\n")
     sleep = handing_over(world, folder, old_for=None, after=3)
     code, out, _ = world.conduct("restart", "soups-tools", sleep=sleep)
     assert code == 0 and sleep.calls == [10, 10, 5, 10]
-    assert "09:40Z Its old session is still alive after 15 seconds: opening the link anyway." in out
+    assert "09:40Z Its old session is still alive after 15 seconds, and does nothing any more: opening the link beside it." in out
 
 
 def test_the_link_is_not_opened_again_when_the_reopen_wait_is_the_whole_wait(world):
@@ -460,3 +465,103 @@ def test_with_nobody_on_duty_and_the_listing_unread_it_is_not_said_that_no_sessi
     assert (code, out, subjects(world), opened(world)) == (4, "", [], [])
     assert err == ("conduct: nobody is on duty for soups-tools, and whether a session is alive in its folder is not known (claude agents --json failed "
                    "(exit 1)): nothing was sent. Run this again, or look in the app and start it with conduct start\n")
+
+
+# --- an old session still at work when the wait has run out (Squirrel, 25 December 2026, "193 do it"; Settled 264): nothing is opened beside it ---
+
+SHELL = "/bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-1.sh && eval "
+JOB = f" 4242  4000 02:00:00 claude\n 4260  4242 12:00 {SHELL}'make all'\n"
+WATCH = f" 4242  4000 02:00:00 claude\n 4280  4242 45:00 {SHELL}'w'\n 4281  4280 45:00 python3 /x/lobster-mail wait --as soups-tools\n"
+ARCHIVE = "mcp__ccd_session_mgmt__archive_session"
+
+
+def staying(world, folder, *others, **how):
+    """A sleep that gives the handover at its first call and leaves the old session alive for good, as how says; others: more old ones."""
+    calls = []
+
+    def sleep(seconds):
+        calls.append(seconds)
+        world.listing([entry("soups-tools", None, handover=True)])
+        world.waiting([("soups-tools", "2026-10-18T09:35:00Z", "Handover 2026-10-18 09:35Z")])
+        world.live([dict(session(folder), **how), *others])
+    sleep.calls = calls
+    return sleep
+
+
+def last_reply(world, tool):
+    """The old session's transcript, whose last reply calls this tool."""
+    write_tree(os.path.join(world.home, ".claude", "projects", "-invented-folder"), {OLD + ".jsonl": json.dumps(
+        {"type": "assistant", "isSidechain": False, "timestamp": "2026-10-18T09:36:00.000Z",
+         "message": {"model": "invented-model-7", "content": [{"type": "tool_use", "id": "t1", "name": tool, "input": {}}]}}) + "\n"})
+
+
+@waiting
+@pytest.mark.parametrize("how, ps, tool, why", [
+    ({"status": "busy"}, "", None, "it is busy"),
+    ({}, JOB, None, "it has 1 command of its own still running, whose end wakes it"),
+    ({}, WATCH, None, "it is still watching its mail, and new mail wakes it"),
+    ({"status": "waiting"}, "", "AskUserQuestion", ("it waits at a card that is not its archive card (AskUserQuestion), and goes on with its work once that is "
+                                                   "answered")),
+    ({"status": None}, "", None, "what it is doing is not known"),
+    ({"pid": None}, "", None, "whether it has commands of its own running is not known")])
+def test_nothing_is_sent_or_opened_beside_an_old_session_still_at_work(world, how, ps, tool, why):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=20\n")
+    world.processes(ps)
+    if tool:
+        last_reply(world, tool)
+    sleep = staying(world, folder, **how)
+    code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert code == 5 and sleep.calls == [10, 10, 10]
+    assert subjects(world) == ["Stop: hand over"] and opened(world) == []
+    assert err == (f'conduct: its old session, "soups-tools · 18 October", is still at work after 20 seconds ({why}): no Start was sent and nothing was '
+                   "opened. It has handed over, so nobody is on duty for soups-tools until the next one is opened: once the old one has finished, run "
+                   "conduct restart soups-tools\n")
+    assert "Step 3 of 3" not in out and "opening the link anyway" not in out
+
+
+@waiting
+def test_the_line_to_run_again_has_the_brief_and_opens_the_next_session_once_the_old_one_is_quiet(world, tmp_path):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
+    brief = tmp_path / "my brief.txt"
+    brief.write_text("Look at the taps first.\n", encoding="utf-8")
+    code, _out, err = world.conduct("restart", "soups-tools", "--brief", str(brief), sleep=staying(world, folder, status="busy"))
+    assert code == 5 and err.endswith(f"run conduct restart soups-tools --brief '{brief}'\n")
+    world.live([session(folder)])
+    code, _out, _err = world.conduct("restart", "soups-tools", "--brief", str(brief), sleep=lambda seconds: None)
+    assert code == 8 and len(opened(world)) == 1 and subjects(world) == ["Stop: hand over", "Start: soups-tools"]
+    assert CARRY_ON in start_body(world) and "Look at the taps first." in start_body(world)
+
+
+@waiting
+@pytest.mark.parametrize("how, tool", [({}, None), ({"status": "waiting"}, ARCHIVE)])
+def test_beside_one_that_is_idle_or_sits_at_its_archive_card_the_next_is_opened_and_its_start_names_it(world, how, tool):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=20\nRESTART_OPEN_WAIT=20\n")
+    if tool:
+        last_reply(world, tool)
+    code, out, _err = world.conduct("restart", "soups-tools", sleep=staying(world, folder, **how))
+    assert code == 8 and len(opened(world)) == 1
+    assert "09:40Z Its old session is still alive after 20 seconds, and does nothing any more: opening the link beside it." in out
+    body = " ".join(start_body(world).split())
+    assert ('An earlier session of this project, "soups-tools · 18 October", is still in this folder. It handed over at 09:35Z and is idle.' in body
+            and "Then archive that session, as START-HERE.txt step 1 says" in body)
+
+
+@waiting
+def test_of_two_old_sessions_each_must_be_quiet(world):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
+    second = session(folder, sid=OLD.replace("0000-4000", "0001-4000"), name="the second")
+    world.live([session(folder), second])
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=staying(world, folder, dict(second, status="busy")))
+    assert code == 5 and 'its old session, "the second", is still at work' in err and opened(world) == []
+
+
+@waiting
+def test_the_dry_run_says_that_nothing_would_be_opened_beside_one_at_work(world):
+    soups(world)
+    out = world.conduct("restart", "soups-tools", "--dry-run")[1]
+    assert ("Would wait up to 120 seconds for its old session to leave its folder before opening the link, and open nothing if it is still at work "
+            "then.\n") in out
