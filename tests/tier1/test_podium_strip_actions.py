@@ -74,28 +74,36 @@ class Proc:
         return self.code
 
 
-class Started(list):
-    """The processes started so far. One asked for by its number is waited for: an action is answered before its thread has started conduct."""
-
-    def __getitem__(self, n):
-        end = time.monotonic() + 10
-        while isinstance(n, int) and n >= len(self) and time.monotonic() < end:
-            time.sleep(0.001)
-        return super().__getitem__(n)
-
-
 class Popens:
     """Stands in for subprocess.Popen: the script and code set before an action are what its conduct prints and ends with."""
 
     def __init__(self):
-        self.script, self.code, self.procs, self.error = [], 0, Started(), None
+        self.script, self.code, self.procs, self.error, self.asked = [], 0, [], None, 0
 
     def __call__(self, argv, **kwargs):
+        try:
+            return self.start(argv, kwargs)
+        finally:
+            self.asked += 1
+
+    def start(self, argv, kwargs):
         if self.error:
             raise self.error
         proc = Proc(argv, kwargs, list(self.script), self.code, pid=4000 + len(self.procs))
         self.procs.append(proc)
         return proc
+
+
+class Panel(podium.Panel):
+    """podium's Panel, whose send_later comes back only when the action's thread has asked for its conduct, so that a test may then look at that
+    process and set the script for the next. (That the page is answered at once is tests/tier2/test_podium_strip_run.py's to show.)"""
+
+    def send_later(self, action):
+        before = self.popen.asked
+        answer = super().send_later(action)
+        while answer[0] == 202 and answer[1]["started"] != "cancel" and self.popen.asked == before and self.threads[-1].is_alive():
+            time.sleep(0.0005)
+        return answer
 
 
 KINDS = {"bernstein": "conductor", "roost": "conductor", "peep": "feeler", "soups": "code", "stews": "code", "pies-tools": "code"}
@@ -143,7 +151,7 @@ def clock():
 
 @pytest.fixture
 def panel(conduct, popens, clock, tmp_path):
-    return podium.Panel("/x/conduct", {"HOME": "/h"}, clock, str(tmp_path / "logs" / "podium.log"), run=conduct, popen=popens)
+    return Panel("/x/conduct", {"HOME": "/h"}, clock, str(tmp_path / "logs" / "podium.log"), run=conduct, popen=popens)
 
 
 def finish(panel):
@@ -296,7 +304,6 @@ def test_with_no_actions_there_is_no_section_at_the_foot():
 
 # --- /strip: the action ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_dry_run_and_is_answered_at_once(panel, popens):
     popens.script = [HOLD]
     code, said = panel.send_later({"verb": "stop", "project": "soups"})
@@ -385,7 +392,6 @@ def test_a_restart_says_each_step_on_its_entry_as_conduct_reaches_it_and_ends_wi
     assert panel.says()["soups"] == {"verb": "restart", "text": "restarted", "failed": False, "done": True}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_ends_with_shut_down_and_both_runs_go_to_activity_and_the_log(panel, popens, clock):
     popens.script = ["Sent the Stop message to soups.\n", "soups has handed over.\n"]
     panel.send_later({"verb": "stop", "project": "soups"})
@@ -487,7 +493,7 @@ def test_a_new_action_on_the_project_takes_the_place_of_what_the_last_one_said(p
     popens.code, popens.script = 0, [HOLD]
     panel.send_later({"verb": "stop", "project": "soups"})
     assert panel.says()["soups"] == {"verb": "stop", "text": "sending the Stop", "failed": False, "done": False, "since": "2026-10-18T09:40:05Z"}
-    popens.procs[-1].release()
+    popens.procs[1].release()
     finish(panel)
     assert [entry["command"] for entry in panel.entries] == ["conduct restart soups", "conduct stop soups --wait 600"]
 
@@ -790,7 +796,7 @@ def test_a_shut_down_says_asked_to_stop_from_the_sending_and_shut_down_only_afte
 def test_a_busy_session_s_ring_is_said_as_queued_behind_its_turn(tmp_path):
     popens = Popens()
     popens.script = ["Sent the Stop message to soups.\n", "Rang soups's session (\"x\", busy): the line is queued behind its turn.\n", HOLD]
-    panel = podium.Panel("/x/conduct", {}, Clock(), str(tmp_path / "podium.log"), run=Conduct(), popen=popens)
+    panel = Panel("/x/conduct", {}, Clock(), str(tmp_path / "podium.log"), run=Conduct(), popen=popens)
     panel.send_later({"verb": "stop", "project": "soups"})
     assert popens.procs[0].held.wait(10)
     assert said_now(panel) == "asked to stop and rung (the line is queued behind its turn), waiting up to 10 minutes for the handover"
@@ -857,7 +863,7 @@ def test_a_shut_down_whose_entry_has_gone_when_the_handover_comes_is_still_said_
 
 
 def test_a_podium_that_was_stopped_during_the_wait_has_nothing_to_say_when_it_is_started_again(conduct, popens, clock, tmp_path):
-    again = podium.Panel("/x/conduct", {"HOME": "/h"}, clock, str(tmp_path / "again.log"), run=conduct, popen=popens)
+    again = Panel("/x/conduct", {"HOME": "/h"}, clock, str(tmp_path / "again.log"), run=conduct, popen=popens)
     assert again.says() == {} and "says" not in strip([alive("soups")])
 
 
@@ -897,5 +903,5 @@ def test_a_new_action_on_the_project_has_its_own_time_of_sending(panel, popens, 
     popens.code, popens.script = 0, [HOLD]
     panel.send_later({"verb": "restart", "project": "soups"})
     assert panel.says()["soups"]["since"] == "2026-10-18T10:10:05Z"
-    popens.procs[-1].release()
+    popens.procs[1].release()
     finish(panel)

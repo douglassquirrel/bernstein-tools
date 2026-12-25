@@ -11,7 +11,6 @@ import subprocess
 
 import pytest
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
 BEGAN = datetime.datetime(2026, 10, 18, 9, 40, 5, tzinfo=datetime.timezone.utc)
 RESTART = ["restart", "soups"]
 
@@ -94,6 +93,16 @@ def test_where_the_file_cannot_be_made_nothing_is_run_and_it_says_so(apart, tmp_
                                             "made (File exists)")
 
 
+def test_a_full_disk_when_the_first_line_is_written_leaves_no_file_and_nothing_is_run(apart, tmp_path, monkeypatch):
+    def full(fd, data):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(apart.os, "write", full)
+    ran = []
+    with pytest.raises(apart.NotBegun, match=r"could not be made \(No space left on device\)$"):
+        apart.begin(lambda *a, **k: ran.append(a), "/x/conduct", RESTART, {}, str(tmp_path), BEGAN)
+    assert ran == [] and os.listdir(tmp_path) == []
+
+
 # --- reading ---
 
 def test_each_line_is_given_once_it_is_whole_and_the_last_one_even_without_its_end(apart, tmp_path):
@@ -110,6 +119,11 @@ def test_the_file_is_taken_away_and_one_that_is_gone_already_is_no_fault(apart, 
     apart.drop(run)
     assert os.listdir(tmp_path) == []
     apart.drop(run)
+
+
+def test_a_file_that_cannot_be_taken_away_is_said_to_be_there_still(apart, tmp_path):
+    (tmp_path / "a folder").mkdir()
+    assert apart.clear(str(tmp_path / "a folder")) is False and apart.clear(str(tmp_path / "gone")) is True
 
 
 # --- what an earlier podium left ---
@@ -160,11 +174,11 @@ def test_a_run_goes_on_only_while_its_process_is_still_that_conduct(apart, tmp_p
 
 
 def test_a_podium_killed_before_it_wrote_the_process_number_leaves_a_run_known_by_its_command(apart, tmp_path):
-    def popen(full, **kwargs):
-        proc = Proc([], kwargs)
-        proc.pid = None
-        return proc
-    apart.begin(popen, "/x/conduct", RESTART, {}, str(tmp_path), BEGAN)
+    run = begun(apart, tmp_path)
+    with open(run.path, encoding="utf-8") as f:
+        first = f.read()
+    with open(run.path, "w", encoding="utf-8") as f:
+        f.write(first.replace("4321", "null"))
     (left,) = apart.left(str(tmp_path))
     assert left.process is None
     assert apart.goes_on(left, "  77 /usr/bin/python3 /x/conduct restart soups\n") is True

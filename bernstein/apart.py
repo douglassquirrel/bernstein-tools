@@ -1,0 +1,142 @@
+"""conduct run apart from podium: a Shut down or a Restart that goes on to its end when podium is stopped (gardener's Request 61, G, p4).
+
+`begin` starts conduct in a session of its own, so that a Ctrl-C or a closed window meant for podium does not reach it, and with its output
+going to a small file, which outlives podium where a pipe does not. `lines` reads that file as it grows. The file is taken away when the run
+has ended (`drop`); one that a stopped podium left is found by `left` at the next start.
+
+The file's first line is podium's own, a JSON object that says what the file is, the action, when it began and the number of its process. A file
+is taken for podium's by that line and never by its name alone, and the run for ended only where that process is gone, or is another now.
+"""
+
+import contextlib
+import json
+import os
+import subprocess
+import tempfile
+from collections import namedtuple
+
+from bernstein import watches
+
+EVERY = 0.5                 # seconds between two looks at the file while conduct runs; its end is seen at once
+NAME, END = "podium-run-", ".txt"
+WHAT = "what a conduct that podium started prints"
+FIRST_LIMIT = 65536         # bytes read of a first line
+PROCESS_WIDTH = 10          # the process number is known only once conduct runs, so its place in the first line is kept for it
+
+Run = namedtuple("Run", "proc path reader")                 # reader: the file, open for reading, after its first line
+Left = namedtuple("Left", "path argv begun process")        # process: None where podium was killed before it could write it
+
+
+class NotBegun(Exception):
+    """conduct was not started; its text says why."""
+
+
+def begin(popen, conduct, argv, env, folder, now):
+    """The Run of conduct with these arguments, started by popen, what it prints in a new file in folder."""
+    what = json.dumps({"podium": WHAT, "argv": argv, "begun": f"{now:%Y-%m-%dT%H:%M:%SZ}"})[:-1] + ', "process": '
+    fd, path = _new_file(folder, (what + "null".rjust(PROCESS_WIDTH) + "}\n").encode())
+    try:
+        reader = open(path, "rb")  # noqa: SIM115 - read for as long as conduct runs; drop closes it
+        reader.readline()
+        try:
+            proc = popen([conduct, *argv], env=dict(env, PYTHONUNBUFFERED="1"), stdin=subprocess.DEVNULL, stdout=fd, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+        except OSError as why:
+            reader.close()
+            clear(path)
+            raise NotBegun(f"{conduct} could not be run ({why.strerror})")
+        with contextlib.suppress(OSError):          # conduct runs: without its number the run is known by its command alone (goes_on)
+            os.pwrite(fd, str(proc.pid).rjust(PROCESS_WIDTH).encode(), len(what))
+    finally:
+        os.close(fd)
+    return Run(proc, path, reader)
+
+
+def _new_file(folder, first):
+    """(its descriptor, its path) of a new file in folder that holds the bytes first."""
+    path = None
+    try:
+        os.makedirs(folder, exist_ok=True)
+        fd, path = tempfile.mkstemp(prefix=NAME, suffix=END, dir=folder)
+        os.write(fd, first)
+    except OSError as why:
+        if path:
+            os.close(fd)
+            clear(path)
+        raise NotBegun(f"nothing was run: what conduct prints is kept in a file in {folder}, and it could not be made ({why.strerror})")
+    return fd, path
+
+
+def lines(run, every=EVERY):
+    """Each line conduct prints, once it is whole, until conduct has ended; the last one even without its end."""
+    part, ended = b"", False
+    while not ended:
+        try:
+            run.proc.wait(timeout=every)
+            ended = True
+        except subprocess.TimeoutExpired:
+            pass
+        *whole, part = (part + run.reader.read()).split(b"\n")
+        for line in whole:
+            yield line.decode("utf-8", "replace") + "\n"
+    if part:
+        yield part.decode("utf-8", "replace")
+
+
+def drop(run):
+    """Take away the file of a run that has ended. One that cannot be is cleared at podium's next start."""
+    run.reader.close()
+    clear(run.path)
+
+
+def clear(path):
+    """Take a file away: whether it is gone."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    return True
+
+
+def left(folder):
+    """[Left] for the files in folder that are podium's by their name and their first line."""
+    try:
+        names = sorted(n for n in os.listdir(folder) if n.startswith(NAME) and n.endswith(END))
+    except OSError:
+        return []
+    return [found for found in (_left(os.path.join(folder, name)) for name in names) if found]
+
+
+def _left(path):
+    """The Left of one file, or None where it is not one of podium's."""
+    if os.path.islink(path) or not os.path.isfile(path):
+        return None
+    try:
+        with open(path, "rb") as f:
+            first = json.loads(f.readline(FIRST_LIMIT))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(first, dict) or first.get("podium") != WHAT:
+        return None
+    argv, begun, process = first.get("argv"), first.get("begun"), first.get("process")
+    if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv) and isinstance(begun, str)
+            and (process is None or type(process) is int)):
+        return None
+    return Left(path, argv, begun, process)
+
+
+def goes_on(one, listing):
+    """Whether the run of a Left is still running, by what `ps -axo pid=,command=` printed (watches.read): a process with its number (any, where
+    that is not known) that is conduct with its very arguments. Its number alone may be another process's by now."""
+    command = "/conduct " + " ".join(one.argv)
+    found = [m for m in map(watches.LINE.match, listing.splitlines()) if m]
+    return any(m.group(2).endswith(command) and one.process in (None, int(m.group(1))) for m in found)
+
+
+def printed(one):
+    """What conduct printed in the file of a Left."""
+    with open(one.path, "rb") as f:
+        f.readline()
+        return f.read().decode("utf-8", "replace")

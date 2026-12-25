@@ -6,7 +6,17 @@ import re
 import pytest
 from test_podium_now import alive
 from test_podium_strip import strip
-from test_podium_strip_actions import HOLD, RESTART, Clock, Conduct, Popens, finish, li, said_now
+from test_podium_strip_actions import (
+    HOLD,
+    RESTART,
+    Clock,
+    Conduct,
+    Panel,
+    Popens,
+    finish,
+    li,
+    said_now,
+)
 
 from bernstein import podium
 
@@ -23,7 +33,7 @@ def conduct():
 
 @pytest.fixture
 def panel(conduct, popens, tmp_path):
-    return podium.Panel("/x/conduct", {"HOME": "/h"}, Clock(), str(tmp_path / "logs" / "podium.log"), run=conduct, popen=popens)
+    return Panel("/x/conduct", {"HOME": "/h"}, Clock(), str(tmp_path / "logs" / "podium.log"), run=conduct, popen=popens)
 
 
 def terminated(proc, conduct, panel=None, seen=None):
@@ -54,7 +64,6 @@ def test_cancel_runs_conduct_cancel_for_the_project_and_the_entry_then_says_canc
     assert sorted((e["command"], e["exit"]) for e in panel.entries) == [("conduct cancel soups", 0), ("conduct stop soups --wait 600", -15)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb, command", [("stop", "conduct stop soups --wait 600"), ("restart", "conduct restart soups")])
 def test_a_process_ended_by_sigterm_is_cancelled_in_the_entry_and_the_log_whoever_sent_the_signal(panel, popens, verb, command):
     popens.script = ["Sent the Stop message to soups.\n"] if verb == "stop" else RESTART[:1]
@@ -154,7 +163,6 @@ def test_a_cancel_conduct_refuses_is_said_on_the_entry_as_a_failure_in_its_words
     finish(panel)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_that_failed_for_another_reason_is_logged_with_its_exit(panel, popens):
     popens.script = ["Sent the Stop message to soups.\n"]
     popens.code = 5

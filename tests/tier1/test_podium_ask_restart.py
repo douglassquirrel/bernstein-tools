@@ -9,7 +9,7 @@ import re
 import pytest
 from test_podium_now import alive, text
 from test_podium_strip import TOKEN, strip
-from test_podium_strip_actions import HOLD, Clock, Conduct, Popens, finish
+from test_podium_strip_actions import HOLD, Clock, Conduct, Panel, Popens, finish
 from test_podium_view import NOW, row
 
 from bernstein import podium
@@ -63,7 +63,7 @@ def clock():
 
 @pytest.fixture
 def panel(popens, clock, tmp_path):
-    return podium.Panel("/x/conduct", {"HOME": "/h"}, clock, str(tmp_path / "logs" / "podium.log"), run=Conduct(), popen=popens)
+    return Panel("/x/conduct", {"HOME": "/h"}, clock, str(tmp_path / "logs" / "podium.log"), run=Conduct(), popen=popens)
 
 
 def log_of(panel):
@@ -192,7 +192,6 @@ def test_a_conductor_called_like_a_flag_is_refused(panel, popens):
     assert code == 400 and "starts with a dash" in answer["error"] and popens.procs == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_messages_id_is_in_the_log_as_soon_as_conduct_says_it_and_the_whole_run_at_its_end(panel, popens, clock):
     popens.script = [SENT, HOLD, RANG, HANDED, *UP]
     panel.send_later(ASK)
@@ -246,7 +245,7 @@ def test_how_it_ended_is_said_in_his_words(panel, popens, script, code, words, f
 def test_a_log_that_cannot_be_written_is_said_for_the_session_will_not_act_without_it(popens, clock, tmp_path):
     log = tmp_path / "podium.log"
     log.mkdir()
-    panel = podium.Panel("/x/conduct", {}, clock, str(log), run=Conduct(), popen=popens)
+    panel = Panel("/x/conduct", {}, clock, str(log), run=Conduct(), popen=popens)
     popens.script = [SENT, HOLD, "conduct: roost has not handed over after 900 seconds: x\n"]
     popens.code = 5
     panel.send_later(ASK)

@@ -73,14 +73,20 @@ line under **Just now** at the foot is a card of its own, with an edge and tint 
   of the page's: the other entries, the Stop and Start buttons on Projects and a second restart of *another* project all work meanwhile.
   The one rule: a project has **one action at a time**, whether it came from the strip or from Projects; a second is 409 ("podium is
   already working on NAME (restart): wait for it to finish"), and an action on everything waits for none to be running. `conduct` is
-  stopped, and the entry says so, after 5 minutes (Shut down) or an hour (Restart).
+  stopped, and the entry says so, after 15 minutes (Shut down) or an hour (Restart).
+- **It goes on when podium is stopped** (gardener's review, 25 December 2026). `conduct` runs apart from podium, and what it prints goes to a small file
+  beside the log (`podium-run-*.txt`), so neither Ctrl-C nor a closed window breaks off a Shut down, a Restart or a Cancel from the strip. The log has a
+  line when one begins, with its process number: `conduct restart NAME  (begun, process 1234)`. When you stop podium with Ctrl-C it names each that is
+  under way and how to end it: "Still under way, and goes on without podium: Restart of NAME (process 1234). To end it: …/conduct cancel NAME". The
+  next podium does not show it on the strip; at its start it puts in the log what an action printed that has ended meanwhile (its exit is not known then) and removes its
+  file. An action sent from the **Projects page** still ends with podium.
 - **What happened is said on the entry,** under its link: Shut down: "shutting down", "shut down"; Restart: "stopping, waiting for the
   handover", "handed over, starting the next", "waiting for you to send the form", "restarted"; a failure: "restart failed (exit 5): " and
   conduct's last line (cut at 140 characters; the whole output is in **Activity** and the log). A success stays for 10 minutes, a failure
   for 60 or until the next action on that project. While one is under way the entry has no symbols. **An action whose entry has gone**
   (the usual end of a Shut down) is said in a section "Just now" at the foot of the strip, with the project's name ("NAME: shut down. Its
   session has gone."), so a failure's words are never lost with the entry. These words are in memory only: a podium that is stopped
-  in the middle of a restart forgets them, but the `conduct restart` it started carries on by itself; look in the project.
+  in the middle of a restart forgets them, but the `conduct restart` it started goes on; look in the project, or in the log after podium's next start.
 - **Not there:** the symbols on the whole Now page (they would come at little cost; say if you want them), a preview, and a Stop with
   `--wait` or a dream first (Projects keeps those). The shapes and their place are to be judged by eye in your own podium (restart it).
 
@@ -302,14 +308,15 @@ It runs only while this command runs: stop it with Ctrl-C.
 ```
 
 - It is a small web server on this machine only (`127.0.0.1`), for as long as the command runs in
-  your Terminal: Ctrl-C or closing the window stops it. Nothing starts at login and nothing is left
+  your Terminal: Ctrl-C or closing the window stops it. Nothing starts at login, and but for an action from the strip that is under way nothing is left
   running.
 - Every address needs the token in the link, which is new each run, so no other page in your browser
   and no other program can read it without the link. Without the token the answer is 403.
 - It only ever runs `conduct` (the one beside it): `conduct status --json` each time the page is made,
   and the verb you sent, as a list of arguments, never through a shell. It never runs
   `lobster-mail` itself, so every refusal and every message is `conduct`'s own.
-- It writes only two things: the log, added to and never written over, and a brief you typed, as a
+- It writes only three things: the log, added to and never written over; what an action from the strip prints, in a file beside the log
+  (`podium-run-*.txt`) that is removed when the action has ended; and a brief you typed, as a
   temporary file while `conduct` reads it, removed straight afterwards.
 - It acts only on a mailbox in the listing it last showed, only with the verbs and options above, only
   one action at a time (a second while one runs is told "busy").

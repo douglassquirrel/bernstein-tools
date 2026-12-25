@@ -11,7 +11,6 @@ import subprocess
 import threading
 import time
 
-import pytest
 from test_podium import RAW, acted, get, post, serving
 
 from bernstein import podium
@@ -28,7 +27,6 @@ def until(check, seconds=10):
     return check()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_from_the_strip_is_answered_at_once_runs_conduct_stop_for_the_project_and_is_logged(world):
     world.status(RAW)
     log = os.path.join(world.home, ".bernstein", "podium.log")
@@ -109,7 +107,6 @@ class Held:
         return 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stopped_with_a_restart_under_way_podium_says_that_it_goes_on_and_how_to_end_it(world, monkeypatch):
     world.status(RAW)
     over, panels = threading.Event(), []
@@ -134,7 +131,6 @@ def test_stopped_with_a_restart_under_way_podium_says_that_it_goes_on_and_how_to
         f"To end it: {shlex.quote(os.path.join(world.bin, 'conduct'))} cancel lone-tools\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_at_its_next_start_podium_logs_and_clears_what_a_run_that_has_ended_left_and_leaves_one_that_runs(world):
     folder = os.path.join(world.home, ".bernstein")
     os.makedirs(folder, exist_ok=True)

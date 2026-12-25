@@ -5,11 +5,8 @@ import json
 import os
 
 import pytest
-from test_podium_strip_actions import HOLD, Clock, Conduct, Popens, finish
+from test_podium_strip_actions import HOLD, Clock, Conduct, Panel, Popens, finish
 
-from bernstein import podium
-
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 AT = "2026-10-18T09:40:05Z"
 PS = "/bin/ps"
 
@@ -26,7 +23,7 @@ def conduct():
 
 @pytest.fixture
 def panel(conduct, popens, tmp_path):
-    return podium.Panel("/x y/conduct", {"HOME": "/h"}, Clock(), str(tmp_path / "state" / "podium.log"), run=conduct, popen=popens)
+    return Panel("/x y/conduct", {"HOME": "/h"}, Clock(), str(tmp_path / "state" / "podium.log"), run=conduct, popen=popens)
 
 
 def state(panel):
@@ -39,7 +36,6 @@ def log_of(panel):
         return f.read()
 
 
-@waiting
 @pytest.mark.parametrize("verb, command", [("stop", "conduct stop soups --wait 600"), ("restart", "conduct restart soups")])
 def test_the_log_says_at_once_that_it_has_begun_and_with_which_process_and_the_file_goes_when_it_ends(panel, popens, verb, command):
     popens.script = [HOLD]
@@ -52,17 +48,15 @@ def test_the_log_says_at_once_that_it_has_begun_and_with_which_process_and_the_f
     assert state(panel) == [] and log_of(panel).splitlines()[1] == f"{AT}  {command}  (exit 0)"
 
 
-@waiting
 def test_where_its_output_cannot_be_kept_nothing_is_run_and_the_entry_says_so(popens, tmp_path):
     (tmp_path / "state").write_text("not a folder")
-    panel = podium.Panel("/x/conduct", {}, Clock(), str(tmp_path / "state" / "podium.log"), run=Conduct(), popen=popens)
+    panel = Panel("/x/conduct", {}, Clock(), str(tmp_path / "state" / "podium.log"), run=Conduct(), popen=popens)
     panel.send_later({"verb": "restart", "project": "soups"})
     finish(panel)
     said = panel.says()["soups"]
     assert len(popens.procs) == 0 and said["failed"] is True and said["text"].startswith("restart failed: nothing was run: what conduct prints is kept in")
 
 
-@waiting
 def test_a_cancel_is_not_broken_off_with_podium_either(panel, popens):
     seen = []
 
@@ -83,7 +77,6 @@ def test_a_cancel_is_not_broken_off_with_podium_either(panel, popens):
 
 # --- when podium is stopped ---
 
-@waiting
 def test_stopped_podium_names_what_goes_on_without_it_and_how_to_end_it(panel, popens):
     popens.script = [HOLD]
     panel.send_later({"verb": "stop", "project": "stews"})
@@ -136,7 +129,6 @@ def processes(panel, text, code=0):
     return calls
 
 
-@waiting
 def test_what_a_run_that_has_ended_printed_goes_to_the_log_and_its_file_is_cleared(panel, popens):
     left_over(panel, popens)
     calls = processes(panel, "    1 /sbin/launchd\n")
@@ -147,7 +139,6 @@ def test_what_a_run_that_has_ended_printed_goes_to_the_log_and_its_file_is_clear
     assert panel.entries == []                          # Activity is what this podium has run
 
 
-@waiting
 @pytest.mark.parametrize("listing, code", [("  4321 /usr/bin/python3 /x y/conduct restart soups\n", 0), ("", 1)])
 def test_one_that_still_runs_or_may_is_left_alone(panel, popens, listing, code):
     name = left_over(panel, popens)
@@ -156,7 +147,6 @@ def test_one_that_still_runs_or_may_is_left_alone(panel, popens, listing, code):
     assert state(panel) == [name] and not os.path.exists(panel.log_path)
 
 
-@waiting
 def test_what_cannot_be_put_in_the_log_is_not_cleared(panel, popens):
     name = left_over(panel, popens)
     os.mkdir(panel.log_path)
@@ -165,7 +155,6 @@ def test_what_cannot_be_put_in_the_log_is_not_cleared(panel, popens):
     assert state(panel) == [name]
 
 
-@waiting
 def test_a_file_that_is_not_podiums_is_never_touched_and_with_none_left_the_processes_are_not_listed(panel):
     os.makedirs(os.path.dirname(panel.log_path))
     with open(os.path.join(os.path.dirname(panel.log_path), "podium-run-mine.txt"), "w", encoding="utf-8") as f:
