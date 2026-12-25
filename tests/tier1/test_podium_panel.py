@@ -149,7 +149,6 @@ def test_a_second_action_while_one_runs_is_409_busy_and_is_not_run(panel, conduc
     assert panel.send({"verb": "wake", "project": "recipes"})[0] == 200       # free again afterwards
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_each_run_is_appended_to_the_log_file_whose_folder_is_made(panel, conduct, tmp_path):
     for verb, answer in (("stop", (0, "Sent the Stop message to recipes.\n", "")),
                          ("start", (3, "", "conduct: a session is already running for recipes\n  mac since 09:00\n"))):
@@ -165,7 +164,6 @@ def test_each_run_is_appended_to_the_log_file_whose_folder_is_made(panel, conduc
         "    mac since 09:00\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_log_is_added_to_never_written_over(panel, conduct, tmp_path):
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs" / "podium.log").write_text("earlier line\n", encoding="utf-8")
@@ -223,7 +221,6 @@ def test_stop_never_passes_keep_so_a_background_session_is_ended(panel, conduct)
 
 # --- podium stopped meanwhile (gardener's reading of 25 December 2026, I4) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_log_says_that_an_action_has_begun_before_conduct_is_run(panel, conduct, tmp_path):
     seen = []
     conduct.during = lambda: seen.append((tmp_path / "logs" / "podium.log").read_text(encoding="utf-8"))
@@ -235,7 +232,6 @@ BROKEN = ("Broken off when podium was stopped: {}. Some of it may have been done
           "again.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_action_that_runs_when_podium_is_stopped_is_named_as_broken_off(panel, conduct):
     seen = []
     conduct.during = lambda: seen.append(panel.going_on())
@@ -246,7 +242,6 @@ def test_an_action_that_runs_when_podium_is_stopped_is_named_as_broken_off(panel
     assert panel.going_on() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_so_is_one_the_ctrl_c_has_ended_already_and_none_that_failed_by_itself(panel, conduct):
     conduct.answer = (4, "", "conduct: open failed\n")
     panel.send({"verb": "start", "project": "recipes"})

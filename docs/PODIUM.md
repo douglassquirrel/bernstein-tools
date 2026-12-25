@@ -81,8 +81,10 @@ line under **Just now** at the foot is a card of its own, with an edge and tint 
   next podium says at its start, in Terminal, what still goes on from before and how to end it, and refuses another action on that project (409) until it
   has ended; it does not show it on the strip. What has ended meanwhile it puts in the log (its exit is not known then), names with the last line it
   printed, and clears. A run that cannot be put in the log keeps its file. Podium's limits (15 minutes, an hour) end with podium; `conduct` keeps its own
-  waits. One that hangs after the handover cannot be cancelled: end it with `kill` and the process number in the log. An action sent from the
-  **Projects page** still ends with podium.
+  waits. One that hangs after the handover cannot be cancelled: end it with `kill` and the process number in the log.
+- **An action from the Projects page ends with podium.** Its line in the log when it begins ends `(begun)`. Stopped with Ctrl-C meanwhile, podium names it:
+  "Broken off when podium was stopped: conduct stop --all --no-ring. Some of it may have been done, and some not: look with conduct status before you send
+  it again."
 - **What happened is said on the entry,** under its link: Shut down: "shutting down", "shut down"; Restart: "stopping, waiting for the
   handover", "handed over, starting the next", "waiting for you to send the form", "restarted"; a failure: "restart failed (exit 5): " and
   conduct's last line (cut at 140 characters; the whole output is in **Activity** and the log). A success stays for 10 minutes, a failure

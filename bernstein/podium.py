@@ -2311,6 +2311,7 @@ class Panel:
         self.cancelling = set()         # the projects whose Shut down or Restart a Cancel is ending now (Request 116)
         self.running = {}               # project -> (verb, process number, or None until conduct runs) of the strip actions under way
         self.earlier, self.unlisted, self.ps = [], False, None      # the runs of an earlier podium that go on, or may where the processes were not listed
+        self.sending, self.broken = None, []        # the Projects page's action under way, and those a Ctrl-C has ended, as the log shows them
         # the server (Settled 194): None, not looked at; 0, not set up; else the minutes between looks (SERVER_EVERY)
         self.server_every, self.server_idle_warn = server_every, server_idle_warn
         self.server_fallback = {"set_up": False} if server_every == 0 else None     # for the page alone, not /status
@@ -2531,6 +2532,23 @@ class Panel:
             return why.strerror
         return None
 
+    def sent(self, argv, brief, began):
+        """What call gives for an action of the Projects page, which ends with podium (gardener's reading, I4): the log says first that it has begun,
+        and while it runs, or where the Ctrl-C meant for podium has ended it, it is kept to be named (going_on)."""
+        what = shown(argv, brief)
+        with self.guard:
+            self.sending = what
+            self.to_log(f"{began:%Y-%m-%dT%H:%M:%SZ}  {what}  (begun)\n")
+        code = None
+        try:
+            code, output, error = self.call(argv, brief)
+            return code, output, error
+        finally:
+            with self.guard:
+                self.sending = None
+                if code == -signal.SIGINT:
+                    self.broken.append(what)
+
     def send(self, action):
         """(status, the run as recorded) for an action the page sent: it is run for real, at once."""
         if not self.lock.acquire(blocking=False):
@@ -2547,9 +2565,9 @@ class Panel:
             if busy:
                 return busy
             try:
-                began = self.clock() if argv[0] == "start" else None      # a new session can only be later than this
-                code, output, error = self.call(argv, brief)
-                if began is not None and code == 0:
+                began = self.clock()                    # before conduct runs: the session of a Start can only be later than this
+                code, output, error = self.sent(argv, brief, began)
+                if argv[0] == "start" and code == 0:
                     self.starts.pop(argv[1], None)                          # a later Start takes the earlier one's place
                     self.starts[argv[1]] = {"at": began.replace(microsecond=0), "entry": len(self.entries),
                                             "right": None}
@@ -2714,10 +2732,11 @@ class Panel:
             self.to_log(f"{self.clock():%Y-%m-%dT%H:%M:%SZ}  {shown(argv, None)}  (begun, process {pid})\n")
 
     def going_on(self):
-        """A line for each strip action under way, for the Terminal podium is being stopped in."""
+        """A line for each action under way, for the Terminal podium is being stopped in: the strip's go on, the Projects page's are broken off."""
         with self.guard:
             running = [(project, verb, pid, (self.said.get(project) or {}).get("text"), project in self.cancelling)
                        for project, (verb, pid) in sorted(self.running.items())]
+            broken = self.broken + ([self.sending] if self.sending else [])
         said = []
         for project, verb, pid, text, cancelling in running:
             what = action_name(verb, project)
@@ -2734,7 +2753,8 @@ class Panel:
                 how = f"To end it: {cancel}"
             said.append((f"Just being started as podium stopped: {what}. Whether it goes on is not known: look in the project." if pid is None else
                          f"Still under way, and goes on without podium: {what} (process {pid}).") + f" {how}\n")
-        return said
+        return said + [f"Broken off when podium was stopped: {what}. Some of it may have been done, and some not: look with conduct status before you "
+                       "send it again.\n" for what in broken]
 
     def clear_left(self, ps):
         """At podium's start: look at what the strip actions of an earlier podium left (look_left); a line for the Terminal for each."""
