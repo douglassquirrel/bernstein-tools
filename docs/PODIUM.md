@@ -84,7 +84,9 @@ line under **Just now** at the foot is a card of its own, with an edge and tint 
   waits. One that hangs after the handover cannot be cancelled: end it with `kill` and the process number in the log.
 - **An action from the Projects page goes on in the same way**, and so does one on everything: a Stop for all that has told half the projects tells the rest.
   An action on everything that goes on from before podium was stopped holds every project until it has ended. Only a Stop of one project can be ended with
-  `conduct cancel`; the others end by themselves within minutes.
+  `conduct cancel`; the others end by themselves, and podium gives the `kill` line for one that hangs. While podium runs it stops an action from this page
+  only 15 minutes after the longest `conduct` may itself wait (a Stop's own wait; for a Start `RESTART_GONE_WAIT`, for an old session to go), so that a
+  busy Mac does not break off a Stop for all half way.
 - **What happened is said on the entry,** under its link: Shut down: "shutting down", "shut down"; Restart: "stopping, waiting for the
   handover", "handed over, starting the next", "waiting for you to send the form", "restarted"; a failure: "restart failed (exit 5): " and
   conduct's last line (cut at 140 characters; the whole output is in **Activity** and the log). A success stays for 10 minutes, a failure

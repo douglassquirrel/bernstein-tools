@@ -42,7 +42,6 @@ class Conduct:
 
 
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 
@@ -202,7 +201,6 @@ def test_conduct_that_cannot_be_run_is_said_in_the_answer(panel, conduct, tmp_pa
     assert entry["error"] == "/x/conduct could not be run (No such file or directory)" and os.listdir(tmp_path / "logs") == ["podium.log"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_conduct_is_given_fifteen_minutes_more_than_it_may_itself_wait_so_that_the_limit_only_ends_one_that_hangs():
     assert podium.limit_of(["stop", "recipes", "--no-ring"], 45) == 900 + 120        # a stop with no --wait may wait so long for a background session
     assert podium.limit_of(["stop", "--all", "--wait", "600", "--no-ring"], 45) == 900 + 600
@@ -222,12 +220,10 @@ def world_of_limits(conduct, tmp_path, monkeypatch):
     return limits
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_is_given_the_wait_of_the_settings(world_of_limits):
     assert world_of_limits(gone_wait=300) == [1200]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_run_that_does_not_finish_in_time_says_some_of_it_may_have_been_done(panel, monkeypatch):
     limits = []
 
@@ -265,11 +261,11 @@ def test_where_what_it_prints_cannot_be_kept_nothing_is_run_and_the_answer_says_
 
 
 @pytest.mark.parametrize("action, said", [
-    pytest.param({"verb": "stop", "all": True, "wait": 60}, "conduct stop --all --wait 60 --no-ring (process 3999). It ends by itself; if it hangs: kill 3999\n", marks=waiting),
+    ({"verb": "stop", "all": True, "wait": 60}, "conduct stop --all --wait 60 --no-ring (process 3999). It ends by itself; if it hangs: kill 3999\n"),
     ({"verb": "stop", "project": "recipes"}, "Shut down of recipes (process 3999). To end it: /x/conduct cancel recipes\n"),
-    pytest.param({"verb": "dormant", "project": "recipes"}, "conduct dormant recipes --no-ring (process 3999). It ends by itself; if it hangs: kill 3999\n", marks=waiting),
-    pytest.param({"verb": "start", "project": "recipes", "brief": "private"},
-     "conduct start recipes --brief <the brief typed in podium> (process 3999). It ends by itself; if it hangs: kill 3999\n", marks=waiting)])
+    ({"verb": "dormant", "project": "recipes"}, "conduct dormant recipes --no-ring (process 3999). It ends by itself; if it hangs: kill 3999\n"),
+    ({"verb": "start", "project": "recipes", "brief": "private"},
+     "conduct start recipes --brief <the brief typed in podium> (process 3999). It ends by itself; if it hangs: kill 3999\n")])
 def test_one_that_runs_when_podium_is_stopped_is_named_and_goes_on(panel, conduct, monkeypatch, action, said):
     seen, lines = [], podium.apart.lines
     monkeypatch.setattr(podium.apart, "lines", lambda run: seen.extend(panel.going_on()) or lines(run))
@@ -277,7 +273,6 @@ def test_one_that_runs_when_podium_is_stopped_is_named_and_goes_on(panel, conduc
     assert seen == ["Still under way, and goes on without podium: " + said] and panel.going_on() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_for_all_from_before_podium_was_stopped_holds_every_project(panel, conduct, tmp_path):
     (tmp_path / "logs").mkdir()
     first = {"podium": "what a conduct that podium started prints", "argv": ["stop", "--all", "--no-ring"], "begun": "2026-10-18T08:00:00Z",

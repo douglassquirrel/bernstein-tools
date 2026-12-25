@@ -13,7 +13,6 @@ import pytest
 
 BEGAN = datetime.datetime(2026, 10, 18, 9, 40, 5, tzinfo=datetime.timezone.utc)
 RESTART = ["restart", "soups"]
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 @pytest.fixture
@@ -234,7 +233,7 @@ def test_a_file_cleared_by_another_between_its_opening_and_its_taking_is_not_tak
         assert printed is None
 
 
-@pytest.mark.parametrize("printed", [pytest.param("--name=CafM-CM-) M-BM-7 25", marks=waiting), "--name=Café · 25"])
+@pytest.mark.parametrize("printed", ["--name=CafM-CM-) M-BM-7 25", "--name=Café · 25"])
 def test_a_name_that_ps_prints_in_its_own_way_does_not_make_a_run_that_goes_on_an_ended_one(apart, tmp_path, printed):
     begun(apart, tmp_path, argv=["start", "soups", "--name=Café · 25"])
     (left,) = apart.left(str(tmp_path))
@@ -242,7 +241,6 @@ def test_a_name_that_ps_prints_in_its_own_way_does_not_make_a_run_that_goes_on_a
     assert apart.goes_on(left, " 4321 python3 /x/conduct start soups-tools --name=x\n") is False
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how", [{"argv": ["start", "soups", "--name=a\0b"]}, {"given": "half a pair: \ud83d"}])
 def test_a_text_that_cannot_be_given_to_a_program_leaves_no_file(apart, tmp_path, how):
     argv, given = how.get("argv", RESTART), how.get("given")

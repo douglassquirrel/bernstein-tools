@@ -13,6 +13,7 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import subprocess
 import tempfile
 from collections import namedtuple
@@ -44,10 +45,10 @@ def begin(popen, conduct, argv, env, folder, now, given=None):
                          start_new_session=True)
         with contextlib.suppress(OSError):          # conduct runs: without its number the run is known by its command alone (goes_on)
             os.pwrite(fd, str(proc.pid).rjust(PROCESS_WIDTH).encode(), len(what))
-    except OSError as why:
+    except (OSError, ValueError) as why:           # ValueError: a text that no program can be given
         clear(path)
         reader.close()
-        raise NotBegun(f"{conduct} could not be run ({why.strerror})")
+        raise NotBegun(f"{conduct} could not be run ({getattr(why, 'strerror', None) or why})")
     finally:
         os.close(fd)
     return Run(proc, path, reader)
@@ -151,12 +152,13 @@ def whole(listing):
 
 def goes_on(one, listing):
     """Whether the run of a Left is still running, by what `ps -axo pid=,command=` printed (watches.read): a process with its number (any, where
-    that is not known) that is conduct with its very arguments. Its number alone may be another process's by now; but where `ps` gives only a
+    that is not known) that is conduct with its verb and project. (The rest may be a name typed in podium, and `ps` prints letters that are not ASCII in
+    a way that goes by the language it is run in.) Its number alone may be another process's by now; but where `ps` gives only a
     name in brackets, which it does for a command it could not read, the number has to do."""
-    command = "/conduct " + " ".join(one.argv)
+    command = re.compile("/conduct " + re.escape(" ".join(one.argv[:2])) + r"(?: |$)")
     for m in filter(None, map(watches.LINE.match, listing.splitlines())):
         pid, running = int(m.group(1)), m.group(2)
-        if running.endswith(command) and one.process in (None, pid) or running.startswith("(") and one.process == pid:
+        if command.search(running) and one.process in (None, pid) or running.startswith("(") and one.process == pid:
             return True
     return False
 
