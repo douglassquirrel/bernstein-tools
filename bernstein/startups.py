@@ -292,6 +292,16 @@ def thing_said(one, wide):
     return f"    {size.rjust(wide)}  {one['kind']}: {cut(one['what'], WHAT)}{part}"
 
 
+def read_said(things, size, lead):
+    """The things read, a line each, the SAID largest and the rest added up, under a line that begins with lead."""
+    unsized = sum(1 for one in things if one["bytes"] is None)
+    said = [f"  {lead}, {size:,} bytes, largest first" + (f" (the size of {unsized} is not recorded)" if unsized else "") + ":"]
+    wide = max(len(format(one["bytes"] or 0, ",")) for one in things)
+    said += [thing_said(one, wide) for one in things[:SAID]]
+    rest = things[SAID:]
+    return said + ([f"    and {len(rest):,} more, {sum(one['bytes'] or 0 for one in rest):,} bytes (--json has them)"] if rest else [])
+
+
 def lines(row):
     """A project's row in words, a line each."""
     name = row["project"]
@@ -311,13 +321,7 @@ def lines(row):
         said.append(f"  the start hook gave it {hook['bytes']:,} bytes (in the fixed load)")
     things = row["read"]
     if things:
-        unsized = sum(1 for one in things if one["bytes"] is None)
-        said.append(f"  read on the way, {row['read_bytes']:,} bytes, largest first" + (f" (the size of {unsized} is not recorded)" if unsized else "") + ":")
-        wide = max(len(format(one["bytes"] or 0, ",")) for one in things)
-        said += [thing_said(one, wide) for one in things[:SAID]]
-        rest = things[SAID:]
-        if rest:
-            said.append(f"    and {len(rest):,} more, {sum(one['bytes'] or 0 for one in rest):,} bytes (--json has them)")
+        said += read_said(things, row["read_bytes"], "read on the way")
     elif things is not None:
         said.append("  read nothing on the way")
     return said

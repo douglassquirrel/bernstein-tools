@@ -4284,50 +4284,57 @@ def newest_transcript(store, folder, timed):
     return max((path for path, when in began.items() if when is not None), key=lambda path: (began[path], path), default=None)
 
 
-def startup_row(name, folder, runs_in, s, env, alive, timed):
-    """One project's row of conduct startup: startups.read's figures for its session, or a note that says why there are none."""
+def transcript_row(name, folder, runs_in, s, alive, timed, figure):
+    """(a row {project, folder, session, alive, note}, the transcript) of the session that a look by hand at a project takes: the newest alive in its
+    folder, else the one that began last. The transcript is None where note says why there is no `figure`."""
     row = {"project": name, "folder": folder, "session": None, "alive": None, "note": None}
     if runs_in == "cowork":
-        return dict(row, note="runs in Claude Cowork, whose files hold no token figures: no start-up figure.")
+        return dict(row, note=f"runs in Claude Cowork, whose files hold no token figures: no {figure} figure."), None
     store = s["APP_TRANSCRIPTS"]
     here = None if alive is None else live.of(alive, folder)
     row["alive"] = None if alive is None else here is not None
     if here is not None:
         row["session"] = here["id"]
         if here["id"] is None:
-            return dict(row, note="NOT SEEN: the listing of live sessions does not give its session's id.")
+            return dict(row, note="NOT SEEN: the listing of live sessions does not give its session's id."), None
         found = glob.glob(os.path.join(glob.escape(store), "*", glob.escape(here["id"]) + ".jsonl"))
         if not found:
-            return dict(row, note=f"NOT SEEN: the transcript of its session {here['id'][:8]} was not found.")
+            return dict(row, note=f"NOT SEEN: the transcript of its session {here['id'][:8]} was not found."), None
         if len(found) > 1:
-            return dict(row, note=f"NOT SEEN: its session {here['id'][:8]} has {len(found)} transcripts in {store}, and which is its own is not known.")
-        path = found[0]
-    else:
-        path = newest_transcript(store, folder, timed)
-        if path is None:
-            return dict(row, note=f"no transcripts for its folder in {store}.")
-        row["session"] = tokens.session_of(path)
-    try:
-        return dict(row, **startups.read(path, name, folder, env["HOME"]))
-    except OSError as why:
-        return dict(row, note=f"NOT SEEN: the transcript of its session {row['session'][:8]} cannot be read ({why.strerror or why}).")
+            return dict(row, note=f"NOT SEEN: its session {here['id'][:8]} has {len(found)} transcripts in {store}, and which is its own is not known."), None
+        return row, found[0]
+    path = newest_transcript(store, folder, timed)
+    if path is None:
+        return dict(row, note=f"no transcripts for its folder in {store}."), None
+    return dict(row, session=tokens.session_of(path)), path
 
 
-def startup_report(a, s, env, now, out, err, sleep):
-    """conduct startup (PLAN.md, "Request 148"): the fixed load, the start-up and the reading list of the newest session of each project named, or of
-    each with a session at work. It reads only: the listing of live sessions, the transcripts and, with no name, the duty listing."""
+def rows_by_hand(a, s, env, err, sleep, figure, read):
+    """A row for each project named, or for each with a session at work: transcript_row's, with what read(path, name, folder) gives of its transcript."""
     alive, why = own_sessions(s, env)
     if alive is None and not a.projects:
         raise Stop(4, f"the listing of live sessions could not be read ({why}): who is at work is not known; name a project to see its newest session")
     if alive is None:
-        err.write(f"conduct startup: the listing of live sessions could not be read ({why}): the session is the one that began last\n")
+        err.write(f"conduct {a.verb}: the listing of live sessions could not be read ({why}): the session is the one that began last\n")
     if a.projects:
         places = [(name, *tokens_place(name, s, env, False)) for name in a.projects]
     else:
         places = [place for place in ((name, *tokens_place(name, s, env, True)) for name in listing(s, env, sleep))
                   if place[1] is not None and live.there(alive, place[1])]
-    timed = live.timed(s["APP_SESSIONS"])
-    rows = [startup_row(*place, s, env, alive, timed) for place in places]
+    timed, rows = live.timed(s["APP_SESSIONS"]), []
+    for name, folder, runs_in in places:
+        row, path = transcript_row(name, folder, runs_in, s, alive, timed, figure)
+        try:
+            rows.append(row if path is None else dict(row, **read(path, name, folder)))
+        except OSError as unread:
+            rows.append(dict(row, note=f"NOT SEEN: the transcript of its session {row['session'][:8]} cannot be read ({unread.strerror or unread})."))
+    return rows
+
+
+def startup_report(a, s, env, now, out, err, sleep):
+    """conduct startup (PLAN.md, "Request 148"): the fixed load, the start-up and the reading list of the newest session of each project named, or of
+    each with a session at work. It reads only: the listing of live sessions, the transcripts and, with no name, the duty listing."""
+    rows = rows_by_hand(a, s, env, err, sleep, "start-up", lambda path, name, folder: startups.read(path, name, folder, env["HOME"]))
     if a.json:
         out.write(json.dumps({"now": iso(now), "projects": rows}, indent=1, ensure_ascii=False) + "\n")
     elif not rows:
