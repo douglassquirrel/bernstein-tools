@@ -9,10 +9,12 @@ import datetime
 import os
 import re
 import signal
+from collections import namedtuple
 
 HOUR = datetime.timedelta(hours=1)
 SUBJECT = "Stop withdrawn: carry on"
 STOP_SUBJECT = "Stop: hand over"
+HANDOVER_SUBJECT = "Handover"       # how the subject of a handover begins, which a session sends its own mailbox (lobster-mail)
 VERBS = ("stop", "restart")
 WAIT = 3                    # seconds the process is given to go after SIGTERM
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -50,40 +52,40 @@ def running(text, name):
     return found
 
 
-def newest_stop(mail, now):
-    """(id, when) of the newest Stop from bernstein in this mail ([(sender, message)], as conduct reads a mailbox's new/ and open/) sent
-    in the hour before now, or None. A message with a time that cannot be read, or from later than now, is not counted."""
-    best = None
-    for sender, message in mail:
-        if sender != "bernstein" or not message["subject"].startswith(STOP_SUBJECT):
-            continue
-        try:
-            sent = datetime.datetime.strptime(message["sent"], STAMP).replace(tzinfo=datetime.timezone.utc)
-        except ValueError:
-            continue
-        if now - HOUR <= sent <= now and (best is None or sent > best[1]):
-            best = (message["id"], sent)
-    return best
+# A Stop that was sent: its id, when, and whether its session has closed it already.
+SentStop = namedtuple("SentStop", "id at closed")
+
+
+def sent_at(message):
+    """When a message was sent, or None where its time cannot be read."""
+    try:
+        return datetime.datetime.strptime(message["sent"], STAMP).replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return None
+
+
+def newest_stop(mail, now, name):
+    """The newest SentStop from bernstein in this mail ([(sender, message)], as conduct reads the mailbox `name`: unread, claimed and closed) of the
+    hour before now, or None. A message with a time that cannot be read, or from later than now, is not counted; nor is a Stop closed by a session
+    that has handed over since: it was obeyed, and is none of the next session's."""
+    timed = [(sender, message, sent_at(message)) for sender, message in mail]
+    handovers = [at for sender, message, at in timed if at and sender == name and message["subject"].startswith(HANDOVER_SUBJECT)]
+    stops = [SentStop(message["id"], at, message["state"] == "closed") for sender, message, at in timed
+             if at and now - HOUR <= at <= now and sender == "bernstein" and message["subject"].startswith(STOP_SUBJECT)]
+    return max((stop for stop in stops if not (stop.closed and any(at >= stop.at for at in handovers))), key=lambda stop: stop.at, default=None)
 
 
 def withdrawn(mail, stop):
     """The id of the notice from bernstein that already takes this Stop back (sent at or after it), or None."""
-    for sender, message in mail:
-        if sender != "bernstein" or message["subject"] != SUBJECT:
-            continue
-        try:
-            sent = datetime.datetime.strptime(message["sent"], STAMP).replace(tzinfo=datetime.timezone.utc)
-        except ValueError:
-            continue
-        if sent >= stop[1]:
-            return message["id"]
-    return None
+    return next((message["id"] for sender, message in mail
+                 if sender == "bernstein" and message["subject"] == SUBJECT and sent_at(message) and sent_at(message) >= stop.at), None)
 
 
 def withdrawal(stop):
     """The body of the notice that takes a Stop back; stop is what newest_stop gave."""
-    return (f"The Stop of {stop[1]:%H:%M}Z ({stop[0]}) is withdrawn at Squirrel's word: do not hand over because of it; carry on as "
-            "before it came; close both with `done`; keep your timer and your mail watch.\n")
+    which, close = (", which you have closed,", "close this") if stop.closed else ("", "close both")
+    return (f"The Stop of {stop.at:%H:%M}Z ({stop.id}){which} is withdrawn at Squirrel's word: do not hand over because of it; carry on as "
+            f"before it came; {close} with `done`; keep your timer and your mail watch.\n")
 
 
 def end(pid, sleep, wait=WAIT):

@@ -2601,15 +2601,18 @@ def cancel(a, s, env, today, out, err, sleep):
                       "A Start is the way on")
     text, why = watches.read(s["PS"], env)
     found = cancelling.running(text, name) if text is not None else []
-    mail = listed_mail(s, env, name)
-    stop = cancelling.newest_stop(mail, today)
+    mail = listed_mail(s, env, name, closed=True)
+    stop = cancelling.newest_stop(mail, today, name)
     if stop is None and not found:
         raise Stop(3, f"nothing was sent to {name} by a Stop or a Restart in the last hour: there is nothing to cancel")
     bells = Bells(s, env, "withdrawal", a.no_ring)
     body = cancelling.withdrawal(stop) if stop else None
     already = cancelling.withdrawn(mail, stop) if stop else None            # a second cancel does not withdraw the Stop twice
-    said_already = f"The Stop of {stop[1]:%H:%M}Z ({stop[0]}) was withdrawn already ({already}): no second withdrawal " if already else ""
+    said_already = f"The Stop of {stop.at:%H:%M}Z ({stop.id}) was withdrawn already ({already}): no second withdrawal " if already else ""
     if a.dry_run:
+        if text is None:
+            out.write(f"The processes on this Mac could not be listed ({why}): whether a conduct stop or restart for {name} is running is not known, "
+                      "and none would be ended.\n")
         for pid, verb in found:
             out.write(f"Would end conduct {verb} {name} (process {pid}).\n")
         if already:
@@ -2634,7 +2637,8 @@ def cancel(a, s, env, today, out, err, sleep):
     else:
         send(s, env, name, cancelling.SUBJECT, body, err)
         list_change(s, name, "its Stop was withdrawn", today, err, on=True)
-        out.write(f"Sent the withdrawal of the Stop of {stop[1]:%H:%M}Z ({stop[0]}) to {name}.\n")
+        closed = ", which its session had closed already," if stop.closed else ""
+        out.write(f"Sent the withdrawal of the Stop of {stop.at:%H:%M}Z ({stop.id}){closed} to {name}.\n")
         bells.ring(name, entry, out)
         bells.finish()
     if text is None:
@@ -3150,10 +3154,10 @@ def git_facts(folder, env):
         raise Stop(4, f"git rev-list --count in {folder} did not print a number")
 
 
-def listed_mail(s, env, mailbox):
-    """[(sender, message)] for what is in a mailbox's new/ and then its open/."""
+def listed_mail(s, env, mailbox, closed=False):
+    """[(sender, message)] for what is in a mailbox's new/ and then its open/; with closed, its done/ too."""
     found = []
-    for box, state in (("new", "unread"), ("open", "claimed")):
+    for box, state in (("new", "unread"), ("open", "claimed"), *([("done", "closed")] if closed else [])):
         text = run([s["LOBSTER_MAIL"], "list", "--as", mailbox, f"--{box}", "--json", "--root", s["MAIL_ROOT"]],
                    env, f"lobster-mail list --{box} for {mailbox}")
         try:

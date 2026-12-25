@@ -382,7 +382,6 @@ def test_of_a_shell_and_the_conduct_it_runs_only_the_conduct_is_ended(world, sig
 
 # --- a Stop that its session has closed already, and may be handing over for (gardener's Request 61, G; c8) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_that_the_session_has_closed_is_withdrawn_too_and_the_session_rung(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28), box="done")
@@ -395,7 +394,6 @@ def test_a_stop_that_the_session_has_closed_is_withdrawn_too_and_the_session_run
                                         "of it; carry on as before it came; close this with `done`; keep your timer and your mail watch.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_closed_and_withdrawn_already_is_not_withdrawn_twice(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28), box="done", extra=[("w1", "bernstein", SUBJECT, 20)])
@@ -411,9 +409,18 @@ def test_a_closed_stop_that_was_obeyed_is_none_of_the_next_sessions(world, signa
     nothing_done(world, signals)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_handover_from_before_the_stop_does_not_hide_it(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28), box="done", extra=[("h1", BOX, "Handover 2026-10-18 08:20Z", 80)])
     code, _out, err = world.conduct("cancel", BOX)
     assert (code, err) == (0, "") and len(sends(world)) == 1
+
+
+def test_the_dry_run_says_that_the_processes_could_not_be_listed(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28))
+    world.fail("ps")
+    code, out, err = world.conduct("cancel", "--dry-run", BOX)
+    assert (code, err) == (0, "") and out.startswith("The processes on this Mac could not be listed (")
+    assert "): whether a conduct stop or restart for soups-tools is running is not known, and none would be ended.\n" in out
+    nothing_done(world, signals)

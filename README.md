@@ -1667,8 +1667,9 @@ Terminal. It does three things, in this order, and each only if it applies:
    still there, or that cannot be signalled, is said (exit 5) and **nothing is sent**.
 2. **Sends** the project's mailbox, as `bernstein`, **"Stop withdrawn: carry on"**: "The Stop of 09:12Z (ID) is withdrawn at Squirrel's word: do
    not hand over because of it; carry on as before it came; close both with `done`; keep your timer and your mail watch." (the Stop is the
-   newest message from `bernstein` in its mailbox, unread or claimed, beginning "Stop: hand over", sent in the last hour; a Restart's Stop is
-   one). **Not twice:** a Stop that a notice of this kind already takes back (sent at or after it) is said to be withdrawn already, and
+   newest message from `bernstein` in its mailbox, unread, claimed or closed, beginning "Stop: hand over", sent in the last hour; a Restart's Stop is
+   one; for a Stop that its session has closed already, and may be handing over for, the notice says so and asks it to close this one alone; one closed
+   by a session that has handed over since is not counted). **Not twice:** a Stop that a notice of this kind already takes back (sent at or after it) is said to be withdrawn already, and
    nothing more is sent (a process still running is still ended).
 3. **Rings** the session as `conduct stop` does (`--no-ring` sends and rings no one; see "the doorbell" and, since Request 116, a session
    whose mail watch has ended).
@@ -1676,7 +1677,7 @@ Terminal. It does three things, in this order, and each only if it applies:
 It refuses, exit 3 and nothing done: bernstein's own session and a conductor's; a mailbox that is not there; **a session that has handed over
 already** (a Stop cannot be taken back then: "A Start is the way on"); and a project to which no Stop or Restart was sent in the last hour and
 for which none runs. With a process running but no Stop sent, the process is ended and no withdrawal is sent (exit 0). A process listing that
-cannot be read is said, the withdrawal is still sent, and the exit is 4 (nothing was ended: end it yourself). A ring that failed is exit 6 after
+cannot be read is said (in the dry run too), the withdrawal is still sent, and the exit is 4 (nothing was ended: end it yourself). A ring that failed is exit 6 after
 the withdrawal was sent. Exit 2 for a bad form (no project, `--all`, a second project, a shortened flag). `--dry-run` says each process it would
 end, the notice it would send (whole) and whether it would ring, and does none of it. A real run, by hand, against scratch folders:
 
@@ -2785,6 +2786,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **`conduct cancel` also takes back a Stop that the session has closed already.** Such a session may be writing its handover at that moment. Before, the command said that nothing had been sent in the last hour, sent nothing, and the session went down. A Stop that a session obeyed, and handed over for, is still not counted. The dry run now says when the processes could not be listed.
 - 25 December 2026 (gardener's review): **`conduct cancel` ends only a `conduct stop` or `restart` of its own project.** Before, it also took a shell whose line ran such a command and named the project anywhere after it: `cancel stews` ended a shell running `conduct stop soups … && conduct start stews …`. The shell that runs the command is no longer ended with it: it goes on with what comes next in its line.
 - 25 December 2026 (gardener's review): **`new-lobster`, `rename-lobster` and `promote-lobster` no longer hand `GITHUB_TOKEN` to the programs they start.** Only `curl` is told it, on its standard input, as before. Before, the variable was in the environment of every program they ran, `pip install` and `backlog init` among them. No program is known to have taken it. Nothing changes in how the commands are run.
 - 25 December 2026 (gardener's review): **a project is never left without its rules, its settings file or its guard by a `conduct start` that fails or is killed half way.** Every new file is first written whole beside its place, the old one is copied to `_to_delete/`, and only then is the new one renamed into place. Before, the old files were moved away first. When a write fails, every file is as it was, or the message names each one already replaced and where its old copy is. A run that is killed may leave a `NAME.bernstein-new` beside a file: it can be deleted, and it hinders no later run. **`set-conf`, `set-model`, `rename-lobster` and `promote-lobster` no longer write over a `lobster.conf` that somebody has changed since they read it:** exit 4, the file left as it is.
