@@ -673,7 +673,6 @@ def test_a_dry_run_says_that_bernstein_is_not_mailed_about_itself(factory):
 SUITE = (2, "the whole suite", "/x/pytest")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_idle_session_whose_own_command_still_runs_is_not_called_asleep(factory):
     factory.has(SOUPS, "idle").look(0)
     factory.has(SOUPS, "idle", watch=False).runs(SOUPS, SUITE)            # as at 02:46Z on 25 December: its watch had ended, its suite ran
@@ -683,7 +682,6 @@ def test_an_idle_session_whose_own_command_still_runs_is_not_called_asleep(facto
                         'soups-tools: awake (idle, with a command of its own running ("the whole suite", for 2 minutes))\n')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_helper_agent_that_writes_keeps_its_session_awake(factory):
     factory.has(SOUPS, "idle", watch=False)
     folder = os.path.join(factory.world.home, ".claude", "projects", "-invented-folder", factory.ident(SOUPS), "subagents")
@@ -704,7 +702,6 @@ def test_a_command_of_an_hour_and_a_keep_warm_hide_nobody(factory, job):
     assert factory.did() == [("ring", "soups-tools 0")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_mail_unread_for_twenty_minutes_is_told_though_a_command_runs(factory):
     factory.has(SOUPS, "idle", watch=False).runs(SOUPS, SUITE).mail(SOUPS, (0, "stews", "Pies"))
     for minutes in range(26):
@@ -714,7 +711,6 @@ def test_mail_unread_for_twenty_minutes_is_told_though_a_command_runs(factory):
     assert 'idle, with a command of its own running ("the whole suite", for 2 minutes) and 1 message unread' in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_timed_run_beside_the_session_does_not_stop_it_being_rung(factory):
     factory.has(SOUPS, "idle", "idle", watch=False).timed(SOUPS, 1)
     for minutes in (0, 1, 2):
@@ -722,7 +718,6 @@ def test_a_timed_run_beside_the_session_does_not_stop_it_being_rung(factory):
     assert factory.did() == [("ring", "soups-tools 0")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_timed_run_alone_is_no_session_of_the_project(factory):
     factory.has(SOUPS, "idle").look(0)
     factory.has(SOUPS, "idle", watch=False).timed(SOUPS, 0).has(STEWS, "idle").timed(STEWS, 0)
@@ -731,7 +726,6 @@ def test_a_timed_run_alone_is_no_session_of_the_project(factory):
     assert "soups-tools: gone for 0 minutes, looked at again: no session is alive in its folder\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_gone_names_the_command_its_old_session_still_runs(factory):
     factory.has(SOUPS, "idle").look(0)
     factory.has(SOUPS, "idle", duty=None, watch=False, handover=True).runs(SOUPS, (75, "the proofs", "/x/prove --secret"))
@@ -744,7 +738,6 @@ def test_gone_names_the_command_its_old_session_still_runs(factory):
     assert "secret" not in body + factory.log() + json.dumps(factory.state("check-state.json"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_session_after_one_that_ended_without_a_handover_is_expected_again(factory):
     factory.has(SOUPS, "idle").look(0)
     factory.world.conduct("stop", SOUPS, now=at(1))
@@ -763,7 +756,6 @@ def second_listing(factory, then):
     os.chmod(asks, 0o755)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("broken", ["the sessions", "the list"])
 def test_a_second_look_that_cannot_be_read_is_said_as_that(factory, broken):
     factory.has(SOUPS, "idle", watch=False).look(0)
@@ -772,7 +764,7 @@ def test_a_second_look_that_cannot_be_read_is_said_as_that(factory, broken):
     path = os.path.join(factory.world.home, ".bernstein", "at-work.json")
     live_json = os.path.join(factory.world.bin, "live.json")
     second_listing(factory, "echo no" if broken == "the sessions" else f"echo no > '{path}'\n/bin/cat '{live_json}'")
-    why = (f"the listing of live sessions cannot be read ({os.path.join(factory.world.bin, 'claude')} agents --json did not print the expected JSON)"
+    why = ("the listing of live sessions cannot be read (claude agents --json did not print the expected JSON)"
            if broken == "the sessions" else f"{path} is not the list conduct check keeps")
     code, out, err = factory.world.conduct("check", now=at(2))
     assert (code, factory.did()) == (4, [])

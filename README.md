@@ -270,7 +270,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `AT_WORK` | `~/.bernstein/at-work.json` (the list of who is expected at work, kept by `conduct check` and the verbs that let a session go) | `--in`, `--out` |
 | `CHECK_STATE` | `~/.bernstein/check-state.json` (what `conduct check` remembers from one look to the next, and its last look) | |
 | `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
-| `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 60; 0: podium does not run it) | |
+| `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 3; 0: podium does not run it) | |
 | `PROJECT_ORDER` | empty (a file with a project's name a line, the most important first: the order in which podium names those not awake) | |
 | `NEEDS_ORDER` | empty (a file with a mailbox's name a line, highest first: the order of podium's "Needs you") | |
 
@@ -1377,13 +1377,19 @@ it, since its session cannot be seen from the Mac.
 | It says | It means | What it does |
 |---|---|---|
 | `WRONG PACE` | its mail pace is `relaxed`, at which a session runs no mail watch | sets it to normal, and rings the session if it is asleep |
-| `ASLEEP` | idle, with no `lobster-mail wait` of its own running, or with mail unread for over 5 minutes | rings it once; still asleep 5 minutes later: tells bernstein |
+| `ASLEEP` | idle, with nothing of its own running that will wake it, and no `lobster-mail wait` of its own, or mail unread for over 5 minutes | rings it once; still asleep 5 minutes later: tells bernstein |
 | `GONE` | no session is alive in its folder, or the one there has handed over | tells bernstein; not while a Start less than 10 minutes old waits unread |
-| `HELD UP` | mail unread for over 20 minutes behind one turn, or behind a question to Squirrel | tells bernstein |
+| `HELD UP` | mail unread for over 20 minutes behind one turn, behind a question to Squirrel, or while something of its own runs | tells bernstein |
 | `OUT OF SIGHT` | its project, its mail or its handover cannot be read | tells bernstein |
 
+- **Something of its own running** is a command the session started in the background, for the first 60 minutes of that command, or a helper agent that
+  is writing: its end wakes the session, so it is awake ("idle, with a command of its own running ("the whole suite", for 12 minutes)"). A
+  `keep-warm` is not counted, since it always runs. A command is named by the description the session gave it, never by its command line.
+- **A timed run** (a session one of the app's scheduled tasks started, by the app's own record of it) is not the project's session: it neither stops the
+  project's session from being rung nor stands in for one that is gone.
+- **`GONE` with the old session still open** and something of its own running says so and names it: the next session may have to wait for it.
 - **The ring** is a fixed line that asks the session to read its mail and start its watch. Only one idle session, alone in its folder and not waiting
-  for Squirrel's answer, is rung, and it is looked at again just before. A watch left running by an earlier session does not count as its own.
+  for Squirrel's answer, is rung, and it is looked at again just before (where that second look cannot be read, it is not rung, and that is said: exit 4). A watch left running by an earlier session does not count as its own.
 - **Limits:** one ring for each spell, and three rings, or three settings of the pace, in an hour. After that bernstein is told instead.
 - **The message** comes from the mailbox `podium` (made once for `conduct ask-restart`), says each fault once for as long as it lasts, and puts all that is
   new at one look in one message. Of mail it says the sender and the subject, never the words. bernstein itself is on the list and is rung when it is
@@ -1398,10 +1404,11 @@ it, since its session cannot be seen from the Mac.
   `done` and `dry_run`. The last look is kept in `CHECK_STATE` under `look`; what was done goes in `CHECK_LOG`, a line each.
 
 **podium runs it for you, and shows it.** Set `CHECK_EVERY=1` in `~/.bernstein.conf` and restart podium: it then runs `conduct check` at once and a
-minute after each look has ended (0 to 60 minutes; **0, the default, is off**, and is what to set, with a restart of podium, for the rods in). A look you
+minute after each look has ended (0 to 3 minutes, since looks over 5 minutes apart mend nothing; **0, the default, is off**, and is what to set, with a restart of podium, for the rods in). A look you
 make by hand meanwhile is safe: two never look at once. Now and the strip show the last look that was kept, whoever made it:
 - all well: one quiet line at the foot, "13 expected at work, all awake · looked 1 min ago";
-- otherwise, at the top: "At work: 11 of 13 awake", and each that is not, with its fault, for how long and what was done. bernstein comes first, then
+- otherwise, at the top: "At work: 11 of 13 awake", and each that is not, with its fault, for how long and what was done (for bernstein itself: "nobody
+  was told: this is yours to look at"). bernstein comes first, then
   the projects in the order of the file `PROJECT_ORDER` names (a project's name a line, the most important first; lines that begin with `#` are
   nothing), then the rest by name;
 - a last look over 5 minutes old, or none at all, in red at the top: "The check of who is awake has stopped: it last looked 47 min ago."
@@ -2731,6 +2738,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 137, corrections): **`conduct check` no longer calls a session asleep while a command or helper agent of its own runs** (a command counts for its first 60 minutes; mail unread for over 20 minutes is told all the same, as `HELD UP`). A timed run beside a project's session is left out of the count. `GONE` names what the old session still runs. A project taken off the list comes back with its next session even where the last one ended with no handover. A second look before a ring that cannot be read is said as that, with exit 4. **`CHECK_EVERY` may now be 0 to 3 only:** podium and conduct refuse a settings file with more (exit 2). podium must be restarted to show the new words.
 - 25 December 2026 (Request 140): **podium's "Needs you" can be in your own order, on Now and on the strip.** Set `NEEDS_ORDER=PATH` in `~/.bernstein.conf` to a file with a mailbox's name a line, highest first, and restart podium; the file is then read afresh at every refresh. New in the list: a Start whose form still waits for you to press send, with its link; "only you" on that and on an approval or question box; and when a status was set. `conduct status --json` has a new key, `start_waiting`.
 - 25 December 2026 (Request 139): **`conduct start PROJECT --beside` opens the next session at once while the handed-over one is still in the folder**, in place of waiting up to 120 seconds and refusing. Dry run first: `conduct start PROJECT --beside --dry-run`. It takes `start`'s other flags but `--background`. It refuses (exit 3, the reason named) wherever the old session could go on working: busy, on duty, with a command, mail watch or helper of its own running, or at a card other than its archive card. `conduct start` without it is unchanged.
 - 25 December 2026 (Request 138): **`conduct restart` never takes an old session for the new one.** Before, one failed reading of the live sessions could make it say "Started, in the right folder" and, to a conductor, "archive this one now" of the old session, with exit 0, before anybody had pressed send. The same for a project. Nothing new to type; the words are as before whenever the sessions can be read. New: a line when they cannot be read before the form is opened, and exit 8 naming a session that cannot be told from an old one.

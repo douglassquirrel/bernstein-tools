@@ -5,9 +5,13 @@ running; this says whether the session itself is alive. Everything here only rea
 `claude agents --json`, which lists the sessions and uses no model. The listing is the `claude` command's
 own, not ours: what is missing or not the type expected is "not known" (None), and a listing that cannot
 be read at all gives a reason and no sessions, never an error.
+
+A timed run (one of the app's scheduled tasks) is listed like any other session and stays alive long after it has finished; the
+app's own record of each session, which is only read, tells it from the project's session (Settled 258).
 """
 
 import datetime
+import glob
 import json
 import os
 import subprocess
@@ -82,6 +86,27 @@ def label(session):
 def there(found, folder):
     """The sessions alive in a project's folder, oldest first: those whose folder is the same real path."""
     return found.get(os.path.realpath(folder), [])
+
+
+def timed(store):
+    """The ids of the sessions that a scheduled task started, from the app's own records of its sessions. A record that cannot be read names none,
+    and a session with no record is not taken for a timed one."""
+    ids = set()
+    for path in glob.glob(os.path.join(glob.escape(store), "*", "*", "local_*.json")):
+        try:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            record = json.loads(text) if '"scheduledTaskId"' in text else None       # hundreds of records, few of them of timed runs
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and record.get("scheduledTaskId") and isinstance(record.get("cliSessionId"), str):
+            ids.add(record["cliSessionId"])
+    return ids
+
+
+def without(found, ids):
+    """The sessions by real folder, those of these ids left out."""
+    return {folder: [session for session in there if session["id"] not in ids] for folder, there in found.items()}
 
 
 def of(found, folder, links=None):

@@ -295,7 +295,6 @@ def app_records(tmp_path, *records):
     return str(tmp_path / "store")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_timed_run_is_a_session_whose_record_in_the_app_names_its_task(tmp_path):
     store = app_records(tmp_path, {"cliSessionId": "a", "scheduledTaskId": "hourly"}, {"cliSessionId": "b"}, {"cliSessionId": "c", "scheduledTaskId": None},
                         {"cliSessionId": "d", "title": "\"scheduledTaskId\""}, {"scheduledTaskId": "hourly"}, "{ \"scheduledTaskId\"", "[\"scheduledTaskId\"]")
@@ -303,7 +302,6 @@ def test_a_timed_run_is_a_session_whose_record_in_the_app_names_its_task(tmp_pat
     assert live.timed(str(tmp_path / "nowhere")) == set()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_sessions_without_the_timed_runs():
     found = {"/p/soups": [{"id": "a"}, {"id": "b"}, {"id": None}], "/p/stews": [{"id": "a"}]}
     assert live.without(found, {"a"}) == {"/p/soups": [{"id": "b"}, {"id": None}], "/p/stews": []}

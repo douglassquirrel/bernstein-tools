@@ -81,7 +81,6 @@ def test_a_session_that_was_sent_its_stop_stays_off_until_another_comes_on_duty(
     assert settled(off(since=-10), seen(since=-3))["on"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_next_session_brings_it_back_though_it_took_up_a_duty_nobody_gave_back():
     assert settled(off(since=-10), seen(since=-30, started=-3))["on"] is True
     assert settled(off(since=-10), seen(since=-30, started=-10)) == off(since=-10)          # no later than its going off

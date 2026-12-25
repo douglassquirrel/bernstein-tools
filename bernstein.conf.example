@@ -126,7 +126,7 @@
 #AT_WORK=~/.bernstein/at-work.json
 #CHECK_STATE=~/.bernstein/check-state.json
 #CHECK_LOG=~/.bernstein/check.log
-# podium: the minutes between its runs of conduct check (0 to 60; 0: it runs none, which is also the switch for the rods in), and a file with a
+# podium: the minutes between its runs of conduct check (0 to 3; 0: it runs none, which is also the switch for the rods in), and a file with a
 # project's name a line, the most important first, for the order in which it names those not awake.
 #CHECK_EVERY=0
 #PROJECT_ORDER=

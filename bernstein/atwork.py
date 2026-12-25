@@ -49,7 +49,7 @@ def taken_off(records, name, why, now):
 
 def settle(records, seen, now):
     """The list after one look. seen: {project: {"alive": how many sessions, "since": when its duty began, or None, "dormant", "cowork",
-    "handover": {"when", "says"} of one that waits, or None}}. A project that was not seen stays as it is."""
+    "handover": {"when", "says"} of one that waits, or None, "started": when its newest session began, or None}}. A project that was not seen stays as it is."""
     after = dict(records)
     for name, one in seen.items():
         record = after.get(name)
@@ -65,9 +65,16 @@ def settle(records, seen, now):
                 after[name] = {**record, "opening": False}
         elif one["dormant"]:
             after[name] = {**record, "why": DORMANT}
-        elif at_work and (record["why"] == DORMANT or one["since"] > when_of(record["since"])):
+        elif at_work and (record["why"] == DORMANT or is_next(record, one)):
             after = put_on(after, name, SEEN, now)
     return after
+
+
+def is_next(record, one):
+    """Whether the session on duty came after the project was taken off. The duty's own start does not always tell: a session that takes up a duty
+    nobody gave back keeps the start it had."""
+    off = when_of(record["since"])
+    return one["since"] > off or (one["started"] is not None and one["started"] > off)
 
 
 def reason_to_go(record, one):

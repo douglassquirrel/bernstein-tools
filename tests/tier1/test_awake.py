@@ -125,7 +125,6 @@ def test_a_look_of_this_minute_is_just_now_with_trouble_too():
     assert said(look(row("soups", GONE), ago=0))[1].startswith("At work: 0 of 1 awake looked just now soups gone")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_of_bernsteins_own_fault_it_says_that_nobody_was_told():
     html = said(look(row("bernstein", ("asleep", "idle, with no mail watch running", 8, True, True, True)), row("soups", GONE)))[1]
     assert "bernstein asleep · 8 min idle, with no mail watch running; nobody was told: this is yours to look at soups gone" in html

@@ -208,7 +208,6 @@ def test_several_go_in_one_message():
 SUITE = (12, "the whole suite")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("runs", [work(SUITE), work((59, None)), work(helpers=1), work((90, "a server"), SUITE)])
 def test_an_idle_session_whose_own_command_or_helper_still_runs_is_not_asleep(runs):
     assert faults(project("idle", watching=False, runs=runs)) == {}
@@ -220,13 +219,11 @@ def test_a_command_of_an_hour_or_of_no_known_age_hides_nobody(runs):
     assert faults(project("idle", watching=False, runs=runs)) == {"asleep": "idle, with no mail watch running"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_mail_unread_over_twenty_minutes_is_told_whatever_an_idle_session_runs():
     assert faults(project("idle", watching=False, runs=work(SUITE), unread=[mail(21)])) == {
         "held": 'idle, with a command of its own running ("the whole suite", for 12 minutes) and 1 message unread, for 21 minutes ("Pies" from stews)'}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("runs", "said"), [
     (work(SUITE), 'a command of its own running ("the whole suite", for 12 minutes)'),
     (work((1, None)), "a command of its own running (with no description, for 1 minute)"),
@@ -241,7 +238,6 @@ def test_with_its_watch_running_that_is_what_is_said():
     assert fc.well(project("idle", runs=work(SUITE)), NOW) == "idle, its mail watch running"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_gone_with_the_old_session_still_at_a_command_of_its_own_says_so_and_names_it():
     left = {"when": at(-6), "says": "yes"}
     before = 'it handed over at 09:34Z ("Carry on now: yes") and no session has taken over'

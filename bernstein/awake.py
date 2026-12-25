@@ -8,6 +8,7 @@ from bernstein.atwork import when_of
 from bernstein.podium import e, span
 
 DONE = {"told": "bernstein was told", "asleep": "it was rung", "pace": "it was set to normal"}
+OWN = "nobody was told: this is yours to look at"        # bernstein is never mailed about itself
 STOPPED = "The check of who is awake has stopped"
 NOT_RUN = "CHECK_EVERY is 0, so podium does not run the check"
 
@@ -40,7 +41,8 @@ def row_html(row, now, strip):
     lead = f'<span class="name">{e(row["project"])}</span> {e(factorycheck.IS[fault["kind"]])} · {since_words(fault["since"], now)}'
     if strip:
         return f"<li>{lead}</li>"
-    done = DONE["told"] if fault["told"] else DONE.get(fault["kind"]) if fault["acted"] else None
+    told = OWN if row["project"] == "bernstein" else DONE["told"]
+    done = told if fault["told"] else DONE.get(fault["kind"]) if fault["acted"] else None
     return f'<li>{lead} <span class="small">{e(fault["what"])}{f"; {done}" if done else ""}</span></li>'
 
 

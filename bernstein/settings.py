@@ -82,7 +82,8 @@ DEFAULTS = {
     "NEEDS_ORDER": "",
 }
 
-# settings that are whole numbers: the least and the most each may be
+# settings that are whole numbers: the least and the most each may be. CHECK_EVERY: over 5 minutes between two looks is a gap to conduct check
+# (factorycheck.GAP), after which every wait begins again, so that from 5 up it would never do anything; 4 leaves a look too little time.
 WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WARN": (1, 100000),
          "SERVER_EVERY": (1, 1440), "SERVER_IDLE_WARN": (1, 100000), "WATCH_EVERY": (1, 600),
          "WATCH_CARD_EVERY": (1, 1440), "CARD_WAIT": (1, 1440), "CARD_SHORT": (1, 1440),
@@ -91,7 +92,7 @@ WHOLE = {"CONTEXT_WINDOW": (1000, 100000000), "CONTEXT_WARN": (1, 100), "IDLE_WA
          "RESTART_REOPEN_WAIT": (1, 3600), "CLAUDE_MD_WARN": (1, 1000000000), "MEMORY_WARN": (1, 1000000000),
          "USAGE_STALE": (1, 168), "USAGE_CACHE": (0, 60), "LOGIN_WARN": (1, 60),
          "STARTUP_BUDGET": (1000, 100000000), "REQUEST_BUDGET": (1000, 100000000), "MOVE_BYTES": (1, 100000000),
-         "STILL_MINUTES": (1, 1440), "HELPER_MINUTES": (1, 1440), "CHECK_EVERY": (0, 60)}
+         "STILL_MINUTES": (1, 1440), "HELPER_MINUTES": (1, 1440), "CHECK_EVERY": (0, 3)}
 
 PATHS = ("TEMPLATE", "NON_CODE_DIR", "CODE_DIR", "LOBSTER_MAIL", "MAIL_ROOT", "PYTHON", "PODIUM_LOG",
          "APP_SESSIONS", "APP_COWORK_SESSIONS", "APP_TRANSCRIPTS", "CLAUDE", "PS", "SERVER_TOOLS", "SERVER_SETTINGS",

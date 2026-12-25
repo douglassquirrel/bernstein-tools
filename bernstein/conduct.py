@@ -4184,7 +4184,7 @@ class FactoryLook:
         self.s, self.env, self.sleep, self.clock, self.dry, self.err = s, env, sleep, clock, dry, err
         self.now = clock()
         self.code, self.signed_out = 0, None
-        self.blind, self.records, self.folders = [], None, {}
+        self.blind, self.records, self.folders, self.timed = [], None, {}, set()
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
         self.done, self.steps, self.spells, self.last = [], [], {}, None
 
@@ -4208,6 +4208,9 @@ class FactoryLook:
         self.records, why = atwork.load(self.s["AT_WORK"])
         if why:
             self.blind.append(why)
+        if alive is not None:
+            self.timed = live.timed(self.s["APP_SESSIONS"])
+            alive = live.without(alive, self.timed)
         if boxes is None or alive is None or self.records is None:
             self.refused = dict.fromkeys(self.expected(), None)
             return
@@ -4251,7 +4254,9 @@ class FactoryLook:
             since = atwork.when_of(duty["since"]) if duty else None
         except (KeyError, TypeError, ValueError):
             since = None
-        return {name: {"alive": len(live.there(alive, project.folder)), "since": since, "dormant": state_of(entry) == "dormant",
+        there = live.there(alive, project.folder)
+        starts = [began for began in map(succession.started_at, there) if began is not None]
+        return {name: {"alive": len(there), "since": since, "started": max(starts, default=None), "dormant": state_of(entry) == "dormant",
                        "cowork": project.session == "cowork", "handover": handover}}
 
     def handover_of(self, name):
@@ -4294,7 +4299,14 @@ class FactoryLook:
         return {"sessions": there, "pace": entry.get("pace") or "normal", "handover": handover, "start": max(starts) if starts else None,
                 "unread": [m for m in waiting_mail if m["from"] != name],
                 "watching": None if processes is None else watches.own(processes, name, [x["pid"] for x in there]),
-                "asks": any(why_not_idle(x, entry) == WAITS for x in there)}
+                "asks": any(why_not_idle(x, entry) == WAITS for x in there), "work": self.work_of(there, processes)}
+
+    def work_of(self, there, processes):
+        """What a project's sessions run of their own, as factorycheck has it; a keep-warm is left out, since it always runs."""
+        transcripts = self.s["APP_TRANSCRIPTS"]
+        return {"jobs": [{"seconds": job["seconds"], "what": working.description_of(transcripts, session["id"], job["command"])}
+                         for session in there for job in ownjobs.jobs_of(processes or "", session["pid"]) if not ownjobs.keep_warm(job)],
+                "helpers": sum(working.helpers_writing(transcripts, session["id"], self.now, int(self.s["HELPER_MINUTES"])) for session in there)}
 
     # --- the look ---
 
@@ -4389,12 +4401,18 @@ class FactoryLook:
     def ring(self, step):
         """Ring a session asleep, if a fresh look says it still may be; [a step that tells bernstein] when the ring failed."""
         name = step["project"]
-        found, _why = live.read(self.s["CLAUDE"], self.env)
-        there = live.there(found or {}, self.folders[name])
+        found, unread = live.read(self.s["CLAUDE"], self.env)
+        records, unlisted = atwork.load(self.s["AT_WORK"])
+        why = f"the listing of live sessions cannot be read ({unread})" if found is None else unlisted
+        if why:
+            self.failed(4, f"{name} was not rung: {why}")
+            self.did(step, f"Did not ring {name}: {why}.", f"not rung, {why}")
+            return []
+        there = live.there(live.without(found, self.timed), self.folders[name])
         if len(there) != 1 or there[0]["status"] != "idle":
             self.did(step, f"Did not ring {name}: its session is no longer idle, or no longer alone in its folder.", "not rung, no longer idle")
             return []
-        if not (atwork.load(self.s["AT_WORK"])[0] or {}).get(name, {}).get("on"):
+        if not records.get(name, {}).get("on"):
             self.did(step, f"Did not ring {name}: it is no longer expected at work.", "not rung, no longer expected")
             return []
         notes = io.StringIO()

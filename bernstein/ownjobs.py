@@ -28,6 +28,11 @@ def mail_watch(command):
     return at is not None and "wait" in words[at + 1:]
 
 
+def keep_warm(job):
+    """Whether a job of jobs_of's is lobster-tools' keep-warm, which every session leaves running to keep its prompt cache."""
+    return any(serverwaits.program(command.split()[:2], "keep-warm") is not None for command in job["commands"].values())
+
+
 def jobs_of(text, pid):
     """The jobs of the session whose process number is pid, by process number: [{"pid", "seconds", "command", "tree": [process numbers of
     the job's shell and every program under it], "commands": {process number: command line}}]. A job is a shell of that kind that
