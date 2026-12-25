@@ -11,6 +11,9 @@ from test_podium_requests import Fetch
 
 from bernstein import awake, podium
 
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
 FILE = """# kept by hand
 bernstein
 
@@ -41,11 +44,6 @@ def results(html):
     """[(result, what its heading says beside it, [project, ...])], in the page's order."""
     return [(title, text(beside), re.findall(r'<li class="sess[^"]*" data-project="([^"]+)"', body)) for title, beside, body in re.findall(
         r'<section class="grp result" data-result="([^"]*)"><h2[^>]*>[^<]*(<span.*?</span>)</h2>(.*?)</section>', html, re.DOTALL)]
-
-
-def needs_now(html):
-    (body,) = re.findall(r'<section class="grp" data-group="needs">(.*?)</section>', html, re.DOTALL) or [""]
-    return body
 
 
 # --- the file ---
@@ -94,14 +92,13 @@ def test_within_a_result_they_come_as_the_groups_of_now_do():
     assert results(view(rows, file)) == [("the pond", "2 need you", ["e-needs", "f-needs", "d-new", "c-project", "b-busy", "a-idle"])]
 
 
-def test_one_that_needs_him_is_at_the_top_with_its_result_s_name_and_first_under_its_heading():
-    html = view([alive("spoons-tools", **waits(["user"])), alive("soups-tools"), asked("lone-tools", OLD)])
-    top = needs_now(html)
-    assert "Needs you now (2)" in text(top) and re.findall(r'data-project="([^"]+)"', top) == ["spoons-tools", "lone-tools"]
-    assert '<span class="small res">the stews</span>' in one(top, "spoons-tools") and '<span class="small res">not placed</span>' in one(top, "lone-tools")
-    assert html.index('data-group="needs"') < html.index('data-result="the pond"')
-    assert results(html)[1] == ("the stews", "1 needs you", ["spoons-tools"]) and 'data-needs="2"' in html
-    assert 'class="small res"' not in html.replace(top, "")          # under its heading the name is not said again
+@waiting
+def test_one_that_needs_him_is_on_the_page_once_first_under_its_heading():
+    html = view([alive("ladles-tools", status="busy"), alive("spoons-tools", **waits(["user"])), asked("lone-tools", OLD)],
+                "== the pond\nsoups-tools\n== the stews\nladles-tools\nspoons-tools\n")
+    assert results(html) == [("the stews", "1 needs you", ["spoons-tools", "ladles-tools"]), ("Not placed", "1 needs you", ["lone-tools"])]
+    assert re.findall(r'data-project="([^"]+)"', html) == ["spoons-tools", "ladles-tools", "lone-tools"] and 'data-needs="2"' in html
+    assert "Needs you now" not in text(html) and 'data-group="needs"' not in html          # the strip has them (Request 12)
 
 
 def test_an_entry_is_the_very_one_now_shows():
@@ -111,9 +108,12 @@ def test_an_entry_is_the_very_one_now_shows():
     assert all(one(now, name) in html for name in ("soups-tools", "pies-tools"))
 
 
-def test_with_nobody_needing_him_the_top_says_so():
-    html = view([alive("soups-tools")])
-    assert needs_now(html) == "" and "Nobody needs you now." in text(html)
+@waiting
+@pytest.mark.parametrize("rows", [[alive("soups-tools")], [asked("soups-tools", OLD)], [without("soups-tools")]], ids=["nobody needs him", "one does", "no session"])
+def test_the_page_begins_with_the_first_result_and_never_says_that_nobody_needs_him(rows):
+    html = view(rows)
+    assert re.match(r'<div class="now" data-needs="\d">(<section class="grp result" data-result="the pond">|<p class="noresult">the pond: )', html)
+    assert "Nobody needs you" not in html
 
 
 def test_a_result_with_nothing_alive_is_one_line_that_says_so():
@@ -129,8 +129,7 @@ def test_with_the_listing_unread_nothing_is_said_to_have_no_session_or_to_need_n
 
 def test_a_start_whose_session_has_not_come_counts_as_something_under_its_result():
     html = view([unopened("spoons-tools", link=FORM)])
-    assert results(html) == [("the stews", "1 needs you", ["spoons-tools"])]
-    assert "press send in the app" in text(needs_now(html)) and '<span class="small res">the stews</span>' in needs_now(html)
+    assert results(html) == [("the stews", "1 needs you", ["spoons-tools"])] and "press send in the app" in text(one(html, "spoons-tools"))
 
 
 def test_those_the_file_does_not_place_come_last_bernstein_too():
@@ -168,7 +167,7 @@ def test_an_old_picture_and_an_error_are_said_as_on_now():
     import datetime
     old = {"as_of": NOW - datetime.timedelta(minutes=3), "why": "conduct status has not answered yet"}
     html = view([asked("soups-tools", OLD)], old=old)
-    assert podium.old_line(old, NOW) in html and f"as of {podium.as_of(old)}" in text(needs_now(html))
+    assert html.startswith('<div class="now" data-needs="1">' + podium.old_line(old, NOW))
     assert view([], error="conduct status failed (exit 4)") == '<div class="now" data-needs="0"><p class="error">conduct status failed (exit 4)</p></div>'
 
 
