@@ -4,10 +4,7 @@ import pytest
 
 from bernstein import conduct
 
-WAITING = "waiting for the code"
 
-
-@pytest.mark.xfail(strict=True, reason=WAITING)
 @pytest.mark.parametrize(("there", "old", "expected"), [
     ([], {"a"}, (True, "")),
     ([], None, (True, "")),

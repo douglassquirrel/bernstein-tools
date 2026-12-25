@@ -1468,6 +1468,10 @@ is high or it has got stuck, in three steps, each with a line and the time:
    handover. If the handover does not come: exit 5, the Stop left as sent, and nothing started. **Where no Stop is sent** (a stale duty and more than one
    session alive, say) **and nobody has handed over, nothing is started either** (Request 146): `PROJECT: no Stop was sent and it has not handed over:
    nothing was started`, exit 5; the lines above it say why no Stop was sent, and `--dry-run` says the same.
+   **Where the Stop's session was not rung as it should have been, but the handover came,** the failure is said (on standard error) and the restart
+   goes on: `It has handed over all the same: going on.` Where it has handed over and the stop failed otherwise (a background session that could
+   not be ended, say), nothing is started unless its old session is seen to be gone, and the last line says which: `it has handed over, and its old
+   session is still open: nothing was started`, or `… and whether its old session is still open is not known (why): …`; the exit code is the stop's.
 2. **Start** the next exactly as `conduct start` does (global files, the Start message, the app's form with the first line
    for Squirrel to send), with a brief that begins "Written by bernstein's conduct restart at Squirrel's word." and "This
    session follows a restart. Carry on from your handover: do its next step without waiting to be told, unless it needs
@@ -2780,6 +2784,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **`conduct restart` goes on where only the ring failed and the handover came,** saying so; before, it stopped with exit 6 and started nothing. And it says "its old session is still open" only where it has seen it: before, it said so of any stop that failed after a handover, even of a session it had just ended.
 - 25 December 2026 (gardener's review): **one start of a project at a time:** a `conduct start` or `conduct restart` of a project while another of the two is under way for it is refused at once, exit 3, nothing sent or opened. Before, both could go through and open two sessions in one folder. A restart holds its project until the new session is listed (or it gives up). A dry run takes no lock. New setting `STARTS`, the folder of the locks (`~/.bernstein/starts`).
 - 25 December 2026 (gardener's review): **`conduct stop` no longer ends a background session while a command or helper agent of its own is running,** or where that cannot be told. It waits for it as for a busy one, then leaves it open (exit 5), names what runs, and gives the line to end it later and the one to end it now. Before, it ended the session and whatever ran under it without a word. `stop --all`, podium's Stop and `conduct restart` do the same.
 - 25 December 2026 (gardener's review): **a `BERNSTEIN_CONF` that names no readable file, or is set to nothing, stops every command with exit 2 and nothing done.** Before, the command went by the defaults without a word: the real mail root and the real projects. Nothing changes where the variable is not set, or names a file that is there.

@@ -3486,6 +3486,16 @@ def read_live(s, env):
     return found, unread
 
 
+def old_session(there, unread, old):
+    """(whether a restart's old session is known to be gone, else what is known of it in words), once it has handed over. there: the sessions
+    alive in the folder now, or None and unread why that is not known; old: the ids alive there before, or None where that was not known."""
+    if there is None:
+        return False, f"whether its old session is still open is not known ({unread})"
+    if any(old is None or session["id"] in old for session in there):
+        return False, "its old session is still open"
+    return True, ""
+
+
 def restart(a, s, env, today, out, err, sleep, clock=None):
     """conduct restart (PLAN.md, "`conduct restart`", Settled 203): stop a project's session and wait for its handover, as
     conduct stop --wait; start the next, as conduct start, with a brief to carry on; then wait for a new session to be
@@ -3555,9 +3565,14 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     try:
         stop(stopping, s, env, today, out, err, napping)
     except Stop as stopped:
-        come = handed_over(listing(s, env, napping).get(a.project))
-        raise Stop(stopped.code, f"{stopped.message}\nconduct: " + ("it has handed over, and its old session is still open" if come else
-                                                                    "the Stop was sent and the handover has not come") + ": nothing was started")
+        if not handed_over(listing(s, env, napping).get(a.project)):
+            raise Stop(stopped.code, f"{stopped.message}\nconduct: the Stop was sent and the handover has not come: nothing was started")
+        found, unread = read_live(s, env) if on_the_mac else (None, "it runs in Claude Cowork, which cannot be seen from the Mac")
+        left, known = old_session(None if found is None else live.there(found, project.folder), unread, old if old_known else None)
+        if not left and stopped.code != NOT_RUNG:         # a ring only brings the handover sooner: once that is here, a failed one holds nothing back
+            raise Stop(stopped.code, f"{stopped.message}\nconduct: it has handed over, and {known}: nothing was started")
+        err.write(f"conduct: {stopped.message}\n")
+        say("It has handed over all the same: going on.")
     if not handed_over(listing(s, env, napping).get(a.project)):         # stop returns too where it sent nothing (Request 146)
         raise Stop(5, f"{a.project}: " + ("the Stop was sent, and no handover of its is waiting" if stopping.sent
                                           else "no Stop was sent and it has not handed over") + ": nothing was started")

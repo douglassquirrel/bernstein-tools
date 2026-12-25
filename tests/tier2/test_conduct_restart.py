@@ -11,7 +11,6 @@ from test_conduct_status import entry
 
 OLD = "00000000-0000-4000-8000-000000000000"
 NEW = "22222222-2222-4222-8222-222222222222"
-WAITING = "waiting for the code"
 CARRY_ON = ("Written by bernstein's conduct restart at Squirrel's word.\nThis session follows a restart. Carry on from your "
             "handover: do its next step without waiting to be told, unless it needs Squirrel's word, and ask him if it "
             "does.\n")
@@ -411,13 +410,12 @@ def steps(world, *then):
     return lambda seconds: left.pop(0)() if left else None
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_ring_that_failed_does_not_hold_the_restart_back_once_the_handover_has_come_and_the_session_is_ended(world):
     mine = background(world)
     once_stopped(world)
     world.fail("claude:-p")
     new = session(mine["cwd"], sid=NEW, name="soups-tools · next", started=1792051300000)
-    code, out, err = world.conduct("restart", "soups-tools", sleep=steps(world, lambda: once_stopped(world, new)))
+    code, out, err = world.conduct("restart", "soups-tools", sleep=steps(world, lambda: world.live([new])))
     assert code == 0 and subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
     assert err.startswith("conduct: the Stop message was sent to soups-tools, but its session (") and "was not rung: " in err
     assert "still open" not in err and "nothing was started" not in err
@@ -427,7 +425,6 @@ def test_a_ring_that_failed_does_not_hold_the_restart_back_once_the_handover_has
     assert lines[-1] == '09:40Z Started, in the right folder: "soups-tools · next".'
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_ring_that_failed_does_not_hold_the_restart_back_while_the_old_session_sits_at_its_archive_card(world):
     folder = soups(world, "stale")
     world.fail("claude:-p")
@@ -446,7 +443,6 @@ def test_an_old_session_that_could_not_be_ended_is_said_to_be_open_and_nothing_i
     assert err.endswith("conduct: it has handed over, and its old session is still open: nothing was started\n")
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_where_the_listing_is_lost_after_the_session_was_ended_whether_it_is_open_is_said_to_be_not_known(world):
     mine = background(world)
     once_stopped(world, mine)
