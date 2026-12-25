@@ -378,3 +378,42 @@ def test_of_a_shell_and_the_conduct_it_runs_only_the_conduct_is_ended(world, sig
     world.processes("  300 /bin/zsh -c /x/conduct stop soups-tools --wait 600\n" + WORKING)
     code, out, err = world.conduct("cancel", BOX)
     assert (code, err) == (0, "") and signals.sent == [(4242, signal.SIGTERM)] and out.count("Ended conduct stop") == 1
+
+
+# --- a Stop that its session has closed already, and may be handing over for (gardener's Request 61, G; c8) ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_stop_that_the_session_has_closed_is_withdrawn_too_and_the_session_rung(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28), box="done")
+    world.processes(RESTARTING)
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, err) == (0, "") and signals.sent == [(4243, signal.SIGTERM)]
+    assert out == ("Ended conduct restart soups-tools (process 4243).\n"
+                   "Sent the withdrawal of the Stop of 09:12Z (m1), which its session had closed already, to soups-tools.\n" + RANG)
+    assert sends(world)[0]["stdin"] == ("The Stop of 09:12Z (m1), which you have closed, is withdrawn at Squirrel's word: do not hand over because "
+                                        "of it; carry on as before it came; close this with `done`; keep your timer and your mail watch.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_closed_and_withdrawn_already_is_not_withdrawn_twice(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28), box="done", extra=[("w1", "bernstein", SUBJECT, 20)])
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, err) == (0, "") and sends(world) == [] and "was withdrawn already (w1)" in out
+
+
+def test_a_closed_stop_that_was_obeyed_is_none_of_the_next_sessions(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28), box="done", extra=[("h1", BOX, "Handover 2026-10-18 09:20Z", 20)])
+    code, out, err = world.conduct("cancel", BOX)
+    assert (code, out) == (3, "") and "there is nothing to cancel" in err
+    nothing_done(world, signals)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_handover_from_before_the_stop_does_not_hide_it(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28), box="done", extra=[("h1", BOX, "Handover 2026-10-18 08:20Z", 80)])
+    code, _out, err = world.conduct("cancel", BOX)
+    assert (code, err) == (0, "") and len(sends(world)) == 1

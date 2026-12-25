@@ -274,7 +274,7 @@ class Call:
         elif verb == b"check":
             self.show_one_of(b"check-" + self.mailbox + b".json", b"check.json")
         elif verb == b"list":
-            box = b"list-open" if b"--open" in self.args else b"list-new"
+            box = next((b"list-" + a[2:] for a in reversed(self.args) if a in (b"--open", b"--done")), b"list-new")
             self.show_one_of(box + b"-" + self.mailbox + b".json", box + b".json")
         elif verb == b"send" and self.json:
             self.print(b'{"id": "2026-10-18-0940-bernstein-to-' + self.to + b'", "to": "' + self.to + b'"}\n')

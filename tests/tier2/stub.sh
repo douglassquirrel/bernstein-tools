@@ -61,7 +61,7 @@ lobster-mail)
     fi
     if [ "${1-}" = list ]; then
         box=new
-        for a in "$@"; do [ "$a" = --open ] && box=open; done
+        for a in "$@"; do case "$a" in --open) box=open ;; --done) box=done ;; esac; done
         if [ -f "$here/list-$box-$as.json" ]; then put "$here/list-$box-$as.json"; echo
         else show "list-$box.json" "[]"
         fi
