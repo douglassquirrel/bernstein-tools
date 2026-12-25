@@ -508,6 +508,16 @@ def test_a_feeler_can_be_rendered_into_a_new_folder_for_an_existing_one_off_fold
     assert os.listdir(world.non_code) == [] and [c["prog"] for c in world.calls()] == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_of_a_feeler_s_rendering_lists_the_files_and_writes_nothing(world, tmp_path):
+    write_tree(world.template, FEELER)
+    into = str(tmp_path / "render")
+    code, out, err = world.run("--feeler", "--render-into", into, "--dry-run", "agents")
+    assert (code, err) == (0, "") and not os.path.exists(into) and world.calls() == []
+    assert out == (f"Would render the template for the feeler agents into {into}: 6 files\n  feeler/.gitignore\n  feeler/CLAUDE.md\n  feeler/DIARY.md\n"
+                   "  feeler/RULES.md\n  feeler/START-HERE.txt\n  feeler/lobster.conf\nDry run: nothing was written.\n")
+
+
 def test_a_public_tools_project_gets_a_local_history_for_its_outer_folder_last_of_all(world):
     from bernstein import localhistory
     code, out, err = world.run("--public", "recipes")
