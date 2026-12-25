@@ -10,7 +10,6 @@ from conftest import write_tree
 from test_conduct import feeler, opened, sent
 from test_conduct_status import entry
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 OLD = "00000000-0000-4000-8000-000000000000"
 NEW = "22222222-2222-4222-8222-222222222222"
 CARRY_ON = ("Written by bernstein's conduct restart at Squirrel's word.\nThis session follows a restart. Carry on from your "
@@ -160,7 +159,6 @@ def test_an_old_session_gone_with_its_handover_is_not_waited_for_or_mentioned(wo
     assert "old session" not in out
 
 
-@waiting
 def test_the_wait_for_the_old_session_is_a_setting(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\n")
@@ -172,7 +170,6 @@ def test_the_wait_for_the_old_session_is_a_setting(world):
     assert "Would wait up to 10 seconds for its old session" in world.conduct("restart", "soups-tools", "--dry-run")[1]
 
 
-@waiting
 def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_anyway(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=30\n")
@@ -250,7 +247,7 @@ def test_dry_run_says_both_waits(world):
     code, out, _ = world.conduct("restart", "soups-tools", "--dry-run")
     assert code == 0 and sent(world) == [] and opened(world) == []
     lines = out.splitlines()
-    gone = "Would wait up to 120 seconds for its old session to leave its folder before opening the link."
+    gone = "Would wait up to 120 seconds for its old session to leave its folder before opening the link, and open nothing if it is still at work then."
     again = ("Would open the same link once more if no new session is alive 60 seconds after it was opened (never a "
              "second Start).")
     assert lines.index("Would wait up to 600 seconds for its handover, then start the next session.") < lines.index(gone)
@@ -375,7 +372,6 @@ def test_the_dry_run_of_a_cowork_project_says_neither_wait(world):
     assert "Would wait up to 900 seconds for Squirrel to open it." in out
 
 
-@waiting
 def test_a_wait_for_the_old_session_that_is_not_a_multiple_of_ten_seconds_ends_at_its_limit(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=15\n")
@@ -495,7 +491,6 @@ def last_reply(world, tool):
          "message": {"model": "invented-model-7", "content": [{"type": "tool_use", "id": "t1", "name": tool, "input": {}}]}}) + "\n"})
 
 
-@waiting
 @pytest.mark.parametrize("how, ps, tool, why", [
     ({"status": "busy"}, "", None, "it is busy"),
     ({}, JOB, None, "it has 1 command of its own still running, whose end wakes it"),
@@ -520,7 +515,6 @@ def test_nothing_is_sent_or_opened_beside_an_old_session_still_at_work(world, ho
     assert "Step 3 of 3" not in out and "opening the link anyway" not in out
 
 
-@waiting
 def test_the_line_to_run_again_has_the_brief_and_opens_the_next_session_once_the_old_one_is_quiet(world, tmp_path):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
@@ -534,7 +528,6 @@ def test_the_line_to_run_again_has_the_brief_and_opens_the_next_session_once_the
     assert CARRY_ON in start_body(world) and "Look at the taps first." in start_body(world)
 
 
-@waiting
 @pytest.mark.parametrize("how, tool", [({}, None), ({"status": "waiting"}, ARCHIVE)])
 def test_beside_one_that_is_idle_or_sits_at_its_archive_card_the_next_is_opened_and_its_start_names_it(world, how, tool):
     folder = soups(world)
@@ -549,7 +542,6 @@ def test_beside_one_that_is_idle_or_sits_at_its_archive_card_the_next_is_opened_
             and "Then archive that session, as START-HERE.txt step 1 says" in body)
 
 
-@waiting
 def test_of_two_old_sessions_each_must_be_quiet(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")
@@ -559,7 +551,6 @@ def test_of_two_old_sessions_each_must_be_quiet(world):
     assert code == 5 and 'its old session, "the second", is still at work' in err and opened(world) == []
 
 
-@waiting
 def test_the_dry_run_says_that_nothing_would_be_opened_beside_one_at_work(world):
     soups(world)
     out = world.conduct("restart", "soups-tools", "--dry-run")[1]

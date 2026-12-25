@@ -54,19 +54,21 @@ def not_over(session, mail, project):
     return None
 
 
+def at_work(session, work, tool):
+    """Why a session is still at work, or may be, or None: busy, something of its own that will wake it, or a card that is not its archive card.
+    work is as of_its_own takes it; tool, what the card it waits at asks for."""
+    if session["status"] == "busy":
+        return "it is busy"
+    if session["status"] not in ("idle", "waiting"):
+        return "what it is doing is not known"
+    return of_its_own(work) or (at_a_card(tool) if session["status"] == "waiting" else None)
+
+
 def refusal(session, mail, project, work, tool):
     """Why the next session may not be opened beside this one, or None."""
-    status = session["status"]
     if session["kind"] != "interactive":
         return "it is not one opened in the app"
-    why = not_over(session, mail, project)
-    if why:
-        return why
-    if status == "busy":
-        return "it is busy"
-    if status not in ("idle", "waiting"):
-        return "what it is doing is not known"
-    return of_its_own(work) or (at_a_card(tool) if status == "waiting" else None)
+    return not_over(session, mail, project) or at_work(session, work, tool)
 
 
 def handed_over_at(session, mail, project, today):

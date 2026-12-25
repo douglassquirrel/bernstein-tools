@@ -1580,6 +1580,30 @@ def own_work(session, name, s, env, now):
             "helpers": working.helpers_writing(s["APP_TRANSCRIPTS"], session["id"], now, int(s["HELPER_MINUTES"]))}
 
 
+def card_of(session, s):
+    """The tool the card a session waits at asks for, or None where it waits at none or that is not known."""
+    return stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], session["id"]))["tool"] if session["status"] == "waiting" else None
+
+
+def quiet_beside(project, there, waited, again, s, env, now):
+    """What the Start says of the old sessions of a restart that are still there when its wait has run out (Settled 264). Stops where one of them is
+    still at work, or may be: nothing is opened beside it. again: the line to run once it has finished."""
+    name = project.name
+    for old in there:
+        why = beside.at_work(old, own_work(old, name, s, env, now), card_of(old, s))
+        if why:
+            raise Stop(5, f"its old session, {beside.named(old)}, is still at work after {waited} seconds ({why}): no Start was sent and nothing was "
+                          f"opened. It has handed over, so nobody is on duty for {name} until the next one is opened: once the old one has finished, "
+                          f"run {again}")
+    text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
+    try:
+        handed, _ = succession.handover(json.loads(text), name, None)
+        at = succession.said(handed["date"], now) if handed else "a time that is not known"
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}: {beside.UNDONE}")
+    return "".join(beside.message(old, at) for old in there)
+
+
 def old_beside(project, entry, s, env, now):
     """conduct start --beside (Request 139): (the old session beside which the next may be opened, when it handed over, in words), or
     (None, None) where none is alive. Stops, with nothing sent or opened, where it is not safe."""
@@ -1602,7 +1626,7 @@ def old_beside(project, entry, s, env, now):
     text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
     try:
         mail = json.loads(text)
-        tool = stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], old["id"]))["tool"] if old["status"] == "waiting" else None
+        tool = card_of(old, s)
         why = beside.refusal(old, mail, name, own_work(old, name, s, env, now), tool)
         if why is None:
             return old, beside.handed_over_at(old, mail, name, now)
@@ -1730,7 +1754,7 @@ def start(a, s, env, today, out, err, sleep):
         out.write(beside.out_line(old, old_at, keep))
     elif keep:
         out.write("No old session is alive in its folder, so the Start message names none.\n")
-    old_said = beside.message(old, old_at, keep) if old else beside.message_of_none_alive(keep) if keep else ""
+    old_said = beside.message(old, old_at, keep) if old else beside.message_of_none_alive(keep) if keep else getattr(a, "old_said", "")
     if a.dry_run:
         body = start_message(brief, today, name, can_rename=project.session == "code", old=old_said)
         out.write(f"Would send to {a.project}, as bernstein, subject \"Start: {a.project}\":\n\n{body}\n")
@@ -3585,7 +3609,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
             raise Stop(5, f"{a.project}: no Stop would be sent and it has not handed over: nothing would be started")
         out.write(f"Would wait up to {a.wait} seconds for its handover, then start the next session.\n")
         if old:
-            out.write(f"Would wait up to {gone} seconds for its old session to leave its folder before opening the link.\n")
+            out.write(f"Would wait up to {gone} seconds for its old session to leave its folder before opening the link, and open nothing if it is "
+                      "still at work then.\n")
         start(starting, s, env, today, out, err, napping)
         out.write(f"Would wait up to {opening} seconds for Squirrel to open it.\n")
         if on_the_mac:
@@ -3622,7 +3647,13 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         if how == "gone":
             say(f"Its old session has left its folder, after {said} seconds.")
         elif how == "alive":
-            say(f"Its old session is still alive after {said} seconds: opening the link anyway.")
+            found, unread = own_sessions(s, env)                    # read again, for what each is doing now
+            again = f"conduct restart {a.project}" + (f" --brief {shlex.quote(a.brief)}" if a.brief is not None else "")
+            there = [x for x in live.there(found or {}, project.folder) if x["id"] in old]
+            starting.old_said = quiet_beside(project, there, said, again, s, env, now_of()) if there else ""
+            say(f"Its old session is still alive after {said} seconds, and does nothing any more: opening the link beside it." if there else
+                f"The listing of live sessions could not be read ({unread}): opening the link without waiting." if found is None else
+                f"Its old session has left its folder, after {said} seconds.")
         elif how == "unread":
             say(f"The listing of live sessions could not be read ({said}): opening the link without waiting.")
     found, unread = read_live(s, env) if on_the_mac else (None, None)
