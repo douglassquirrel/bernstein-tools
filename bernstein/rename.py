@@ -14,7 +14,7 @@ import stat
 import subprocess
 from types import SimpleNamespace
 
-from bernstein import conduct, facts, live, newlobster, setconf
+from bernstein import conduct, facts, live, newlobster, replacing, setconf
 from bernstein.names import NameRefused, check_name
 from bernstein.settings import SettingsRefused, settings_of
 
@@ -74,12 +74,7 @@ def moved(path, old, new):
 
 
 def kept_place(folder, stamp, what="rename"):
-    base = os.path.join(folder, "_to_delete", f"before-{what}-{stamp}")
-    kept, n = base, 1
-    while os.path.lexists(kept):
-        n += 1
-        kept = f"{base}-{n}"
-    return os.path.join(kept, "lobster.conf")
+    return os.path.join(replacing.free(os.path.join(folder, "_to_delete", f"before-{what}-{stamp}")), "lobster.conf")
 
 
 def joined(items):

@@ -15,6 +15,8 @@ import os
 import re
 import shlex
 
+from bernstein import replacing
+
 REL = os.path.join(".claude", "settings.json")
 
 
@@ -56,12 +58,7 @@ def kept_place(folder, stamp, what="hook"):
     """Where a settings file that is replaced goes: a folder in the project's _to_delete/ that is not there yet,
     before-hook-<stamp> (or before-guard-<stamp> for the script guard, before-compact-<stamp> for the compaction
     hook)."""
-    base = os.path.join(folder, "_to_delete", f"before-{what}-{stamp}")
-    kept, n = base, 1
-    while os.path.lexists(kept):
-        n += 1
-        kept = f"{base}-{n}"
-    return os.path.join(kept, REL)
+    return os.path.join(replacing.free(os.path.join(folder, "_to_delete", f"before-{what}-{stamp}")), REL)
 
 
 def put(folder, text, kept=None):

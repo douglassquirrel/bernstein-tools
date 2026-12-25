@@ -10,7 +10,7 @@ import re
 import stat
 from collections import namedtuple
 
-from bernstein import conduct, facts
+from bernstein import conduct, facts, replacing
 from bernstein.settings import SettingsRefused, check_effort, check_model, settings_of
 
 # was, now: the line before and after, without its ending (was is None for a line that is added).
@@ -104,12 +104,7 @@ def parser():
 
 def kept_place(folder, stamp):
     """Where the file as it was goes: a folder in the project's _to_delete/ that does not exist yet."""
-    base = os.path.join(folder, "_to_delete", f"before-conf-change-{stamp}")
-    kept, n = base, 1
-    while os.path.lexists(kept):
-        n += 1
-        kept = f"{base}-{n}"
-    return os.path.join(kept, "lobster.conf")
+    return os.path.join(replacing.free(os.path.join(folder, "_to_delete", f"before-conf-change-{stamp}")), "lobster.conf")
 
 
 def new_file(path, data, mode, made):

@@ -8,7 +8,7 @@ nothing else there: no commit, no other file. The project's shared rules follow 
 import argparse
 import os
 
-from bernstein import conduct, facts
+from bernstein import conduct, facts, replacing
 from bernstein.settings import SettingsRefused, settings_of
 
 
@@ -35,12 +35,7 @@ def parser():
 
 def kept_place(folder, stamp):
     """Where a project's backlog/ goes: a folder in its _to_delete/ that does not exist yet."""
-    base = os.path.join(folder, "_to_delete", f"backlog-removed-{stamp}")
-    kept, n = base, 1
-    while os.path.lexists(kept):
-        n += 1
-        kept = f"{base}-{n}"
-    return os.path.join(kept, "backlog")
+    return os.path.join(replacing.free(os.path.join(folder, "_to_delete", f"backlog-removed-{stamp}")), "backlog")
 
 
 NONE_MOVED = "nothing was moved in any project"

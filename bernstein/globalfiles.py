@@ -9,6 +9,7 @@ import datetime
 import os
 import re
 
+from bernstein import replacing
 from bernstein.render import TemplateRefused, render_half, values_for
 
 LIST = os.path.join("common", "global-files")
@@ -120,11 +121,7 @@ def bring_up_to_date(rendered, folder, stamp):
     behind = [rel for rel, how in state(rendered, folder) if how == "behind"]
     if not behind:
         return [], None
-    base = os.path.join(folder, "_to_delete", f"before-global-update-{stamp}")
-    kept, n = base, 1
-    while os.path.lexists(kept):
-        n += 1
-        kept = f"{base}-{n}"
+    kept = replacing.free(os.path.join(folder, "_to_delete", f"before-global-update-{stamp}"))
     for rel in behind:
         saved = os.path.join(kept, rel)
         os.makedirs(os.path.dirname(saved), exist_ok=True)
