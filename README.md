@@ -665,7 +665,7 @@ Sent the Start message to knives.
 ## conduct: starting and stopping a project's session
 
 ```
-conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--dry-run]
+conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--beside] [--dry-run]
                 [--background [--permission-mode MODE] [--isolation HOW]]
 conduct stop    <project> | --all  [--wait SECONDS] [--keep] [--no-ring] [--dry-run]
 conduct finish  <feeler>  [--dry-run]
@@ -699,7 +699,18 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   first waits up to `RESTART_GONE_WAIT` seconds (default 120), every 10, for it to go (`A session is alive in its folder
   and PROJECT handed over at HH:MMZ: waiting up to N seconds for it to go.`, then `It has gone, after N seconds.`), and
   refuses as above if it is still there; `--dry-run` says it would wait, and a `--background` start refuses at once as
-  before. It also refuses while a Start
+  before.
+  **`--beside`** (Request 139) does not wait for that session: where it has handed over and is idle, the next one's form is opened at once, beside
+  it. It goes ahead only when nobody holds the duty, one session alone is alive in the folder, a handover of the project's own waits that was sent
+  after that session started, and that session is idle with nothing of its own running or waits at its archive card. Everything else is exit 3 with
+  the reason, nothing sent or opened: a duty held, fresh or stale; no such handover; a session that started after it (it is the new one), or whose
+  start is not known; a busy one; two or more; a background one; a listing of sessions or processes that cannot be read; a conductor; Cowork;
+  `--background`. Two reasons need a word: **a command, a mail watch or a helper agent of its own still running** wakes the old session when it
+  ends, and **a card other than its archive card** sets it working again once it is answered: either would leave two sessions at work in one folder.
+  The output and the Start message name the old session; the message tells the new one to read the handover first and then archive it. **The one
+  risk left:** the old session does nothing unless somebody writes in it. While both are alive `conduct check` rings neither, since it cannot tell
+  which to ring. With no session alive it is a plain start; the dry run decides the same.
+  It also refuses while a Start
   it sent less than ten minutes ago still waits unread in the project's mailbox, since that session is
   probably still opening and a second Start would only open a second one: the message gives the time
   the first was sent and when the ten minutes end, and `--dry-run` refuses the same way. If no session
@@ -3004,6 +3015,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 139): **`conduct start PROJECT --beside` opens the next session at once while the handed-over one is still in the folder**, in place of waiting up to 120 seconds and refusing. Dry run first: `conduct start PROJECT --beside --dry-run`. It takes `start`'s other flags but `--background`. It refuses (exit 3, the reason named) wherever the old session could go on working: busy, on duty, with a command, mail watch or helper of its own running, or at a card other than its archive card. `conduct start` without it is unchanged.
 - 25 December 2026 (Request 138): **`conduct restart` never takes an old session for the new one.** Before, one failed reading of the live sessions could make it say "Started, in the right folder" and, to a conductor, "archive this one now" of the old session, with exit 0, before anybody had pressed send. The same for a project. Nothing new to type; the words are as before whenever the sessions can be read. New: a line when they cannot be read before the form is opened, and exit 8 naming a session that cannot be told from an old one.
 - 25 December 2026 (Settled 254, quartermaster-tools' Request 01): **a reading can say whether usage credits are switched on, and podium says it.** New flag `conduct usage record … --credits-switched on|off` (the app's usage tool says which: `extraUsage.enabled`), kept as `credits_on` in the readings file and given as `newest.credits_on` by `conduct usage --json`: `true`, `false`, or `null` when the flag is left out. Lines from before the field read as `null` and stay as they are. podium says "Usage credits are switched on.", "Usage credits are switched off." or, as before, that it is not known. At 100% used with credits off it says "Sessions pause" and "The sessions pause until the reset", and no longer that credits are being drawn. A command named in `USAGE_SOURCE` has to give `newest.credits_on` for podium to say it. A podium already running shows it after a restart. `--spent` may be left out, as it always could. Dry run first: `conduct usage record --weekly 37 --resets 2026-12-26T02:00Z --credits-switched off --dry-run`.
 - 24 December 2026 (Request 137): **`conduct check`: one look at every project expected at work, which wakes the ones asleep and tells bernstein of the ones gone.** Run it with `--dry-run` first. The list of who is expected keeps itself; `--in PROJECT` and `--out PROJECT` change it by hand. It sets a relaxed pace back to normal, rings a session that is idle with no mail watch, and sends bernstein one message, from the mailbox `podium`, about what that does not mend. It needs two looks 2 to 5 minutes apart before it does anything. `conduct stop`, `finish`, `dormant`, `dream`, `wake`, `cancel` and `restart` now also write that list (`~/.bernstein/at-work.json`); if it cannot be written they say so and go on, with the same exit code as before. New settings `AT_WORK`, `CHECK_STATE`, `CHECK_LOG`, `CHECK_EVERY`, `PROJECT_ORDER`. **podium runs it once `CHECK_EVERY=1` is set and podium restarted** (0, the default: off), and shows on Now and the strip how many are awake of how many expected, and each that is not, in the order of the file the new setting `PROJECT_ORDER` names.

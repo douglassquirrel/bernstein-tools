@@ -27,6 +27,7 @@ from bernstein import (
     atwork,
     background,
     bell,
+    beside,
     cancelling,
     doing,
     factorycheck,
@@ -113,13 +114,13 @@ LEFT_WHY = {"foreign": "a file of the project's own is there, not a copy of the 
 
 
 def start_message(brief, today, name, updated=(), kept=None, can_rename=True, hook_kept=False, guard=None,
-                  compact=None, added=(), left=()):
+                  compact=None, added=(), left=(), old=""):
     """The body of the Start message: follow START-HERE.txt, name the session (a Claude Code session can
     give itself its name; a Claude Cowork session cannot), say which global files bernstein has just
     replaced, and whether it has just put the mail hook in .claude/settings.json (hook_kept: None when
     there was no such file, or where in the project the file it replaced is kept), and what it has just done
     about the script guard and the compaction hook (guard, compact: None, or ("added" or "updated", where the file
-    as it was is kept) or ("put", None)), then the brief or wait."""
+    as it was is kept) or ("put", None)), then the brief or wait. old: beside.message, where an old session is still there."""
     text = (f"Start (from bernstein, {day(today)}).\n\n"
             "Squirrel has started this session through bernstein. Follow START-HERE.txt in this\n"
             "project's folder from the top: step 0 (the model and effort question) first, then the\n"
@@ -133,6 +134,7 @@ def start_message(brief, today, name, updated=(), kept=None, can_rename=True, ho
         text += (f"This session's name is \"{name}\": the first line Squirrel sent begins with it, so\n"
                  "that the app titles the session from it. A Claude Cowork session has no tool for naming a session,\n"
                  "so there is nothing to do or to report about the name.\n\n")
+    text += old
     if added:
         text += ("bernstein added the template's global files that this project lacked, just before this session "
                  f"started:\n{', '.join(added)}. They are the template's and are never edited here. Read them as they "
@@ -753,7 +755,7 @@ class Parser(argparse.ArgumentParser):
 def parser():
     p = Parser(prog="conduct", description="Start a lobster project's session, or ask a running one to "
                "hand over and stop, by mail as bernstein.",
-               epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--dry-run]\n"
+               epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--beside] [--dry-run]\n"
                       "                [--background [--permission-mode MODE] [--isolation HOW]]\n"
                       "conduct stop <project> | --all [--wait SECONDS] [--keep] [--no-ring] [--dry-run]\n"
                       "conduct finish <feeler> [--dry-run]\n"
@@ -788,6 +790,8 @@ def parser():
                    f"of at most {NAME_LIMIT} characters (default: the project and the day)")
     s.add_argument("--again", action="store_true", help="send another Start although one sent in the last "
                    f"{START_WAIT.seconds // 60} minutes still waits unread in the project's mailbox")
+    s.add_argument("--beside", action="store_true", help="where the old session has handed over, is idle and has nothing of its own "
+                   "running, open the next one at once beside it, in place of waiting for it to go")
     s.add_argument("--background", action="store_true", help="start the session with claude --bg, in place of opening "
                    "it in the app, so that nobody need be at the Mac")
     s.add_argument("--isolation", metavar="HOW", help="with --background: worktree, to leave Claude Code's guard on, or "
@@ -1539,6 +1543,47 @@ def start_in_background(project, s, env, bg, mode, out, sleep, now):
               f"To end it:\n  {shlex.join([s['CLAUDE'], 'stop', ident])}\n")
 
 
+def own_work(session, name, s, env, now):
+    """What a live session runs of its own, for beside.refusal: {"jobs", "watching", "helpers"}, or None where it cannot be told."""
+    processes, _why = serverwaits.read(s["PS"], env)
+    jobs = None if processes is None else ownjobs.of(processes, session["pid"])
+    if jobs is None:
+        return None
+    return {"jobs": jobs["count"], "watching": watches.own(processes, name, [session["pid"]]),
+            "helpers": working.helpers_writing(s["APP_TRANSCRIPTS"], session["id"], now, int(s["HELPER_MINUTES"]))}
+
+
+def old_beside(project, entry, s, env, now):
+    """conduct start --beside (Request 139): (the old session beside which the next may be opened, when it handed over, in words), or
+    (None, None) where none is alive. Stops, with nothing sent or opened, where it is not safe."""
+    name = project.name
+    if project.session != "code":
+        raise Stop(3, f"{name} runs in Claude Cowork, whose sessions cannot be seen from the Mac: --beside is not for it; {beside.UNDONE}")
+    found, why = read_live(s, env)
+    if found is None:
+        raise Stop(3, f"the listing of live sessions could not be read ({why}), so what is alive in {name}'s folder is not known; "
+                      f"{beside.UNDONE}")
+    there = live.there(found, project.folder)
+    if not there:
+        return None, None
+    if len(there) > 1:
+        raise Stop(3, f"{sessions_alive(there)}: --beside is for one old session alone; {beside.UNDONE}")
+    (old,) = there
+    if entry.get("duty") is not None:
+        raise Stop(3, f"{sessions_alive(there)}, and its duty is still held (last beat {entry['duty'].get('last_beat')}): it has not "
+                      f"handed over; {beside.UNDONE}")
+    text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
+    try:
+        mail = json.loads(text)
+        tool = stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], old["id"]))["tool"] if old["status"] == "waiting" else None
+        why = beside.refusal(old, mail, name, own_work(old, name, s, env, now), tool)
+        if why is None:
+            return old, beside.handed_over_at(old, mail, name, now)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}")
+    raise Stop(3, f"{sessions_alive(there)}, and the next one is not opened beside it: {why}; {beside.UNDONE}")
+
+
 def start(a, s, env, today, out, err, sleep):
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, facts.refusal(a.facts_to))
@@ -1583,6 +1628,9 @@ def start(a, s, env, today, out, err, sleep):
                       "so its session may be opening now: confirm its folder and send its first line. If no "
                       f"session opened, run conduct start again after {earlier + START_WAIT:%H:%M}Z, or now "
                       "with --again")
+    if getattr(a, "beside", False) and a.background:
+        raise Stop(3, f"--beside is not for a session started in the background; {beside.UNDONE}")
+    old, old_at = old_beside(project, boxes[a.project], s, env, today) if getattr(a, "beside", False) else (None, None)
     if a.background and project.session == "cowork":
         raise Stop(3, f"{a.project} runs as a Claude Cowork session, which cannot be started in the background: start it "
                       "without --background")
@@ -1617,14 +1665,19 @@ def start(a, s, env, today, out, err, sleep):
     elif project.session == "code":
         allowed = None if getattr(a, "old_unread", False) else set(restarting or ())
         entry = boxes[a.project]
-        if restarting is None and entry.get("duty") is None and entry.get("handover_waiting"):
+        if old:
+            allowed.add(old["id"])
+        elif restarting is None and entry.get("duty") is None and entry.get("handover_waiting"):
             allowed |= gone_since_handover(a, project, s, env, today, out, sleep)
         why = folder_free(project, s, env, "opened", allowed)
         if why:
             out.write(f"The listing of live sessions could not be read ({why}): whether a session is alive in its folder "
                       "is not known.\n")
+    if old:
+        out.write(beside.out_line(old, old_at))
+    old_said = beside.message(old, old_at) if old else ""
     if a.dry_run:
-        body = start_message(brief, today, name, can_rename=project.session == "code")
+        body = start_message(brief, today, name, can_rename=project.session == "code", old=old_said)
         out.write(f"Would send to {a.project}, as bernstein, subject \"Start: {a.project}\":\n\n{body}\n")
         if add:
             out.write(f"Would add in {project.folder}: {', '.join(add)}\n")
@@ -1755,7 +1808,7 @@ def start(a, s, env, today, out, err, sleep):
 
     said = False if hook_found == "right" else hook_kept and os.path.relpath(hook_kept, project.folder)
     body = start_message(brief, today, name, updated, kept, can_rename=project.session == "code", hook_kept=said,
-                         added=added, left=left,
+                         added=added, left=left, old=old_said,
                          guard=said_of(guard_found, guard_text, guard_kept),
                          compact=said_of(compact_found, compact_text, compact_kept))
     if a.pace:
