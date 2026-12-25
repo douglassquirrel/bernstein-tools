@@ -362,7 +362,6 @@ def test_a_withdrawal_older_than_the_stop_or_from_another_sender_is_no_withdrawa
     assert len(sends(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shell_whose_chain_stops_one_project_and_starts_another_is_not_ended_for_the_other(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 5))
@@ -373,7 +372,6 @@ def test_a_shell_whose_chain_stops_one_project_and_starts_another_is_not_ended_f
     assert out.startswith("No conduct stop or restart for soups-tools is running.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_of_a_shell_and_the_conduct_it_runs_only_the_conduct_is_ended(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 5))

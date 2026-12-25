@@ -5,7 +5,6 @@ import pytest
 
 from bernstein import cancelling
 
-WAITING = "waiting for the code"
 PYTHON = "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/Resources/Python.app/Contents/MacOS/Python"
 
 
@@ -23,7 +22,6 @@ def test_conduct_itself_is_found_for_the_project_that_is_its_argument(command, v
     assert cancelling.running(f"  77 {command}\n", "soups") == [(77, verb)]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 @pytest.mark.parametrize("command", [
     "/bin/zsh -c ./conduct stop soups --wait 600 && ./conduct start stews --beside",
     "/bin/zsh -c ./conduct stop stews --wait 600",

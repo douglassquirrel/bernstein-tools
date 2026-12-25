@@ -1660,9 +1660,10 @@ Its next session is up.
 `conduct cancel <project> [--no-ring] [--dry-run]` (Request 116) is for a Shut down or a Restart pressed by mistake, from podium's strip or from
 Terminal. It does three things, in this order, and each only if it applies:
 
-1. **Ends** a `conduct stop` or `conduct restart` still running for the project: found in the process listing as a program called `conduct`,
-   then `stop` or `restart`, then the project's name as a word of its own (another project's name, a longer or shorter one, `conduct start`,
-   `conduct status`, a watch and any other process are never touched). It sends SIGTERM and looks once a second for three seconds; one that is
+1. **Ends** a `conduct stop` or `conduct restart` still running for the project: found in the process listing as a process whose own program is
+   `conduct`, or Python running it, with `stop` or `restart` and the project as its argument. Never touched: another project's, a longer or shorter
+   name, `conduct start`, `conduct status`, a watch, **the shell that runs the command, or one whose line names the project further on** (`conduct
+   stop soups && conduct start stews` is a stop of soups alone; the shell goes on with what comes next). It sends SIGTERM and looks once a second for three seconds; one that is
    still there, or that cannot be signalled, is said (exit 5) and **nothing is sent**.
 2. **Sends** the project's mailbox, as `bernstein`, **"Stop withdrawn: carry on"**: "The Stop of 09:12Z (ID) is withdrawn at Squirrel's word: do
    not hand over because of it; carry on as before it came; close both with `done`; keep your timer and your mail watch." (the Stop is the
@@ -2784,6 +2785,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **`conduct cancel` ends only a `conduct stop` or `restart` of its own project.** Before, it also took a shell whose line ran such a command and named the project anywhere after it: `cancel stews` ended a shell running `conduct stop soups … && conduct start stews …`. The shell that runs the command is no longer ended with it: it goes on with what comes next in its line.
 - 25 December 2026 (gardener's review): **`new-lobster`, `rename-lobster` and `promote-lobster` no longer hand `GITHUB_TOKEN` to the programs they start.** Only `curl` is told it, on its standard input, as before. Before, the variable was in the environment of every program they ran, `pip install` and `backlog init` among them. No program is known to have taken it. Nothing changes in how the commands are run.
 - 25 December 2026 (gardener's review): **a project is never left without its rules, its settings file or its guard by a `conduct start` that fails or is killed half way.** Every new file is first written whole beside its place, the old one is copied to `_to_delete/`, and only then is the new one renamed into place. Before, the old files were moved away first. When a write fails, every file is as it was, or the message names each one already replaced and where its old copy is. A run that is killed may leave a `NAME.bernstein-new` beside a file: it can be deleted, and it hinders no later run. **`set-conf`, `set-model`, `rename-lobster` and `promote-lobster` no longer write over a `lobster.conf` that somebody has changed since they read it:** exit 4, the file left as it is.
 - 25 December 2026 (gardener's review): **`conduct restart` goes on where only the ring failed and the handover came,** saying so; before, it stopped with exit 6 and started nothing. And it says "its old session is still open" only where it has seen it: before, it said so of any stop that failed after a handover, even of a session it had just ended.

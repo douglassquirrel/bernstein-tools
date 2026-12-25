@@ -7,6 +7,7 @@ fixed notice. Nothing here writes anything but the signal.
 
 import datetime
 import os
+import re
 import signal
 
 HOUR = datetime.timedelta(hours=1)
@@ -17,22 +18,35 @@ WAIT = 3                    # seconds the process is given to go after SIGTERM
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
 
+# A process that is conduct: its own program is `conduct`, or it is Python running a script of that name. `ps` joins the words with spaces, so a path
+# with a space in it is taken where it is a whole path (from its first slash, with no option and no second path begun inside it). A shell that runs
+# conduct, an editor or another script with such a line behind it is none (gardener's Request 61, F).
+WHOLE_PATH = r"/(?:(?! [-/]).)*/"
+CONDUCT = re.compile(r"(?:(?:" + WHOLE_PATH + r")?[Pp]ython[\d.]*(?: -(?:[bBdEhiIOqsSuvVx]+|[WX] ?\S+))* (?:" + WHOLE_PATH + r"|\S*/)?|\S*/)?"
+                     r"conduct (?P<verb>" + "|".join(VERBS) + r")(?P<rest> .*)?$")
+WITH_VALUE = ("--wait", "--brief")      # the flags of those verbs that take the next word
+
+
+def project_of(rest):
+    """The project among a verb's words: the first that is no flag and no flag's value, or None."""
+    words = iter(rest.split())
+    for word in words:
+        if word in WITH_VALUE:
+            next(words, None)
+        elif not word.startswith("-"):
+            return word
+    return None
+
+
 def running(text, name):
-    """[(process number, verb)] for the lines of `ps -axo pid=,command=` that are `conduct stop` or `conduct restart` for this project: a
-    word that is `conduct` or ends in `/conduct`, then the verb, and the project as a word of its own after them, never with --all.
-    A project of a longer or shorter name, another verb and a command that only mentions the words are not found."""
+    """[(process number, verb)] for the lines of `ps -axo pid=,command=` that are a `conduct stop` or `conduct restart` of this very project
+    (CONDUCT, project_of)."""
     found = []
     for line in text.splitlines():
-        parts = line.split(None, 1)
-        if len(parts) != 2 or not parts[0].isdigit():
-            continue
-        words = parts[1].split()
-        for i, word in enumerate(words[:-1]):
-            if word == "conduct" or word.endswith("/conduct"):
-                rest = words[i + 2:]
-                if words[i + 1] in VERBS and name in rest:
-                    found.append((int(parts[0]), words[i + 1]))
-                break
+        pid, _, command = line.strip().partition(" ")
+        is_conduct = CONDUCT.match(command.strip()) if pid.isdigit() else None
+        if is_conduct and project_of(is_conduct["rest"] or "") == name:
+            found.append((int(pid), is_conduct["verb"]))
     return found
 
 
