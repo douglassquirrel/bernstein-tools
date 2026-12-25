@@ -10,7 +10,6 @@ its package, its .venv) is listed, not touched.
 import argparse
 import os
 import re
-import stat
 import subprocess
 from types import SimpleNamespace
 
@@ -113,9 +112,7 @@ def lines_naming(conf_text, old, new, old_folder, new_folder, home):
 
 def read_text(path):
     with open(path, "rb") as f:
-        data = f.read()
-        mode = stat.S_IMODE(os.fstat(f.fileno()).st_mode)
-    return data, mode
+        return f.read()
 
 
 def git_origin(checkout, env):
@@ -143,7 +140,7 @@ def others_naming(old, new, folder, new_folder, s, boxes, home):
                 continue
             conf = os.path.join(other_folder, "lobster.conf")
             try:
-                data, mode = read_text(conf)
+                data = read_text(conf)
                 text = data.decode("utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
@@ -155,7 +152,7 @@ def others_naming(old, new, folder, new_folder, s, boxes, home):
                 raise Stop(3, f"{held['holder']} is on duty for {name}, whose lobster.conf would change: stop it first; "
                               f"{NOTHING}")
             now_text, said = line_changes(text, values)
-            others.append(SimpleNamespace(name=name, folder=other_folder, conf=conf, was=data, mode=mode,
+            others.append(SimpleNamespace(name=name, folder=other_folder, conf=conf, was=data,
                                           now=now_text.encode("utf-8"), said=said))
     return others
 
@@ -304,7 +301,7 @@ def run(a, s, env, today, out):
     r = plan(a, s, env)
     stamp = f"{today:%Y-%m-%d-%H%M}"
     self_conf = os.path.join(r.new_folder, "lobster.conf")
-    data, mode = read_text(os.path.join(r.folder, "lobster.conf"))
+    data = read_text(os.path.join(r.folder, "lobster.conf"))
     self_text, self_said = line_changes(data.decode("utf-8"), {"SELF": new})
     new_url = f"git@github.com:{OWNER}/{new}.git"
     left = left_lines(r, old, new, home)
@@ -367,7 +364,7 @@ def run(a, s, env, today, out):
         done.append("Claude Code's history moved.")
     kept = kept_place(r.new_folder, stamp)
     try:
-        setconf.write(self_conf, self_conf + ".rename-new", kept, data, self_text.encode("utf-8"), mode)
+        setconf.write(self_conf, self_conf + ".rename-new", kept, data, self_text.encode("utf-8"))
     except setconf.Stop as stopped:
         failed(4, stopped.message)
     for key, was, now in self_said:
@@ -378,7 +375,7 @@ def run(a, s, env, today, out):
     for other in r.others:
         other_kept = kept_place(other.folder, stamp)
         try:
-            setconf.write(other.conf, other.conf + ".rename-new", other_kept, other.was, other.now, other.mode)
+            setconf.write(other.conf, other.conf + ".rename-new", other_kept, other.was, other.now)
         except setconf.Stop as stopped:
             failed(4, stopped.message)
         for key, was, now in other.said:

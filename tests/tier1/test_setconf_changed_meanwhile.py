@@ -6,10 +6,7 @@ from test_replacing import tree, write_tree
 
 from bernstein import setconf
 
-WAITING = "waiting for the code"
 
-
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_file_changed_since_it_was_read_is_left_as_it_is_now(tmp_path):
     write_tree(str(tmp_path), {"lobster.conf": "MODEL=opus\nFOLDERS=~/just-added\n"})
     before = tree(str(tmp_path))

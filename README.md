@@ -503,7 +503,7 @@ such a project:
 - **The mail hook.** A Claude Code session reads its mail by the `lobster-mail start` hook in
   `.claude/settings.json`, so `start` looks at that file first. One that has the hook for this mail root
   is left alone, whatever else it holds. With no file, the template's is written. A file without the hook
-  is moved whole to the project's `_to_delete/before-hook-<stamp>/.claude/settings.json` and the template's
+  is copied whole to the project's `_to_delete/before-hook-<stamp>/.claude/settings.json` and the template's
   written, and the Start message tells the session where the old file is, so that it can carry its own
   settings across. The dry run says which of the three it found and writes nothing. `start` stops (exit 3)
   if the file is a folder, a link or unreadable, and (exit 4) if the template has no
@@ -2784,6 +2784,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **a project is never left without its rules, its settings file or its guard by a `conduct start` that fails or is killed half way.** Every new file is first written whole beside its place, the old one is copied to `_to_delete/`, and only then is the new one renamed into place. Before, the old files were moved away first. When a write fails, every file is as it was, or the message names each one already replaced and where its old copy is. A run that is killed may leave a `NAME.bernstein-new` beside a file: it can be deleted, and it hinders no later run. **`set-conf`, `set-model`, `rename-lobster` and `promote-lobster` no longer write over a `lobster.conf` that somebody has changed since they read it:** exit 4, the file left as it is.
 - 25 December 2026 (gardener's review): **`conduct restart` goes on where only the ring failed and the handover came,** saying so; before, it stopped with exit 6 and started nothing. And it says "its old session is still open" only where it has seen it: before, it said so of any stop that failed after a handover, even of a session it had just ended.
 - 25 December 2026 (gardener's review): **one start of a project at a time:** a `conduct start` or `conduct restart` of a project while another of the two is under way for it is refused at once, exit 3, nothing sent or opened. Before, both could go through and open two sessions in one folder. A restart holds its project until the new session is listed (or it gives up). A dry run takes no lock. New setting `STARTS`, the folder of the locks (`~/.bernstein/starts`).
 - 25 December 2026 (gardener's review): **`conduct stop` no longer ends a background session while a command or helper agent of its own is running,** or where that cannot be told. It waits for it as for a busy one, then leaves it open (exit 5), names what runs, and gives the line to end it later and the one to end it now. Before, it ended the session and whatever ran under it without a word. `stop --all`, podium's Stop and `conduct restart` do the same.

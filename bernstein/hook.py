@@ -62,15 +62,9 @@ def kept_place(folder, stamp, what="hook"):
 
 
 def put(folder, text, kept=None):
-    """Write the settings file. With kept, the file that is there is moved to that path first (its folders
-    are made); without, there must be no file, and nothing is ever written over."""
-    path = os.path.join(folder, REL)
-    if kept:
-        os.makedirs(os.path.dirname(kept))
-        os.replace(path, kept)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "x", encoding="utf-8", newline="") as f:
-        f.write(text)
+    """Write the settings file whole (replacing.replace_all). With kept, a copy of the file that is there goes to that path first; without,
+    there must be no file, and nothing is ever written over."""
+    replacing.replace_all([replacing.Change(os.path.join(folder, REL), text.encode("utf-8"), kept)])
 
 
 # The script guard (PLAN.md, "The script guard in every project on the Mac", Settled 178): lobster-tools'

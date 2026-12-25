@@ -101,36 +101,20 @@ def state(rendered, folder):
 
 
 def add_missing(rendered, folder):
-    """Write each global file the folder lacks, making its folder; never write over anything. Returns the paths added."""
-    added = []
-    for rel, how in state(rendered, folder):
-        if how != "missing":
-            continue
-        path = os.path.join(folder, rel)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".bernstein-new", "w", encoding="utf-8", newline="") as f:
-            f.write(rendered[rel])
-        os.replace(path + ".bernstein-new", path)
-        added.append(rel)
+    """Write each global file the folder lacks, making its folder; never write over anything (replacing.replace_all). Returns the paths added."""
+    added = [rel for rel, how in state(rendered, folder) if how == "missing"]
+    replacing.replace_all([replacing.Change(os.path.join(folder, rel), rendered[rel].encode("utf-8")) for rel in added])
     return added
 
 
 def bring_up_to_date(rendered, folder, stamp):
-    """Replace each global file that is behind, whole, keeping the old copy; never touch another file.
+    """Replace each global file that is behind, whole, keeping a copy of the old one; never touch another file (replacing.replace_all).
     Returns (the paths replaced, the folder the old copies are in or None)."""
     behind = [rel for rel, how in state(rendered, folder) if how == "behind"]
     if not behind:
         return [], None
     kept = replacing.free(os.path.join(folder, "_to_delete", f"before-global-update-{stamp}"))
-    for rel in behind:
-        saved = os.path.join(kept, rel)
-        os.makedirs(os.path.dirname(saved), exist_ok=True)
-        os.replace(os.path.join(folder, rel), saved)
-    for rel in behind:
-        path = os.path.join(folder, rel)
-        with open(path + ".bernstein-new", "w", encoding="utf-8", newline="") as f:
-            f.write(rendered[rel])
-        os.replace(path + ".bernstein-new", path)
+    replacing.replace_all([replacing.Change(os.path.join(folder, rel), rendered[rel].encode("utf-8"), os.path.join(kept, rel)) for rel in behind])
     return behind, kept
 
 

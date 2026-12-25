@@ -40,6 +40,7 @@ from bernstein import (
     moving,
     ownjobs,
     papers,
+    replacing,
     server,
     serverwaits,
     stuck,
@@ -1787,15 +1788,15 @@ def start(a, s, env, today, out, err, sleep):
     if add:
         try:
             added = globalfiles.add_missing(rendered, project.folder)
-        except OSError as why:
-            raise Stop(4, f"a global file in {project.folder} could not be written ({why.strerror}): "
+        except (OSError, replacing.NotReplaced) as why:
+            raise Stop(4, f"a global file in {project.folder} could not be written {replacing.words(why)}: "
                           "nothing was sent or opened")
         out.write(f"Added in {project.folder}: {', '.join(added)}\n")
     if behind:
         try:
             updated, kept = globalfiles.bring_up_to_date(rendered, project.folder, f"{today:%Y-%m-%d-%H%M}")
-        except OSError as why:
-            raise Stop(4, f"a global file in {project.folder} could not be replaced ({why.strerror}): "
+        except (OSError, replacing.NotReplaced) as why:
+            raise Stop(4, f"a global file in {project.folder} could not be replaced {replacing.words(why)}: "
                           "nothing was sent or opened")
         out.write(f"Brought up to date in {project.folder}: {', '.join(updated)} (the old copies are in {kept})\n")
     for rel, why in left:
@@ -1811,9 +1812,8 @@ def start(a, s, env, today, out, err, sleep):
     if hook_found != "right":
         try:
             hook.put(project.folder, hook_text, hook_kept)
-        except OSError as why:
-            moved = f"; the file as it was is in {hook_kept}" if hook_kept and os.path.lexists(hook_kept) else ""
-            raise Stop(4, f"the lobster-mail start hook could not be put in {hook_path} ({why.strerror}){moved}: "
+        except replacing.NotReplaced as why:
+            raise Stop(4, f"the lobster-mail start hook could not be put in {hook_path} {why}: "
                           f"{UNSENT}")
         if hook_kept:
             out.write(f"Replaced {hook_path}, which had no lobster-mail start hook for {s['MAIL_ROOT']}, with the "
@@ -1823,9 +1823,8 @@ def start(a, s, env, today, out, err, sleep):
     if guard_text is not None:
         try:
             hook.put(project.folder, guard_text, guard_kept)
-        except OSError as why:
-            moved = f"; the file as it was is in {guard_kept}" if guard_kept and os.path.lexists(guard_kept) else ""
-            raise Stop(4, f"the script guard could not be put in {hook_path} ({why.strerror}){moved}: {UNSENT}")
+        except replacing.NotReplaced as why:
+            raise Stop(4, f"the script guard could not be put in {hook_path} {why}: {UNSENT}")
         if guard_found == "absent":
             out.write(f"Added the script guard to {hook_path} (the file as it was is in {guard_kept}).\n")
         elif guard_found == "older":
@@ -1839,9 +1838,8 @@ def start(a, s, env, today, out, err, sleep):
     if compact_text is not None:
         try:
             hook.put(project.folder, compact_text, compact_kept)
-        except OSError as why:
-            moved = f"; the file as it was is in {compact_kept}" if compact_kept and os.path.lexists(compact_kept) else ""
-            raise Stop(4, f"the compaction hook could not be put in {hook_path} ({why.strerror}){moved}: {UNSENT}")
+        except replacing.NotReplaced as why:
+            raise Stop(4, f"the compaction hook could not be put in {hook_path} {why}: {UNSENT}")
         if compact_found == "absent":
             out.write(f"Added the compaction hook to {hook_path} (the file as it was is in {compact_kept}).\n")
         elif compact_found == "older":

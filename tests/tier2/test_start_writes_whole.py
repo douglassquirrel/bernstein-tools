@@ -9,7 +9,6 @@ from test_conduct import MARK, opened, rolled_out, sent
 from test_script_guard import a_claw
 from test_start_hook import REL, on_the_mac
 
-WAITING = "waiting for the code"
 KEPT = "_to_delete/before-global-update-2026-10-18-0940"
 
 
@@ -32,7 +31,6 @@ def two_behind(world):
     return rolled_out(world, own={"inbox/README.md": "Old inbox.\n", "REFERENCE.md": "Reference for recipes-tools.\n" + MARK})
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_global_files_that_cannot_be_replaced_are_all_still_in_their_places(world, full):
     folder = two_behind(world)
     before = tree(folder)
@@ -43,7 +41,6 @@ def test_global_files_that_cannot_be_replaced_are_all_still_in_their_places(worl
     assert tree(folder) == before and sent(world) == [] and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_where_one_is_replaced_and_the_next_is_not_both_are_whole_and_the_message_says_which_and_where_the_old_copy_is(world, full):
     folder = two_behind(world)
     before = tree(folder)
@@ -57,7 +54,6 @@ def test_where_one_is_replaced_and_the_next_is_not_both_are_whole_and_the_messag
     assert after == {**before, "RULES.md": after["RULES.md"], f"{KEPT}/RULES.md": before["RULES.md"]} and b"Rules v2" in after["RULES.md"]
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_guard_that_cannot_be_put_in_leaves_the_settings_file_in_its_place(world, full):
     folder, path = a_claw(world)
     before = tree(folder)
@@ -67,7 +63,6 @@ def test_a_guard_that_cannot_be_put_in_leaves_the_settings_file_in_its_place(wor
     assert err == f"conduct: the script guard could not be put in {path} (No space left on device): nothing was sent or opened\n"
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_mail_hook_that_cannot_be_put_in_leaves_the_settings_file_in_its_place(world, full):
     folder, _hook = on_the_mac(world, "{}\n")
     before = tree(folder)

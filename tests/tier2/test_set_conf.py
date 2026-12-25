@@ -399,7 +399,7 @@ def test_a_file_that_appears_in_the_way_at_the_last_moment_is_neither_written_ov
     write_tree(str(tmp_path), {"lobster.conf": "MODEL=opus\n", "lobster.conf.set-conf-new": "someone else's\n"})
     before = tree(str(tmp_path))
     with pytest.raises(command.Stop) as stopped:
-        command.write(conf, temp, kept, b"MODEL=opus\n", b"MODEL=fable\n", 0o644)
+        command.write(conf, temp, kept, b"MODEL=opus\n", b"MODEL=fable\n")
     assert stopped.value.code == 4 and "could not be changed (File exists)" in stopped.value.message
     assert tree(str(tmp_path)) == before
 

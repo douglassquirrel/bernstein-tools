@@ -7,7 +7,6 @@ project's own _to_delete/, the new one arrives by a rename, and nothing is commi
 import argparse
 import os
 import re
-import stat
 from collections import namedtuple
 
 from bernstein import conduct, facts, replacing
@@ -107,44 +106,18 @@ def kept_place(folder, stamp):
     return os.path.join(replacing.free(os.path.join(folder, "_to_delete", f"before-conf-change-{stamp}")), "lobster.conf")
 
 
-def new_file(path, data, mode, made):
-    """Write a file that must not exist yet, wholly on the disk before this returns; made gains its path as
-    soon as it is this run's."""
-    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    made.append(path)
-    with os.fdopen(handle, "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.chmod(path, mode)
-
-
-def write(conf, temp, kept, was, now, mode):
-    """Put the new text in place of lobster.conf by a rename, the file as it was kept first. If any step
-    fails, what this run made (and only that) is taken away again and lobster.conf is as it was."""
-    made = []
+def write(conf, temp, kept, was, now):
+    """Put the new text in place of lobster.conf, the file as it was kept first (replacing.replace_all). If any step fails, what this run made
+    (and only that) is taken away again and lobster.conf is as it was; so too where it no longer holds `was`, what the change was worked out from."""
     try:
-        new_file(temp, now, mode, made)
-        missing, folder = [], os.path.dirname(kept)
-        while not os.path.isdir(folder):
-            missing.append(folder)
-            folder = os.path.dirname(folder)
-        for folder in reversed(missing):
-            os.mkdir(folder)
-            made.append(folder)
-        new_file(kept, was, mode, made)
-        os.replace(temp, conf)
-    except OSError as why:
-        left = []
-        for path in reversed(made):
-            try:
-                os.rmdir(path) if os.path.isdir(path) else os.remove(path)
-            except OSError:
-                if not os.path.isdir(path) or not os.listdir(path):
-                    left.append(path)
-        after = (f". Left behind, to be looked at and removed by hand: {', '.join(left)}" if left
+        replacing.replace_all([replacing.Change(conf, now, kept, was)], beside=temp)
+    except replacing.NotReplaced as stopped:
+        after = (f". Left behind, to be looked at and removed by hand: {', '.join(stopped.left)}" if stopped.left
                  else ", and nothing this run made is left")
-        raise Stop(4, f"{conf} could not be changed ({why.strerror}): it is as it was{after}")
+        if stopped.why == replacing.CHANGED:
+            raise Stop(4, f"{conf} has been changed by somebody else since it was read: it is left as it is now{after}. Look at it, and run "
+                          "this again")
+        raise Stop(4, f"{conf} could not be changed ({stopped.why}): it is as it was{after}")
 
 
 def counted(numbers):
@@ -179,7 +152,6 @@ def run(a, s, env, today, out, sleep, owed=True):
     try:
         with open(conf, "rb") as f:
             was = f.read()
-            mode = stat.S_IMODE(os.fstat(f.fileno()).st_mode)
     except OSError as why:
         raise Stop(3, f"{conf} cannot be read ({why.strerror}): check its permissions; {NOTHING}")
     try:
@@ -233,7 +205,7 @@ def run(a, s, env, today, out, sleep, owed=True):
         if a.facts_to:
             out.write(f"The facts for a notice would be written to {a.facts_to}.\n")
         return done
-    write(conf, temp, kept, was, changed.text.encode("utf-8"), mode)
+    write(conf, temp, kept, was, changed.text.encode("utf-8"))
     out.write(f"{head}  was: {was_line}\n  now: {now_line}\n  the file as it was is kept in {kept}\n")
     if owed:
         out.write(f"Nothing was committed and nothing was sent: {name} is owed a notice by mail of this change.\n")

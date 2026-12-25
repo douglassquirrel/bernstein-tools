@@ -266,7 +266,7 @@ def run(a, s, env, today, out):
     r = plan(a, s, env, today)
     stamp = f"{today:%Y-%m-%d-%H%M}"
     self_conf = os.path.join(r.new_folder, "lobster.conf")
-    data, mode = rename.read_text(os.path.join(r.folder, "lobster.conf"))
+    data = rename.read_text(os.path.join(r.folder, "lobster.conf"))
     self_text, self_said = rename.line_changes(data.decode("utf-8"), {"SELF": new, "KIND": "non-code",
                                                                       "SISTER": r.claw})
     left = left_lines(r, a, s)
@@ -310,7 +310,7 @@ def run(a, s, env, today, out):
         move_all(r, history, nothing_to_move, out, done, failed)
     kept = rename.kept_place(r.new_folder, stamp, "promote")
     try:
-        setconf.write(self_conf, self_conf + ".promote-new", kept, data, self_text.encode("utf-8"), mode)
+        setconf.write(self_conf, self_conf + ".promote-new", kept, data, self_text.encode("utf-8"))
     except setconf.Stop as stopped:
         failed(4, stopped.message)
     for key, was, now in self_said:
@@ -321,7 +321,7 @@ def run(a, s, env, today, out):
     for other in r.others:
         other_kept = rename.kept_place(other.folder, stamp)
         try:
-            setconf.write(other.conf, other.conf + ".rename-new", other_kept, other.was, other.now, other.mode)
+            setconf.write(other.conf, other.conf + ".rename-new", other_kept, other.was, other.now)
         except setconf.Stop as stopped:
             failed(4, stopped.message)
         for key, was, now in other.said:

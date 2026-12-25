@@ -8,7 +8,6 @@ import pytest
 
 from bernstein import replacing
 
-WAITING = "waiting for the code"
 OLD = {"RULES.md": "old rules é\n", "inbox/README.md": "old inbox\n", "CLAUDE.md": "the project's own\n"}
 NEW = {"RULES.md": "new rules é\n", "inbox/README.md": "new inbox\n"}
 REAL_OPEN, REAL_REPLACE = os.open, os.replace
@@ -65,7 +64,6 @@ def full():
     return OSError(28, "No space left on device")
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_each_file_is_replaced_and_its_old_copy_kept_with_its_mode_and_nothing_else_is_left(folder):
     os.chmod(os.path.join(folder, "RULES.md"), 0o600)
     before = tree(folder)
@@ -76,7 +74,6 @@ def test_each_file_is_replaced_and_its_old_copy_kept_with_its_mode_and_nothing_e
         assert stat.S_IMODE(os.stat(os.path.join(folder, rel)).st_mode) == 0o600
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_file_with_no_old_copy_to_keep_is_written_where_nothing_is_its_folder_made(folder):
     path = os.path.join(folder, ".claude", "settings.json")
     replacing.replace_all([replacing.Change(path, b"{}\n")])
@@ -84,7 +81,6 @@ def test_a_file_with_no_old_copy_to_keep_is_written_where_nothing_is_its_folder_
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o644
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_and_never_over_a_file_that_is_there(folder):
     before = tree(folder)
     with pytest.raises(replacing.NotReplaced) as stopped:
@@ -92,7 +88,6 @@ def test_and_never_over_a_file_that_is_there(folder):
     assert str(stopped.value) == "(File exists)" and tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 @pytest.mark.parametrize(("name", "at"), [("open", 1), ("open", 2), ("open", 3), ("open", 4), ("replace", 1)])
 def test_a_step_that_fails_before_the_first_is_in_place_leaves_the_folder_exactly_as_it_was(folder, monkeypatch, name, at):
     before = tree(folder)
@@ -103,7 +98,6 @@ def test_a_step_that_fails_before_the_first_is_in_place_leaves_the_folder_exactl
     assert tree(folder) == before and not os.path.lexists(os.path.join(folder, "_to_delete"))
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_later_one_that_fails_is_as_it_was_and_the_words_say_which_is_new_and_where_its_old_copy_is(folder, monkeypatch):
     before = tree(folder)
     breaks(monkeypatch, "replace", 2, full())
@@ -114,7 +108,6 @@ def test_a_later_one_that_fails_is_as_it_was_and_the_words_say_which_is_new_and_
     assert tree(folder) == {**before, "RULES.md": NEW["RULES.md"].encode(), "_to_delete/before-x/RULES.md": before["RULES.md"]}
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 @pytest.mark.parametrize(("name", "at"), [("open", 1), ("open", 2), ("open", 3), ("open", 4), ("replace", 1), ("replace", 2)])
 def test_a_run_killed_at_any_step_leaves_every_file_whole_and_the_next_run_goes_through(folder, monkeypatch, name, at):
     breaks(monkeypatch, name, at, Killed())
@@ -128,7 +121,6 @@ def test_a_run_killed_at_any_step_leaves_every_file_whole_and_the_next_run_goes_
     assert {rel: tree(folder)[rel] for rel in NEW} == {rel: text.encode() for rel, text in NEW.items()}
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_what_could_not_be_taken_away_again_is_named(folder, monkeypatch):
     def stuck(path):
         raise OSError(13, "Permission denied")
@@ -140,7 +132,6 @@ def test_what_could_not_be_taken_away_again_is_named(folder, monkeypatch):
                                   f"{folder}/_to_delete/before-x/RULES.md, {folder}/RULES.md.bernstein-new")
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_file_where_the_old_copies_go_is_said_and_nothing_is_changed(folder):
     write_tree(folder, {"_to_delete": "a file\n"})
     before = tree(folder)
@@ -157,7 +148,6 @@ def test_the_first_free_name(tmp_path):
     assert replacing.free(path) == path + "-3"
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_a_file_that_no_longer_holds_what_the_caller_read_is_left_as_it_is_now(folder):
     before = tree(folder)
     path, kept = os.path.join(folder, "RULES.md"), os.path.join(folder, "_to_delete", "x", "RULES.md")
@@ -166,3 +156,15 @@ def test_a_file_that_no_longer_holds_what_the_caller_read_is_left_as_it_is_now(f
     assert str(stopped.value) == "(it has been changed since it was read)" and tree(folder) == before
     replacing.replace_all([replacing.Change(path, b"new\n", kept, was=before["RULES.md"])])
     assert tree(folder)["RULES.md"] == b"new\n"
+
+
+def test_a_new_file_that_is_in_its_place_while_its_other_name_could_not_be_taken_away_is_said(folder, monkeypatch):
+    def stuck(path):
+        raise OSError(13, "Permission denied")
+    monkeypatch.setattr(replacing.os, "remove", stuck)
+    path = os.path.join(folder, "START-HERE.txt")
+    with pytest.raises(replacing.NotReplaced) as stopped:
+        replacing.replace_all([replacing.Change(path, b"Start.\n")])
+    assert str(stopped.value) == (f"(what it was written through could not be taken away); the new one is in its place already: {path}; every other "
+                                  f"file is as it was; left behind, to be looked at and removed by hand: {path}.bernstein-new")
+    assert tree(folder)["START-HERE.txt"] == b"Start.\n"
