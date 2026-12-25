@@ -33,6 +33,11 @@ def start_answered(name):
     return re.compile(rf"(\d{{4}}-\d\d-\d\d-\d{{4}})-{re.escape(name)}-{re.escape(('re-start-' + name)[:SLUG].rstrip('-'))}(-\d+)?(?![a-z0-9-])")
 
 
+def start_shown(name):
+    """The line that names a Start by its id where the message itself is printed, as `lobster-mail ack` does."""
+    return re.compile(start_waits(name).pattern.replace("^(", "^Id: (", 1)[:-2] + "$", re.MULTILINE)
+
+
 def bytes_of(text):
     return len(text.encode("utf-8", errors="replace"))
 
@@ -55,6 +60,12 @@ def short(path, folder, home):
     return path
 
 
+def first_line(command):
+    """A command's first line, cut to COMMAND characters: what follows can be the words of a mail or a diary."""
+    lines = command.strip().splitlines() if isinstance(command, str) else []
+    return cut(lines[0], COMMAND) if lines else None
+
+
 def lines_read(row):
     """Which lines of a file a Read gave, {"from", "to", "of"}, or None where the app did not keep it."""
     result = row.get("toolUseResult")
@@ -71,7 +82,7 @@ class Reading:
 
     def __init__(self, name, folder, home):
         self.folder, self.home = folder, home
-        self.waits, self.answers = start_waits(name), start_answered(name)
+        self.waits, self.answers = (start_waits(name), start_shown(name)), start_answered(name)
         self.began = None
         self.sizes = []             # of each request, in order; None where its usage is not of the shape expected
         self.numbers = {}           # a request's message id: its number, from 1
@@ -132,29 +143,29 @@ class Reading:
         if tool == "Read" and isinstance(inputs.get("file_path"), str):
             self.item("file", short(inputs["file_path"], self.folder, self.home), text, lines=lines_read(row))
         elif tool == "Bash":
-            said, command = inputs.get("description"), inputs.get("command")
+            said = inputs.get("description")
             self.item("command", " ".join(said.split()) if isinstance(said, str) and said.strip() else "no description", text,
-                      command=cut(command, COMMAND) if isinstance(command, str) else None)
+                      command=first_line(inputs.get("command")))
         else:
             self.item("tool", tool if isinstance(tool, str) else "a tool's result", text)
         self.look(text or "", number)
 
     def listed(self, text):
-        """The Start that waits for the session, where what it was given lists one: the newest."""
-        for found in self.waits.finditer(text):
-            self.start = max(self.start or "", found.group(1))
+        """The Start that waits for the session, where what it was given lists or prints one: the newest."""
+        for form in self.waits:
+            for found in form.finditer(text):
+                self.start = max(self.start or "", found.group(1))
 
     def look(self, text, number):
-        """Whether a result of request `number` shows that it answered the Start, or closed it: a session that shows only the end of what lobster-mail
-        printed can have answered unseen, and it closes a Start after it has answered."""
+        """Whether a result of request `number` shows that it answered its Start, or closed it: a session that shows only the end of what lobster-mail
+        printed can have answered unseen, and it closes a Start after it has answered. An answer counts though no list showed the Start: nobody
+        answers one that they did not have."""
         if self.ended is None:
             self.listed(text)
-        if self.start is None or self.began is None:
-            return
-        since = f"{self.began[:10]}-{self.began[11:13]}{self.began[14:16]}"
+        since = "" if self.began is None else f"{self.began[:10]}-{self.began[11:13]}{self.began[14:16]}"
         if any(found.group(1) >= since for found in self.answers.finditer(text)):
             self.answered = number
-        elif re.search(rf"(?:\bDone |/done/){re.escape(self.start)}(?![a-z0-9-])", text):
+        elif self.start is not None and re.search(rf"(?:\bDone |/done/){re.escape(self.start)}(?![a-z0-9-])", text):
             self.closed = number
 
     def attachment(self, attached):
@@ -181,7 +192,9 @@ class Reading:
 
     def row(self):
         """The figures, as conduct startup --json gives them."""
-        number, rule = (self.ended, "first turn") if self.start is None else (self.closed, "closed") if self.answered is None else (self.answered, "answered")
+        number, rule = (self.answered, "answered")
+        if self.answered is None:
+            number, rule = (self.ended, "first turn") if self.start is None else (self.closed, "closed")
         why = None
         if not self.sizes:
             why = "it has made no request yet"

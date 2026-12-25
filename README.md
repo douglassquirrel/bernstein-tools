@@ -1871,7 +1871,8 @@ start-up is the size after it, and a line says so.
 `--json`: `now` and `projects`, each with `project`, `folder`, `session` (the whole id), `alive` (null where not known), `note` (why there is nothing more, or null) and, with no
 note, `began`, `fixed_load`, `startup`, `request` (its number), `rule` (`answered`, `closed` or `first turn`), `why` (null, or why there is no start-up), `compacted`, `hook`
 (`bytes` given, `whole_bytes` printed; or null), `read_bytes` and `read`: all of it, each `kind` (`file`, `command`, `tool`, `message`, `hook`), `what`, `bytes` (or null),
-`lines` (`from`, `to`, `of`, or null) and `command` (its first 200 characters, or null).
+`lines` (`from`, `to`, `of`, or null) and `command` (its first line, up to 200 characters, or null). `what` and `command` are the
+session's own words and may be private: do not keep this output in a repository, mail it whole or show `command` on a page.
 
 It only reads, and sends nothing. Exit 0, also where a session cannot be seen; 2 for a bad argument; 3 for an unknown project; 4 when `APP_TRANSCRIPTS` cannot
 be read or, with no name, the listing of live sessions cannot.

@@ -4,7 +4,6 @@ Every transcript, project and session is invented."""
 import json
 import os
 
-import pytest
 from conftest import tree
 from test_conduct_live import listed
 from test_conduct_status import entry
@@ -217,7 +216,6 @@ def test_a_start_that_was_closed_without_an_answer_seen_is_said_so(world):
     assert "; start-up 80,000, at request 1, which closed its Start (no answer to it was seen); session " in world.conduct("startup", "soups-tools")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_whose_transcript_stands_in_two_folders_is_said_so(world):
     folder = claw(world)
     for place in (folder, os.path.join(folder, "sub")):

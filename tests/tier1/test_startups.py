@@ -216,7 +216,6 @@ def test_a_call_whose_id_is_not_text_is_no_error(tmp_path):
 ACKED = "From: bernstein\nId: 2026-10-18-0859-bernstein-start-soups-tools\n\nStart."
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("seen", [ACKED, "the end of a list that was cut"])
 def test_an_answer_ends_the_start_up_though_no_list_showed_the_start(tmp_path, seen):
     talk = Talk().hook("mail").asked("m1", 80_000, ("c1", "Bash", LS)).got("c1", seen).asked("m2", 90_000, ("c2", "Bash", REPLY)).got("c2", answer())
@@ -226,17 +225,21 @@ def test_an_answer_ends_the_start_up_though_no_list_showed_the_start(tmp_path, s
     assert (found["startup"], found["request"], found["rule"]) == (90_000, 2, "answered")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_seen_only_by_ack_and_not_answered_is_a_start_all_the_same(tmp_path):
     talk = Talk().hook("mail").asked("m1", 80_000, ("c1", "Bash", LS)).got("c1", ACKED).asked("m2", 90_000, ends=True)
     assert read(talk, tmp_path)["why"] == "it has not answered its Start yet"
 
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
-
 @pytest.mark.parametrize("command, said", [
-    pytest.param("cat <<E > a\nprivate words\nE", "cat <<E > a", marks=WAITING), pytest.param(" \n", None, marks=WAITING), ("\n  ls  -l\n", "ls -l"), (7, None)])
+    ("cat <<E > a\nprivate words\nE", "cat <<E > a"), (" \n", None), ("\n  ls  -l\n", "ls -l"), (7, None)])
 def test_only_the_first_line_of_a_command_is_given(tmp_path, command, said):
     talk = Talk().asked("m1", 80_000, ("c1", "Bash", {"command": command})).got("c1", "x").asked("m2", 90_000, ends=True)
     assert [one["command"] for one in read(talk, tmp_path)["read"]] == [said]
+
+
+def test_an_answer_counts_where_the_transcript_gives_no_time(tmp_path):
+    talk = started().got("c1", answer()).asked("m2", 90_000, ends=True)
+    for row in talk.rows:
+        del row["timestamp"]
+    found = read(talk, tmp_path)
+    assert (found["began"], found["request"], found["rule"]) == (None, 1, "answered")
