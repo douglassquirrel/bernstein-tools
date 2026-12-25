@@ -83,7 +83,7 @@ def test_the_session_is_ended_only_after_its_message_and_its_handover(world):
     told = [(c["prog"], c["args"][0]) for c in world.calls()]
     assert told.index(("lobster-mail", "send")) < told.index(("claude", "stop"))
     before = told[: told.index(("claude", "stop"))]
-    assert before[-3:] == [("lobster-mail", "duty"), ("claude", "agents"), ("lobster-mail", "duty")]
+    assert before[-4:] == [("lobster-mail", "duty"), ("claude", "agents"), ("lobster-mail", "duty"), ("ps", "-axo")]
 
 
 def test_a_busy_session_that_has_handed_over_is_waited_for(world):

@@ -1084,6 +1084,10 @@ in its folder is refused while it is. `conduct stop` therefore ends it with `cla
 - **When:** only once its mailbox holds its handover, nobody is on duty, and the listing calls it idle: read again just before. A
   session **waiting for an answer or an approval is not idle** and is never ended: answer it, and run `conduct stop` again. A busy one
   is waited for. Never forced, at any wait.
+- **Never while work of its own still runs** (since 25 December 2026): a command it started in the background, however old, or a helper agent at work, since `claude stop`
+  may end them with it. It is waited for like a busy one, and then left open: `… is still open: it has a command of its own running ("Render the film", for 12 minutes). To end it
+  once that is over: conduct stop NAME; to end it now, with whatever it runs:` and the `claude stop` line (exit 5). Where the processes cannot be read it is left open too, and
+  that is said. Its mail watch and `keep-warm` are no work. `--dry-run` says "only once this is over", and what. `conduct restart` of such a session starts nothing (exit 5).
 - **How long:** `--wait SECONDS`, or 120 seconds when none is given and there is such a session, looking every 10. If it runs out:
   exit 5, with why it is still open and the line to run.
 - **Afterwards** the listing must no longer show it: if it does, or `claude stop` fails, exit 7.
@@ -2771,6 +2775,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **`conduct stop` no longer ends a background session while a command or helper agent of its own is running,** or where that cannot be told. It waits for it as for a busy one, then leaves it open (exit 5), names what runs, and gives the line to end it later and the one to end it now. Before, it ended the session and whatever ran under it without a word. `stop --all`, podium's Stop and `conduct restart` do the same.
 - 25 December 2026 (gardener's review): **a `BERNSTEIN_CONF` that names no readable file, or is set to nothing, stops every command with exit 2 and nothing done.** Before, the command went by the defaults without a word: the real mail root and the real projects. Nothing changes where the variable is not set, or names a file that is there.
 - 25 December 2026 (Request 144): **`conduct status` asks for a session's context figure again only when its transcript has changed,** in place of reading every transcript whole at every look. The figures are kept in `~/.bernstein/figures.json` (a new setting, `FIGURES`); nothing has to be set or restarted, and what `conduct status` prints is as it was.
 - 25 December 2026 (Request 11): **podium has a fifth page, By result, beside Now:** what everybody does for each result, and beside each how many need you (since Request 12, the same day, without a list of all who need you at its top). It goes by the file `NEEDS_ORDER` names: put `== NAME` lines in it, each over the mailbox names that serve that result, and restart podium once; after that the file is read at every refresh. The order of "Needs you" is not changed by such lines.

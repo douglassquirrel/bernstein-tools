@@ -11,7 +11,6 @@ from test_conduct_live import CLI
 from test_conduct_moving import NO_JOB, ONE_JOB, WATCH
 from test_stop_background import ENDED, ID, after, claw, gone, handed, sent, stopped
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 WARM = (" 4242     1 05:00:00 claude\n"
         " 4290  4242 02:00:00 /bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-4.sh && eval '/x/keep-warm'\n"
         " 4291  4290 02:00:00 /usr/bin/python3 /x/lobster-tools/keep-warm\n")
@@ -42,7 +41,6 @@ def stop(world, *more, sleep=None):
     return world.conduct("stop", "soups-tools", *more, sleep=sleep or after(world))
 
 
-@waiting
 def test_a_session_with_a_command_running_is_not_ended_and_the_command_is_named(over):
     over.processes(ONE_JOB)
     code, out, err = stop(over)
@@ -50,7 +48,6 @@ def test_a_session_with_a_command_running_is_not_ended_and_the_command_is_named(
     assert err == "conduct: after 120 seconds, " + OPEN.format(JOB)
 
 
-@waiting
 def test_the_command_is_named_by_the_words_the_session_gave_it_and_its_line_is_never_said(over):
     over.processes(ONE_JOB)
     folder = os.path.join(over.home, ".claude", "projects", "-invented-folder")
@@ -62,7 +59,6 @@ def test_the_command_is_named_by_the_words_the_session_gave_it_and_its_line_is_n
     assert 'it has a command of its own running ("Render the film", for 186 minutes)' in err and "private words" not in err
 
 
-@waiting
 def test_a_session_with_a_helper_agent_at_work_is_not_ended(over):
     helper(over)
     code, _out, err = stop(over, "--wait", "20")
@@ -82,7 +78,6 @@ def test_a_helper_agent_that_has_stopped_writing_is_seen_to_have_stopped_as_the_
     assert code == 0 and out.endswith(ENDED)
 
 
-@waiting
 def test_and_it_was_waited_for(over):
     helper(over, minutes_ago=2)
     sleep = after(over)
@@ -97,14 +92,12 @@ def test_what_is_no_work_does_not_hold_it_open(over, processes):
     assert (code, err) == (0, "") and stopped(over) == [["stop", ID]] and out.endswith(ENDED)
 
 
-@waiting
 def test_where_the_processes_cannot_be_read_it_is_left_open_and_that_is_said(over):
     over.fail("ps")
     code, _out, err = stop(over)
     assert code == 5 and stopped(over) == [] and "is still open: whether it has commands of its own running is not known (" in err
 
 
-@waiting
 def test_a_session_with_no_process_number_is_left_open(over):
     over.live([{key: value for key, value in one.items() if key != "pid"} for one in json.loads(open(os.path.join(over.bin, "live.json")).read())])      # noqa: SIM115
     code, _out, err = stop(over)
@@ -112,14 +105,12 @@ def test_a_session_with_no_process_number_is_left_open(over):
     assert "is still open: whether it has commands of its own running is not known (the listing gives no process number for it)" in err
 
 
-@waiting
 def test_the_dry_run_says_that_it_would_be_left_open_and_why(over):
     over.processes(ONE_JOB)
     out = stop(over, "--dry-run")[1]
     assert f"Would end soups-tools's background session {ID} only once this is over: {JOB}.\n" in out
 
 
-@waiting
 def test_the_dry_run_of_one_that_has_not_handed_over_says_it_too(world):
     claw(world)
     world.processes(ONE_JOB)
@@ -127,7 +118,6 @@ def test_the_dry_run_of_one_that_has_not_handed_over_says_it_too(world):
     assert f"Would end soups-tools's background session {ID} once it has handed over, and only once this is over: {JOB}.\n" in out
 
 
-@waiting
 def test_a_session_sent_a_stop_that_hands_over_with_its_command_running_is_left_open(world):
     claw(world)
     world.processes(ONE_JOB)
@@ -135,14 +125,12 @@ def test_a_session_sent_a_stop_that_hands_over_with_its_command_running_is_left_
     assert code == 5 and stopped(world) == [] and sent(world) == ["soups-tools"] and OPEN.format(JOB) in err
 
 
-@waiting
 def test_all_leaves_it_open_too(over):
     over.processes(ONE_JOB)
     code, _out, err = over.conduct("stop", "--all", sleep=after(over))
     assert code == 5 and stopped(over) == [] and OPEN.format(JOB) in err
 
 
-@waiting
 def test_a_restart_that_stops_there_says_that_the_session_is_still_open_and_not_that_no_handover_came(world):
     claw(world)
     world.processes(ONE_JOB)
