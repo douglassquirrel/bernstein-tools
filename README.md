@@ -1158,6 +1158,12 @@ project, a SISTER line naming a tools project that exists and a CLAWS line namin
 do.
 A project made before the lobster template needs these before `conduct` can start it.
 
+**Where what it prints cannot be written** (its output goes to a file on a full disk, or whoever read it has gone), a verb that only reads, and a dry run,
+stops with exit 4: `conduct: what it prints cannot be written (No space left on device): it stopped`. A verb that sends or changes something looks once
+more just before the first thing it does, and stops there in the same way, with `before anything was sent or changed`. After that no line that cannot be
+printed ends it, so a `restart` is never broken off after its Stop: the lines are kept, tried again before each later one, and at the end, and what is
+still not printed goes to standard error under `conduct: what follows could not be printed where it belongs (why):`. The exit code is then the run's own.
+
 If `lobster-mail` reports exit 7 (the message was delivered, but bernstein's own copy in `sent/`
 could not be written), `conduct` counts the message as sent: it says so on standard error, never
 sends it again, and carries on (opening the session, or waiting for the handover).
@@ -1171,7 +1177,7 @@ until you next talk to it.
 | 0 | Sent (and, with `--wait`, handed over); or, for `stop`, `dormant`, `wake` and `dream`, nobody on duty; or, for `status` and `waiting`, shown, whatever is waiting; or, for `reset`, reset or nothing to reset |
 | 2 | Bad arguments or settings, or `--minutes` outside 5 to 240, or a brief or handover note that cannot be read |
 | 3 | No such project or mailbox, or the project lacks a part `start` needs; or, for `start`, a session is already on duty or alive in its folder, or a Start sent in the last ten minutes still waits unread; or, for `reset`, a session is fresh on duty |
-| 4 | A program failed, or the duty listing or a list of the project's mail could not be read; for `waiting`, `git` failed in a repository too |
+| 4 | A program failed, or the duty listing or a list of the project's mail could not be read; for `waiting`, `git` failed in a repository too; or what it prints could not be written, and it stopped before anything was sent or changed (below) |
 | 5 | `--wait` ran out before the handover arrived, or before a background session could be ended; or, for `restart`, it has handed over, and its old session is still at work or cannot be seen: nothing was opened, and the message has the line to run again |
 | 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. For `stop`, `dormant`, `wake` and `dream`: a session was not rung as it should have been, or whether to ring it could not be told (with nobody on duty too, where the listing of live sessions could not be read). The message says what was sent, and what to do |
 | 7 | For `stop`: a background session was not ended (`claude stop` failed, or it was still listed). The message gives the line to run |
@@ -2834,6 +2840,7 @@ Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.m
 
 Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/NOTES-FOR-USERS-to-2026-12-24.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **a `conduct` whose output cannot be written is not broken off half way.** On a full disk its next line ended it with a traceback, also after it had sent a Stop. Now it stops before anything is sent or changed, with a plain message and exit 4, or else goes on to its end and keeps the lines until they can be printed. `conduct status | head` ends without a traceback too.
 - 25 December 2026 (gardener's review): **`new-lobster --feeler --render-into DIR --dry-run` writes nothing.** It wrote the files; now it lists them, as the dry run for a pair or a claw does.
 - 25 December 2026 (gardener's review): **`rename-lobster` says what is not known, and leaves nothing half renamed.** Where GitHub's answer to the rename does not come it said `nothing was changed`; now it says that this is not known, where to look and what to run then. Where the folder round a public claw's checkout cannot be renamed, the checkout inside gets its old name back. Another project's `lobster.conf` that cannot be read, and may name the project, stops it before anything is changed (exit 4); it was passed over. A shortened flag (`--dry`) is refused (exit 2).
 - 25 December 2026 (gardener's review): **`conduct restart` goes on where the old session has handed over and gone.** With nobody on duty, no session in the folder and a handover waiting, it said that there was nothing to restart (exit 3); now it sends no Stop, says `its old session has gone; opening the next from its handover of TIME`, and opens the next, told to carry on. So the line that a stopped restart gives to run again works then too. With no handover waiting it refuses as before. And run again after an exit 8 it never sends a second Start: where one sent after the handover still waits unread, it stops with exit 3 and gives the link that opens the form again.

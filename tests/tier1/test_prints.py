@@ -25,7 +25,6 @@ class Full(io.StringIO):
         return super().write(text)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_line_that_cannot_be_printed_is_kept_and_comes_first_once_there_is_room(prints):
     to = Full()
     out = prints.Printed(to, acts=True)
@@ -37,13 +36,11 @@ def test_a_line_that_cannot_be_printed_is_kept_and_comes_first_once_there_is_roo
     assert to.getvalue() == "one é\ntwo\nthree\n" and out.why is None and out.held == b""
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_in_a_run_that_only_reads_it_ends_the_run(prints):
     with pytest.raises(prints.Unprinted, match="No space left on device"):
         prints.Printed(Full(), acts=False).write("one\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_last_look_ends_a_run_with_something_unprinted_and_is_made_once(prints):
     to = Full(full=False)
     out = prints.Printed(to, acts=True)
@@ -58,7 +55,6 @@ def test_the_last_look_ends_a_run_with_something_unprinted_and_is_made_once(prin
         prints.last_look(other)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_last_look_tries_what_is_kept_once_more(prints):
     to = Full()
     out = prints.Printed(to, acts=True)
@@ -68,12 +64,10 @@ def test_the_last_look_tries_what_is_kept_once_more(prints):
     assert to.getvalue() == "one\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_last_look_at_a_plain_stream_does_nothing(prints):
     prints.last_look(io.StringIO())
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_file_that_takes_only_part_of_a_line_gets_the_rest_later(prints, tmp_path, monkeypatch):
     path, room = tmp_path / "said.txt", [5]
     real = os.write

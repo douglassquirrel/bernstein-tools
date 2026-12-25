@@ -7,7 +7,8 @@ import sys
 
 import pytest
 from conftest import NOW, tree
-from test_conduct import feeler, opened, rolled_out, sent
+from test_conduct import opened, rolled_out, sent
+from test_conduct_background_notes import agents
 from test_conduct_restart import JOB, handing_over, session, soups, subjects
 from test_conduct_restart_conductor import MINE, maestro
 from test_conduct_status import entry
@@ -52,7 +53,6 @@ def filling(world, folder, out, at=1, until=None):
     return sleep
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_whose_disk_fills_after_its_stop_goes_on_to_the_end_and_says_what_was_not_printed(world):
     folder, out = soups(world), Full(full=False)
     code, err = run(world, out, "restart", "soups-tools", sleep=filling(world, folder, out))
@@ -64,14 +64,12 @@ def test_a_restart_whose_disk_fills_after_its_stop_goes_on_to_the_end_and_says_w
     assert rest.endswith('09:40Z Started, in the right folder: "soups-tools · next".\n')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_both_streams_on_the_full_disk_it_still_goes_on_to_the_end(world):
     folder, out = soups(world), Full(full=False)
     code, said = run(world, out, "restart", "soups-tools", err=out, sleep=filling(world, folder, out))
     assert code == 0 and subjects(world) == ["Stop: hand over", "Start: soups-tools"] and "Step 2 of 3" not in said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_once_there_is_room_again_every_line_is_there_in_its_order(world):
     folder = soups(world)
     plain = Full(full=False)
@@ -82,12 +80,11 @@ def test_once_there_is_room_again_every_line_is_there_in_its_order(world):
     assert out.getvalue() == plain.getvalue()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv", [("restart", "soups-tools"), ("stop", "soups-tools"), ("stop", "--all"), ("dormant", "soups-tools"),
                                   ("finish", "agents")])
 def test_where_what_is_said_first_cannot_be_printed_nothing_is_sent(world, argv):
     """The restart's first line; the others' word of the jobs that a session still runs."""
-    folder = feeler(world) if argv[0] == "finish" else soups(world)
+    folder = agents(world) if argv[0] == "finish" else soups(world)
     world.listing([entry("agents" if argv[0] == "finish" else "soups-tools", "fresh")])
     world.live([session(folder)])
     world.processes(JOB)
@@ -96,7 +93,6 @@ def test_where_what_is_said_first_cannot_be_printed_nothing_is_sent(world, argv)
     assert sent(world) == [] and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_that_would_bring_files_up_to_date_leaves_them_then(world):
     folder = rolled_out(world)
     before = tree(folder)
@@ -105,7 +101,6 @@ def test_a_start_that_would_bring_files_up_to_date_leaves_them_then(world):
     assert tree(folder) == before and sent(world) == [] and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_conductor_s_restart_opens_no_form_then(world):
     maestro(world)
     err = io.StringIO()
@@ -114,7 +109,6 @@ def test_a_conductor_s_restart_opens_no_form_then(world):
     assert err.getvalue() == STOPPED + BEFORE and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv, first", [(("stop", "soups-tools"), "Sent the Stop message to soups-tools."),
                                          (("wake", "soups-tools"), "Sent the Wake message to soups-tools; its pace was left at normal."),
                                          (("dream", "soups-tools", "--minutes", "30"), "Sent the Dream message to soups-tools: until 10:10 UTC, then dormant.")])
@@ -125,14 +119,12 @@ def test_a_verb_that_says_nothing_before_it_sends_goes_on_to_its_end_and_says_wh
     assert err.startswith(f"conduct: what follows could not be printed where it belongs ({WHY}):\n{first}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv", [("status",), ("restart", "soups-tools", "--dry-run")])
 def test_a_run_that_only_reads_stops_at_once(world, argv):
     soups(world)
     assert run(world, Full(), *argv) == (4, STOPPED + "\n") and sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reader_that_has_gone_gives_a_plain_message_and_no_traceback(world):
     soups(world)
     reader, writer = os.pipe()

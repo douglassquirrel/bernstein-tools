@@ -40,6 +40,7 @@ from bernstein import (
     moving,
     ownjobs,
     papers,
+    prints,
     replacing,
     rods,
     server,
@@ -1830,6 +1831,7 @@ def start(a, s, env, today, out, err, sleep):
         out.write(f"Would name the session: {name}\n")
         out.write(f"Dry run: nothing was sent or {'started' if a.background else 'opened'}.\n")
         return
+    prints.last_look(err)
     updated, kept, added = [], None, []
     if add:
         try:
@@ -2614,6 +2616,7 @@ def stop(a, s, env, today, out, err, sleep):
         out.write(f"Dry run: nothing was sent{'' if targets else ' or ended'}.\n" + passed)
         bells.finish()
         return
+    prints.last_look(err)
     for name in targets:
         send(s, env, name, "Stop: hand over", body, err)
         if getattr(a, "restarting", False):
@@ -2865,6 +2868,7 @@ def finish(a, s, env, today, out, err, sleep):
         out.write(f"Would send to {a.project}, as bernstein, subject \"Finish: write up and hand over\":\n\n{body}\n")
         out.write("Dry run: nothing was sent.\n")
         return
+    prints.last_look(err)
     send(s, env, a.project, "Finish: write up and hand over", body, err)
     list_change(s, a.project, "its Finish was sent", today, err)
     out.write(f"Sent the Finish message to {a.project}.\n")
@@ -2956,6 +2960,7 @@ def dormant(a, s, env, today, out, err, sleep):
         out.write("Dry run: nothing was sent or set.\n" + passed)
         bells.finish()
         return
+    prints.last_look(err)
     for name in found:
         watch = watch_of(name, boxes[name], s, bells)
         send(s, env, name, "Dormant: stop watching mail until Squirrel is back",
@@ -3872,6 +3877,7 @@ def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
     say(f"Restart of {name} by its own session, step 1 of 3: its handover is waiting ({which}).")
     say(f"Step 2 of 3: open the form for its next session, {titled}, in {project.folder}, to run on {model} at {effort} effort.")
     since = now_of() if found is None else None
+    prints.last_look(err)
     run(["open", link], env, "open")
     list_change(s, name, "its restart was asked for", today, err, on=True, opening=True)
     out.write(f"Opened the form for {name}'s next session: Squirrel must set the model to {model} and the effort to {effort} in it "
@@ -4890,9 +4896,26 @@ class FactoryLook:
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")     # restart: restart_conductor, its own session's
 
 
+ONLY_READ = ("status", "waiting", "watch", "tokens", "usage", "-h", "--help")
+
+
 def main(argv, env, today, out, err, sleep, clock=None):
     """Run conduct; return its exit code. today is a datetime in UTC (a dream needs the time of day); clock, when given,
-    gives the time now, for conduct watch."""
+    gives the time now, for conduct watch. A line that cannot be printed ends a run only where it has sent or changed nothing (prints)."""
+    acts = "--dry-run" not in argv and argv[:1] != [] and argv[0] not in ONLY_READ
+    out = prints.Printed(out, acts)
+    err = prints.Printed(err, True, beside=out)
+    try:
+        code = carry_out(argv, env, today, out, err, sleep, clock)
+    except prints.Unprinted as why:
+        err.write(f"conduct: what it prints cannot be written ({why}): it stopped{' before anything was sent or changed' if acts else ''}\n")
+        return 4
+    prints.at_the_end(out, err)
+    return code
+
+
+def carry_out(argv, env, today, out, err, sleep, clock):
+    """Run the verb that argv names, once its settings and arguments are read; its exit code."""
     if argv[:1] in (["-h"], ["--help"]) or (len(argv) == 2 and argv[1] in ("-h", "--help")):
         out.write(parser().format_help())
         return 0
