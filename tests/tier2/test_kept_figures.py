@@ -207,3 +207,19 @@ def test_the_transcript_is_looked_at_before_session_check_is_run_so_that_what_is
 def test_the_setting_is_a_path_in_bernstein_s_own_folder_by_default():
     assert read_settings("", "/h")["FIGURES"] == "/h/.bernstein/figures.json"
     assert read_settings("FIGURES=~/mine.json\n", "/h")["FIGURES"] == "/h/mine.json"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_look_that_cannot_read_the_listing_of_live_sessions_forgets_no_figure(one):
+    assert percent(one) == 14                   # the app has no record of this session: only the listing names its transcript
+    one.fail("claude")
+    assert rows(one)[1]["recipes-tools"]["context"] is None
+    one.fail()
+    assert percent(one) == 14 and checks(one) == [asked(LIVE)]
+
+
+def test_a_transcript_whose_name_is_there_and_which_cannot_be_looked_at_is_asked_about_each_time(one):
+    path = transcript(one, LIVE)
+    os.unlink(path)
+    os.symlink(path + ".gone", path)
+    assert [percent(one), percent(one)] == [14, 14] and len(checks(one)) == 2 and not os.path.exists(kept(one))
