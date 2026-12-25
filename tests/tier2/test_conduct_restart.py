@@ -2,7 +2,10 @@
 (PLAN.md, "`conduct restart`", Settled 203). lobster-mail, claude and open are the stand-ins; all is invented."""
 
 
+import json
+
 import pytest
+from conftest import write_tree
 from test_conduct import feeler, opened, sent
 from test_conduct_status import entry
 
@@ -383,3 +386,71 @@ def test_the_link_is_not_opened_again_when_the_reopen_wait_is_the_whole_wait(wor
     world.write_conf("RESTART_OPEN_WAIT=60\n")
     code, out, _ = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder, then_new=False))
     assert code == 8 and len(opened(world)) == 1 and "once more" not in out
+
+
+# A stop that failed, though the handover came (gardener's reading of Request 61, A): what is said of the old session is what was seen
+
+
+def background(world, duty="stale"):
+    """soups-tools with one background session; that session."""
+    folder = world.project("soups-tools", "code", sister="")
+    world.listing([entry("soups-tools", duty)])
+    mine = dict(session(folder), kind="background", id="0a1b2c3d")
+    world.live([mine])
+    return mine
+
+
+def once_stopped(world, *left):
+    """What `claude agents --json` shows once `claude stop` has run."""
+    write_tree(world.bin, {"live-stopped.json": json.dumps(list(left))})
+
+
+def steps(world, *then):
+    """A sleep at whose first call the handover comes, and which then does each of these."""
+    left = [lambda: world.listing([entry("soups-tools", None, handover=True)]), *then]
+    return lambda seconds: left.pop(0)() if left else None
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_a_ring_that_failed_does_not_hold_the_restart_back_once_the_handover_has_come_and_the_session_is_ended(world):
+    mine = background(world)
+    once_stopped(world)
+    world.fail("claude:-p")
+    new = session(mine["cwd"], sid=NEW, name="soups-tools · next", started=1792051300000)
+    code, out, err = world.conduct("restart", "soups-tools", sleep=steps(world, lambda: once_stopped(world, new)))
+    assert code == 0 and subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
+    assert err.startswith("conduct: the Stop message was sent to soups-tools, but its session (") and "was not rung: " in err
+    assert "still open" not in err and "nothing was started" not in err
+    lines = out.splitlines()
+    assert lines.index("Ended soups-tools's background session 0a1b2c3d: the conversation is kept.") < lines.index(
+        "09:40Z It has handed over all the same: going on.") < lines.index("09:40Z Step 2 of 3: start the next session.")
+    assert lines[-1] == '09:40Z Started, in the right folder: "soups-tools · next".'
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_a_ring_that_failed_does_not_hold_the_restart_back_while_the_old_session_sits_at_its_archive_card(world):
+    folder = soups(world, "stale")
+    world.fail("claude:-p")
+    sleep = handing_over(world, folder, old_for=3, after=4)
+    code, out, err = world.conduct("restart", "soups-tools", sleep=sleep)
+    assert code == 0 and "was not rung: " in err and subjects(world) == ["Stop: hand over", "Start: soups-tools"]
+    assert "09:40Z Its old session has left its folder, after 30 seconds." in out.splitlines()
+    assert sleep.opened == [0, 0, 0, 0, 1]
+
+
+def test_an_old_session_that_could_not_be_ended_is_said_to_be_open_and_nothing_is_started(world):
+    background(world)
+    world.fail("claude:stop:3")
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=steps(world))
+    assert code == 7 and subjects(world) == ["Stop: hand over"] and opened(world) == []
+    assert err.endswith("conduct: it has handed over, and its old session is still open: nothing was started\n")
+
+
+@pytest.mark.xfail(strict=True, reason=WAITING)
+def test_where_the_listing_is_lost_after_the_session_was_ended_whether_it_is_open_is_said_to_be_not_known(world):
+    mine = background(world)
+    once_stopped(world, mine)
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=steps(world, lambda: world.fail("claude:agents")))
+    assert code == 7 and subjects(world) == ["Stop: hand over"] and opened(world) == []
+    assert err.endswith("conduct: it has handed over, and whether its old session is still open is not known (claude agents --json failed "
+                        "(exit 1)): nothing was started\n")
