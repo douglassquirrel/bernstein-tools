@@ -666,7 +666,7 @@ Sent the Start message to knives.
 ## conduct: starting and stopping a project's session
 
 ```
-conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--beside] [--dry-run]
+conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--beside [--keep-old WHY]] [--dry-run]
                 [--background [--permission-mode MODE] [--isolation HOW]]
 conduct stop    <project> | --all  [--wait SECONDS] [--keep] [--no-ring] [--dry-run]
 conduct finish  <feeler>  [--dry-run]
@@ -711,6 +711,14 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   The output and the Start message name the old session; the message tells the new one to read the handover first and then archive it. **The one
   risk left:** the old session does nothing unless somebody writes in it. While both are alive `conduct check` rings neither, since it cannot tell
   which to ring. With no session alive it is a plain start; the dry run decides the same.
+  **`--keep-old WHY`** (Request 142), only with `--beside`: the Start message says that the old session stays open and is not to be archived or written
+  to, whatever `START-HERE.txt` says, and why, in your words (one line of at most 300 characters; else exit 2). The output says it too (`… and the new
+  one is told to leave it open: WHY`), and the dry run prints the whole message. It lets nothing by that `--beside` refuses. With no old session alive
+  the start goes on and says so (`No old session is alive in its folder, so the Start message names none.`), and the message still says that an earlier
+  session in Squirrel's list is to stay there.
+  **A run that one of the app's scheduled tasks started** (a reminder, say) is no session of the project's, by the app's own record of it, busy or not:
+  `start` neither counts nor waits for it, never names it as the old session, and says so: `Passed over in its folder: "Reminder: the pies", idle: a run
+  that one of the app's scheduled tasks started, not a session of soups-tools's.` One with no record that can be read counts as an ordinary session.
   It also refuses while a Start
   it sent less than ten minutes ago still waits unread in the project's mailbox, since that session is
   probably still opening and a second Start would only open a second one: the message gives the time
@@ -1447,6 +1455,9 @@ is high or it has got stuck, in three steps, each with a line and the time:
    listing cannot be read, nor after a session has appeared in another folder). None: exit 8, with the link to open it
    again, `RESTART_OPEN_WAIT` counted from the first opening. A project that runs in Claude Cowork ends at step 2: its new
    session cannot be seen from the Mac.
+   **A run that one of the app's scheduled tasks started is never taken for the new session** (Request 142), nor waited for as the old one, nor said to be
+   in the wrong folder. A new session of which the app has no record yet may be one just beginning: it is looked at once more, 10 seconds later, before it
+   is said to have started.
    **A session that was alive before the form was opened is never taken for the new one** (Request 138). A listing that gives no answer is
    asked for up to 3 times at once, at the start and before the form is opened; the old sessions known at the start never count. Where it still
    cannot be read, a line says so (`The listing of live sessions could not be read before the form was opened (…): only a session that started
@@ -2738,6 +2749,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 142): **`conduct start` and `conduct restart` pass over the runs that the app's scheduled tasks start** (reminders and the like). A start is no longer refused because of one, says in a line that it was passed over, and never names it as the old session. A restart could report such a run as "Started, in the right folder" with nothing really opened; it no longer does. **New flag `conduct start PROJECT --beside --keep-old "WHY"`:** the new session is told to leave the old one open, and why, in place of archiving it.
 - 25 December 2026 (Request 137, corrections): **`conduct check` no longer calls a session asleep while a command or helper agent of its own runs** (a command counts for its first 60 minutes; mail unread for over 20 minutes is told all the same, as `HELD UP`). A timed run beside a project's session is left out of the count. `GONE` names what the old session still runs. A project taken off the list comes back with its next session even where the last one ended with no handover. A second look before a ring that cannot be read is said as that, with exit 4. **`CHECK_EVERY` may now be 0 to 3 only:** podium and conduct refuse a settings file with more (exit 2). podium must be restarted to show the new words.
 - 25 December 2026 (Request 140): **podium's "Needs you" can be in your own order, on Now and on the strip.** Set `NEEDS_ORDER=PATH` in `~/.bernstein.conf` to a file with a mailbox's name a line, highest first, and restart podium; the file is then read afresh at every refresh. New in the list: a Start whose form still waits for you to press send, with its link; "only you" on that and on an approval or question box; and when a status was set. `conduct status --json` has a new key, `start_waiting`.
 - 25 December 2026 (Request 139): **`conduct start PROJECT --beside` opens the next session at once while the handed-over one is still in the folder**, in place of waiting up to 120 seconds and refusing. Dry run first: `conduct start PROJECT --beside --dry-run`. It takes `start`'s other flags but `--background`. It refuses (exit 3, the reason named) wherever the old session could go on working: busy, on duty, with a command, mail watch or helper of its own running, or at a card other than its archive card. `conduct start` without it is unchanged.

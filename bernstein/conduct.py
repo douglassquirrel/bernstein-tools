@@ -755,7 +755,7 @@ class Parser(argparse.ArgumentParser):
 def parser():
     p = Parser(prog="conduct", description="Start a lobster project's session, or ask a running one to "
                "hand over and stop, by mail as bernstein.",
-               epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--beside] [--dry-run]\n"
+               epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--beside [--keep-old WHY]] [--dry-run]\n"
                       "                [--background [--permission-mode MODE] [--isolation HOW]]\n"
                       "conduct stop <project> | --all [--wait SECONDS] [--keep] [--no-ring] [--dry-run]\n"
                       "conduct finish <feeler> [--dry-run]\n"
@@ -792,6 +792,8 @@ def parser():
                    f"{START_WAIT.seconds // 60} minutes still waits unread in the project's mailbox")
     s.add_argument("--beside", action="store_true", help="where the old session has handed over, is idle and has nothing of its own "
                    "running, open the next one at once beside it, in place of waiting for it to go")
+    s.add_argument("--keep-old", metavar="WHY", help="with --beside: the new session is told to leave the old one open, and why (one line), in "
+                   "place of archiving it")
     s.add_argument("--background", action="store_true", help="start the session with claude --bg, in place of opening "
                    "it in the app, so that nobody need be at the Mac")
     s.add_argument("--isolation", metavar="HOW", help="with --background: worktree, to leave Claude Code's guard on, or "
@@ -1008,6 +1010,12 @@ def young_message(s, env, project, now, wanted):
     return max(young) if young else None
 
 
+def own_sessions(s, env):
+    """live.read without the runs that the app's scheduled tasks started, which are no project's session (Settled 258, 259)."""
+    found, why = live.read(s["CLAUDE"], env)
+    return (None, why) if found is None else (live.without(found, live.timed(s["APP_SESSIONS"])), None)
+
+
 def wait_to_go(s, env, folder, ids, limit, sleep):
     """Every WAIT_STEP seconds up to limit, read the live listing until none of the sessions alive in folder (only those
     whose ids are given, when ids is not None) is there. ("gone", seconds waited), ("alive", seconds waited) at the
@@ -1017,7 +1025,7 @@ def wait_to_go(s, env, folder, ids, limit, sleep):
         step = min(WAIT_STEP, limit - waited)
         sleep(step)
         waited += step
-        found, why = live.read(s["CLAUDE"], env)
+        found, why = own_sessions(s, env)
         if found is None:
             return "unread", why
         if not [x for x in live.there(found, folder) if ids is None or x["id"] in ids]:
@@ -1441,18 +1449,25 @@ def compaction_hook(project, s, env, today, hook_found, guard_found, guard_text)
                                                                           "compact")
 
 
-def folder_free(project, s, env, undone, allowed=()):
+def folder_free(project, s, env, undone, allowed=(), out=None):
     """Stop if a session is alive in this project's folder, on duty or not; undone is what was not done ("opened" or
     "started"). allowed: the ids of sessions that may be (conduct restart's own, which have handed over), or None for any (a restart that
-    could not read which they were). Returns why the listing could not be read, or None: then it is known that none other is."""
+    could not read which they were). out: where each timed run passed over is said. Returns why the listing could not be read, or None: then it
+    is known that none other is."""
     found, why = live.read(s["CLAUDE"], env)
     if found is None:
         return why
-    there = [session for session in live.there(found, project.folder) if allowed is not None and session["id"] not in allowed]
+    timed = live.timed(s["APP_SESSIONS"])
+    every = live.there(found, project.folder)
+    there = [session for session in every if allowed is not None and session["id"] not in {*allowed, *timed}]
     if there:
         one = len(there) == 1
         raise Stop(3, f"{sessions_alive(there)}: {'a second one' if one else 'another'} is never started there. Speak to "
                       f"{'that session, or stop it' if one else 'them, or stop them'}, first; nothing was sent or {undone}")
+    for session in every if out else ():
+        if session["id"] in timed:
+            out.write(f"Passed over in its folder: {live.shown(session)}: a run that one of the app's scheduled tasks started, not a session of "
+                      f"{project.name}'s.\n")
     return None
 
 
@@ -1463,7 +1478,7 @@ def gone_since_handover(a, project, s, env, today, out, sleep):
     just = just_handed_over(s, env, a.project, today)
     if just is None:
         return set()
-    found, _ = live.read(s["CLAUDE"], env)
+    found, _ = own_sessions(s, env)
     there = live.there(found, project.folder) if found is not None else []
     if not there:
         return set()
@@ -1479,10 +1494,10 @@ def gone_since_handover(a, project, s, env, today, out, sleep):
     return set()
 
 
-def background_ready(project, s, env):
+def background_ready(project, s, env, out):
     """Stop unless a session can be started in the background in this project's folder: the listing read, nobody alive
     there (with a duty or without), and claude signed in. It only reads."""
-    why = folder_free(project, s, env, "started")
+    why = folder_free(project, s, env, "started", out=out)
     if why:
         raise Stop(4, f"the listing of live sessions could not be read ({why}), so whether a session is alive in its "
                       "folder is not known: nothing was sent or started")
@@ -1603,6 +1618,13 @@ def start(a, s, env, today, out, err, sleep):
             check_isolation(a.isolation, "--isolation")
         except SettingsRefused as why:
             raise Stop(2, str(why))
+    keep = getattr(a, "keep_old", None)
+    if keep is not None:
+        if not a.beside:
+            raise Stop(2, "--keep-old is only with --beside: without it, no session is opened while an old one is there")
+        if beside.why_refusal(keep):
+            raise Stop(2, beside.why_refusal(keep))
+        keep = keep.strip()
     restarting = getattr(a, "restarting", None)      # conduct restart's: the ids of the sessions that have handed over
     brief = getattr(a, "brief_text", None)
     if a.brief is not None:
@@ -1658,7 +1680,7 @@ def start(a, s, env, today, out, err, sleep):
         else ("right", None, None))
     half = project.kind
     if a.background:
-        background_ready(project, s, env)
+        background_ready(project, s, env, out)
         mode = a.permission_mode or s["BACKGROUND_MODE"]
         isolation = a.isolation or s["BACKGROUND_ISOLATION"]
         bg = background.command(s["CLAUDE"], name, project.model, project.effort, mode, code_line(project, name), isolation)
@@ -1669,13 +1691,15 @@ def start(a, s, env, today, out, err, sleep):
             allowed.add(old["id"])
         elif restarting is None and entry.get("duty") is None and entry.get("handover_waiting"):
             allowed |= gone_since_handover(a, project, s, env, today, out, sleep)
-        why = folder_free(project, s, env, "opened", allowed)
+        why = folder_free(project, s, env, "opened", allowed, out)
         if why:
             out.write(f"The listing of live sessions could not be read ({why}): whether a session is alive in its folder "
                       "is not known.\n")
     if old:
-        out.write(beside.out_line(old, old_at))
-    old_said = beside.message(old, old_at) if old else ""
+        out.write(beside.out_line(old, old_at, keep))
+    elif keep:
+        out.write("No old session is alive in its folder, so the Start message names none.\n")
+    old_said = beside.message(old, old_at, keep) if old else beside.message_of_none_alive(keep) if keep else ""
     if a.dry_run:
         body = start_message(brief, today, name, can_rename=project.session == "code", old=old_said)
         out.write(f"Would send to {a.project}, as bernstein, subject \"Start: {a.project}\":\n\n{body}\n")
@@ -3378,10 +3402,10 @@ CARRY_ON = ("Written by bernstein's conduct restart at Squirrel's word.\nThis se
 
 
 def read_live(s, env):
-    """live.read, asked for again at once where it gives no answer, LISTING_TRIES times in all: what was alive before a form is opened
+    """own_sessions, asked for again at once where it gives no answer, LISTING_TRIES times in all: what was alive before a form is opened
     decides which session is the new one (Request 138)."""
     for _ in range(LISTING_TRIES):
-        found, unread = live.read(s["CLAUDE"], env)
+        found, unread = own_sessions(s, env)
         if found is not None:
             break
     return found, unread
@@ -3462,7 +3486,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         old = starting.restarting = {x["id"] for x in live.there(found, project.folder)} if found is not None else set()
         starting.old_unread = found is None
     if old:
-        found, unread = live.read(s["CLAUDE"], env)
+        found, unread = own_sessions(s, env)
         how, said = ("unread", unread) if found is None else (None, None)
         if found is not None and [x for x in live.there(found, project.folder) if x["id"] in old]:
             say(f"Waiting up to {gone} seconds for its old session to leave its folder before opening the link.")
@@ -3502,13 +3526,21 @@ def new_session(s, env, project, before, link, opening, reopen, say, napping, ag
     listing cannot be read (Settled 208). None by the end: (None, the words for a listing that could not be read, or "").
     since: when the link was opened, where what was alive before it could not be read (Request 138): `before` is then not the whole of it,
     and only a session that started from then on is new. One in the folder whose start is not known cannot be told from an old one: it is
-    not said to be new, the link is not opened again, and the words at the end say so."""
+    not said to be new, the link is not opened again, and the words at the end say so.
+    A timed run is passed over. A new session that the app has no record of yet may be one that is just beginning (Request 142): it is looked at
+    once more before anything is said of it, and the link is not opened again meanwhile."""
     folder, told, waited, reopened, untold = os.path.realpath(project.folder), set(), 0, False, None
+    looked = set()          # those with no record at an earlier look
     while True:
-        found, unread = live.read(s["CLAUDE"], env)
+        found, unread = own_sessions(s, env)
+        beginning = False
         for there_folder, there in (found or {}).items():
             for x in there:
                 if x["id"] in before or x["id"] in told:
+                    continue
+                if x["id"] not in looked and waited < opening and live.unrecorded(s["APP_SESSIONS"], x["id"]):
+                    looked.add(x["id"])
+                    beginning = True
                     continue
                 named = json.dumps(x["name"], ensure_ascii=False) if x["name"] is not None else "a session with no name"
                 if since is not None:
@@ -3523,7 +3555,7 @@ def new_session(s, env, project, before, link, opening, reopen, say, napping, ag
                 told.add(x["id"])
                 say(f"A new session, {named}, is alive in {there_folder}, not in {project.name}'s folder "
                     f"({project.folder}): if it is the restarted one, it was opened in the wrong folder.")
-        if reopen <= waited < opening and not reopened and not told and not untold and found is not None:
+        if reopen <= waited < opening and not reopened and not told and not untold and not beginning and found is not None:
             run(["open", link], env, "open")       # the same link once more; never a second Start (Settled 208)
             reopened = True
             say(f"No new session is alive {reopen} seconds after the link was opened: opened the same link once more"

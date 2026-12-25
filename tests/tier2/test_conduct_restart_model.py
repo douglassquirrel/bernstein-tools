@@ -144,7 +144,8 @@ def test_a_model_that_is_not_known_after_60_seconds_is_said_so_and_the_run_does_
     assert after_it_came(out) == [
         "09:41Z Its model and effort are not known: the app's record of it shows none after 60 seconds (asked for: fable, high).",
         "Its next session is up: archive this one now."]
-    assert sleep.calls == [10] * 7
+    # where the app has records and none is of the new session, it is looked at once more before it is taken for the new one (Request 142)
+    assert sleep.calls == [10] * (8 if what == "another session's" else 7)
 
 
 def test_the_newest_record_of_the_new_session_is_the_one_read_and_the_store_is_only_read(world):

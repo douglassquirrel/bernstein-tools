@@ -8,6 +8,8 @@ from bernstein import succession
 
 ARCHIVE = "archive_session"        # the end of the app's archive tool's name, whatever server it is given under
 UNDONE = "nothing was sent or opened"
+WHY_LIMIT = 300                    # characters of the reason given with --keep-old
+STAYS = "do not archive it and do not write to it. This stands over\nSTART-HERE.txt step 1, which says to archive it."
 
 
 def named(session):
@@ -72,14 +74,37 @@ def handed_over_at(session, mail, project, today):
     return succession.said(succession.handover(mail, project, succession.started_at(session))[0]["date"], today)
 
 
-def out_line(session, at):
+def why_refusal(why):
+    """Why the reason given with --keep-old cannot be used, or None: it becomes a line of the Start message."""
+    if not why.strip():
+        return "the reason for --keep-old is empty"
+    if len(why.splitlines()) > 1:
+        return "the reason for --keep-old must be one line"
+    return f"the reason for --keep-old is longer than {WHY_LIMIT} characters" if len(why.strip()) > WHY_LIMIT else None
+
+
+def out_line(session, at, keep=None):
+    """What conduct start says of the old session. keep: why it stays open, or None where the new session is to archive it."""
+    told = "archive it." if keep is None else f"leave it open: {keep}"
     return (f"Its old session, {named(session)}, is still in the folder: it handed over at {at}. Opening the next one beside it: the old one "
-            "does nothing unless Squirrel writes in it, and the new one is told to archive it.\n")
+            f"does nothing unless Squirrel writes in it, and the new one is told to {told}\n")
 
 
-def message(session, at):
-    """The Start message's paragraph for the new session."""
+def message(session, at, keep=None):
+    """The Start message's paragraph for the new session. keep: why the old one stays open, or None where it is to be archived."""
+    if keep is not None:
+        return (f"An earlier session of this project, {named(session)}, is still in this folder.\n"
+                f"It handed over at {at} and is idle. Read its handover before you touch anything. That session\n"
+                f"stays open: {STAYS}\nWhy it stays open: {keep}\n"
+                "It does nothing unless Squirrel writes in it: if he does, two sessions are at work here, so tell him.\n\n")
     return (f"An earlier session of this project, {named(session)}, is still in this folder.\n"
             f"It handed over at {at} and is idle. Read its handover before you touch anything. Then archive that\n"
             "session, as START-HERE.txt step 1 says, sending it nothing. It does nothing unless Squirrel writes\n"
             "in it: if he does, two sessions are at work here, so tell him.\n\n")
+
+
+def message_of_none_alive(keep):
+    """The paragraph where --keep-old was given and no old session is alive: one that the app has put to sleep is still in his list, and would be
+    archived as START-HERE.txt says."""
+    return (f"If an earlier session of this project is still in Squirrel's list, it stays there: {STAYS}\n"
+            f"Why it stays: {keep}\n\n")

@@ -35,7 +35,6 @@ def beside_a_timer(world, status="idle", **how):
 
 # --- conduct start ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("status", ["idle", "busy", "waiting"])
 def test_beside_an_old_session_and_a_timed_run_the_form_is_opened_and_the_old_session_alone_is_named(world, status):
     beside_a_timer(world, status)
@@ -46,7 +45,6 @@ def test_beside_an_old_session_and_a_timed_run_the_form_is_opened_and_the_old_se
     assert PASSED.format(f'"Reminder: the pies", {status}') in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_that_it_was_passed_over_and_opens_nothing(world):
     beside_a_timer(world)
     before = tree(world.home)
@@ -55,7 +53,6 @@ def test_the_dry_run_says_that_it_was_passed_over_and_opens_nothing(world):
     assert sent(world) == ran(world, "open") == [] and tree(world.home) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("flags", [(), ("--beside",)])
 def test_a_timed_run_alone_is_no_earlier_session_and_is_not_waited_for(world, flags):
     folder = left(world)
@@ -82,7 +79,6 @@ def test_a_session_not_known_to_be_a_timed_run_counts_as_an_ordinary_one(world, 
 
 # --- --keep-old ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_keep_old_tells_the_new_session_to_leave_the_old_one_open_and_why(world):
     left(world)
     code, out, err = world.conduct("start", "soups-tools", "--beside", "--keep-old", WHY)
@@ -97,7 +93,6 @@ def test_keep_old_tells_the_new_session_to_leave_the_old_one_open_and_why(world)
             f"nothing unless Squirrel writes in it, and the new one is told to leave it open: {WHY}\n") in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_shows_which_of_the_two_the_message_will_say(world):
     left(world)
     keep = world.conduct("start", "soups-tools", "--beside", "--keep-old", WHY, "--dry-run")
@@ -106,7 +101,6 @@ def test_the_dry_run_shows_which_of_the_two_the_message_will_say(world):
     assert sent(world) == ran(world, "open") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_reason_is_data(world):
     left(world)
     why = "he said \"wait\", é; $HOME `ls` 'x' {name}"
@@ -114,7 +108,6 @@ def test_the_reason_is_data(world):
     assert f"Why it stays open: {why}\n" in sent(world)[0]["stdin"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_old_session_alive_it_is_a_plain_start_that_says_so_and_still_asks_that_none_be_archived(world):
     left(world)
     world.live([])
@@ -127,7 +120,6 @@ def test_with_no_old_session_alive_it_is_a_plain_start_that_says_so_and_still_as
     assert "is still in this folder" not in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("flags", "said"), [
     (("--keep-old", WHY), "--keep-old is only with --beside"),
     (("--beside", "--keep-old", " "), "the reason for --keep-old is empty"),
@@ -146,7 +138,6 @@ def test_keep_old_is_refused_with_no_reason_at_all_and_shortened(world):
     assert sent(world) == ran(world, "open") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("how", "said"), [({"status": "busy"}, "is busy"), ({"ps": JOB}, "has 1 command of its own still running"),
                                            ({"status": "waiting", "tool": "AskUserQuestion"}, "is not its archive card (AskUserQuestion)")])
 def test_what_beside_refuses_keep_old_does_not_let_by(world, how, said):
@@ -154,7 +145,6 @@ def test_what_beside_refuses_keep_old_does_not_let_by(world, how, said):
     refused(world, said, "--keep-old", WHY)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_help_names_it(world):
     assert "--keep-old" in world.conduct("start", "--help")[1]
 
@@ -180,7 +170,6 @@ def reminded(world, folder, record=2, new=None, where=None):
     return sleep
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_never_reports_a_reminder_that_begins_while_it_waits_as_the_new_session(world):
     folder = soups(world)
     world.write_conf("RESTART_OPEN_WAIT=100\n")
@@ -189,7 +178,6 @@ def test_a_restart_never_reports_a_reminder_that_begins_while_it_waits_as_the_ne
     assert len(opened(world)) == 2 and "opened the same link once more" in out            # as where nothing has come
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reminder_whose_record_comes_a_moment_after_it_is_not_the_new_session_either(world):
     folder = soups(world)
     world.write_conf("RESTART_OPEN_WAIT=100\n")
@@ -198,7 +186,6 @@ def test_a_reminder_whose_record_comes_a_moment_after_it_is_not_the_new_session_
     assert code == 8 and "Started" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_real_next_session_is_seen_beside_the_reminder(world):
     folder = soups(world)
     code, out, err = world.conduct("restart", "soups-tools", sleep=reminded(world, folder, new=5))
@@ -214,7 +201,6 @@ def test_a_new_session_the_app_never_records_is_the_new_one_after_one_more_look(
     assert len(opened(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reminder_in_another_folder_is_not_said_to_be_the_restarted_one(world, tmp_path):
     folder = soups(world)
     world.write_conf("RESTART_OPEN_WAIT=40\n")
@@ -222,7 +208,6 @@ def test_a_reminder_in_another_folder_is_not_said_to_be_the_restarted_one(world,
     assert code == 8 and "wrong folder" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_does_not_wait_for_a_reminder_to_leave_the_folder(world):
     folder = soups(world)
     world.app_record(TIMED, scheduledTaskId="pies")
@@ -241,7 +226,6 @@ def test_a_restart_does_not_wait_for_a_reminder_to_leave_the_folder(world):
     assert (code, err) == (0, "") and calls == [10, 10] and "to leave its folder" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_conductors_restart_passes_over_a_reminder_too(world):
     folder = maestro(world)
     world.write_conf("RESTART_OPEN_WAIT=40\n")

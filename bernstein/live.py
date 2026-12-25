@@ -88,20 +88,29 @@ def there(found, folder):
     return found.get(os.path.realpath(folder), [])
 
 
-def timed(store):
-    """The ids of the sessions that a scheduled task started, from the app's own records of its sessions. A record that cannot be read names none,
-    and a session with no record is not taken for a timed one."""
-    ids = set()
+def records(store, holding=""):
+    """The app's own records of its sessions that name the session's id, each an object; only those whose text has `holding`. One that cannot be read
+    is passed over."""
     for path in glob.glob(os.path.join(glob.escape(store), "*", "*", "local_*.json")):
         try:
             with open(path, encoding="utf-8") as f:
                 text = f.read()
-            record = json.loads(text) if '"scheduledTaskId"' in text else None       # hundreds of records, few of them of timed runs
+            record = json.loads(text) if holding in text else None
         except (OSError, ValueError):
             continue
-        if isinstance(record, dict) and record.get("scheduledTaskId") and isinstance(record.get("cliSessionId"), str):
-            ids.add(record["cliSessionId"])
-    return ids
+        if isinstance(record, dict) and isinstance(record.get("cliSessionId"), str):
+            yield record
+
+
+def timed(store):
+    """The ids of the sessions that a scheduled task started. A session with no record is not taken for a timed one."""
+    return {record["cliSessionId"] for record in records(store, '"scheduledTaskId"') if record.get("scheduledTaskId")}
+
+
+def unrecorded(store, ident):
+    """Whether the app keeps records and none is of this session: one that has only just begun, or was not opened in the app."""
+    ids = {record["cliSessionId"] for record in records(store)}
+    return bool(ids) and ident not in ids
 
 
 def without(found, ids):
