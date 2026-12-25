@@ -179,3 +179,13 @@ def test_a_start_still_unread_stops_it_as_ever(world):
 def test_the_flag_shortened_is_refused_and_help_names_it(world):
     assert world.conduct("start", "soups-tools", "--besid")[0] == 2
     assert "--beside" in world.conduct("start", "--help")[1]
+
+
+@pytest.mark.parametrize("printed", ["not json", '{"a": 1}', '[{"from": "soups-tools"}]'])
+def test_a_mail_listing_that_is_not_the_expected_json_is_exit_4_and_nothing_is_opened(world, printed):
+    left(world)
+    with open(os.path.join(world.bin, "check.json"), "w", encoding="utf-8") as f:
+        f.write(printed)
+    code, out, err = world.conduct("start", "soups-tools", "--beside", "--again")
+    assert (code, out, err) == (4, "", "conduct: lobster-mail check --json did not print the expected JSON for soups-tools\n")
+    assert sent(world) == ran(world, "open") == []
