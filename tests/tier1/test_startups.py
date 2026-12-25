@@ -3,7 +3,7 @@
 
 import pytest
 
-from tests.talk import Talk, answer, listing
+from tests.talk import Talk, answer, closed, listing
 
 LS = {"command": "ls -l", "description": "List the files"}
 REPLY = {"command": "lobster-mail reply X -", "description": "Answer the Start"}
@@ -159,3 +159,22 @@ def test_lines_and_figures_not_of_the_shape_expected_are_never_an_error_nor_a_wr
     found = startups.read(path, "soups-tools", "/w/soups", "/home/sq")
     assert (found["fixed_load"], found["startup"]) == (None, 90_000)
     assert [(one["what"], one["bytes"]) for one in found["read"]] == [("a tool's result", 3), ("a tool's result", None)]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("seen", [closed(), closed().splitlines()[1]])
+def test_a_start_closed_with_no_answer_seen_ends_the_start_up(tmp_path, seen):
+    talk = started().got("c1", "x").asked("m2", 90_000, ("c2", "Bash", REPLY)).got("c2", seen).asked("m3", 95_000, ends=True)
+    found = read(talk, tmp_path)
+    assert (found["startup"], found["request"], found["rule"], found["why"]) == (90_000, 2, "closed", None)
+
+
+def test_an_answer_and_a_closing_in_one_result_are_an_answer(tmp_path):
+    talk = started().got("c1", closed() + answer()).asked("m2", 90_000, ends=True)
+    assert (read(talk, tmp_path)["request"], read(talk, tmp_path)["rule"]) == (1, "answered")
+
+
+@pytest.mark.parametrize("other", [closed(minute="2026-10-17-0859"), closed("stews-tools"), closed("soups-tools-two"), listing()])
+def test_an_older_start_or_another_project_s_closed_ends_nothing(tmp_path, other):
+    found = read(started().got("c1", other).asked("m2", 90_000, ends=True), tmp_path)
+    assert (found["startup"], found["why"]) == (None, "it has not answered its Start yet")

@@ -4,12 +4,13 @@ Every transcript, project and session is invented."""
 import json
 import os
 
+import pytest
 from conftest import tree
 from test_conduct_live import listed
 from test_conduct_status import entry
 from test_conduct_tokens import named, store
 
-from tests.talk import Talk, answer, listing
+from tests.talk import Talk, answer, closed, listing
 
 ONE, TWO, THREE = (f"{n}{n}{n}{n}{n}{n}{n}{n}-0000-4000-8000-000000000000" for n in "123")
 HEAD = "Start-ups, in tokens, of each project's newest session (at 2026-10-18T09:40Z):\n"
@@ -200,3 +201,19 @@ def test_it_writes_nothing_and_runs_only_the_listing_of_live_sessions(world):
 
 def test_help_names_it(world):
     assert "conduct startup [PROJECT ...] [--json]\n" in world.conduct("--help")[1]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_listed_without_its_id_is_not_seen(world):
+    folder = claw(world)
+    kept(world, folder, ONE, session(folder))
+    world.live([{key: value for key, value in listed(folder).items() if key != "sessionId"}])
+    assert world.conduct("startup", "soups-tools")[1] == HEAD + "soups-tools: NOT SEEN: the listing of live sessions does not give its session's id.\n"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_start_that_was_closed_without_an_answer_seen_is_said_so(world):
+    folder = claw(world)
+    talk = Talk(folder).hook("mail\n" + listing()).asked("m1", 80_000, ("a", "Bash", {"command": "x"})).got("a", closed())
+    kept(world, folder, ONE, talk.asked("m2", 90_000, ends=True))
+    assert "; start-up 80,000, at request 1, which closed its Start (no answer to it was seen); session " in world.conduct("startup", "soups-tools")[1]

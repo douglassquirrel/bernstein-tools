@@ -51,3 +51,8 @@ def listing(name="soups-tools", minute="2026-10-18-0859"):
 def answer(name="soups-tools", minute="2026-10-18-0901"):
     """What lobster-mail's reply prints when the Start has been answered."""
     return f"Replied {minute}-{name}-re-start-{name} to bernstein\n  /m/bernstein/new/{minute}-{name}-re-start-{name}.md\n"
+
+
+def closed(name="soups-tools", minute="2026-10-18-0859"):
+    """What lobster-mail's done prints when the Start has been closed."""
+    return f"Done {minute}-bernstein-start-{name}: open/ -> done/\n  /m/{name}/done/{minute}-bernstein-start-{name}.md\n"
