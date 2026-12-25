@@ -1496,8 +1496,9 @@ is high or it has got stuck, in three steps, each with a line and the time:
    nothing was started`, exit 5; the lines above it say why no Stop was sent, and `--dry-run` says the same.
    **Where the Stop's session was not rung as it should have been, but the handover came,** the failure is said (on standard error) and the restart
    goes on: `It has handed over all the same: going on.` Where it has handed over and the stop failed otherwise (a background session that could
-   not be ended, say), nothing is started unless its old session is seen to be gone, and the last line says which: `it has handed over, and its old
-   session is still open: nothing was started`, or `… and whether its old session is still open is not known (why): …`; the exit code is the stop's.
+   not be ended, say), nothing is started unless its old session is seen to be gone, and the last line says which: `it has handed over and nothing was
+   opened: its old session is still open. …`, or `…: whether its old session is still open is not known (why). …`, with the line to run again; the exit
+   code is the stop's.
 2. **Start** the next exactly as `conduct start` does (global files, the Start message, the app's form with the first line
    for Squirrel to send), with a brief that begins "Written by bernstein's conduct restart at Squirrel's word." and "This
    session follows a restart. Carry on from your handover: do its next step without waiting to be told, unless it needs
@@ -1512,9 +1513,11 @@ is high or it has got stuck, in three steps, each with a line and the time:
    handover and goes on from there (where the old session has gone from the list by then, it says so, and `conduct start NAME` is the way). Nobody is
    on duty for the project meanwhile. Only idle, or at its archive card: `Its old session is still alive after N seconds, and does nothing any more: opening
    the link beside it.`, and the Start message names it, for the new session to archive. **Where the listing of live sessions cannot be read**
-   in this wait, asked for up to 3 times at once, nothing is sent or opened either, exit 5: `whether its old session is still open is not known
-   (why): …`, with the same line to run again, and `conduct start NAME` for where that cannot tell either. The same where it could not be read at the
-   start nor after the handover, so that no old session was ever seen (Request 138 let that go on until 25 December 2026). An old session gone with its handover is not waited for or mentioned (Settled 208).
+   in this wait, the restart looks on until the wait has run out. No answer at the last look, asked for up to 3 times at once: nothing is sent or opened
+   either, exit 5, `it has handed over and nothing was opened: whether its old session is still open is not known (why). …`, with the same line to run
+   again, and `conduct start NAME` (with the `--brief` that was given) for where that cannot tell either; a plain start does not tell its session to carry
+   on. The same where no old session was ever seen, since the listing gave no answer from the start on (Request 138 let that go on until 25 December
+   2026). An old session gone with its handover is not waited for or mentioned (Settled 208).
 3. **Wait for Squirrel to open it**: up to `RESTART_OPEN_WAIT` seconds (default 900), every 10, for a session that was not
    alive before the Start: in the project's folder, `Started, in the right folder: "NAME".` and exit 0; in another folder,
    a line saying so, and the wait goes on. If no new session is alive anywhere `RESTART_REOPEN_WAIT` seconds (default 60)
@@ -2821,7 +2824,7 @@ Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.m
 
 Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/NOTES-FOR-USERS-to-2026-12-24.md) (moved there whole; this section keeps the newer ones).
 
-- 25 December 2026 (gardener's review): **`conduct restart` opens nothing where it cannot tell whether the old session is still open.** Where the listing of live sessions cannot be read after the handover (asked for up to 3 times at once), it stops with exit 5, `whether its old session is still open is not known (why): no Start was sent and nothing was opened. …`, and gives the line to run again; until now it opened the next session all the same. That line, here and where the old session is still at work, keeps the `--wait` you gave.
+- 25 December 2026 (gardener's review): **`conduct restart` opens nothing where it cannot tell whether the old session is still open.** Where the listing of live sessions still cannot be read when the wait for the old session has run out, it stops with exit 5 and gives the line to run again; until now it opened the next session all the same. A look that fails while there is time left ends nothing any more, for `conduct start` just after a handover too. The message of each stop after the handover begins `it has handed over and nothing was opened: …`, also where the old session is still at work (it began `its old session, …`), and its line to run again keeps the `--wait` you gave. Where the stop itself failed (exit 5 or 7) and the handover is there, the message has that line too.
 - 25 December 2026 (Squirrel's word): **`conduct rods in` and `conduct rods out`: every project expected at work to the relaxed pace on purpose, and back.** `conduct check` goes by it: with the rods in it leaves a relaxed pace alone, does not ring a session for having no mail watch, and rings for mail that is not urgent only after an hour. Until now the check set a relaxed pace back to normal, and had to be switched off by hand (`CHECK_EVERY=0`); that is no longer needed. Run it with `--dry-run` first. New setting `RODS`; `conduct check --json` has `rods_in`. podium says "Rods in since …" where it says who is awake: restart podium to have that line.
 - 25 December 2026 (Squirrel's word, on gardener's review): **`conduct restart` no longer opens the next session beside an old one that is still at work.** Where the old session is still there when `RESTART_GONE_WAIT` (120 seconds) has run out, it looks at what that session is doing. Busy, or with a command, mail watch or helper agent of its own running, or at a card that is not its archive card, or not known: exit 5, nothing sent or opened, with the reason and the line to run once it has finished (`conduct restart NAME` again). Nobody is on duty for the project until then. Idle, or at its archive card: the next one is opened as before, and its Start message now names the old session. `--dry-run` says so too. On podium's strip it reads `restart failed (exit 5): …` with the reason.
 - 25 December 2026 (gardener's review): **podium no longer stops a Start, or an action for all, after 60 seconds.** A Start of a project that had just handed over could rightly wait 120 seconds for the old session to go, and was ended before it could say why nothing was opened; and on a busy Mac a Dormant, Wake or Dream for all could be ended half way. podium now waits 15 minutes longer than `conduct` may itself wait. Restart podium to have it.

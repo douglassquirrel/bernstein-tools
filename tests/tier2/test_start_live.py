@@ -139,7 +139,6 @@ def test_a_session_that_has_just_handed_over_is_waited_for_and_the_start_goes_on
     assert lines.index("It has gone, after 20 seconds.") < lines.index("Sent the Start message to soups-tools.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_look_that_fails_does_not_end_the_wait_for_a_session_that_has_just_handed_over(world):
     handed_over(world)
     then = [lambda: world.live("not json"), lambda: world.live([])]

@@ -187,7 +187,6 @@ def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_any
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_cannot_be_read_when_the_wait_for_the_old_one_begins_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
@@ -348,7 +347,6 @@ def test_a_project_with_no_mailbox_is_refused_and_nothing_is_sent(world):
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_cannot_be_read_part_way_through_the_wait_for_the_old_one_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
@@ -438,7 +436,6 @@ def test_a_ring_that_failed_does_not_hold_the_restart_back_while_the_old_session
     assert sleep.opened == [0, 0, 0, 0, 1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_old_session_that_could_not_be_ended_is_said_to_be_open_and_nothing_is_started(world):
     background(world)
     world.fail("claude:stop:3")
@@ -447,7 +444,6 @@ def test_an_old_session_that_could_not_be_ended_is_said_to_be_open_and_nothing_i
     assert err.endswith(f"\nconduct: {UNOPENED}its old session is still open{NOBODY}once the old one has ended, run conduct restart soups-tools\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_is_lost_after_the_session_was_ended_whether_it_is_open_is_said_to_be_not_known(world):
     mine = background(world)
     once_stopped(world, mine)
@@ -495,7 +491,6 @@ def last_reply(world, tool):
          "message": {"model": "invented-model-7", "content": [{"type": "tool_use", "id": "t1", "name": tool, "input": {}}]}}) + "\n"})
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how, ps, tool, why", [
     ({"status": "busy"}, "", None, "it is busy"),
     ({}, JOB, None, "it has 1 command of its own still running, whose end wakes it"),
@@ -571,7 +566,6 @@ def test_the_line_to_run_again_keeps_the_wait_that_was_given(world, tmp_path):
     assert code == 5 and err.endswith(f": once the old one has finished, run conduct restart soups-tools --wait 900 --brief {brief}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_both_lines_keep_what_was_given_where_the_listing_could_not_be_read(world, tmp_path):
     soups(world)
     brief = tmp_path / "my brief.txt"
