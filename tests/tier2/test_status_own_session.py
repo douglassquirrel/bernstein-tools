@@ -96,3 +96,34 @@ def test_a_record_that_cannot_be_read_is_passed_over(world):
     with open(path, "w", encoding="utf-8") as f:
         f.write('{"sessionId": ')
     assert (chosen(world)["id"], chosen(world)["titled"]) == (OWN, True)
+
+
+WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
+@WAITING
+def test_a_newer_session_that_has_not_the_project_s_name_yet_is_said_beside_the_one_that_has(world):
+    folder = claw(world)
+    kept(world, folder, OLD, LATE, "soups-tools · 17 October")
+    kept(world, folder, CHAT, LATE + 1000, "Soups tools setup")
+    kept(world, folder, TIMER, LATE + 9000, "Timer", scheduledTaskId="stir")
+    found = chosen(world)
+    assert (found["id"], found["titled"]) == (OLD, True)
+    assert found["newer"] == {"id": CHAT, "link": "claude://claude.ai/epitaxy/" + CHAT, "last_activity": "2026-10-18T09:33:21Z"}
+    assert "  a newer session in its folder has another title (last active 2026-10-18T09:33:21Z)" in world.conduct("status")[1]
+
+
+@WAITING
+def test_an_older_stranger_or_a_newer_scheduled_run_is_not_said(world):
+    folder = claw(world)
+    kept(world, folder, CHAT, LATE - 1, "A chat")
+    kept(world, folder, OWN, LATE, "soups-tools · 18 October")
+    kept(world, folder, TIMER, LATE + 9000, "Timer", scheduledTaskId="stir")
+    assert chosen(world)["newer"] is None
+    assert "a newer session" not in world.conduct("status")[1]
+
+
+@WAITING
+def test_with_none_of_the_project_s_name_there_is_no_newer_one_to_say(world):
+    kept(world, claw(world), CHAT, LATE, "A chat")
+    assert chosen(world)["newer"] is None
