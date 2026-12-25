@@ -160,10 +160,7 @@ def test_a_state_that_cannot_be_read_leaves_status_whole(factory):
     assert (code, err) == (0, "") and json.loads(out)["mailboxes"][0]["context"]["growing"] is None
 
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
-
-@WAITING
 @pytest.mark.parametrize("part, settings", [("startups.Starts.of", "STARTUP_BUDGET=100000\n"), ("growth.read", "GROWTH_BUDGET=6000\n")])
 def test_a_fault_nobody_foresaw_in_reading_a_transcript_keeps_nobody_from_being_rung(factory, monkeypatch, part, settings):
     factory.world.write_conf(settings)
@@ -181,7 +178,6 @@ def test_a_fault_nobody_foresaw_in_reading_a_transcript_keeps_nobody_from_being_
     assert factory.state("check-state.json")["looked"] == "2026-10-18T09:43:00Z"
 
 
-@WAITING
 @pytest.mark.parametrize("entry", [{"seen": "2026-10-18T09:40:00Z", "fast": None}, {"size": "7", "seen": "2026-10-18T09:40:00Z", "fast": None}])
 def test_an_odd_entry_of_the_growth_kept_is_a_file_that_cannot_be_read_and_the_look_goes_on(factory, entry):
     factory.has(SOUPS, "busy")
@@ -194,7 +190,6 @@ def test_an_odd_entry_of_the_growth_kept_is_a_file_that_cannot_be_read_and_the_l
     assert code == 0 and "what earlier looks saw is forgotten" in err
 
 
-@WAITING
 def test_status_says_nothing_of_it_once_no_budget_is_set_nor_of_a_session_that_has_gone(factory):
     factory.has(SOUPS, "busy")
     goes(factory, SOUPS, (50, 6_100))

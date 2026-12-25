@@ -108,7 +108,6 @@ def test_the_reply_that_ended_the_start_up_bounds_the_stretch_though_its_lines_a
     assert (found["rate"], found["from"], len(found["read"])) == (1_000, 112_500, 50)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_only_a_session_that_is_alive_is_said_to_grow_fast():
     from bernstein import conduct
     fast = {"s1": {"since": "2026-10-18T09:40:00Z", "rate": 7}}

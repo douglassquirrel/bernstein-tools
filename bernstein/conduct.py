@@ -3137,8 +3137,16 @@ def unopened(row, s, env, now, err):
             "link": link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(name, now))}
 
 
+def growing_now(fast, ident, alive):
+    """What is said of a row's session that grows fast, or None; alive: its live row, or None. One that has gone grows no more."""
+    return fast.get(ident) if alive else None
+
+
 def fast_now(s):
-    """{a session's id: {"since", "rate"}} of those that the last look of conduct check found growing fast (Request 150); {} where it keeps nothing."""
+    """{a session's id: {"since", "rate"}} of those that the last look of conduct check found growing fast (Request 150); {} where it keeps nothing, or
+    no budget is set."""
+    if not int(s["GROWTH_BUDGET"]):
+        return {}
     try:
         with open(s["CHECK_STATE"], encoding="utf-8") as f:
             return growth.growing(f.read())
@@ -3204,7 +3212,7 @@ def status(a, s, env, now, out, err, sleep):
             ident = ident_of(row["session"], row["live"])
             row["context"] = standing(s, starts, row["context"], ident, row["mailbox"], row["folder"])
             if "start" in row["context"]:           # a figure of its own, not the one that is kept
-                row["context"]["growing"] = fast.get(ident)
+                row["context"]["growing"] = growing_now(fast, ident, row["live"])
     unkept = kept.keep(all_asked=alive is not None)
     if unkept:
         err.write(f"conduct status: {unkept}\n")
@@ -4823,14 +4831,17 @@ class FactoryLook:
             now_seen = {kind: spell for kind, spell in self.spells[name].items() if kind in faults.get(name, {})}
             self.steps += factorycheck.plan(name, now_seen, self.facts.get(name), self.rings.get(name, []), self.paces.get(name, []),
                                             self.now)
-        self.see_starts(state["starts"])
-        self.see_growth(state["growth"])
+        self.judged, self.growth = state["starts"], state["growth"]
         if self.dry:
+            self.see_starts(state["starts"])
+            self.see_growth(state["growth"])
             self.would()
             return
         try:
-            self.act()
+            self.act()              # before any transcript is read: what goes wrong there must keep nobody from being rung
+            self.see_starts(state["starts"])
             self.tell_starts()
+            self.see_growth(state["growth"])
             self.tell_growth()
         finally:            # a ring made is remembered whatever came after it
             keeping.write_whole(self.s["CHECK_STATE"], json.dumps(

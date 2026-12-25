@@ -1464,7 +1464,7 @@ it, since its session cannot be seen from the Mac.
   expected at work has gained more than that many tokens for each of its last `GROWTH_STRETCH` replies (see "conduct growth"). The mail (`Growing fast: PROJECT`, or
   `2 sessions are growing fast`) has the figures and the three largest things read in that stretch; nothing is done to the session. The spell is over when the
   growth is at the line or under it, and one that begins after that is told anew; with no figure, as after a compaction, a spell neither begins nor ends. While
-  it lasts `conduct status` says `GROWING FAST since 09:40Z: 6,100 tokens a reply` in the project's line (`growing` in `context` with `--json`, `{"since", "rate"}` or
+  it lasts, and the session is alive, `conduct status` says `GROWING FAST since 09:40Z: 6,100 tokens a reply` in the project's line (`growing` in `context` with `--json`, `{"since", "rate"}` or
   null), and podium `GROWING FAST`. It costs about 50 milliseconds a look for each session that has replied since the last one, and nothing for the
   others: a transcript as large as when it was last read is not read again.
 - **What it cannot read** (the duty listing, the live sessions, the processes, the list itself) it says (`NOT SEEN: …`), and tells bernstein. A project is

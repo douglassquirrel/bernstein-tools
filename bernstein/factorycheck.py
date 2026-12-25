@@ -308,6 +308,8 @@ def state_of(text):
                 spell["what"] + ""
         for when in times:
             when_of(when)
+        if any(one["size"] is not None and not isinstance(one["size"], int) for one in kept["growth"].values()):
+            raise TypeError
     except (KeyError, TypeError, AttributeError):
         raise ValueError("not what a look keeps")
     return kept
