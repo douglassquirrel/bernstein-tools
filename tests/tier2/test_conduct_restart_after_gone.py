@@ -63,12 +63,52 @@ def test_the_dry_run_names_the_handover_and_sends_and_opens_nothing(world):
     assert "Would wait up to 900 seconds for Squirrel to open it." in out and out.endswith("Dry run: nothing was sent or opened.\n")
 
 
+HELD = ("conduct: a Start sent to soups-tools at {}, after its handover, still waits unread in its mailbox: its form may be open, or its session has not "
+        "read it yet. Nothing was sent or opened. Send the first line in that form, or open it again with this link:\n  {}\nWhere you know that there is "
+        "neither, run conduct start soups-tools --again, which does not tell its session to carry on\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)])
-def test_a_start_still_waiting_unread_is_not_followed_by_a_second_one(world, extra):
-    gone(world, "2026-10-18T09:30:00Z", ("bernstein", "2026-10-18T09:36:00Z", "Start: soups-tools"))
-    code, _out, err = world.conduct("restart", "soups-tools", *extra)
-    assert code == 3 and err.startswith("conduct: a Start sent to soups-tools at 09:36Z is still waiting unread in its mailbox")
+@pytest.mark.parametrize("handed, start, said", [("2026-10-18T09:30:00Z", "2026-10-18T09:36:00Z", "09:36Z"),
+                                                 ("2026-10-18T09:10:00Z", "2026-10-18T09:20:00Z", "09:20Z"),              # over ten minutes old
+                                                 ("2026-10-16T21:05:00Z", "2026-10-16T21:05:00Z", "21:05Z on 16 October"),
+                                                 (None, "2026-10-18T09:20:00Z", "09:20Z")])                               # which came first is not known
+def test_a_start_sent_after_the_handover_and_still_unread_is_never_followed_by_a_second_one(world, handed, start, said, extra):
+    gone(world, handed, ("bernstein", start, "Start: soups-tools"))
+    code, out, err = world.conduct("restart", "soups-tools", *extra)
+    assert (code, out, sent(world), opened(world)) == (3, "", [], [])
+    link = err.splitlines()[1].strip()
+    assert err == HELD.format(said, link) and link.startswith("claude://")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_same_line_again_after_exit_8_sends_no_second_start_and_gives_the_same_link(world):
+    gone(world, "2026-10-18T09:10:00Z")
+    code, _out, _err = world.conduct("restart", "soups-tools", sleep=lambda seconds: None)
+    assert code == 8 and subjects(world) == ["Start: soups-tools"]
+    forms = len(opened(world))
+    world.waiting([("soups-tools", "2026-10-18T09:10:00Z", "Handover"), ("bernstein", "2026-10-18T09:24:00Z", "Start: soups-tools")])
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=lambda seconds: None)
+    assert (code, err) == (3, HELD.format("09:24Z", opened(world)[0][0]))
+    assert subjects(world) == ["Start: soups-tools"] and len(opened(world)) == forms
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_same_holds_while_the_old_session_is_still_there_and_does_nothing_any_more(world):
+    folder = gone(world, "2026-10-18T09:10:00Z", ("bernstein", "2026-10-18T09:20:00Z", "Start: soups-tools"))
+    world.live([session(folder)])
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=lambda seconds: None)
+    assert code == 3 and err.startswith("conduct: a Start sent to soups-tools at 09:20Z, after its handover, still waits unread")
     assert sent(world) == [] and opened(world) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_start_older_than_the_handover_holds_nothing_back(world):
+    gone(world, "2026-10-18T09:35:00Z", ("bernstein", "2026-10-18T09:34:00Z", "Start: soups-tools"), ("pies-tools", "2026-10-18T09:36:00Z", "Start: soups-tools"))
+    world.write_conf("RESTART_OPEN_WAIT=20\n")
+    code, _out, _err = world.conduct("restart", "soups-tools", sleep=lambda seconds: None)
+    assert code == 8 and subjects(world) == ["Start: soups-tools"]
 
 
 def test_a_session_that_appears_in_the_folder_meanwhile_is_not_opened_beside(world, monkeypatch):
