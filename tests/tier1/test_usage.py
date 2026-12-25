@@ -30,7 +30,7 @@ TIMELINE = [(t("2026-10-17T12:00Z"), "opus", 40.0), (t("2026-10-17T20:00Z"), "ha
 
 def reading(when, weekly, resets=RESETS, **more):
     found = {"time": when, "weekly": weekly, "resets": resets, "fable": None, "spent": None, "cap": None, "credits": None,
-             "currency": None, "source": None}
+             "currency": None, "source": None, "credits_on": None}
     found.update(more)
     return found
 
@@ -57,21 +57,23 @@ def test_a_span_is_said_in_minutes_hours_or_days(hours, said):
     assert usage.span(hours) == said
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_reading_has_the_time_from_the_clock_and_every_field():
     got = usage.new_reading(NOW, "99", "2026-10-20T02:00Z", fable="40", spent="12.5", cap="100", credits="50",
                             currency="gbp", source="bernstein by hand")
     assert got == {"time": "2026-10-18T09:40:00Z", "weekly": 99, "resets": "2026-10-20T02:00:00Z", "fable": 40,
-                   "spent": 12.5, "cap": 100.0, "credits": 50.0, "currency": "GBP", "source": "bernstein by hand"}
+                   "spent": 12.5, "cap": 100.0, "credits": 50.0, "currency": "GBP", "source": "bernstein by hand", "credits_on": None}
     assert usage.line_of(got) == (
         '{"time": "2026-10-18T09:40:00Z", "weekly": 99, "resets": "2026-10-20T02:00:00Z", "fable": 40, "spent": 12.5, '
-        '"cap": 100.0, "credits": 50.0, "currency": "GBP", "source": "bernstein by hand"}')
+        '"cap": 100.0, "credits": 50.0, "currency": "GBP", "source": "bernstein by hand", "credits_on": null}')
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_with_only_what_is_needed_has_the_rest_null():
     got = usage.new_reading(NOW, "0", "2026-10-18T09:41Z")
     assert usage.line_of(got) == (
         '{"time": "2026-10-18T09:40:00Z", "weekly": 0, "resets": "2026-10-18T09:41:00Z", "fable": null, "spent": null, '
-        '"cap": null, "credits": null, "currency": null, "source": null}')
+        '"cap": null, "credits": null, "currency": null, "source": null, "credits_on": null}')
 
 
 def test_a_source_with_quotes_backslashes_and_non_ascii_letters_is_kept_whole():
