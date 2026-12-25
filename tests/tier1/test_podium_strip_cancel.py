@@ -54,6 +54,7 @@ def test_cancel_runs_conduct_cancel_for_the_project_and_the_entry_then_says_canc
     assert sorted((e["command"], e["exit"]) for e in panel.entries) == [("conduct cancel soups", 0), ("conduct stop soups --wait 600", -15)]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb, command", [("stop", "conduct stop soups --wait 600"), ("restart", "conduct restart soups")])
 def test_a_process_ended_by_sigterm_is_cancelled_in_the_entry_and_the_log_whoever_sent_the_signal(panel, popens, verb, command):
     popens.script = ["Sent the Stop message to soups.\n"] if verb == "stop" else RESTART[:1]
@@ -62,8 +63,8 @@ def test_a_process_ended_by_sigterm_is_cancelled_in_the_entry_and_the_log_whoeve
     finish(panel)
     assert panel.says()["soups"] == {"verb": verb, "text": "cancelled", "failed": False, "done": True}
     with open(panel.log_path, encoding="utf-8") as f:
-        first = f.read().splitlines()[0]
-    assert first.endswith(f"  {command}  (cancelled)")
+        begun, ended = f.read().splitlines()[:2]
+    assert begun.endswith(f"  {command}  (begun, process 4000)") and ended.endswith(f"  {command}  (cancelled)")
 
 
 def test_a_process_that_failed_by_another_signal_or_code_is_still_a_failure(panel, popens):
@@ -153,13 +154,14 @@ def test_a_cancel_conduct_refuses_is_said_on_the_entry_as_a_failure_in_its_words
     finish(panel)
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_that_failed_for_another_reason_is_logged_with_its_exit(panel, popens):
     popens.script = ["Sent the Stop message to soups.\n"]
     popens.code = 5
     panel.send_later({"verb": "stop", "project": "soups"})
     finish(panel)
     with open(panel.log_path, encoding="utf-8") as f:
-        assert f.read().splitlines()[0].endswith("  conduct stop soups --wait 600  (exit 5)")
+        assert f.read().splitlines()[1].endswith("  conduct stop soups --wait 600  (exit 5)")
 
 
 # --- the entry and the script ---

@@ -6,9 +6,11 @@ descriptions are invented."""
 import datetime
 import html as markup
 import json
+import os
 import re
 import subprocess
 import threading
+import time
 
 import pytest
 from test_podium_background import OFF, bg, working
@@ -22,22 +24,31 @@ HOLD = object()
 
 
 class Proc:
-    """Stands in for a running conduct: prints its lines as the test lets them go, and ends with a code. HOLD in the script waits for release()."""
+    """Stands in for a running conduct: writes its lines, as the test lets them go, to the file it was given for its output, and ends with a code.
+    It gets on only while it is waited for, and podium waits again when it has read all there is: so at a HOLD in the script, which waits for
+    release(), held is set once everything before it has been read."""
 
-    def __init__(self, argv, kwargs, script, code):
-        self.argv, self.kwargs, self.code, self.returncode, self.killed = argv, kwargs, code, None, False
+    def __init__(self, argv, kwargs, script, code, pid):
+        self.argv, self.kwargs, self.code, self.pid, self.returncode, self.killed = argv, kwargs, code, pid, None, False
         self.held, self.go = threading.Event(), threading.Semaphore(0)     # a count, so that two releases close together are two
-        self.stdout = self.lines(script)
+        self.script, self.at_hold = iter(script), False
+        if kwargs["stdout"] == subprocess.PIPE:
+            self.stdout = self.lines()
+        else:
+            self.out = os.fdopen(os.dup(kwargs["stdout"]), "w", encoding="utf-8")
 
-    def lines(self, script):
-        for item in script:
+    def lines(self):
+        for item in self.script:
             if item is HOLD:
-                self.held.set()
-                self.go.acquire(timeout=10)
+                self.hold()
                 if self.killed:
                     return
             else:
                 yield item
+
+    def hold(self):
+        self.held.set()
+        self.go.acquire(timeout=10)
 
     def release(self):
         self.held.clear()
@@ -48,20 +59,41 @@ class Proc:
         self.go.release()
 
     def wait(self, timeout=None):
+        if self.returncode is None and timeout is not None:
+            if self.at_hold:
+                self.hold()
+                self.at_hold = False
+            for item in () if self.killed else self.script:
+                if item is HOLD:
+                    self.at_hold = True
+                    self.out.flush()
+                    raise subprocess.TimeoutExpired(self.argv, timeout)
+                self.out.write(item)
+            self.out.close()
         self.returncode = self.code
         return self.code
+
+
+class Started(list):
+    """The processes started so far. One asked for by its number is waited for: an action is answered before its thread has started conduct."""
+
+    def __getitem__(self, n):
+        end = time.monotonic() + 10
+        while isinstance(n, int) and n >= len(self) and time.monotonic() < end:
+            time.sleep(0.001)
+        return super().__getitem__(n)
 
 
 class Popens:
     """Stands in for subprocess.Popen: the script and code set before an action are what its conduct prints and ends with."""
 
     def __init__(self):
-        self.script, self.code, self.procs, self.error = [], 0, [], None
+        self.script, self.code, self.procs, self.error = [], 0, Started(), None
 
     def __call__(self, argv, **kwargs):
         if self.error:
             raise self.error
-        proc = Proc(argv, kwargs, list(self.script), self.code)
+        proc = Proc(argv, kwargs, list(self.script), self.code, pid=4000 + len(self.procs))
         self.procs.append(proc)
         return proc
 
@@ -264,6 +296,7 @@ def test_with_no_actions_there_is_no_section_at_the_foot():
 
 # --- /strip: the action ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_dry_run_and_is_answered_at_once(panel, popens):
     popens.script = [HOLD]
     code, said = panel.send_later({"verb": "stop", "project": "soups"})
@@ -271,7 +304,7 @@ def test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_d
     proc = popens.procs[0]
     assert proc.argv == ["/x/conduct", "stop", "soups", "--wait", "600"] and "--dry-run" not in proc.argv
     assert proc.kwargs["env"] == {"HOME": "/h", "PYTHONUNBUFFERED": "1"}
-    assert proc.kwargs["stdout"] == subprocess.PIPE and proc.kwargs["stderr"] == subprocess.STDOUT and proc.kwargs["text"] is True
+    assert proc.kwargs["stdout"] >= 0 and proc.kwargs["stderr"] == subprocess.STDOUT and proc.kwargs["stdin"] == subprocess.DEVNULL
     assert panel.says() == {"soups": {"verb": "stop", "text": "sending the Stop", "failed": False, "done": False, "since": "2026-10-18T09:40:05Z"}}
     proc.release()
     finish(panel)
@@ -352,6 +385,7 @@ def test_a_restart_says_each_step_on_its_entry_as_conduct_reaches_it_and_ends_wi
     assert panel.says()["soups"] == {"verb": "restart", "text": "restarted", "failed": False, "done": True}
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_ends_with_shut_down_and_both_runs_go_to_activity_and_the_log(panel, popens, clock):
     popens.script = ["Sent the Stop message to soups.\n", "soups has handed over.\n"]
     panel.send_later({"verb": "stop", "project": "soups"})
@@ -361,7 +395,8 @@ def test_a_shut_down_ends_with_shut_down_and_both_runs_go_to_activity_and_the_lo
                               "output": "Sent the Stop message to soups.\nsoups has handed over.\n", "error": "", "reminder": None,
                               "log_error": None}]
     with open(panel.log_path, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:05Z  conduct stop soups --wait 600  (exit 0)\n"
+        assert f.read() == ("2026-10-18T09:40:05Z  conduct stop soups --wait 600  (begun, process 4000)\n"
+                            "2026-10-18T09:40:05Z  conduct stop soups --wait 600  (exit 0)\n"
                             "  Sent the Stop message to soups.\n  soups has handed over.\n")
 
 
@@ -752,10 +787,10 @@ def test_a_shut_down_says_asked_to_stop_from_the_sending_and_shut_down_only_afte
     assert panel.says()["soups"] == {"verb": "stop", "text": "shut down", "failed": False, "done": True}
 
 
-def test_a_busy_session_s_ring_is_said_as_queued_behind_its_turn():
+def test_a_busy_session_s_ring_is_said_as_queued_behind_its_turn(tmp_path):
     popens = Popens()
     popens.script = ["Sent the Stop message to soups.\n", "Rang soups's session (\"x\", busy): the line is queued behind its turn.\n", HOLD]
-    panel = podium.Panel("/x/conduct", {}, Clock(), "/nonexistent/podium.log", run=Conduct(), popen=popens)
+    panel = podium.Panel("/x/conduct", {}, Clock(), str(tmp_path / "podium.log"), run=Conduct(), popen=popens)
     panel.send_later({"verb": "stop", "project": "soups"})
     assert popens.procs[0].held.wait(10)
     assert said_now(panel) == "asked to stop and rung (the line is queued behind its turn), waiting up to 10 minutes for the handover"

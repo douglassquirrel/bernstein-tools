@@ -2,10 +2,19 @@
 Restart on each entry"): a POST to /strip answers 202 at once, runs the one conduct verb for that project and nothing else, and what it did
 is in Activity and the log. No real session is stopped or restarted."""
 
+import functools
+import json
 import os
+import re
+import shlex
+import subprocess
+import threading
 import time
 
+import pytest
 from test_podium import RAW, acted, get, post, serving
+
+from bernstein import podium
 
 
 def until(check, seconds=10):
@@ -19,6 +28,7 @@ def until(check, seconds=10):
     return check()
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_shut_down_from_the_strip_is_answered_at_once_runs_conduct_stop_for_the_project_and_is_logged(world):
     world.status(RAW)
     log = os.path.join(world.home, ".bernstein", "podium.log")
@@ -35,7 +45,9 @@ def test_a_shut_down_from_the_strip_is_answered_at_once_runs_conduct_stop_for_th
     assert got["activity"] is True
     assert acted(world) == [["stop", "lone-tools", "--wait", "600"]]
     with open(log, encoding="utf-8") as f:
-        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --wait 600  (exit 0)\n"
+        assert re.sub("process [0-9]+", "process N", f.read()) == (
+                            "2026-10-18T09:40:00Z  conduct stop lone-tools --wait 600  (begun, process N)\n"
+                            "2026-10-18T09:40:00Z  conduct stop lone-tools --wait 600  (exit 0)\n"
                             "  conduct stub: stop lone-tools\n")
     assert 'class="strip"' in got["strip"]
     assert "lone-tools: nothing was sent: conduct stub: stop lone-tools. Its session has gone" in got["strip"]     # exit 0 and no handover is not shut down
@@ -79,3 +91,61 @@ def test_a_strip_action_is_never_given_to_a_shell_a_name_with_quotes_is_refused_
     assert serving(world, talk) == (0, "")
     assert got["post"][0] == 400 and acted(world) == []
     assert "is not a mailbox in the listing podium last showed" in got["post"][1]["error"]
+
+
+# --- podium stopped meanwhile (gardener's Request 61, G, p4) ---
+
+class Held:
+    """A conduct that prints nothing and runs until the test lets it end; it stands in for subprocess.Popen."""
+
+    pid, returncode = 4321, 0
+
+    def __init__(self, over, argv, **kwargs):
+        self.over = over
+
+    def wait(self, timeout=None):
+        if not self.over.wait(timeout):
+            raise subprocess.TimeoutExpired("conduct", timeout)
+        return 0
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_stopped_with_a_restart_under_way_podium_says_that_it_goes_on_and_how_to_end_it(world, monkeypatch):
+    world.status(RAW)
+    over, panels = threading.Event(), []
+
+    def panel(*args, **how):
+        panels.append(made(*args, popen=functools.partial(Held, over), **how))
+        return panels[0]
+    made = podium.Panel
+    monkeypatch.setattr(podium, "Panel", panel)
+
+    def serve(server):
+        panels[0].send_later({"verb": "restart", "project": "lone-tools"})
+        assert until(lambda: panels[0].going_on())
+        raise KeyboardInterrupt
+    try:
+        code, out, err = world.podium("--port", "0", "--no-open", serve=serve)
+    finally:
+        over.set()
+        panels[0].idle(10)
+    assert (code, err) == (0, "") and out.endswith(
+        "podium stopped.\nStill under way, and goes on without podium: Restart of lone-tools (process 4321). "
+        f"To end it: {shlex.quote(os.path.join(world.bin, 'conduct'))} cancel lone-tools\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_at_its_next_start_podium_logs_and_clears_what_a_run_that_has_ended_left_and_leaves_one_that_runs(world):
+    folder = os.path.join(world.home, ".bernstein")
+    os.makedirs(folder, exist_ok=True)
+    for name, process in (("podium-run-a.txt", 4321), ("podium-run-b.txt", 4322)):
+        first = {"podium": "what a conduct that podium started prints", "argv": ["stop", "lone-tools", "--wait", "600"],
+                 "begun": "2026-10-18T09:00:00Z", "process": process}
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+            f.write(json.dumps(first) + "\nlone-tools has handed over.\n")
+    world.processes(" 4322 /usr/bin/python3 /x/conduct stop lone-tools --wait 600\n")
+    assert world.podium("--port", "0", "--no-open")[0] == 0
+    assert sorted(n for n in os.listdir(folder) if n.startswith("podium")) == ["podium-run-b.txt", "podium.log"]
+    with open(os.path.join(folder, "podium.log"), encoding="utf-8") as f:
+        assert f.read() == ("2026-10-18T09:40:00Z  conduct stop lone-tools --wait 600  (begun 2026-10-18T09:00:00Z, ended after podium was "
+                            "stopped: its exit is not known)\n  lone-tools has handed over.\n")

@@ -192,11 +192,12 @@ def test_a_conductor_called_like_a_flag_is_refused(panel, popens):
     assert code == 400 and "starts with a dash" in answer["error"] and popens.procs == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_messages_id_is_in_the_log_as_soon_as_conduct_says_it_and_the_whole_run_at_its_end(panel, popens, clock):
     popens.script = [SENT, HOLD, RANG, HANDED, *UP]
     panel.send_later(ASK)
     assert popens.procs[0].held.wait(5)
-    at_once = f"2026-10-18T09:40:05Z  conduct ask-restart roost --wait 900  (sent {IDENT})\n"
+    at_once = "".join(f"2026-10-18T09:40:05Z  conduct ask-restart roost --wait 900  ({what})\n" for what in ("begun, process 4000", f"sent {IDENT}"))
     assert log_of(panel) == at_once and panel.entries == []
     popens.procs[0].release()
     finish(panel)
@@ -242,14 +243,16 @@ def test_how_it_ended_is_said_in_his_words(panel, popens, script, code, words, f
     assert (now["text"], now["failed"], now["done"]) == (words, failed, True)
 
 
-def test_a_log_that_cannot_be_written_is_said_for_the_session_will_not_act_without_it(popens, clock):
-    panel = podium.Panel("/x/conduct", {}, clock, "/nonexistent/podium.log", run=Conduct(), popen=popens)
+def test_a_log_that_cannot_be_written_is_said_for_the_session_will_not_act_without_it(popens, clock, tmp_path):
+    log = tmp_path / "podium.log"
+    log.mkdir()
+    panel = podium.Panel("/x/conduct", {}, clock, str(log), run=Conduct(), popen=popens)
     popens.script = [SENT, HOLD, "conduct: roost has not handed over after 900 seconds: x\n"]
     popens.code = 5
     panel.send_later(ASK)
     assert popens.procs[0].held.wait(5)
     words = panel.says()["roost"]["text"]
-    assert words.startswith("asked, but the log /nonexistent/podium.log could not be written (") and words.endswith("): it will not act on it")
+    assert words.startswith(f"asked, but the log {log} could not be written (") and words.endswith("): it will not act on it")
     popens.procs[0].release()
     finish(panel)
 
