@@ -158,3 +158,49 @@ def test_a_state_that_cannot_be_read_leaves_status_whole(factory):
         f.write('{"growth": [7]}')
     code, out, err = factory.world.conduct("status", "--json")
     assert (code, err) == (0, "") and json.loads(out)["mailboxes"][0]["context"]["growing"] is None
+
+
+WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
+@WAITING
+@pytest.mark.parametrize("part, settings", [("startups.Starts.of", "STARTUP_BUDGET=100000\n"), ("growth.read", "GROWTH_BUDGET=6000\n")])
+def test_a_fault_nobody_foresaw_in_reading_a_transcript_keeps_nobody_from_being_rung(factory, monkeypatch, part, settings):
+    factory.world.write_conf(settings)
+    factory.has(SOUPS, "idle", watch=False)
+    factory.look(0)
+    goes(factory, SOUPS, (50, 6_100))
+
+    def broken(*_given):
+        raise RuntimeError("nobody foresaw this")
+    monkeypatch.setattr("bernstein." + part, broken)
+    for minutes in (1, 2, 3):
+        with pytest.raises(RuntimeError):
+            factory.look(minutes)
+    assert [done[0] for done in factory.did()] == ["ring"]
+    assert factory.state("check-state.json")["looked"] == "2026-10-18T09:43:00Z"
+
+
+@WAITING
+@pytest.mark.parametrize("entry", [{"seen": "2026-10-18T09:40:00Z", "fast": None}, {"size": "7", "seen": "2026-10-18T09:40:00Z", "fast": None}])
+def test_an_odd_entry_of_the_growth_kept_is_a_file_that_cannot_be_read_and_the_look_goes_on(factory, entry):
+    factory.has(SOUPS, "busy")
+    factory.look(0)
+    path = os.path.join(factory.world.home, ".bernstein", "check-state.json")
+    kept = dict(factory.state("check-state.json"), growth={factory.ident(SOUPS): entry})
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(kept, f)
+    code, _out, err = factory.look(1)
+    assert code == 0 and "what earlier looks saw is forgotten" in err
+
+
+@WAITING
+def test_status_says_nothing_of_it_once_no_budget_is_set_nor_of_a_session_that_has_gone(factory):
+    factory.has(SOUPS, "busy")
+    goes(factory, SOUPS, (50, 6_100))
+    factory.world.app_record(factory.ident(SOUPS))
+    factory.world.figure(factory.ident(SOUPS), tokens=417_500, measures={"requests": 52, "startup": None, "latest": 200_000, "growth": None, "read": 9_000_000})
+    factory.look(0)
+    assert "GROWING FAST" in factory.world.conduct("status")[1]
+    factory.world.write_conf("GROWTH_BUDGET=0\n")
+    assert "GROWING FAST" not in factory.world.conduct("status")[1]
