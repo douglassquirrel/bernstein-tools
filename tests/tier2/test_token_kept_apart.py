@@ -10,7 +10,6 @@ from test_new_lobster_github import SHA, account, claw, created, run
 from test_promote_lobster import NEW, a_feeler
 from test_rename_lobster import hub, voice
 
-WAITING = "waiting for the code"
 TOKEN = "ghp_invented0token"
 
 
@@ -44,7 +43,6 @@ def told(world):
     return bool(curls) and all(TOKEN in c["stdin"] for c in curls)
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 @pytest.mark.parametrize("argv", [("brine", "--github"), ("brine-tools", "--claw", "--github")])
 def test_a_making_run_with_github_gives_no_program_the_token(world, started, argv):
     on_github(world, "brine", "brine-tools")
@@ -53,7 +51,6 @@ def test_a_making_run_with_github_gives_no_program_the_token(world, started, arg
     assert {"git", "lobster-mail", "pip", "curl"} <= {prog for prog, _env in started} and holding(started) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_nor_does_one_for_a_claw(world, started):
     lone_claw(world)
     on_github(world, "soups")
@@ -61,7 +58,6 @@ def test_nor_does_one_for_a_claw(world, started):
     assert (code, err) == (0, "") and told(world) and holding(started) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_nor_does_github_only(world, started):
     claw(world)
     on_github(world, "recipes-tools")
@@ -69,13 +65,11 @@ def test_nor_does_github_only(world, started):
     assert (code, err) == (0, "") and told(world) and holding(started) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_nor_does_a_run_without_github_where_the_token_happens_to_be_there(world, started):
     code, _out, err = run(world, "brine-tools", "--claw", token=TOKEN)
     assert (code, err) == (0, "") and started and holding(started) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 @pytest.mark.parametrize("more", [("--github",), ()])
 def test_nor_does_rename_lobster(world, started, more):
     voice(world)
@@ -84,7 +78,6 @@ def test_nor_does_rename_lobster(world, started, more):
     assert code == 0 and told(world) == bool(more) and {"git", "lobster-mail"} <= {prog for prog, _env in started} and holding(started) == []
 
 
-@pytest.mark.xfail(strict=True, reason=WAITING)
 def test_nor_does_promote_lobster_which_makes_a_claw_too(world, started, monkeypatch):
     a_feeler(world)
     whole = world.env

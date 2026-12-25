@@ -229,7 +229,7 @@ def plan(a, s, env):
     origin = git_origin(checkout, env)
     hub = None
     if a.github:
-        token = env.get("GITHUB_TOKEN", "")
+        token = a.token
         if not token or any(ord(c) < 32 or ord(c) == 127 for c in token):
             raise Stop(2, "GITHUB_TOKEN is not set: run rename-lobster through lobster-tools' secrets, as secrets run "
                           f"github --need GITHUB_TOKEN -- rename-lobster {old} {new} --github; {NOTHING}")
@@ -413,6 +413,7 @@ def main(argv, env, today, out, err, sleep):
     if "-h" in argv or "--help" in argv:
         out.write(parser().format_help())
         return 0
+    token, env = newlobster.token_apart(env)
     try:
         try:
             s = settings_of(env)
@@ -422,6 +423,7 @@ def main(argv, env, today, out, err, sleep):
             a = parser().parse_args(argv)
         except SettingsRefused as why:
             raise Stop(2, f"{why} ({FORM})")
+        a.token = token
         run(a, s, env, today, out)
     except Stop as stopped:
         err.write(f"rename-lobster: {stopped.message}\n")

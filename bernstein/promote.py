@@ -351,6 +351,7 @@ def main(argv, env, today, out, err, sleep):
     if "-h" in argv or "--help" in argv:
         out.write(parser().format_help())
         return 0
+    _token, env = newlobster.token_apart(env)          # this command has no use for one, and no program it starts either
     try:
         try:
             s = settings_of(env)

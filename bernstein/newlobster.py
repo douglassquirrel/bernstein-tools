@@ -368,9 +368,15 @@ API = "https://api.github.com/"
 CURL = ["curl", "--silent", "--show-error", "--max-time", "60", "--write-out", "\\n%{http_code}"]
 
 
-def github_token(o, env):
-    """The token secrets run gives in GITHUB_TOKEN; exit 2 without one."""
-    token = env.get("GITHUB_TOKEN", "")
+def token_apart(env):
+    """(the token secrets run gives in GITHUB_TOKEN, or "", the environment without it). Every program is started with the second, whatever it is:
+    only curl is told the token, and that on its standard input."""
+    return env.get("GITHUB_TOKEN", ""), {name: value for name, value in env.items() if name != "GITHUB_TOKEN"}
+
+
+def github_token(o):
+    """The token of this run; exit 2 without one."""
+    token = o.token
     if not token:
         raise Stop(2, "GITHUB_TOKEN is not set: run new-lobster through lobster-tools' secrets, as secrets run github "
                       "--need GITHUB_TOKEN -- new-lobster " + " ".join(quote(a) for a in o.argv))
@@ -524,7 +530,7 @@ def names_free(hub, targets):
 
 def github_only(o, env, out):
     """Give a project made earlier its GitHub repository: PLAN.md, "A project's GitHub repository"."""
-    hub = GitHub(github_token(o, env), env)
+    hub = GitHub(github_token(o), env)
     targets = github_targets(o)
     for _name, folder, _private in targets:
         git_ready(folder, env)
@@ -550,7 +556,7 @@ class OnGitHub:
     is checked when it is made, before anything is run; the names are read before anything is made."""
 
     def __init__(self, o, env, targets, out):
-        self.hub = GitHub(github_token(o, env), env) if o.github else None
+        self.hub = GitHub(github_token(o), env) if o.github else None
         self.env, self.targets, self.out = env, targets, out
 
     def free(self):
@@ -796,6 +802,7 @@ def main(argv, env, today, out, err, now=None, sleep=time.sleep):
     if "-h" in argv or "--help" in argv:
         out.write(parser_for_new_lobster().format_help())
         return 0
+    token, env = token_apart(env)
     if "--check-template" in argv:
         return checktemplate.main(argv, env, today, out, err)
     try:
@@ -807,7 +814,7 @@ def main(argv, env, today, out, err, now=None, sleep=time.sleep):
             o = options_for_new_lobster(argv, settings)
         except SettingsRefused as why:
             raise Stop(2, f"{why} (new-lobster --help shows the form)")
-        o.argv, o.settings, o.home, o.sleep = list(argv), settings, env["HOME"], sleep
+        o.argv, o.settings, o.home, o.sleep, o.token = list(argv), settings, env["HOME"], sleep, token
         o.now = now or datetime.datetime(today.year, today.month, today.day, tzinfo=datetime.timezone.utc)
         make(o, env, today, out)
     except Stop as stop:
