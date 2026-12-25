@@ -312,7 +312,7 @@ It runs only while this command runs: stop it with Ctrl-C.
   running.
 - Every address needs the token in the link, which is new each run, so no other page in your browser
   and no other program can read it without the link. Without the token the answer is 403.
-- It only ever runs `conduct` (the one beside it): `conduct status --json` each time the page is made,
+- It runs `conduct` (the one beside it) and nothing else, but for `ps` at its start where an earlier podium left a file: `conduct status --json` each time the page is made,
   and the verb you sent, as a list of arguments, never through a shell. It never runs
   `lobster-mail` itself, so every refusal and every message is `conduct`'s own.
 - It writes only three things: the log, added to and never written over; what an action from the strip prints, in a file beside the log

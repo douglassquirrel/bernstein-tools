@@ -5,10 +5,12 @@ going to a small file, which outlives podium where a pipe does not. `lines` read
 has ended (`drop`); one that a stopped podium left is found by `left` at the next start.
 
 The file's first line is podium's own, a JSON object that says what the file is, the action, when it began and the number of its process. A file
-is taken for podium's by that line and never by its name alone, and the run for ended only where that process is gone, or is another now.
+is taken for podium's by that line and never by its name alone, and the run for ended only where that process is gone, or is another now. The
+podium that reads a file holds a lock on it, which goes with that podium: so a file is never cleared while the run is still being recorded.
 """
 
 import contextlib
+import fcntl
 import json
 import os
 import subprocess
@@ -34,37 +36,40 @@ class NotBegun(Exception):
 def begin(popen, conduct, argv, env, folder, now):
     """The Run of conduct with these arguments, started by popen, what it prints in a new file in folder."""
     what = json.dumps({"podium": WHAT, "argv": argv, "begun": f"{now:%Y-%m-%dT%H:%M:%SZ}"})[:-1] + ', "process": '
-    fd, path = _new_file(folder, (what + "null".rjust(PROCESS_WIDTH) + "}\n").encode())
+    fd, path, reader = _new_file(folder, (what + "null".rjust(PROCESS_WIDTH) + "}\n").encode())
     try:
-        reader = open(path, "rb")  # noqa: SIM115 - read for as long as conduct runs; drop closes it
-        reader.readline()
-        try:
-            proc = popen([conduct, *argv], env=dict(env, PYTHONUNBUFFERED="1"), stdin=subprocess.DEVNULL, stdout=fd, stderr=subprocess.STDOUT,
-                         start_new_session=True)
-        except OSError as why:
-            reader.close()
-            clear(path)
-            raise NotBegun(f"{conduct} could not be run ({why.strerror})")
+        proc = popen([conduct, *argv], env=dict(env, PYTHONUNBUFFERED="1"), stdin=subprocess.DEVNULL, stdout=fd, stderr=subprocess.STDOUT,
+                     start_new_session=True)
         with contextlib.suppress(OSError):          # conduct runs: without its number the run is known by its command alone (goes_on)
             os.pwrite(fd, str(proc.pid).rjust(PROCESS_WIDTH).encode(), len(what))
+    except OSError as why:
+        clear(path)
+        reader.close()
+        raise NotBegun(f"{conduct} could not be run ({why.strerror})")
     finally:
         os.close(fd)
     return Run(proc, path, reader)
 
 
 def _new_file(folder, first):
-    """(its descriptor, its path) of a new file in folder that holds the bytes first."""
-    path = None
+    """(its descriptor, its path, the file open for reading) of a new file in folder that holds the line first, all of it read. The reader is
+    locked for as long as it is open, which says that a podium is reading it (taken)."""
+    fd = path = reader = None
     try:
         os.makedirs(folder, exist_ok=True)
         fd, path = tempfile.mkstemp(prefix=NAME, suffix=END, dir=folder)
+        reader = open(path, "rb")  # noqa: SIM115 - read for as long as conduct runs; drop closes it
+        fcntl.flock(reader, fcntl.LOCK_EX | fcntl.LOCK_NB)
         os.write(fd, first)
+        reader.readline()
     except OSError as why:
         if path:
             os.close(fd)
             clear(path)
+        if reader:
+            reader.close()
         raise NotBegun(f"nothing was run: what conduct prints is kept in a file in {folder}, and it could not be made ({why.strerror})")
-    return fd, path
+    return fd, path, reader
 
 
 def lines(run, every=EVERY):
@@ -85,8 +90,8 @@ def lines(run, every=EVERY):
 
 def drop(run):
     """Take away the file of a run that has ended. One that cannot be is cleared at podium's next start."""
-    run.reader.close()
     clear(run.path)
+    run.reader.close()
 
 
 def clear(path):
@@ -135,8 +140,26 @@ def goes_on(one, listing):
     return any(m.group(2).endswith(command) and one.process in (None, int(m.group(1))) for m in found)
 
 
-def printed(one):
-    """What conduct printed in the file of a Left."""
-    with open(one.path, "rb") as f:
+@contextlib.contextmanager
+def taken(one):
+    """What conduct printed in the file of a Left, which is held for the block; None where a podium that is alive reads it (the one that began
+    the run, until it has recorded it, or another that is clearing it) or it is gone."""
+    try:
+        f = open(one.path, "rb")  # noqa: SIM115 - closed below
+    except OSError:
+        yield None
+        return
+    with f:
+        yield _held(f)
+
+
+def _held(f):
+    """What follows the first line of an open file once it is locked, or None where another has it, has taken it away or it cannot be read."""
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if os.fstat(f.fileno()).st_nlink == 0:
+            return None
         f.readline()
         return f.read().decode("utf-8", "replace")
+    except OSError:
+        return None

@@ -11,7 +11,6 @@ from test_podium_strip_actions import HOLD, Clock, Conduct, Panel, Popens, finis
 
 from bernstein import podium
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 AT = "2026-10-18T09:40:05Z"
 PS = "/bin/ps"
 
@@ -62,7 +61,6 @@ def test_where_its_output_cannot_be_kept_nothing_is_run_and_the_entry_says_so(po
     assert len(popens.procs) == 0 and said["failed"] is True and said["text"].startswith("restart failed: nothing was run: what conduct prints is kept in")
 
 
-@waiting
 def test_a_cancel_is_not_broken_off_with_podium_either_for_it_is_started_as_they_are(panel, popens):
     seen, start = [], popens.start
 
@@ -98,7 +96,7 @@ def test_stopped_podium_names_what_goes_on_without_it_and_how_to_end_it(panel, p
     popens.script = ["10:00Z Restart of soups, step 2 of 3: start the next\n", HOLD]
     panel.send_later({"verb": "restart", "project": "soups"})
     assert popens.procs[2].held.wait(10)
-    popens.script = [HOLD]
+    popens.script = ["Sent the Restart message to roost: 2026-10-18-0940-podium-x\n", HOLD]
     panel.send_later({"verb": "ask-restart", "project": "roost"})
     assert popens.procs[3].held.wait(10)
     assert panel.going_on() == [
@@ -116,7 +114,6 @@ def test_stopped_podium_names_what_goes_on_without_it_and_how_to_end_it(panel, p
     assert panel.going_on() == []
 
 
-@waiting
 def test_one_stopped_before_its_conduct_is_known_to_run_is_named_too(panel, popens):
     asked, go, start = threading.Event(), threading.Event(), popens.start
 
@@ -134,7 +131,6 @@ def test_one_stopped_before_its_conduct_is_known_to_run_is_named_too(panel, pope
     assert panel.going_on() == []
 
 
-@waiting
 def test_a_conductors_restart_not_yet_sent_when_podium_stops_is_said_not_to_count(panel, popens):
     popens.script = [HOLD, "Sent the Restart message to roost: 2026-10-18-0940-podium-x\n", HOLD]
     panel.send_later({"verb": "ask-restart", "project": "roost"})
@@ -206,7 +202,6 @@ def test_a_file_that_is_not_podiums_is_never_touched_and_with_none_left_the_proc
     assert state(panel) == ["podium-run-mine.txt"] and calls == []
 
 
-@waiting
 def test_one_that_goes_while_the_processes_are_listed_is_no_fault_and_the_next_is_still_cleared(panel, popens):
     folder, name = os.path.dirname(panel.log_path), left_over(panel, popens)
     with open(os.path.join(folder, name), encoding="utf-8") as f, open(os.path.join(folder, "podium-run-later.txt"), "w", encoding="utf-8") as g:
@@ -220,7 +215,6 @@ def test_one_that_goes_while_the_processes_are_listed_is_no_fault_and_the_next_i
     assert state(panel) == [] and log_of(panel).count("ended after podium was stopped") == 1
 
 
-@waiting
 def test_one_that_another_podium_is_still_reading_is_left_to_it(panel, popens):
     popens.script = [HOLD]
     panel.send_later({"verb": "restart", "project": "soups"})
@@ -235,7 +229,6 @@ def test_one_that_another_podium_is_still_reading_is_left_to_it(panel, popens):
     assert state(panel) == []
 
 
-@waiting
 def test_one_that_podium_did_not_live_to_see_begun_is_not_said_to_have_run(panel, popens):
     path = os.path.join(os.path.dirname(panel.log_path), left_over(panel, popens, printed=()))
     with open(path, encoding="utf-8") as f:
