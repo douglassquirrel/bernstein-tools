@@ -36,7 +36,9 @@ SHADING = "The shading is what was really left so far, and the dot is now."
 CHART = "the thin line is an even week, the thick line what was really left"        # what the hover says of the chart's lines
 CHART_TARGET = "the thin line is the pace to the target, the faint line an even week, the thick line what was really left"
 COLUMNS, HIGH = 24, 40              # the burn's drawing: columns, and the height of its viewBox
-UNKNOWN_CREDITS = "Whether usage credits are switched on is not known to podium."       # neither source says (Request 127)
+SWITCHED = {True: "Usage credits are switched on.", False: "Usage credits are switched off."}
+UNKNOWN_CREDITS = "Whether usage credits are switched on is not known to podium."       # no reading has said (Requests 127 and 01)
+PAUSED = "The sessions pause until the reset"       # 100% used with credits off: nothing is drawn, so nothing is spent
 TARGET_WORDS = " for the target"    # what the strip's word adds when it is judged against the pace to a target (Request 127)
 
 
@@ -269,10 +271,13 @@ def road_of(newest, projection, now):
 
 
 def credits_short(text, usage):
-    """The block's line for credits: "Credits: £43 left", or "Using credits" when how much is left is not known (the hover has the whole sentence)."""
+    """The block's line for credits: "Credits: £43 left", "Using credits" when how much is left is not known, or "Sessions pause" with credits off
+    (the hover has the whole sentence)."""
     spend = usage.get("credits") if isinstance(usage, dict) else None
     left = spend.get("left") if isinstance(spend, dict) else None
     amount = num(left.get("amount")) if isinstance(left, dict) else None
+    if text == PAUSED:
+        return "Sessions pause"
     if text is None:
         return None
     return "Using credits" if amount is None else f"Credits: {'£' if spend.get('currency') == 'GBP' else '$'}{whole(amount)} left"
@@ -320,11 +325,30 @@ def down_of(newest, gauge, week, now, target=None, recent=None):
             "recent": pace, "points_a_day": recent if pace else None}
 
 
+def switched_on(newest):
+    """Whether usage credits are switched on, as the newest reading says: True, False, or None for not known (nothing else counts as said)."""
+    said = newest.get("credits_on")
+    return said if isinstance(said, bool) else None
+
+
+def switched_said(newest):
+    """The sentence that goes wherever podium speaks of credits."""
+    return SWITCHED.get(switched_on(newest), UNKNOWN_CREDITS)
+
+
+def paused(newest):
+    """Whether the allowance is used up with credits off: the sessions pause and no credits are drawn."""
+    weekly = num(newest.get("weekly"))
+    return weekly is not None and weekly >= 100 and switched_on(newest) is False
+
+
 def credits_of(usage, newest):
-    """The line for 100% used: credits are being drawn, and how much is left under the cap when that is known."""
+    """The line for 100% used: the sessions pause with credits off; else credits are being drawn, and how much is left when that is known."""
     weekly = num(newest.get("weekly"))
     if weekly is None or weekly < 100:
         return None
+    if paused(newest):
+        return PAUSED
     spend = usage.get("credits")
     left = spend.get("left") if isinstance(spend, dict) else None
     amount = num(left.get("amount")) if isinstance(left, dict) else None
@@ -454,7 +478,7 @@ def hover(got, usage, newest):
         said.append(got["stale"][0].upper() + got["stale"][1:] + ".")
     if got["credits"]:
         said.append(got["credits"] + ".")
-        said.append(UNKNOWN_CREDITS)
+        said.append(switched_said(newest))
     return "\n".join(said)
 
 

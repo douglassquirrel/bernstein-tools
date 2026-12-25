@@ -57,7 +57,6 @@ def test_a_span_is_said_in_minutes_hours_or_days(hours, said):
     assert usage.span(hours) == said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_reading_has_the_time_from_the_clock_and_every_field():
     got = usage.new_reading(NOW, "99", "2026-10-20T02:00Z", fable="40", spent="12.5", cap="100", credits="50",
                             currency="gbp", source="bernstein by hand")
@@ -68,7 +67,6 @@ def test_a_new_reading_has_the_time_from_the_clock_and_every_field():
         '"cap": 100.0, "credits": 50.0, "currency": "GBP", "source": "bernstein by hand", "credits_on": null}')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_with_only_what_is_needed_has_the_rest_null():
     got = usage.new_reading(NOW, "0", "2026-10-18T09:41Z")
     assert usage.line_of(got) == (

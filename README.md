@@ -1710,14 +1710,16 @@ on disk (as `conduct tokens` counts them) and cost nothing against the allowance
 
 ```
 conduct usage record --weekly PERCENT --resets TIME [--fable PERCENT] [--spent AMOUNT] [--cap AMOUNT] [--credits AMOUNT]
-                     [--currency GBP] [--source TEXT] [--dry-run]
+                     [--currency GBP] [--credits-switched on|off] [--source TEXT] [--dry-run]
 conduct usage [--json]
 ```
 
 - **`record`** appends one line to `USAGE_READINGS` (default `~/.bernstein/usage-readings.jsonl`; the folder is made), with the time
   from the clock. `--weekly` and `--fable` are whole numbers from 0 to 100; `--resets` is `YYYY-MM-DDTHH:MMZ` (or a date) and must
   be after now; amounts are plain numbers of 0 or more; `--currency` is three letters; `--source` is free text, one line of at most 80
-  characters, saying who recorded it (kept with the reading, used in no sum). `--dry-run` says the line and writes nothing, not even
+  characters, saying who recorded it (kept with the reading, used in no sum); `--credits-switched on` or `off` is whether usage credits are
+  switched on, as the app's usage tool says (`extraUsage.enabled`): kept as `credits_on`, `true` or `false`, and `null` ("not known") without
+  the flag, never a guess; any other word is refused. `--dry-run` says the line and writes nothing, not even
   the folder. Refused with exit 2, naming the flag, and nothing is written. Exit 4: the file cannot be read or written, or its last
   line has no line break (appending would join two readings). The file is only ever appended to, never rewritten.
 - **`conduct usage`** reads only: the newest reading and its age (marked "OLD" past `USAGE_STALE` hours); dollars an hour over the
@@ -1731,7 +1733,7 @@ conduct usage [--json]
   the allowance runs out before the reset", when it would run out, and the credits needed to the reset (in pounds too for a GBP
   reading, at `USD_PER_GBP`). The pace of the whole is the worse of the two. A window with no figures (no prices file, no
   transcripts) says "no figures", never zero. A line of the file that cannot be read is named and left alone. `--json` gives the
-  same as fields, with `file` and `prices`.
+  same as fields, with `file` and `prices`; `newest.credits_on` is `true`, `false` or `null`, and a line from before that field reads as `null`.
 - **The strip on podium** is a line under the time, from `conduct usage --json`, asked at most every `USAGE_CACHE` minutes (5; 0 asks
   at every refresh; a new reading shows within that time) and kept between; a failure of `conduct usage` is said on the strip and
   is not kept; the rest of the page goes on. With no reading it says "no usage reading yet: bernstein records one when it reads
@@ -1741,7 +1743,7 @@ conduct usage [--json]
   From the same `conduct usage --json`, one under another: (1) **the per cent left**, the largest thing in the block ("77%" at 32 px, bold, with a smaller
   "left"), and beside it one state: **"under budget"** (more left than an even week would have), **"on budget"** (within 5 points of it) or **"over budget"**
   (less); where the state does not fit beside the figure it goes on a line of its own, and nothing is made smaller; at 100% used it says "Used up" instead,
-  with "Credits: £43 left" (or "Using credits"); (2) **a gauge** with a mark where an even week would be; (3) **"$24/hr · $316/day"** (the last 3 hours; the
+  with "Credits: £43 left" (or "Using credits", or "Sessions pause" when the reading says usage credits are switched off); (2) **a gauge** with a mark where an even week would be; (3) **"$24/hr · $316/day"** (the last 3 hours; the
   sum of the 24; list prices, not a bill) over **a column for each of the last 24 hours**, the dashed line at the rate that lasts to the reset
   (`budget_line.median`), the columns over it drawn dark with an outline; (4) **a burn-down chart**, 72 points high: across, the week from one reset to the
   next, with **the first letter of each of its seven days** under it ("W T F S S M T" for a week that began on a Wednesday; a day runs from the time of the
@@ -1819,8 +1821,10 @@ conduct usage [--json]
   adds the Fable bar's state ("Fable 83% left · short"). Without an `allowance` object (`conduct usage`'s own figures, or a
   source that failed), the old lines stay, named `Pace against the week's own reset (no click), conduct usage's own figures
   at list prices: …`, and `allowance_why`, when given, is said. With a target the Fuel block's word says "under budget for the
-  target". Whether usage credits are switched on is in neither source, and podium says it is not known wherever it speaks of
-  credits. The reading's age on the Fuel page, and the time the chart's days run from, come from the reading's own times.
+  target". Wherever podium speaks of credits it says whether they are switched on, off or not known, from `newest.credits_on` of whichever
+  source gives the figures; a source that leaves the key out, or gives anything but `true` or `false`, is "not known". At 100% used with
+  credits off nothing is drawn: the block says "Sessions pause", its hover and the Fuel page "The sessions pause until the reset. Usage
+  credits are switched off." The reading's age on the Fuel page, and the time the chart's days run from, come from the reading's own times.
 - **When the usage rate changes** (a promotion that counts usage at half toward the limit, say), the dollars for each point
   worked out from readings taken before the change no longer hold, and the budget line and the projection rest on them. Set
   `RATE_CHANGED=2026-12-21T19:00Z` (or a date) and `conduct usage` adds, after "Dollars per allowance point", `2 of the 3 pairs of
@@ -2992,6 +2996,7 @@ Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.m
 
 Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Settled 254, quartermaster-tools' Request 01): **a reading can say whether usage credits are switched on, and podium says it.** New flag `conduct usage record … --credits-switched on|off` (the app's usage tool says which: `extraUsage.enabled`), kept as `credits_on` in the readings file and given as `newest.credits_on` by `conduct usage --json`: `true`, `false`, or `null` when the flag is left out. Lines from before the field read as `null` and stay as they are. podium says "Usage credits are switched on.", "Usage credits are switched off." or, as before, that it is not known. At 100% used with credits off it says "Sessions pause" and "The sessions pause until the reset", and no longer that credits are being drawn. A command named in `USAGE_SOURCE` has to give `newest.credits_on` for podium to say it. A podium already running shows it after a restart. `--spent` may be left out, as it always could. Dry run first: `conduct usage record --weekly 37 --resets 2026-12-26T02:00Z --credits-switched off --dry-run`.
 - 24 December 2026 (Request 137): **`conduct check`: one look at every project expected at work, which wakes the ones asleep and tells bernstein of the ones gone.** Run it with `--dry-run` first. The list of who is expected keeps itself; `--in PROJECT` and `--out PROJECT` change it by hand. It sets a relaxed pace back to normal, rings a session that is idle with no mail watch, and sends bernstein one message, from the mailbox `podium`, about what that does not mend. It needs two looks 2 to 5 minutes apart before it does anything. `conduct stop`, `finish`, `dormant`, `dream`, `wake`, `cancel` and `restart` now also write that list (`~/.bernstein/at-work.json`); if it cannot be written they say so and go on, with the same exit code as before. New settings `AT_WORK`, `CHECK_STATE`, `CHECK_LOG`, `CHECK_EVERY`, `PROJECT_ORDER`. **podium runs it once `CHECK_EVERY=1` is set and podium restarted** (0, the default: off), and shows on Now and the strip how many are awake of how many expected, and each that is not, in the order of the file the new setting `PROJECT_ORDER` names.
 - 24 December 2026 (Request 136): **a Restart button for the conductor in podium, on the strip and on the Projects page, and the command it runs, `conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]`.** It sends the conductor's own session one message asking it to hand over and restart itself, rings it where it is not watching its mail, and says how it goes. **Make its mailbox once first:** `lobster-mail init podium --send-only`. `conduct status --json` has one more offer for a conductor, `offers.ask_restart`; a send-only mailbox called `podium` is not listed. podium's log gets a line ending `(sent ID)` as soon as the message is sent. `conduct restart <conductor>` is unchanged: only the conductor's own session may run it. Restart podium to see the button. See "conduct ask-restart".
 - 24 December 2026 (Request 135): **`conduct restart <conductor>` names the model and effort the next session must run on, and says what it came up on.** It reads MODEL and EFFORT from the conductor's `lobster.conf` (opus and high where a line is missing). The app's link cannot carry them, so the form's first line now begins "Before you press send: set the model to … and the effort to …." and step 2, the line after the form is opened, the dry run and exit 8's message name them too: these lines are worded anew. When the new session is alive there is one line more, its model and effort by the app's record of it, "lower than asked" when either is; the last line then says to tell Squirrel before the archive. It may wait up to 60 seconds for that record, and is exit 0 whatever it shows. New refusal (exit 3): a MODEL or EFFORT that is no known word. A project's `conduct start` and `conduct restart` are unchanged. See "conduct restart for a conductor".

@@ -16,7 +16,8 @@ from bernstein import tokens
 
 UTC = datetime.timezone.utc
 FAMILIES = ("haiku", "sonnet", "opus", "fable")
-FIELDS = ("time", "weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source")
+FIELDS = ("time", "weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source", "credits_on")
+SWITCHED = {None: None, "on": True, "off": False}      # what --credits-switched keeps as credits_on; None is not known
 TIME_FORM = "give YYYY-MM-DDTHH:MMZ or YYYY-MM-DD (UTC)"
 WEEK_READINGS = 60             # the most readings of this week that `week` gives, the newest
 NEWEST = 20                   # the readings that make pairs: the newest this many
@@ -79,7 +80,7 @@ def amount(value, flag):
     return float(value)
 
 
-def new_reading(now, weekly, resets, fable=None, spent=None, cap=None, credits=None, currency=None, source=None):
+def new_reading(now, weekly, resets, fable=None, spent=None, cap=None, credits=None, currency=None, source=None, credits_switched=None):
     """The reading to record, from the words the flags gave (text, or None for a flag not given): every value checked,
     the time from the clock. ReadingRefused, naming the flag, for any that is not right."""
     percent = whole(weekly, "--weekly")
@@ -97,6 +98,9 @@ def new_reading(now, weekly, resets, fable=None, spent=None, cap=None, credits=N
     if source is not None and (len(source) > 80 or any(ord(c) < 32 or ord(c) == 127 for c in source)):
         raise ReadingRefused("--source must be one line of at most 80 characters")
     found["source"] = source or None
+    if credits_switched not in SWITCHED:
+        raise ReadingRefused("--credits-switched must be on or off")
+    found["credits_on"] = SWITCHED[credits_switched]
     return found
 
 
@@ -131,6 +135,8 @@ def check(row):
     for field in ("currency", "source"):
         if row.get(field) is not None and not isinstance(row[field], str):
             return f"{field} is not text"
+    if row.get("credits_on") is not None and not isinstance(row["credits_on"], bool):
+        return "credits_on is not true, false or null"
     return None
 
 

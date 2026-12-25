@@ -31,7 +31,6 @@ def switched(value, **kw):
 
 # --- the reading ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("word, kept", [("on", True), ("off", False), (None, None)])
 def test_a_new_reading_keeps_whether_credits_are_on_off_or_not_known(word, kept):
     got = usage.new_reading(READ_AT, "99", "2026-10-20T02:00Z", credits_switched=word)
@@ -39,7 +38,6 @@ def test_a_new_reading_keeps_whether_credits_are_on_off_or_not_known(word, kept)
     assert json.loads(usage.line_of(got))["credits_on"] is kept
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("word", ["", "ON", "yes", "true", "1", "on "])
 def test_any_other_word_is_refused(word):
     with pytest.raises(usage.ReadingRefused) as refused:
@@ -47,14 +45,12 @@ def test_any_other_word_is_refused(word):
     assert str(refused.value) == "--credits-switched must be on or off"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_line_from_before_the_field_reads_as_not_known_and_is_not_a_bad_line():
     old = {field: value for field, value in R1.items() if field != "credits_on"}
     got, bad = usage.read_readings(json.dumps(old) + "\n" + json.dumps(dict(R3, credits_on=False)) + "\n")
     assert bad == [] and got == [dict(old, credits_on=None), dict(R3, credits_on=False)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("value", ["on", 1, 0, []])
 def test_a_line_whose_credits_on_is_neither_true_false_nor_null_is_a_bad_line(value):
     assert usage.read_readings(json.dumps(dict(R1, credits_on=value))) == ([], [(1, "credits_on is not true, false or null")])
@@ -67,7 +63,6 @@ def test_the_report_s_newest_reading_says_it(value):
 
 # --- podium: on, off or not known ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("value, said", [(True, ON), (False, OFF)])
 def test_the_fuel_page_and_the_hover_say_whether_credits_are_switched_on(value, said):
     page = strip(switched(value, credits=SPEND))
@@ -88,21 +83,18 @@ def test_where_credits_are_not_spoken_of_nothing_is_said_of_them():
 
 # --- podium at 100%: with credits off the sessions pause ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_at_100_percent_with_credits_off_the_block_and_its_hover_say_the_sessions_pause():
     got = fuel.model(switched(False, weekly=100, credits=SPEND), NOW)
     assert (got["credits"], got["credits_short"]) == (PAUSE, "Sessions pause")
     assert got["title"].splitlines()[-2:] == [PAUSE + ".", OFF] and "being drawn" not in got["title"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_block_s_own_words_say_it_in_place_of_the_credits_left():
     whole = switched(False, weekly=100, credits=SPEND)
     said = text(fuel.html(whole, NOW))
     assert "Used up" in said and "Sessions pause" in said and "Credits:" not in said and "Using credits" not in said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_at_100_percent_with_credits_off_the_fuel_page_says_the_pause_first_and_forecasts_no_credits():
     page = strip(switched(False, weekly=100, credits=SPEND))
     assert page.startswith(f'<p class="usage pace-out">{PAUSE}. Weekly 100%')

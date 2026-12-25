@@ -885,17 +885,20 @@ def usage_strip(found, now):
     if broken:
         said.append(f"{broken} {'line' if broken == 1 else 'lines'} of the readings file could not be read.")
     spend = found.get("credits")
-    sentence = spend_said(spend, found.get("credits_why"))
+    paused = fuel.paused(newest) and not over
+    sentence = f"{fuel.PAUSED}." if paused else spend_said(spend, found.get("credits_why"))
     first = bool(sentence) and newest["weekly"] == 100             # at 100% the allowance cannot move: the credits come first
     if sentence:
         said.insert(0, sentence) if first else said.append(sentence)
     if sentence or runs:
-        said.append(fuel.UNKNOWN_CREDITS)
+        said.append(fuel.switched_said(newest))
     taken = stamp(newest.get("time"))           # the page's own time less the reading's: an answer kept a while does not hold its age still
     age = (now - taken).total_seconds() / 3600 if taken else newest["age_hours"]
     said.append(f"Reading {length_said(age)} old" + (" (OLD)" if newest["stale"] else "") + ".")
     kind = STATE_CLASS.get(ahead["state"], "none") if ahead else PACE_CLASS.get(found.get("pace"), "none")
-    if first and spend and spend.get("projection"):
+    if paused:
+        kind = "out"
+    elif first and spend and spend.get("projection"):
         kind = "within" if spend["projection"]["words"].startswith("credits last") else "out"
     return f'<p class="usage pace-{kind}">{e(" ".join(said))}</p>'
 

@@ -777,7 +777,7 @@ def parser():
                       "conduct usage [--json]\n"
                       "conduct usage record --weekly PERCENT --resets TIME [--fable PERCENT] [--spent X] [--cap X] "
                       "[--credits X]\n"
-                      "                     [--currency GBP] [--source TEXT] [--dry-run]",
+                      "                     [--currency GBP] [--credits-switched on|off] [--source TEXT] [--dry-run]",
                formatter_class=argparse.RawDescriptionHelpFormatter)
     verbs = p.add_subparsers(dest="verb", parser_class=Parser)
     s = verbs.add_parser("start", help="send a Start message and open the project's session")
@@ -911,6 +911,7 @@ def parser():
     u.add_argument("--cap", metavar="AMOUNT", help="record: the monthly limit of extra usage")
     u.add_argument("--credits", metavar="AMOUNT", help="record: credits bought, if known")
     u.add_argument("--currency", metavar="CODE", help="record: the currency of the amounts, three letters (GBP)")
+    u.add_argument("--credits-switched", metavar="on|off", help="record: whether usage credits are switched on, as the app says")
     u.add_argument("--source", metavar="TEXT", help="record: who recorded it, one line of at most 80 characters")
     u.add_argument("--dry-run", action="store_true", help="record: say the line that would be appended; write nothing")
     h = verbs.add_parser("watch", help="return the moment a named project needs attention: its session waiting for "
@@ -3885,7 +3886,7 @@ def tokens_report(a, s, env, now, out, err, sleep):
         out.write("".join(line + "\n" for line in [f"all: {tokens_figures(total)}"] + tokens_workflows("all", total)))
 
 
-RECORD_FLAGS = ("weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source")
+RECORD_FLAGS = ("weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source", "credits_switched")
 
 
 def usage_record(a, s, now, out):
@@ -3893,7 +3894,8 @@ def usage_record(a, s, now, out):
     time from the clock. The file is only ever appended to, never rewritten, and the line is refused if the file's last
     one has no line break (appending would join two readings)."""
     try:
-        reading = usage.new_reading(now, a.weekly, a.resets, a.fable, a.spent, a.cap, a.credits, a.currency, a.source)
+        reading = usage.new_reading(now, a.weekly, a.resets, a.fable, a.spent, a.cap, a.credits, a.currency, a.source,
+                                    a.credits_switched)
     except usage.ReadingRefused as why:
         raise Stop(2, str(why))
     path, line = s["USAGE_READINGS"], usage.line_of(reading)

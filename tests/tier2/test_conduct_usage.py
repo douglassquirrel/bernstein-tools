@@ -71,7 +71,6 @@ def week(world):
     return folder
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reading_is_appended_with_the_time_from_the_clock(world):
     code, out, err = world.conduct(*RECORD, "--spent", "12.5", "--cap", "100", "--credits", "50", "--currency", "gbp",
                                    "--fable", "40", "--source", "bernstein by hand")
@@ -91,7 +90,6 @@ def test_a_reading_goes_after_the_others_which_are_never_touched(world):
     assert after.startswith(before) and after[len(before):].count("\n") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_dry_run_says_the_line_it_would_append_and_writes_nothing_not_even_the_folder(world):
     before = tree(world.home)
     code, out, err = world.conduct(*RECORD, "--dry-run")
