@@ -1508,11 +1508,12 @@ is high or it has got stuck, in three steps, each with a line and the time:
    its folder before opening the link.`, then `Its old session has left its folder, after N seconds.`). **Still alive at the
    limit, what it is doing decides** (Settled 264). Still at work, **nothing is sent or opened, exit 5**: it is busy, a command, mail watch or
    helper agent of its own runs, it waits at a card that is not its archive card, or which of these is so cannot be told. The message says which,
-   and gives the line to run once it has finished: `conduct restart NAME` again, which finds the handover and goes on from there (where the old
-   session has gone from the list by then, it says so, and `conduct start NAME` is the way). Nobody is on duty
-   for the project meanwhile. Only idle, or at its archive card: `Its old session is still alive after N seconds, and does nothing any more: opening
-   the link beside it.`, and the Start message names it, for the new session to archive. The listing unreadable: a line
-   saying so, and it goes on. An old session gone with its handover is not waited for or mentioned (Settled 208).
+   and gives the line to run once it has finished: `conduct restart NAME` again (with the `--wait` and `--brief` that were given), which finds the
+   handover and goes on from there (where the old session has gone from the list by then, it says so, and `conduct start NAME` is the way). Nobody is
+   on duty for the project meanwhile. Only idle, or at its archive card: `Its old session is still alive after N seconds, and does nothing any more: opening
+   the link beside it.`, and the Start message names it, for the new session to archive. **Where the listing of live sessions cannot be read**
+   in this wait, asked for up to 3 times at once, nothing is sent or opened either, exit 5: `whether its old session is still open is not known
+   (why): …`, with the same line to run again. An old session gone with its handover is not waited for or mentioned (Settled 208).
 3. **Wait for Squirrel to open it**: up to `RESTART_OPEN_WAIT` seconds (default 900), every 10, for a session that was not
    alive before the Start: in the project's folder, `Started, in the right folder: "NAME".` and exit 0; in another folder,
    a line saying so, and the wait goes on. If no new session is alive anywhere `RESTART_REOPEN_WAIT` seconds (default 60)

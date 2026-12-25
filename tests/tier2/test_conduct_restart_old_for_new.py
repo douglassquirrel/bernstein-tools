@@ -150,7 +150,6 @@ def test_a_projects_old_session_is_never_its_new_one_whatever_readings_fail(worl
         assert code == 8 and err.startswith(f"conduct: no new session was opened in {folder} in 40 seconds")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("number", [5, 7, 10])
 def test_one_reading_that_fails_in_the_wait_for_the_old_session_is_asked_for_again_and_the_wait_goes_on(world, monkeypatch, number):
     folder = soups(world)
@@ -160,7 +159,6 @@ def test_one_reading_that_fails_in_the_wait_for_the_old_session_is_asked_for_aga
     assert code == 8 and "Its old session is still alive after 120 seconds, and does nothing any more: opening the link beside it." in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_what_the_old_session_does_cannot_be_read_when_the_wait_has_run_out_nothing_is_opened(world, monkeypatch):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\nRESTART_OPEN_WAIT=20\n")

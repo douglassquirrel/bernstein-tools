@@ -184,7 +184,6 @@ def test_an_old_session_still_alive_at_the_limit_is_said_and_the_link_opened_any
     assert subjects(world) == ["Stop: hand over", "Start: soups-tools"] and len(opened(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_cannot_be_read_when_the_wait_for_the_old_one_begins_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
@@ -248,7 +247,7 @@ def test_dry_run_says_both_waits(world):
     code, out, _ = world.conduct("restart", "soups-tools", "--dry-run")
     assert code == 0 and sent(world) == [] and opened(world) == []
     lines = out.splitlines()
-    gone = "Would wait up to 120 seconds for its old session to leave its folder before opening the link, and open nothing if it is still at work then."
+    gone = "Would wait up to 120 seconds for its old session to leave its folder before opening the link, and open nothing if it is still at work then, or if whether it is there cannot be read."
     again = ("Would open the same link once more if no new session is alive 60 seconds after it was opened (never a "
              "second Start).")
     assert lines.index("Would wait up to 600 seconds for its handover, then start the next session.") < lines.index(gone)
@@ -345,7 +344,6 @@ def test_a_project_with_no_mailbox_is_refused_and_nothing_is_sent(world):
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_listing_cannot_be_read_part_way_through_the_wait_for_the_old_one_nothing_is_sent_or_opened(world):
     soups(world)
     calls = []
@@ -550,7 +548,6 @@ def test_of_two_old_sessions_each_must_be_quiet(world):
     assert code == 5 and 'its old session, "the second", is still at work' in err and opened(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_that_nothing_would_be_opened_beside_one_at_work(world):
     soups(world)
     out = world.conduct("restart", "soups-tools", "--dry-run")[1]
@@ -558,7 +555,6 @@ def test_the_dry_run_says_that_nothing_would_be_opened_beside_one_at_work(world)
             "then, or if whether it is there cannot be read.\n") in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_line_to_run_again_keeps_the_wait_that_was_given(world, tmp_path):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=10\n")
@@ -568,7 +564,6 @@ def test_the_line_to_run_again_keeps_the_wait_that_was_given(world, tmp_path):
     assert code == 5 and err.endswith(f": once the old one has finished, run conduct restart soups-tools --wait 900 --brief {brief}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_line_to_run_again_keeps_the_wait_where_the_listing_could_not_be_read(world):
     soups(world)
     code, _out, err = world.conduct("restart", "soups-tools", "--wait", "900", sleep=steps(world, lambda: world.live("not json")))
