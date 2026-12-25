@@ -816,7 +816,8 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   listing of live sessions ("Whether a session is alive", below): "No session is alive in its folder: it
   ended without a handover, which is what reset is for.", or "A session is alive in its folder ("NAME",
   idle), not watching mail. Reset is for a session that is gone: speak to that session in the app, or stop
-  it there, before you reset it." **It still resets when you run it for real**: the words change, not
+  it there, before you reset it.", or, where the listing could not be read, "Whether a session is alive in its folder is not known (why): one may
+  be at work there." **It still resets when you run it for real**: the words change, not
   what it does. `--dry-run` shows
   everything it would do, the note included, and changes nothing: read it before the real run. With
   nobody on duty, nothing of `conduct`'s waiting and no note given, it does nothing and says so (exit 0).
@@ -2789,6 +2790,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (gardener's review): **`conduct reset` of a stale duty says first when it could not look whether a session is alive in the project's folder,** and why; before, it said nothing of it and went on. It still goes on: read `--dry-run` first. Beside a session that is alive its last line no longer promises that `conduct start` will start the project afresh, since that is refused while the session is there.
 - 25 December 2026 (gardener's review): **`conduct stop`, `dormant`, `wake`, `dream` and `restart` no longer say that there is nothing to do where nobody is on duty and the listing of live sessions could not be read.** A session may be there that the doorbell would have rung. They say that it is not known, and why, and end with 6 (`restart` with 4), nothing sent; with `--all` one line says it for all such projects, and those on duty are sent to as before. Podium's Shut down and Restart give the same reason. Run the command again: the listing usually fails only while the Mac is very busy.
 - 25 December 2026 (gardener's review): **`conduct check` no longer counts a session as awake whose state it does not know** (the app gives none, or one with a name that is new to us). It is listed by itself, on podium too, and "all awake" is not said. Where no session's state is known, the check says that it is blind, and tells bernstein. Podium's own check runs the new code at its next look; no restart is needed for it.
 - 25 December 2026 (gardener's review): **podium's strip no longer says "No session is open." where the listing of live sessions could not be read.** It keeps its last good picture for five minutes, and then says that it is not known, and why; the other pages keep the last good picture in the same way. Restart podium to have it.

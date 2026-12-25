@@ -2714,6 +2714,7 @@ def reset(a, s, env, today, out, err, sleep):
                           f"reset is for a session that is gone, and {why}. Use conduct stop; or, if that session has "
                           "just died, run reset again once its duty has gone stale")
     closing = [m for box in ("new", "open") for m in conduct_mail(s, env, a.project, box)]
+    there = None                        # the sessions alive in its folder, where that was looked at and is known
     if duty is None:
         out.write(f"{a.project}: nobody is on duty.\n")
     elif on_duty:
@@ -2723,7 +2724,11 @@ def reset(a, s, env, today, out, err, sleep):
     else:
         out.write(f"{a.project}: {duty['holder']} is on duty but stale (last beat {duty['last_beat']}).")
         state = state_of(boxes[a.project])
-        there = Alive(s, env).there(a.project)
+        alive = Alive(s, env)
+        there = alive.there(a.project)
+        if alive.unread:
+            out.write(f" Whether a session is alive in its folder is not known ({alive.unread}): one may be at work there. Look in the app, or run this "
+                      "again, before you reset it.")
         if there:
             one, words = len(there) == 1, sessions_alive(there)
             out.write(f" {words[0].upper()}{words[1:]}, not "
@@ -2786,7 +2791,11 @@ def reset(a, s, env, today, out, err, sleep):
     if duty:
         left += f"{',' if note is not None else ''} and gave up the duty of {holder} (last beat {duty['last_beat']})"
     out.write(left + ".\n")
-    out.write(f"{a.project} is reset: conduct start {a.project} will start it afresh.\n")
+    if there:
+        still, it = ("that session is", "it") if len(there) == 1 else ("those sessions are", "them")
+        out.write(f"{a.project} is reset. conduct start {a.project} is refused while {still} alive: stop {it} in the app first.\n")
+    else:
+        out.write(f"{a.project} is reset: conduct start {a.project} will start it afresh.\n")
 
 
 def finish(a, s, env, today, out, err, sleep):

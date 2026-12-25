@@ -271,7 +271,6 @@ def test_reset_names_every_session_alive(world):
         "Reset is for a session that is gone: speak to them in the app, or stop them there, before you reset it.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("how", "then"), [
     ({}, "Would close nothing"), ({"reported": DORMANT}, " It reported itself dormant. A dormant session on the Mac keeps a quiet watch"),
     ({"pace": "relaxed"}, " Its mail pace is relaxed, at which a live session's duty is stale between turns")])
@@ -296,7 +295,6 @@ def test_reset_of_a_cowork_project_is_as_before(world):
     assert "claude" not in [c["prog"] for c in world.calls()]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_reset_beside_a_live_session_does_not_promise_a_start_that_would_be_refused(world):
     soups, _stews = claws(world)
     world.live([listed(soups)])
