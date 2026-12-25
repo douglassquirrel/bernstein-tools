@@ -220,5 +220,5 @@ def test_the_check_s_line_is_what_is_sent_and_what_is_looked_for_in_the_answer()
 
 def test_the_line_for_a_relaxed_project_asks_for_no_mail_watch_and_its_prompt_does_not_speak_of_one_that_stopped():
     line, prompt = bell.RELAXED
-    assert "keep no mail watch running" in line and "start your mail watch" not in line and "read what waits" in line
+    assert "Its mail pace is relaxed: keep no mail watch running." in line and "start your mail watch" not in line and "read what waits" in line
     assert "that mail waits for it." in prompt and "stopped watching" not in prompt and "keep a watch" not in prompt and prompt.count("{}") == 1
