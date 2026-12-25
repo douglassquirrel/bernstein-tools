@@ -33,12 +33,15 @@ def words(row, fixed_budget, startup_budget):
             f"{startups.RULES[row['rule']]}." + (f" Largest read on the way, in bytes: {things}." if things else ""))
 
 
-def message(told, now):
-    """(subject, body) of the one mail of a look; told: [{"project", "session": its name, "words"}]."""
-    subject = f"Started over budget: {told[0]['project']}" if len(told) == 1 else f"{len(told)} sessions started over budget"
+STARTED = ("Started over budget: {}", "{} sessions started over budget", "Each session is said once. `conduct startup PROJECT` says all that it read.")
+
+
+def message(told, now, words=STARTED):
+    """(subject, body) of one mail of a look; told: [{"project", "session": its name, "words"}]; words: the subject for one, for several, the last line."""
+    one, several, last = words
+    subject = one.format(told[0]["project"]) if len(told) == 1 else several.format(len(told))
     return subject, (f"From conduct check, {now:%Y-%m-%dT%H:%MZ}. Nothing was done to any session.\n\n"
-                     + "".join(f"- {one['project']}, session \"{one['session']}\": {one['words']}\n" for one in told)
-                     + "\nEach session is said once. `conduct startup PROJECT` says all that it read.\n")
+                     + "".join(f"- {each['project']}, session \"{each['session']}\": {each['words']}\n" for each in told) + f"\n{last}\n")
 
 
 def still_kept(judged, alive, now):

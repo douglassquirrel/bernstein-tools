@@ -29,7 +29,7 @@ def load(path):
 
 
 def stat_of(transcripts, ident):
-    """The size and time of the one transcript of that name, or None where there is none, or two, or it cannot be looked at."""
+    """The size, time and path of the one transcript of that name, or None where there is none, or two, or it cannot be looked at."""
     if not isinstance(ident, str) or not TRANSCRIPT_ID.fullmatch(ident):
         return None
     found = glob.glob(os.path.join(glob.escape(transcripts), "*", ident + ".jsonl"))
@@ -39,7 +39,7 @@ def stat_of(transcripts, ident):
         seen = os.stat(found[0])
     except OSError:
         return None
-    return {"size": seen.st_size, "time": seen.st_mtime_ns}
+    return {"size": seen.st_size, "time": seen.st_mtime_ns, "path": found[0]}
 
 
 class KeptFigures:
@@ -58,7 +58,7 @@ class KeptFigures:
         old = self.before.get(ident)
         if pid == UNKNOWN and old is not None:
             pid = old["mark"].get("pid")
-        mark = dict(seen, pid=pid, window=self.figures.window, warn=self.figures.warn)
+        mark = {"size": seen["size"], "time": seen["time"], "pid": pid, "window": self.figures.window, "warn": self.figures.warn}
         figure = old["figure"] if old is not None and old["mark"] == mark else self.figures.of(ident)
         if figure is not None:
             self.now[ident] = {"mark": mark, "figure": figure}

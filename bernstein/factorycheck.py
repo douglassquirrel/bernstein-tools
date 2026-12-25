@@ -290,15 +290,18 @@ def message(tells, now):
 
 def state_of(text):
     """What a look kept, from the text of its file: {"looked", "counted_from", "spells", "rings", "paces", "starts": when each session's start was
-    judged, by its id (none in a file from before Request 148)}; of no look yet when text is None.
+    judged, by its id, "growth": {its id: {"size": of its transcript when it was read, or None, "seen", "fast": None or {"since", "rate"}}} (neither in a
+    file from before Requests 148 and 150)}; of no look yet when text is None.
     ValueError when it is not that."""
     if text is None:
-        return {"looked": None, "counted_from": None, "spells": {}, "rings": {}, "paces": {}, "starts": {}}
+        return {"looked": None, "counted_from": None, "spells": {}, "rings": {}, "paces": {}, "starts": {}, "growth": {}}
     kept = json.loads(text)
     try:
         kept.setdefault("starts", {})
+        kept.setdefault("growth", {})
         times = [kept["looked"], kept["counted_from"]] + [when for key in ("rings", "paces") for each in kept[key].values() for when in each]
-        times += kept["starts"].values()
+        times += [*kept["starts"].values(), *(one["seen"] for one in kept["growth"].values()),
+                  *(one["fast"]["since"] for one in kept["growth"].values() if one["fast"])]
         for spells in kept["spells"].values():
             for spell in spells.values():
                 times += [spell["since"]] + [spell[key] for key in ("acted", "told") if spell[key] is not None]

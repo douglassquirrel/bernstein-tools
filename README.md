@@ -1460,6 +1460,13 @@ it, since its session cannot be seen from the Mac.
   start-up is looked at again at the next look; one that has handed over is not judged; a transcript that cannot be read is said (`PROJECT: its start-up
   is NOT SEEN: …`) and is no fault. With neither budget set no transcript is read. A mail that could not be sent is tried at the next look. It costs about 10
   milliseconds a look for each session not judged yet, and nothing for the others.
+- **A session that grows too fast** (Request 150) is told to bernstein once for each spell, in a mail of its own, with `GROWTH_BUDGET` set: when a session of a project
+  expected at work has gained more than that many tokens for each of its last `GROWTH_STRETCH` replies (see "conduct growth"). The mail (`Growing fast: PROJECT`, or
+  `2 sessions are growing fast`) has the figures and the three largest things read in that stretch; nothing is done to the session. The spell is over when the
+  growth is at the line or under it, and one that begins after that is told anew; with no figure, as after a compaction, a spell neither begins nor ends. While
+  it lasts `conduct status` says `GROWING FAST since 09:40Z: 6,100 tokens a reply` in the project's line (`growing` in `context` with `--json`, `{"since", "rate"}` or
+  null), and podium `GROWING FAST`. It costs about 50 milliseconds a look for each session that has replied since the last one, and nothing for the
+  others: a transcript as large as when it was last read is not read again.
 - **What it cannot read** (the duty listing, the live sessions, the processes, the list itself) it says (`NOT SEEN: …`), and tells bernstein. A project is
   never called gone, or awake, on a listing that could not be read.
 - **After more than 5 minutes without a look** (the Mac slept, or nobody ran it) every wait begins again and old mail counts from that look on. So a
@@ -1911,7 +1918,8 @@ soup-tools: no figure yet: 12 replies since its start-up, of 50; session 3a2b3c4
 - **The stretch** is counted from the reply that ended the start-up at the earliest, since that has a figure of its own ("conduct startup"), and begins
   again after a compaction. With fewer replies than the stretch there is no figure yet, and the line says how many there are. Each reply counts once; a
   helper agent's conversation is not the session's.
-- **`GROWTH_BUDGET`** (tokens a reply; 0, the default, is none; else 100 to 1000000) only marks: a session that grew by more than that is `OVER`. Of 97 real
+- **`GROWTH_BUDGET`** (tokens a reply; 0, the default, is none; else 100 to 1000000): a session that grew by more than that is `OVER` here, and `conduct check` tells
+  bernstein of it. Of 97 real
   sessions, over 50 replies, 4,000 would have marked 50 at some time in their life, 5,000 25 and 6,000 8.
 - **What was read,** which session is taken, and what is said of one that cannot be seen (`NOT SEEN`, Claude Cowork, no transcripts) are as in "conduct startup".
 
@@ -2946,6 +2954,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026, to 17:47Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 150, second step): **`conduct check` tells bernstein by mail when a session at work grows faster than `GROWTH_BUDGET`,** once for each spell, with the figures and the three largest things it read; `conduct status` and podium (after a restart) say `GROWING FAST` while it lasts. Nothing is said until the budget is set: look first with `conduct growth` and `conduct check --dry-run`.
 - 25 December 2026 (Request 150, first step): **new verb `conduct growth [PROJECT ...] [--json]`: how fast each session's conversation has grown over its last 50 replies, the fastest first, and what it read in them.** It only reads. New settings `GROWTH_STRETCH` (50) and `GROWTH_BUDGET` (0, none), which marks a session over it. See "conduct growth".
 - 25 December 2026 (Request 148, third step): **`conduct check` tells bernstein once, by mail, of each session that started over `FIXED_LOAD_BUDGET` or `STARTUP_BUDGET`,** with both figures and the three largest things it read. Nothing is said until a budget is set; the first look after that judges everybody at work. Look first with `conduct check --dry-run`. podium runs it as before, and needs no restart for it.
 - 25 December 2026 (Request 148, second step): **"START-UP OVER BUDGET" goes by the true start-up, and by no budget until you set one.** `conduct status`, `waiting`, `watch` and podium held the end of a session's first turn against 90,000 tokens, and so marked nearly everybody. Now `startup` is the size at the request that answered the Start, and there is `fixed_load`, the first request, with a budget of its own. Set `FIXED_LOAD_BUDGET` and `STARTUP_BUDGET` in `~/.bernstein.conf`; both are 0, none, until then. The old figure is `first_turn` in `--json`. podium shows the new start-up at once, and the words FIXED LOAD OVER BUDGET after a restart.

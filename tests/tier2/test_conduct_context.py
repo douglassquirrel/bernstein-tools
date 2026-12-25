@@ -271,7 +271,7 @@ def test_status_json_gives_the_five_measures_with_the_figure_for_each_session(wo
     code, by_mailbox, err = rows(world)
     assert (code, err) == (0, "")
     context = by_mailbox["recipes-tools"]["context"]
-    mine = {"budget", "first_turn", "fixed_load", "startup", "growth", "start"}      # from the transcript's beginning, which is not there (Request 148)
+    mine = {"budget", "first_turn", "fixed_load", "startup", "growth", "start", "growing"}      # conduct's own, most of them from the transcript's beginning, which is not there (Request 148)
     assert {k: v for k, v in dict(context, startup=context["first_turn"]).items() if k not in mine - {"startup"}} == {
         k: v for k, v in dict(FIGURE, **MEASURES).items() if k != "growth"}
     assert mine <= set(context) and context["startup"] is None

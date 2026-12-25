@@ -238,6 +238,11 @@ def began(path):
 
 def read(path, name, folder, home):
     """The start-up of the session of project `name`, in `folder`, whose transcript is at `path`. OSError where it cannot be read."""
+    return reading(path, name, folder, home).row()
+
+
+def reading(path, name, folder, home):
+    """What the transcript at `path` tells of a start-up, read as far as it goes."""
     found, far = Reading(name, folder, home), 0
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -252,7 +257,7 @@ def read(path, name, folder, home):
             found.take(row)
             if found.done:
                 break
-    return found.row()
+    return found
 
 
 RULES = {"answered": "which answered its Start", "closed": "which closed its Start (no answer to it was seen)",

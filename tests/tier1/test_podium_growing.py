@@ -12,7 +12,6 @@ def item(growing):
     return podium.view([r], NOW)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_grows_fast_is_marked_in_capitals():
     html = item({"since": "2026-10-18T09:33:00Z", "rate": 6_100})
     assert '<li class="tokens over" title="' in html and "60,000 start-up · 120,000 latest · GROWING FAST</li>" in html

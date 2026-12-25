@@ -10,7 +10,6 @@ from test_conduct_tokens import named, store
 
 from tests.tier1.test_growth import begun, goes_on
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
 REPEAT = "Each is said once for each spell. `conduct growth PROJECT` says all that it read.\n"
 
 

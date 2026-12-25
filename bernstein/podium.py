@@ -22,7 +22,7 @@ import subprocess
 import threading
 import urllib.parse
 
-from bernstein import apart, fuel, loadword, tokenbudget, watches
+from bernstein import apart, fuel, growth, loadword, tokenbudget, watches
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.prints import NOT_ALL_PRINTED
@@ -331,10 +331,10 @@ def tokens_item(row):
     found = row.get("context")
     if not isinstance(found, dict) or "startup" not in found:
         return ""
-    budget, growth = found.get("budget"), found.get("growth")
+    budget, grown = found.get("budget"), found.get("growth")
     if not ((found["startup"] is None or count(found["startup"]))
             and all(count(found.get(key)) for key in ("requests", "latest", "read"))
-            and (growth is None or (isinstance(growth, int) and not isinstance(growth, bool)))
+            and (grown is None or (isinstance(grown, int) and not isinstance(grown, bool)))
             and (found.get("fixed_load") is None or count(found["fixed_load"])) and isinstance(found.get("start", {}), dict)
             and isinstance(budget, dict) and count(budget.get("startup")) and count(budget.get("request"))
             and all(isinstance(budget.get(key), bool) for key in ("startup_over", "startup_over_by_20", "request_over"))):
@@ -347,7 +347,9 @@ def tokens_item(row):
     if budget["request_over"]:
         over.append("REQUEST OVER BUDGET")
     start = "start-up not known yet" if found["startup"] is None else f"{found['startup']:,} start-up"
-    marks = tokenbudget.marks(found, budget)
+    fast = growth.marks(found.get("growing"))
+    over += ["GROWING FAST"] if fast else []
+    marks = tokenbudget.marks(found, budget) + fast
     title = tokenbudget.facts(found) + ("; " + "; ".join(marks) if marks else "")
     return (f'<li class="{"tokens over" if over else "tokens"}" title="{e(title)}">'
             + e(" · ".join([start, f"{found['latest']:,} latest"] + over)) + "</li>")

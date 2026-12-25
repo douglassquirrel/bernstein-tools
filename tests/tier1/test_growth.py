@@ -97,7 +97,6 @@ def test_a_growth_is_over_above_its_line_never_at_it_nor_with_none(rate_from, to
     assert growth.over({"rate": None}, line) is False
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_reply_that_ended_the_start_up_bounds_the_stretch_though_its_lines_are_seconds_apart(tmp_path):
     talk = begun()
     answered = [n for n, row in enumerate(talk.rows) if (row.get("message") or {}).get("id") == "m2"]

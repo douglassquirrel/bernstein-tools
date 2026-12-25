@@ -58,7 +58,7 @@ from bernstein import (
     working,
 )
 from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of, turn_of
-from bernstein.keptfigures import UNKNOWN, KeptFigures
+from bernstein.keptfigures import UNKNOWN, KeptFigures, stat_of
 from bernstein.ranks import MODELS, shown
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import (
@@ -1343,7 +1343,7 @@ def status_text(rows, now, looked=None):
         if found and "startup" in found:
             things = startups.largest((found.get("start") or {}).get("read"))
             line += ("  tokens: " + tokenbudget.facts(found) + (f"  read at its start, in bytes: {things}" if things else "")
-                     + "".join("  " + mark for mark in tokenbudget.marks(found, found["budget"])))
+                     + "".join("  " + mark for mark in tokenbudget.marks(found, found["budget"]) + growth.marks(found.get("growing"))))
         said = r["reported"]
         if said:
             line += "  reporting " + json.dumps(str(said.get("status", "")), ensure_ascii=False)
@@ -3137,6 +3137,15 @@ def unopened(row, s, env, now, err):
             "link": link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(name, now))}
 
 
+def fast_now(s):
+    """{a session's id: {"since", "rate"}} of those that the last look of conduct check found growing fast (Request 150); {} where it keeps nothing."""
+    try:
+        with open(s["CHECK_STATE"], encoding="utf-8") as f:
+            return growth.growing(f.read())
+    except (OSError, ValueError):
+        return {}
+
+
 def standing(s, starts, figure, ident, name, folder):
     """A session's figure with its true start-up (Request 148) and, as `budget`, where it stands against the three budgets; as it is where it has no
     measures. starts (startups.Starts) reads the beginning of its transcript."""
@@ -3189,9 +3198,13 @@ def status(a, s, env, now, out, err, sleep):
                            reply_of(s["APP_TRANSCRIPTS"], ident),
                            **stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], ident))))
     starts = startups.Starts(s["APP_TRANSCRIPTS"], env["HOME"])
+    fast = fast_now(s)
     for row in rows:
         if row["context"]:
-            row["context"] = standing(s, starts, row["context"], ident_of(row["session"], row["live"]), row["mailbox"], row["folder"])
+            ident = ident_of(row["session"], row["live"])
+            row["context"] = standing(s, starts, row["context"], ident, row["mailbox"], row["folder"])
+            if "start" in row["context"]:           # a figure of its own, not the one that is kept
+                row["context"]["growing"] = fast.get(ident)
     unkept = kept.keep(all_asked=alive is not None)
     if unkept:
         err.write(f"conduct status: {unkept}\n")
@@ -4656,7 +4669,9 @@ class FactoryLook:
         self.rods = rods.OUT                      # whether the rods are in, as conduct rods keeps it; None where that cannot be read
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
         self.done, self.steps, self.spells, self.last = [], [], {}, None
-        self.over, self.unseen, self.judged = [], [], {}         # the sessions that started over budget, those whose start cannot be seen, and the judged
+        self.alive = set()                        # the ids of every session alive
+        self.over, self.unseen, self.judged = [], [], {}         # the sessions that started over budget, what of whom cannot be seen, and the judged
+        self.fast, self.growth = [], {}           # the sessions that have begun to grow fast, and what is kept of each one's growth
 
     # --- reading ---
 
@@ -4681,6 +4696,7 @@ class FactoryLook:
         self.records, why = atwork.load(self.s["AT_WORK"])
         if why:
             self.blind.append(why)
+        self.alive = {session["id"] for there in (alive or {}).values() for session in there}
         if boxes is None or alive is None or self.records is None:
             self.refused = dict.fromkeys(self.expected(), None)
             return
@@ -4808,16 +4824,18 @@ class FactoryLook:
             self.steps += factorycheck.plan(name, now_seen, self.facts.get(name), self.rings.get(name, []), self.paces.get(name, []),
                                             self.now)
         self.see_starts(state["starts"])
+        self.see_growth(state["growth"])
         if self.dry:
             self.would()
             return
         try:
             self.act()
             self.tell_starts()
+            self.tell_growth()
         finally:            # a ring made is remembered whatever came after it
             keeping.write_whole(self.s["CHECK_STATE"], json.dumps(
                 {"looked": atwork.stamp(self.clock()), "counted_from": atwork.stamp(counted), "spells": self.spells, "rings": self.rings,
-                 "paces": self.paces, "starts": self.judged, "look": self.result()}, indent=1, ensure_ascii=False) + "\n")
+                 "paces": self.paces, "starts": self.judged, "growth": self.growth, "look": self.result()}, indent=1, ensure_ascii=False) + "\n")
 
     def see_starts(self, judged):
         """Judge each session of a project expected whose start-up is over and that no look has judged (Request 148). With neither budget set, or with
@@ -4827,7 +4845,7 @@ class FactoryLook:
         if not any(budgets) or not self.facts:
             return
         starts = startups.Starts(self.s["APP_TRANSCRIPTS"], self.env["HOME"])
-        self.judged = overstarts.still_kept(judged, {session["id"] for one in self.facts.values() for session in one["sessions"]}, self.now)
+        self.judged = overstarts.still_kept(judged, self.alive, self.now)
         for name, one in sorted(self.facts.items()):
             for session in factorycheck.present(one):
                 if session["id"] in self.judged:
@@ -4835,11 +4853,47 @@ class FactoryLook:
                 row = starts.of(session["id"], name, self.folders[name])
                 over = None if row is None else overstarts.judge(row, *budgets)
                 if row is None:
-                    self.unseen.append(name)
+                    self.unseen.append(f"{name}: its start-up")
                 elif over:
                     self.over.append({"project": name, "session": live.label(session), "id": session["id"], "words": overstarts.words(row, *budgets)})
                 elif over is False:
                     self.judged[session["id"]] = atwork.stamp(self.now)
+
+    def see_growth(self, kept):
+        """Whether each session of a project expected grows faster than GROWTH_BUDGET over its last GROWTH_STRETCH replies (Request 150). One whose
+        transcript is as large as when it was last read is not read again; with no budget set, or the live sessions not known, none is."""
+        self.growth, budget = dict(kept), int(self.s["GROWTH_BUDGET"])
+        if not budget or not self.facts:
+            return
+        seen = overstarts.still_kept({ident: one["seen"] for ident, one in kept.items()}, self.alive, self.now)
+        self.growth = {ident: kept[ident] for ident in seen}
+        for name, one in sorted(self.facts.items()):
+            for session in factorycheck.present(one):
+                before = self.growth.get(session["id"]) or {"size": None, "fast": None}
+                there = stat_of(self.s["APP_TRANSCRIPTS"], session["id"])
+                if there is None:
+                    self.unseen.append(f"{name}: its growth")
+                elif there["size"] != before["size"]:
+                    self.judge_growth(name, session, before["fast"], there, budget)
+
+    def judge_growth(self, name, session, fast, there, budget):
+        """Read one session's growth and keep it; one that has begun to grow fast is kept once bernstein has been told."""
+        try:
+            found = growth.read(there["path"], name, self.folders[name], self.env["HOME"], int(self.s["GROWTH_STRETCH"]))
+        except OSError:
+            self.unseen.append(f"{name}: its growth")
+            return
+        now = atwork.stamp(self.now)
+        over = growth.over(found, budget)
+        if over and fast is None:
+            self.fast.append({"project": name, "session": live.label(session), "id": session["id"], "words": growth.words(found, budget),
+                              "keep": {"size": there["size"], "seen": now, "fast": {"since": now, "rate": found["rate"]}}})
+            return
+        if over:
+            fast = dict(fast, rate=found["rate"])
+        elif found["rate"] is not None:         # with no figure, as after a compaction, a spell neither begins nor ends
+            fast = None
+        self.growth[session["id"]] = {"size": there["size"], "seen": now, "fast": fast}
 
     def load_state(self):
         """What the last look kept, or that of no look yet."""
@@ -4958,17 +5012,25 @@ class FactoryLook:
 
     def tell_starts(self):
         """Tell bernstein of the sessions that started over budget, in one mail; one it could not be told of is judged again at the next look."""
-        told = [one for one in self.over if one["project"] != "bernstein"]
-        went = bool(told) and self.mailed(*overstarts.message(told, self.now))
-        for one in self.over:
-            if one["project"] == "bernstein":
-                said, note = "bernstein started over budget: it is not mailed about itself.", "said here only"
-            elif went:
-                said, note = f"Told bernstein that {one['project']} started over budget.", "told bernstein"
-            else:
-                continue
+        for one in self.told_of(self.over, "started over budget", overstarts.STARTED):
             self.judged[one["id"]] = atwork.stamp(self.now)
-            self.did({"project": one["project"], "do": "tell", "words": "started over budget"}, said, note)
+
+    def tell_growth(self):
+        """Tell bernstein of the sessions that have begun to grow fast, in one mail; one it could not be told of is looked at again at the next look."""
+        for one in self.told_of(self.fast, "is growing fast", growth.TOLD):
+            self.growth[one["id"]] = one["keep"]
+
+    def told_of(self, ones, what, words):
+        """Tell bernstein in one mail what is so of these sessions; of its own it is only said here. [those told or said]."""
+        others = [one for one in ones if one["project"] != "bernstein"]
+        went = bool(others) and self.mailed(*overstarts.message(others, self.now, words))
+        done = [one for one in ones if went or one["project"] == "bernstein"]
+        for one in done:
+            own_one = one["project"] == "bernstein"
+            self.did({"project": one["project"], "do": "tell", "words": what.replace("is ", "", 1)},
+                     f"bernstein {what}: it is not mailed about itself." if own_one else f"Told bernstein that {one['project']} {what}.",
+                     "said here only" if own_one else "told bernstein")
+        return done
 
     def would(self):
         """The dry run's words for each step."""
@@ -4989,9 +5051,10 @@ class FactoryLook:
             subject, body = factorycheck.message(tells, self.now)
             self.done.append({"project": "bernstein", "do": "tell",
                               "words": f"Would send to bernstein, as {askrestart.SENDER}, subject \"{subject}\":\n\n{body}"})
-        for one in self.over:
-            lead = "Would say here only that" if one["project"] == "bernstein" else "Would tell bernstein that"
-            self.done.append({"project": one["project"], "do": "tell", "words": f"{lead} {one['project']} started over budget: {one['words']}"})
+        for ones, what in ((self.over, "started over budget"), (self.fast, "is growing fast")):
+            for one in ones:
+                lead = "Would say here only that" if one["project"] == "bernstein" else "Would tell bernstein that"
+                self.done.append({"project": one["project"], "do": "tell", "words": f"{lead} {one['project']} {what}: {one['words']}"})
 
     def would_later(self, step):
         name, when = step["project"], f"{step['when']:%H:%M}Z"
@@ -5047,7 +5110,7 @@ class FactoryLook:
         if found["not_expected"]:
             lines.append("Not expected: " + "; ".join(f"{one['project']} ({one['why']}, {one['since'][:16]}Z)" for one in found["not_expected"])
                          + ".\n")
-        lines += [f"{name}: its start-up is NOT SEEN: its transcript cannot be read\n" for name in self.unseen]
+        lines += [f"{what} is NOT SEEN: its transcript cannot be read\n" for what in self.unseen]
         lines += [step["words"].rstrip("\n") + "\n" for step in self.done]
         return lead + "".join(lines) + ("Dry run: nothing was written, set, rung or sent.\n" if self.dry else "")
 
