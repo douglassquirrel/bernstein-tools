@@ -50,6 +50,18 @@ def whole(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
+def figure_of(found):
+    """The figure in what `session-check context --json` printed, or in what is kept of it (keptfigures): the keys conduct status --json gives and
+    no other, or None where it is not of the shape expected."""
+    if (not isinstance(found, dict) or not all(whole(found.get(key)) for key in WHOLE) or found["window"] < 1
+            or not isinstance(found.get("as_of"), str) or not isinstance(found.get("warn"), bool)):
+        return None
+    given = [key for key in MEASURES if key in found]
+    if given and (len(given) != len(MEASURES) or not measures_fit(found)):
+        return None
+    return {key: found[key] for key in FIGURE + tuple(given)}
+
+
 def figure_from(code, text):
     """(the figure, why not) from what `session-check context --json` exited with and printed. Exit 0 and 1 are both an
     answer (1 is only "at or over --warn"); exit 3 is "cannot be told", quietly. The figure is the five things
@@ -62,13 +74,8 @@ def figure_from(code, text):
         found = json.loads(text)
     except ValueError:
         return None, NOT_THE_SHAPE
-    if (not isinstance(found, dict) or not all(whole(found.get(key)) for key in WHOLE) or found["window"] < 1
-            or not isinstance(found.get("as_of"), str) or not isinstance(found.get("warn"), bool)):
-        return None, NOT_THE_SHAPE
-    given = [key for key in MEASURES if key in found]
-    if given and (len(given) != len(MEASURES) or not measures_fit(found)):
-        return None, NOT_THE_SHAPE
-    return {key: found[key] for key in FIGURE + tuple(given)}, None
+    figure = figure_of(found)
+    return (figure, None) if figure is not None else (None, NOT_THE_SHAPE)
 
 
 def measures_fit(found):

@@ -51,6 +51,7 @@ from bernstein import (
     working,
 )
 from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of, turn_of
+from bernstein.keptfigures import UNKNOWN, KeptFigures
 from bernstein.ranks import MODELS, shown
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import (
@@ -2971,7 +2972,7 @@ def status(a, s, env, now, out, err, sleep):
     """Print what every mailbox's session is doing, joined with its project. It reads only: one duty listing
     from lobster-mail, each project's lobster.conf, the desktop app's own files for each session and how
     full its context window is, and the listing of the sessions alive on the Mac that `claude agents --json`
-    prints. Nothing is sent, set, opened or written."""
+    prints. Nothing is sent, set or opened, and nothing written but what it keeps for its next look (LOOKS and FIGURES)."""
     if getattr(a, "server", False) and not a.json:
         raise Stop(2, "--server goes with --json (conduct status --json --server)")
     skipped = []
@@ -2988,6 +2989,7 @@ def status(a, s, env, now, out, err, sleep):
         return found[0] if found else None
 
     figures = Figures(s["SESSION_CHECK"], env, int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]))      # Settled 210
+    kept = KeptFigures(figures, s["APP_TRANSCRIPTS"], s["FIGURES"])                       # asked only for a transcript that has changed (Request 144)
 
     def context_of(session, live_row):
         """The figure of a row's session: by the id of the session alive in its folder (a desktop one or a background
@@ -2996,7 +2998,7 @@ def status(a, s, env, now, out, err, sleep):
         ident = (live_row or {}).get("id")
         if not (isinstance(ident, str) and TRANSCRIPT_ID.fullmatch(ident)):
             ident = cli_id_of(s["APP_SESSIONS"], session.get("id") if isinstance(session, dict) else None)
-        figure = figures.of(ident)
+        figure = kept.of(ident, UNKNOWN if alive is None else (live_row or {}).get("pid"))
         found = tokenbudget.verdict(figure, int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]))
         return figure if found is None else dict(figure, budget=found)
     rows = status_rows(boxes, lambda name: find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"]),
@@ -3006,6 +3008,9 @@ def status(a, s, env, now, out, err, sleep):
                        alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]), reply=lambda ident: dict(
                            reply_of(s["APP_TRANSCRIPTS"], ident),
                            **stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], ident))))
+    unkept = kept.keep()
+    if unkept:
+        err.write(f"conduct status: {unkept}\n")
     if figures.why:
         err.write(f"conduct status: the context figures are not known ({figures.why})\n")
     if why is not None:

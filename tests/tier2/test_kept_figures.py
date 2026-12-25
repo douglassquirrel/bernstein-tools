@@ -20,7 +20,6 @@ from test_conduct_status import SID, a_pair, app_store, entry
 
 from bernstein.settings import read_settings
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 WHEN = 1_792_300_000_000_000_000        # nanoseconds: a time for a transcript
 
 
@@ -56,7 +55,6 @@ def percent(world, mailbox="recipes-tools"):
     return found and found["percent"]
 
 
-@waiting
 def test_a_transcript_that_has_not_changed_is_not_read_again_and_the_row_is_the_same(one):
     first = rows(one)
     one.figure(LIVE, percent=99)            # what session-check would say now: it is not asked
@@ -73,7 +71,6 @@ def test_a_transcript_of_another_size_or_time_is_read_again(one, text, when):
     assert percent(one) == 20 and len(checks(one)) == 2
 
 
-@waiting
 def test_and_the_new_figure_is_the_one_kept_from_then_on(one):
     percent(one)
     transcript(one, LIVE, "{}\n{}\n")
@@ -81,7 +78,6 @@ def test_and_the_new_figure_is_the_one_kept_from_then_on(one):
     assert [percent(one), percent(one)] == [20, 20] and len(checks(one)) == 2
 
 
-@waiting
 def test_a_session_restarted_in_the_same_folder_is_asked_about_again_though_its_transcript_is_the_same(one):
     assert [percent(one), percent(one)] == [14, 14] and len(checks(one)) == 1
     one.live([dict(listed(one.tools, LIVE), pid=5151)])
@@ -89,7 +85,6 @@ def test_a_session_restarted_in_the_same_folder_is_asked_about_again_though_its_
     assert [percent(one), percent(one)] == [15, 15] and len(checks(one)) == 2
 
 
-@waiting
 def test_with_the_listing_of_live_sessions_unread_a_kept_figure_holds_while_its_transcript_does(one):
     app_store(one, [(SID, one.tools, 1794401892175, False)])
     name_transcript(one, SID, LIVE)
@@ -104,7 +99,6 @@ def test_with_the_listing_of_live_sessions_unread_a_kept_figure_holds_while_its_
     assert rows(one)[1]["recipes-tools"]["context"]["percent"] == 20 and len(checks(one)) == 2
 
 
-@waiting
 def test_a_session_not_alive_has_its_figure_kept_too(world):
     _nc, tools, _video = a_pair(world)
     app_store(world, [(SID, tools, 1794401892175, False)])
@@ -116,7 +110,6 @@ def test_a_session_not_alive_has_its_figure_kept_too(world):
     assert [percent(world), percent(world)] == [14, 14] and checks(world) == [asked(CLI)]
 
 
-@waiting
 @pytest.mark.parametrize("setting", ["CONTEXT_WARN=5", "CONTEXT_WINDOW=200000"])
 def test_another_window_or_warning_level_is_asked_for_again(one, setting):
     assert [percent(one), percent(one)] == [14, 14] and len(checks(one)) == 1
@@ -140,7 +133,6 @@ def test_with_no_one_transcript_of_that_name_nothing_is_kept_and_session_check_i
     assert [percent(one), percent(one)] == [14, 14] and len(checks(one)) == 2
 
 
-@waiting
 def test_only_the_session_that_changed_is_asked_about_and_one_that_has_gone_is_forgotten(one):
     one.figure(BACKGROUND, percent=30)
     one.live([listed(one.tools, LIVE), listed(one.video, BACKGROUND, kind="background")])
@@ -158,7 +150,6 @@ def test_only_the_session_that_changed_is_asked_about_and_one_that_has_gone_is_f
         assert sorted(json.load(f)) == [LIVE]
 
 
-@waiting
 @pytest.mark.parametrize("spoil", [
     lambda whole: "half a fi", lambda whole: "[]", lambda whole: json.dumps({LIVE: 5}), lambda whole: json.dumps({LIVE: {}}),
     lambda whole: json.dumps({LIVE: dict(whole[LIVE], figure={"percent": 3})}), lambda whole: json.dumps({LIVE: dict(whole[LIVE], figure=None)}),
@@ -172,7 +163,6 @@ def test_a_file_that_is_damaged_or_of_another_shape_is_none_kept(one, spoil):
     assert [percent(one), percent(one)] == [14, 14] and len(checks(one)) == 2
 
 
-@waiting
 def test_a_file_that_cannot_be_written_is_said_and_the_status_is_given_all_the_same(one, tmp_path):
     (tmp_path / "a file").write_text("", encoding="utf-8")
     path = str(tmp_path / "a file" / "figures.json")
@@ -183,7 +173,6 @@ def test_a_file_that_cannot_be_written_is_said_and_the_status_is_given_all_the_s
         err == f"conduct status: the context figures could not be kept in {path} (Not a directory)\n"
 
 
-@waiting
 def test_a_look_that_changes_nothing_does_not_write_the_file(one):
     percent(one)
     os.utime(kept(one), ns=(WHEN, WHEN))
@@ -197,12 +186,10 @@ def test_with_no_figure_to_keep_no_file_is_made(one):
     assert not os.path.exists(kept(one))
 
 
-@waiting
 def test_the_text_form_keeps_them_too(one):
     assert one.conduct("status")[0] == 0 and one.conduct("status")[0] == 0 and len(checks(one)) == 1
 
 
-@waiting
 def test_the_transcript_is_looked_at_before_session_check_is_run_so_that_what_is_added_meanwhile_is_not_missed(one, monkeypatch):
     from bernstein import context
     real = context.Figures.of
@@ -217,7 +204,6 @@ def test_the_transcript_is_looked_at_before_session_check_is_run_so_that_what_is
     assert percent(one) == 14 and len(checks(one)) == 2 and percent(one) == 14 and len(checks(one)) == 2
 
 
-@waiting
 def test_the_setting_is_a_path_in_bernstein_s_own_folder_by_default():
     assert read_settings("", "/h")["FIGURES"] == "/h/.bernstein/figures.json"
     assert read_settings("FIGURES=~/mine.json\n", "/h")["FIGURES"] == "/h/mine.json"

@@ -268,6 +268,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `BACKGROUND_ISOLATION` | `none` (or `worktree`; whether a background session may edit its folder directly) | `--isolation` |
 | `OPUS_ONLY` | empty (project names separated by spaces, or `none`: the projects `set-model` never lowers from opus; empty means `set-model` refuses every run) | |
 | `AT_WORK` | `~/.bernstein/at-work.json` (the list of who is expected at work, kept by `conduct check` and the verbs that let a session go) | `--in`, `--out` |
+| `FIGURES` | `~/.bernstein/figures.json` (the context figures `conduct status` keeps, each until its transcript changes) | |
 | `CHECK_STATE` | `~/.bernstein/check-state.json` (what `conduct check` remembers from one look to the next, and its last look) | |
 | `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
 | `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 3; 0: podium does not run it) | |
@@ -1205,7 +1206,16 @@ until you next talk to it.
   read or one with no reply yet (exit 3, nothing said), and an answer that is not the shape expected. Where
   `SESSION_CHECK` is missing, fails otherwise (an exit other than 0, 1 and 3, or no answer in 10 seconds) or
   prints something else, every `context` is `null` and one line on standard error says why: `conduct status: the
-  context figures are not known (WHY)`. Nothing of a conversation is read here for it, and nothing is written.
+  context figures are not known (WHY)`. Nothing of a conversation is read here for it.
+
+  **A figure is kept until its transcript changes** (Request 144, 25 December 2026). `session-check` reads the whole transcript for its measures,
+  up to some 70 MB, so `conduct status` keeps each figure in a file (the setting `FIGURES`, `~/.bernstein/figures.json`) and runs `session-check` again
+  only for a session whose transcript has another size or time, whose process number has changed (a session restarted in the same folder), or where
+  `CONTEXT_WINDOW` or `CONTEXT_WARN` has. Where the listing of live sessions could not be read, the process number is not known, and a kept figure holds
+  while its transcript does. The file holds ids of transcripts, sizes, times, process numbers and the figures, no word of a conversation; it may be deleted
+  at any time, and the next run asks for every figure again. That is also how to have the figures of a new version of `session-check` at once: an idle session's
+  is otherwise the old version's until its next reply. When the file cannot be written, one line on standard error says why (`the context figures could not be
+  kept in PATH (WHY)`) and the answer is as it would be. `conduct waiting` and `conduct watch` ask each time, as before.
 
   **Whether a session is alive.** A duty's heartbeat comes from the session's mail watch, so a fresh duty
   says that a watch is running, not that the session is alive. `conduct status` therefore also runs
@@ -2756,6 +2766,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 144): **`conduct status` asks for a session's context figure again only when its transcript has changed,** in place of reading every transcript whole at every look. The figures are kept in `~/.bernstein/figures.json` (a new setting, `FIGURES`); nothing has to be set or restarted, and what `conduct status` prints is as it was.
 - 25 December 2026 (Request 11): **podium has a fifth page, By result, beside Now:** who needs you now, then what everybody does for each result. It goes by the file `NEEDS_ORDER` names: put `== NAME` lines in it, each over the mailbox names that serve that result, and restart podium once; after that the file is read at every refresh. The order of "Needs you" is not changed by such lines.
 - 25 December 2026 (Request 145): **podium's strip can show a load word over the Fuel block:** `RAISE LOAD`, `HOLD LOAD`, `REDUCE LOAD` or `SHED LOAD`, with its meaning, since when and a note in the hover; first on Fuel and server too. Set `LOAD_WORD=PATH` to the file that holds it, and restart podium.
 - 25 December 2026 (Request 146): **`conduct restart` starts nothing where no Stop was sent and nobody has handed over** (exit 5). Before, with a stale duty and two sessions alive in the folder, it opened the next session beside them after two minutes and said "Started, in the right folder". **And a run that one of the app's scheduled tasks started is no longer taken for the project's session by any command:** `stop`, `dormant`, `wake`, `dream`, `ring`, `reset`, `status`, `waiting`, `watch` and `ask-restart` now pass it over as `start`, `restart` and `check` do. `conduct status --json` lists such runs apart, in `timed_runs`, and no longer in a mailbox's `live` or in `live_elsewhere`. `promote` and `rename` still refuse while anything at all is alive in the folder.
