@@ -5,6 +5,7 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -69,6 +70,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "CHECK_LOG": "/home/sq/.bernstein/check.log",
         "CHECK_EVERY": "0",
         "PROJECT_ORDER": "",
+        "NEEDS_ORDER": "",
     }
 
 
