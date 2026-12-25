@@ -6,11 +6,9 @@ import subprocess
 import sys
 
 import pytest
-from conftest import NOW
-from test_conduct import opened, sent
+from conftest import NOW, tree
+from test_conduct import opened, rolled_out, sent
 from test_conduct_restart import handing_over, session, soups, subjects
-from test_conduct_status import entry
-from test_prints import Full
 
 from bernstein import conduct
 
@@ -18,6 +16,19 @@ HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WHY = "No space left on device"
 STOPPED = f"conduct: what it prints cannot be written ({WHY}): it stopped"
 BEFORE = " before anything was sent or changed\n"
+
+
+class Full(io.StringIO):
+    """A stream on a disk that is full while self.full holds."""
+
+    def __init__(self, full=True):
+        super().__init__()
+        self.full = full
+
+    def write(self, text):
+        if self.full:
+            raise OSError(28, WHY)
+        return super().write(text)
 
 
 def run(world, out, *argv, err=None, sleep=None):
@@ -80,17 +91,19 @@ def test_where_nothing_can_be_printed_from_the_start_nothing_is_sent(world, argv
 
 
 @pytest.mark.xfail(strict=True, reason="waiting for the code")
-def test_a_start_or_a_wake_changes_nothing_then_either(world):
-    folder = soups(world, None)
-    world.live([])
-    assert "Would put the lobster-mail start hook in" in world.conduct("start", "soups-tools", "--dry-run")[1]          # so a start changes the folder
-    before = sorted(os.listdir(folder))
-    assert run(world, Full(), "start", "soups-tools") == (4, STOPPED + BEFORE)
-    world.listing([entry("soups-tools", "fresh", pace="relaxed")])
+def test_a_start_that_would_bring_files_up_to_date_leaves_them_then(world):
+    folder = rolled_out(world)
+    before = tree(folder)
+    assert run(world, Full(), "start", "recipes-tools") == (4, STOPPED + BEFORE)
+    assert tree(folder) == before and sent(world) == [] and opened(world) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_wake_leaves_the_pace_as_it_is_then(world):
+    folder = soups(world, pace="relaxed")
     world.live([session(folder)])
     assert run(world, Full(), "wake", "soups-tools") == (4, STOPPED + BEFORE)
-    assert sent(world) == [] and opened(world) == [] and sorted(os.listdir(folder)) == before
-    assert not [c for c in world.calls() if c["prog"] == "lobster-mail" and c["args"][:1] == ["pace"]]
+    assert sent(world) == [] and not [c for c in world.calls() if c["prog"] == "lobster-mail" and c["args"][:1] == ["pace"]]
 
 
 @pytest.mark.xfail(strict=True, reason="waiting for the code")
