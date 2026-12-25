@@ -34,6 +34,7 @@ from bernstein import (
     factorycheck,
     facts,
     globalfiles,
+    growth,
     hook,
     keeping,
     live,
@@ -780,6 +781,7 @@ def parser():
                       "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
                       "conduct tokens ... --by-session      (each session and helper agent apart; --session ID: one session of one project)\n"
                       "conduct startup [PROJECT ...] [--json]\n"
+                      "conduct growth [PROJECT ...] [--json]\n"
                       "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check\n"
                       "conduct check [--dry-run] [--json]\n"
                       "conduct check --in PROJECT | --out PROJECT [--dry-run]\n"
@@ -921,6 +923,10 @@ def parser():
                          "read on the way, largest first; reads only")
     t.add_argument("projects", nargs="*", metavar="PROJECT", help="default: every project with a session at work")
     t.add_argument("--json", action="store_true", help="print the figures as JSON, with all that was read")
+    g = verbs.add_parser("growth", help="how fast each project's newest session has grown over its last GROWTH_STRETCH replies, fastest first, "
+                         "and what it read in them; reads only")
+    g.add_argument("projects", nargs="*", metavar="PROJECT", help="default: every project with a session at work")
+    g.add_argument("--json", action="store_true", help="print the figures as JSON, with all that was read")
     u = verbs.add_parser("usage", help="the weekly allowance: the newest reading, the dollars an hour, the budget line, "
                          "an estimate of now and when the allowance would run out; reads only. With record: append a "
                          "reading the app's usage tool gave")
@@ -4344,6 +4350,24 @@ def startup_report(a, s, env, now, out, err, sleep):
                   + "".join(line + "\n" for row in rows for line in startups.lines(row)))
 
 
+def growth_report(a, s, env, now, out, err, sleep):
+    """conduct growth (PLAN.md, "Request 150"): how fast the newest session of each project named, or of each with a session at work, has grown over
+    its last GROWTH_STRETCH replies, and what it read in them. It reads only, as conduct startup does."""
+    stretch, budget = int(s["GROWTH_STRETCH"]), int(s["GROWTH_BUDGET"])
+
+    def read(path, name, folder):
+        found = growth.read(path, name, folder, env["HOME"], stretch)
+        return dict(found, over=growth.over(found, budget))
+    rows = growth.in_order(rows_by_hand(a, s, env, err, sleep, "growth", read))
+    if a.json:
+        out.write(json.dumps({"now": iso(now), "stretch": stretch, "budget": budget, "projects": rows}, indent=1, ensure_ascii=False) + "\n")
+    elif not rows:
+        out.write("No project has a session at work.\n")
+    else:
+        out.write(f"Growth over the last {stretch} replies of each project's newest session, in tokens a reply, fastest first (at {minute(now)}):\n"
+                  + "".join(line + "\n" for row in rows for line in growth.lines(row, budget)))
+
+
 RECORD_FLAGS = ("weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source", "credits_switched")
 
 
@@ -5053,7 +5077,7 @@ class FactoryLook:
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")     # restart: restart_conductor, its own session's
 
 
-ONLY_READ = ("status", "waiting", "tokens", "startup", "usage", "-h", "--help")          # but usage record; watch marks an event as said before it says it
+ONLY_READ = ("status", "waiting", "tokens", "startup", "growth", "usage", "-h", "--help")          # but usage record; watch marks an event as said before it says it
 LOOKS = ("start", "stop", "dormant", "finish", "restart", "reset")            # the verbs with a last_look, before the first thing they send or change
 
 
@@ -5096,7 +5120,7 @@ def carry_out(argv, env, today, out, err, sleep, clock):
             return ask_restart(a, s, env, today, out, err, sleep, clock)
         verbs = {"stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
                  "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb,
-                 "tokens": tokens_report, "startup": startup_report, "usage": usage_verb, "cancel": cancel, "rods": rods_verb}
+                 "tokens": tokens_report, "startup": startup_report, "growth": growth_report, "usage": usage_verb, "cancel": cancel, "rods": rods_verb}
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")

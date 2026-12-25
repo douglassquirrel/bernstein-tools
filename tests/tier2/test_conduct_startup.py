@@ -95,7 +95,7 @@ def test_the_json_has_everything(world):
     assert (code, err) == (0, "")
     assert json.loads(out) == {"now": "2026-10-18T09:40:00Z", "projects": [{
         "project": "soups-tools", "folder": folder, "session": ONE, "alive": False, "note": None, "began": "2026-10-18T09:00:00Z",
-        "fixed_load": 80_000, "startup": 120_000, "request": 2, "rule": "answered", "why": None, "compacted": False,
+        "fixed_load": 80_000, "startup": 120_000, "request": 2, "rule": "answered", "why": None, "over_at": "2026-10-18T09:00:00Z", "compacted": False,
         "hook": {"bytes": 4, "whole_bytes": len("mail\n" + listing())}, "read_bytes": 1000,
         "read": [{"kind": "command", "what": "Look at thing 0", "bytes": 1000, "lines": None, "command": "ls"}]}]}
 

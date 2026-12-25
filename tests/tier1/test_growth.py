@@ -7,8 +7,6 @@ import pytest
 
 from tests.talk import start_up
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 
 def at(n):
     return f"{datetime.datetime(2026, 10, 18, 9, 5) + datetime.timedelta(minutes=n):%Y-%m-%dT%H:%M:%S}.000Z"
@@ -35,7 +33,6 @@ def read(talk, tmp_path, stretch=50):
     return growth.read(talk.write(str(tmp_path / "t" / "one.jsonl")), "soups-tools", "/w/soups", "/home/sq", stretch)
 
 
-@WAITING
 def test_the_growth_for_each_of_the_last_replies_and_what_was_read_in_them(tmp_path):
     talk = goes_on(goes_on(begun(), 30, 100), 50, 6_000, size=115_500, first=31)
     found = read(talk, tmp_path)
@@ -45,14 +42,12 @@ def test_the_growth_for_each_of_the_last_replies_and_what_was_read_in_them(tmp_p
     assert found["read_bytes"] == sum(100 + n for n in range(30, 80))
 
 
-@WAITING
 def test_the_stretch_may_begin_at_the_reply_that_ended_the_start_up_and_not_before(tmp_path):
     assert read(goes_on(begun(), 50, 1_000), tmp_path)["from"] == 112_500
     found = read(goes_on(begun(), 49, 90_000), tmp_path)
     assert (found["rate"], found["replies"], found["read"], found["why"]) == (None, 49, None, "49 replies since its start-up, of 50")
 
 
-@WAITING
 def test_after_a_compaction_the_figure_begins_again(tmp_path):
     talk = goes_on(begun(), 60, 5_000).row("system", subtype="compact_boundary")
     goes_on(talk, 20, 1_000, size=30_000, first=61)
@@ -62,13 +57,11 @@ def test_after_a_compaction_the_figure_begins_again(tmp_path):
     assert (read(talk, tmp_path)["rate"], read(talk, tmp_path)["from"]) == (1_000, 31_000)
 
 
-@WAITING
 def test_a_session_whose_start_up_is_not_known_has_no_figure(tmp_path):
     found = read(goes_on(begun(startup=None), 60, 9_000), tmp_path)
     assert (found["rate"], found["replies"], found["why"]) == (None, None, "the end of its start-up is not known: it has not answered its Start yet")
 
 
-@WAITING
 def test_a_helper_s_replies_a_made_up_one_and_the_repeated_lines_of_a_reply_are_not_replies(tmp_path):
     talk = goes_on(begun(), 50, 1_000)
     for n in range(3):
@@ -78,7 +71,6 @@ def test_a_helper_s_replies_a_made_up_one_and_the_repeated_lines_of_a_reply_are_
     assert (found["replies"], found["rate"], found["to"]) == (50, 1_000, 162_500)
 
 
-@WAITING
 def test_a_reply_with_no_size_at_either_end_gives_no_figure(tmp_path):
     talk = goes_on(begun(), 50, 1_000)
     talk.rows[-2]["message"]["usage"] = None
@@ -86,12 +78,10 @@ def test_a_reply_with_no_size_at_either_end_gives_no_figure(tmp_path):
     assert (found["rate"], found["why"]) == (None, "the transcript does not give the size of a reply")
 
 
-@WAITING
 def test_a_shrinking_conversation_is_a_growth_below_nothing(tmp_path):
     assert read(goes_on(begun(), 50, -100), tmp_path)["rate"] == -100
 
 
-@WAITING
 def test_a_line_that_is_not_json_or_not_of_the_shape_is_passed_over(tmp_path):
     from bernstein import growth
     path = goes_on(begun(), 50, 1_000).write(str(tmp_path / "t" / "one.jsonl"))
@@ -100,7 +90,6 @@ def test_a_line_that_is_not_json_or_not_of_the_shape_is_passed_over(tmp_path):
     assert growth.read(path, "soups-tools", "/w/soups", "/home/sq", 50)["rate"] == 1_000
 
 
-@WAITING
 @pytest.mark.parametrize("rate_from, to, line, over", [(0, 300_000, 6_000, False), (0, 300_001, 6_000, True), (0, 900_000, 0, False), (5, 5, 100, False)])
 def test_a_growth_is_over_above_its_line_never_at_it_nor_with_none(rate_from, to, line, over):
     from bernstein import growth

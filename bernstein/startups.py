@@ -87,6 +87,7 @@ class Reading:
         self.waits, self.answers = (start_waits(name), start_shown(name)), start_answered(name)
         self.began = None
         self.sizes = []             # of each request, in order; None where its usage is not of the shape expected
+        self.times = []             # of each request, in order; None where it has none
         self.numbers = {}           # a request's message id: its number, from 1
         self.calls = {}             # a call's id: (the number of the request that made it, the tool, its input)
         self.items = []             # (the number of the request that a thing read went into, the thing)
@@ -113,7 +114,7 @@ class Reading:
         elif kind in ("assistant", "user") and isinstance(row.get("message"), dict):
             (self.reply if kind == "assistant" else self.given)(row, row["message"])
 
-    def reply(self, _row, message):
+    def reply(self, row, message):
         """A line of a request's reply. One reply has a line for each of its parts, with other lines between them, and each repeats its usage."""
         ident = message.get("id")
         if message.get("model") == "<synthetic>" or not isinstance(ident, str):
@@ -122,6 +123,7 @@ class Reading:
             found = figures_of(message.get("usage"))
             self.sizes.append(None if found is None else sum(n for kind, n in found.items() if kind != "output"))
             self.numbers[ident] = len(self.sizes)
+            self.times.append(stamp(row.get("timestamp")))
         if message.get("stop_reason") == "end_turn" and self.ended is None:
             self.ended = self.numbers[ident]
         content = message.get("content")
@@ -196,6 +198,10 @@ class Reading:
             self.items.append((len(self.sizes) + 1, {"kind": kind, "what": what, "bytes": None if text is None else bytes_of(text), "lines": lines,
                                                      "command": command}))
 
+    def things(self, number):
+        """What went into the requests after the first, up to request `number`, the largest first; what has no size stands last."""
+        return sorted((thing for into, thing in self.items if into <= number), key=lambda one: -1 if one["bytes"] is None else one["bytes"], reverse=True)
+
     def row(self):
         """The figures, as conduct startup --json gives them."""
         number, rule = (self.answered, "answered")
@@ -212,11 +218,11 @@ class Reading:
             why = "it has not answered its Start yet" if self.start is not None else "its first turn has not ended yet"
         elif self.sizes[number - 1] is None:
             why = "the transcript does not give the size of that request"
-        found = {"began": self.began, "fixed_load": self.sizes[0] if self.sizes else None, "startup": None, "request": None, "rule": None, "why": why,
+        found = {"began": self.began, "fixed_load": self.sizes[0] if self.sizes else None, "startup": None, "request": None, "rule": None, "why": why, "over_at": None,
                  "compacted": False, "hook": self.hook, "read_bytes": None, "read": None}
         if why is None:
-            things = sorted((thing for into, thing in self.items if into <= number), key=lambda one: -1 if one["bytes"] is None else one["bytes"], reverse=True)
-            found.update(startup=self.sizes[number - 1], request=number, rule=rule, read=things, read_bytes=sum(one["bytes"] or 0 for one in things),
+            things = self.things(number)
+            found.update(startup=self.sizes[number - 1], request=number, rule=rule, over_at=self.times[number - 1], read=things, read_bytes=sum(one["bytes"] or 0 for one in things),
                          compacted=self.compacted is not None and self.compacted <= number)
         return found
 

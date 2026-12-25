@@ -12,7 +12,6 @@ from test_conduct_tokens import named, store
 
 from tests.tier1.test_growth import begun, goes_on
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
 ONE, TWO, THREE = (f"{n * 8}-0000-4000-8000-000000000000" for n in "123")
 HEAD = "Growth over the last {} replies of each project's newest session, in tokens a reply, fastest first (at 2026-10-18T09:40Z):\n"
 

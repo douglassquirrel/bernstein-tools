@@ -54,6 +54,8 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "FIXED_LOAD_BUDGET": "0",
         "STARTUP_BUDGET": "0",
         "REQUEST_BUDGET": "250000",
+        "GROWTH_BUDGET": "0",
+        "GROWTH_STRETCH": "50",
         "LOBSTER_TOOLS_CONF": "/home/sq/.lobster-tools.conf",
         "BACKGROUND_LINKS": "/home/sq/.bernstein/background-links.json",
         "MOVE_CPU": "0.1",

@@ -695,6 +695,7 @@ conduct restart <conductor> [--dry-run]      (only by the conductor's own sessio
 conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]
 conduct cancel  <project> [--no-ring] [--dry-run]
 conduct startup [<project> ...] [--json]
+conduct growth  [<project> ...] [--json]
 ```
 
 `conduct` talks to a lobster project's session by mail, as `bernstein`; each project's guidance
@@ -1889,6 +1890,36 @@ session's own words and may be private: do not keep this output in a repository,
 
 It only reads, and sends nothing. Exit 0, also where a session cannot be seen; 2 for a bad argument; 3 for an unknown project; 4 when `APP_TRANSCRIPTS` cannot
 be read or, with no name, the listing of live sessions cannot.
+
+### conduct growth: how fast a session's conversation grows
+
+`conduct growth [PROJECT ...] [--json]` gives, for the newest session of each project or conductor named, or with no name of each with a session at work, how many
+tokens its conversation gained for each of its last 50 replies (the setting `GROWTH_STRETCH`, 10 to 1000), the fastest first, and what it read in them. A
+conversation is read again at every reply, so one that swells fast makes every later reply dearer.
+
+```
+$ conduct growth
+Growth over the last 50 replies of each project's newest session, in tokens a reply, fastest first (at 2026-12-25T23:46Z):
+pie-tools: 6,600 a reply, OVER the 6,000 of GROWTH_BUDGET: from 152,500 to 482,500; session 2a2b3c4d, newest reply 2026-12-25T23:45Z
+  read in that stretch, 533,500 bytes, largest first:
+    460,000  file: HISTORY.md, lines 1 to 4,000 of 9,000
+      1,500  command: Run the tests
+    ...
+soup-tools: no figure yet: 12 replies since its start-up, of 50; session 3a2b3c4d
+```
+
+- **The stretch** is counted from the reply that ended the start-up at the earliest, since that has a figure of its own ("conduct startup"), and begins
+  again after a compaction. With fewer replies than the stretch there is no figure yet, and the line says how many there are. Each reply counts once; a
+  helper agent's conversation is not the session's.
+- **`GROWTH_BUDGET`** (tokens a reply; 0, the default, is none; else 100 to 1000000) only marks: a session that grew by more than that is `OVER`. Of 97 real
+  sessions, over 50 replies, 4,000 would have marked 50 at some time in their life, 5,000 25 and 6,000 8.
+- **What was read,** which session is taken, and what is said of one that cannot be seen (`NOT SEEN`, Claude Cowork, no transcripts) are as in "conduct startup".
+
+`--json`: `now`, `stretch`, `budget` and `projects`, in the same order, each with `project`, `folder`, `session`, `alive`, `note` and, with no note, `rate` (tokens a
+reply, rounded, or null), `over`, `replies` (how many the stretch has), `from` and `to` (its sizes), `newest` (when it last replied), `why` (null, or why there is no
+figure), `read_bytes` and `read`, as `conduct startup --json` gives them, the session's own words too.
+
+It only reads, about 50 milliseconds a session, and sends nothing. Exit codes as `conduct startup`.
 
 ### conduct usage: the weekly allowance, its burn rate, and the strip on podium
 
