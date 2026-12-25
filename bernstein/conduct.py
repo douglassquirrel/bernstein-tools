@@ -45,6 +45,7 @@ from bernstein import (
     rods,
     server,
     serverwaits,
+    startups,
     stuck,
     succession,
     tokenbudget,
@@ -772,6 +773,7 @@ def parser():
                       "conduct cancel <project> [--no-ring] [--dry-run]\n"
                       "conduct tokens PROJECT [PROJECT ...] | --all [--from TIME] [--to TIME] [--json]\n"
                       "conduct tokens ... --by-session      (each session and helper agent apart; --session ID: one session of one project)\n"
+                      "conduct startup [PROJECT ...] [--json]\n"
                       "conduct ring PROJECT [PROJECT ...] | --all [--dry-run] | --check\n"
                       "conduct check [--dry-run] [--json]\n"
                       "conduct check --in PROJECT | --out PROJECT [--dry-run]\n"
@@ -909,6 +911,10 @@ def parser():
     k.add_argument("--session", metavar="ID", help="one session and its helper agents alone, as --by-session says them: its "
                    "id, or the first 8 characters of it or more")
     k.add_argument("--json", action="store_true", help="print the figures as JSON, per model too")
+    t = verbs.add_parser("startup", help="how big each project's newest session was when it began and when its start-up was over, and what it "
+                         "read on the way, largest first; reads only")
+    t.add_argument("projects", nargs="*", metavar="PROJECT", help="default: every project with a session at work")
+    t.add_argument("--json", action="store_true", help="print the figures as JSON, with all that was read")
     u = verbs.add_parser("usage", help="the weekly allowance: the newest reading, the dollars an hour, the budget line, "
                          "an estimate of now and when the allowance would run out; reads only. With record: append a "
                          "reading the app's usage tool gave")
@@ -4227,6 +4233,65 @@ def tokens_report(a, s, env, now, out, err, sleep):
         out.write("".join(line + "\n" for line in [f"all: {tokens_figures(total)}"] + tokens_workflows("all", total)))
 
 
+def newest_transcript(store, folder, timed):
+    """The transcript of the session in a project's folder that began last, the timed runs passed over; None where there is none."""
+    try:
+        sessions, _helpers = tokens.transcripts_of(store, folder)
+    except OSError as why:
+        raise Stop(4, f"the transcripts in {store} cannot be read ({why.strerror or why})")
+    began = {path: startups.began(path) for path in sessions if tokens.session_of(path) not in timed}
+    return max((path for path, when in began.items() if when is not None), key=lambda path: (began[path], path), default=None)
+
+
+def startup_row(name, folder, runs_in, s, env, alive, timed):
+    """One project's row of conduct startup: startups.read's figures for its session, or a note that says why there are none."""
+    row = {"project": name, "folder": folder, "session": None, "alive": None, "note": None}
+    if runs_in == "cowork":
+        return dict(row, note="runs in Claude Cowork, whose files hold no token figures: no start-up figure.")
+    store = s["APP_TRANSCRIPTS"]
+    here = None if alive is None else live.of(alive, folder)
+    row["alive"] = None if alive is None else here is not None
+    if here is not None:
+        row["session"] = here["id"]
+        found = glob.glob(os.path.join(glob.escape(store), "*", glob.escape(str(here["id"])) + ".jsonl"))
+        if len(found) != 1:
+            return dict(row, note=f"NOT SEEN: the transcript of its session {str(here['id'])[:8]} was not found.")
+        path = found[0]
+    else:
+        path = newest_transcript(store, folder, timed)
+        if path is None:
+            return dict(row, note=f"no transcripts for its folder in {store}.")
+        row["session"] = tokens.session_of(path)
+    try:
+        return dict(row, **startups.read(path, name, folder, env["HOME"]))
+    except OSError as why:
+        return dict(row, note=f"NOT SEEN: the transcript of its session {row['session'][:8]} cannot be read ({why.strerror or why}).")
+
+
+def startup_report(a, s, env, now, out, err, sleep):
+    """conduct startup (PLAN.md, "Request 148"): the fixed load, the start-up and the reading list of the newest session of each project named, or of
+    each with a session at work. It reads only: the listing of live sessions, the transcripts and, with no name, the duty listing."""
+    alive, why = own_sessions(s, env)
+    if alive is None and not a.projects:
+        raise Stop(4, f"the listing of live sessions could not be read ({why}): who is at work is not known; name a project to see its newest session")
+    if alive is None:
+        err.write(f"conduct startup: the listing of live sessions could not be read ({why}): the session is the one that began last\n")
+    if a.projects:
+        places = [(name, *tokens_place(name, s, env, False)) for name in a.projects]
+    else:
+        places = [place for place in ((name, *tokens_place(name, s, env, True)) for name in listing(s, env, sleep))
+                  if place[1] is not None and live.there(alive, place[1])]
+    timed = live.timed(s["APP_SESSIONS"])
+    rows = [startup_row(*place, s, env, alive, timed) for place in places]
+    if a.json:
+        out.write(json.dumps({"now": iso(now), "projects": rows}, indent=1, ensure_ascii=False) + "\n")
+    elif not rows:
+        out.write("No project has a session at work.\n")
+    else:
+        out.write(f"Start-ups, in tokens, of each project's newest session (at {minute(now)}):\n"
+                  + "".join(line + "\n" for row in rows for line in startups.lines(row)))
+
+
 RECORD_FLAGS = ("weekly", "resets", "fable", "spent", "cap", "credits", "currency", "source", "credits_switched")
 
 
@@ -4889,7 +4954,7 @@ class FactoryLook:
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")     # restart: restart_conductor, its own session's
 
 
-ONLY_READ = ("status", "waiting", "tokens", "usage", "-h", "--help")          # but usage record; watch marks an event as said before it says it
+ONLY_READ = ("status", "waiting", "tokens", "startup", "usage", "-h", "--help")          # but usage record; watch marks an event as said before it says it
 LOOKS = ("start", "stop", "dormant", "finish", "restart", "reset")            # the verbs with a last_look, before the first thing they send or change
 
 
@@ -4932,7 +4997,7 @@ def carry_out(argv, env, today, out, err, sleep, clock):
             return ask_restart(a, s, env, today, out, err, sleep, clock)
         verbs = {"stop": stop, "finish": finish, "reset": reset, "dormant": dormant, "wake": wake,
                  "dream": dream, "status": status, "waiting": waiting_report, "ring": ring_verb,
-                 "tokens": tokens_report, "usage": usage_verb, "cancel": cancel, "rods": rods_verb}
+                 "tokens": tokens_report, "startup": startup_report, "usage": usage_verb, "cancel": cancel, "rods": rods_verb}
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")

@@ -5,8 +5,6 @@ import pytest
 
 from tests.talk import Talk, answer, listing
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 LS = {"command": "ls -l", "description": "List the files"}
 REPLY = {"command": "lobster-mail reply X -", "description": "Answer the Start"}
 

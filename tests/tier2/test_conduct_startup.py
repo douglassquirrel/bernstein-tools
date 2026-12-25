@@ -4,15 +4,12 @@ Every transcript, project and session is invented."""
 import json
 import os
 
-import pytest
 from conftest import tree
 from test_conduct_live import listed
 from test_conduct_status import entry
 from test_conduct_tokens import named, store
 
 from tests.talk import Talk, answer, listing
-
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 ONE, TWO, THREE = (f"{n}{n}{n}{n}{n}{n}{n}{n}-0000-4000-8000-000000000000" for n in "123")
 HEAD = "Start-ups, in tokens, of each project's newest session (at 2026-10-18T09:40Z):\n"
