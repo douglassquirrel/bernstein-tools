@@ -38,6 +38,7 @@ from bernstein import (
     keeping,
     live,
     moving,
+    overstarts,
     ownjobs,
     papers,
     prints,
@@ -4624,6 +4625,7 @@ class FactoryLook:
         self.rods = rods.OUT                      # whether the rods are in, as conduct rods keeps it; None where that cannot be read
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
         self.done, self.steps, self.spells, self.last = [], [], {}, None
+        self.over, self.unseen, self.judged = [], [], {}         # the sessions that started over budget, those whose start cannot be seen, and the judged
 
     # --- reading ---
 
@@ -4774,15 +4776,39 @@ class FactoryLook:
             now_seen = {kind: spell for kind, spell in self.spells[name].items() if kind in faults.get(name, {})}
             self.steps += factorycheck.plan(name, now_seen, self.facts.get(name), self.rings.get(name, []), self.paces.get(name, []),
                                             self.now)
+        self.see_starts(state["starts"])
         if self.dry:
             self.would()
             return
         try:
             self.act()
+            self.tell_starts()
         finally:            # a ring made is remembered whatever came after it
             keeping.write_whole(self.s["CHECK_STATE"], json.dumps(
                 {"looked": atwork.stamp(self.clock()), "counted_from": atwork.stamp(counted), "spells": self.spells, "rings": self.rings,
-                 "paces": self.paces, "look": self.result()}, indent=1, ensure_ascii=False) + "\n")
+                 "paces": self.paces, "starts": self.judged, "look": self.result()}, indent=1, ensure_ascii=False) + "\n")
+
+    def see_starts(self, judged):
+        """Judge each session of a project expected whose start-up is over and that no look has judged (Request 148). With neither budget set, or with
+        the live sessions not known, no transcript is read."""
+        self.judged = dict(judged)
+        budgets = int(self.s["FIXED_LOAD_BUDGET"]), int(self.s["STARTUP_BUDGET"])
+        if not any(budgets) or not self.facts:
+            return
+        starts = startups.Starts(self.s["APP_TRANSCRIPTS"], self.env["HOME"])
+        self.judged = overstarts.still_kept(judged, {session["id"] for one in self.facts.values() for session in one["sessions"]}, self.now)
+        for name, one in sorted(self.facts.items()):
+            for session in factorycheck.present(one):
+                if session["id"] in self.judged:
+                    continue
+                row = starts.of(session["id"], name, self.folders[name])
+                over = None if row is None else overstarts.judge(row, *budgets)
+                if row is None:
+                    self.unseen.append(name)
+                elif over:
+                    self.over.append({"project": name, "session": live.label(session), "id": session["id"], "words": overstarts.words(row, *budgets)})
+                elif over is False:
+                    self.judged[session["id"]] = atwork.stamp(self.now)
 
     def load_state(self):
         """What the last look kept, or that of no look yet."""
@@ -4881,19 +4907,37 @@ class FactoryLook:
         tells = [t for t in tells if t["project"] != "bernstein"]
         if not tells:
             return
+        if self.mailed(*factorycheck.message(tells, self.now)):
+            for step in tells:
+                self.mark(step, "told")
+                self.did(step, f"Told bernstein that {factorycheck.is_wrong(step)}.", "told bernstein")
+
+    def mailed(self, subject, body):
+        """Send bernstein a message as podium; whether it went."""
         if not os.path.isdir(os.path.join(self.s["MAIL_ROOT"], askrestart.SENDER)):
             self.failed(4, f"bernstein was not told: {no_sender(self.s)}")
-            return
-        subject, body = factorycheck.message(tells, self.now)
+            return False
         try:
             run([self.s["LOBSTER_MAIL"], "send", "--as", askrestart.SENDER, "--to", "bernstein", "--subject", subject, "--root",
                  self.s["MAIL_ROOT"], "-"], self.env, "lobster-mail send to bernstein", stdin=body, also_fine=(DELIVERED,))
         except Stop as stopped:
             self.failed(4, f"bernstein was not told: {stopped.message}")
-            return
-        for step in tells:
-            self.mark(step, "told")
-            self.did(step, f"Told bernstein that {factorycheck.is_wrong(step)}.", "told bernstein")
+            return False
+        return True
+
+    def tell_starts(self):
+        """Tell bernstein of the sessions that started over budget, in one mail; one it could not be told of is judged again at the next look."""
+        told = [one for one in self.over if one["project"] != "bernstein"]
+        went = bool(told) and self.mailed(*overstarts.message(told, self.now))
+        for one in self.over:
+            if one["project"] == "bernstein":
+                said, note = "bernstein started over budget: it is not mailed about itself.", "said here only"
+            elif went:
+                said, note = f"Told bernstein that {one['project']} started over budget.", "told bernstein"
+            else:
+                continue
+            self.judged[one["id"]] = atwork.stamp(self.now)
+            self.did({"project": one["project"], "do": "tell", "words": "started over budget"}, said, note)
 
     def would(self):
         """The dry run's words for each step."""
@@ -4914,6 +4958,9 @@ class FactoryLook:
             subject, body = factorycheck.message(tells, self.now)
             self.done.append({"project": "bernstein", "do": "tell",
                               "words": f"Would send to bernstein, as {askrestart.SENDER}, subject \"{subject}\":\n\n{body}"})
+        for one in self.over:
+            lead = "Would say here only that" if one["project"] == "bernstein" else "Would tell bernstein that"
+            self.done.append({"project": one["project"], "do": "tell", "words": f"{lead} {one['project']} started over budget: {one['words']}"})
 
     def would_later(self, step):
         name, when = step["project"], f"{step['when']:%H:%M}Z"
@@ -4969,6 +5016,7 @@ class FactoryLook:
         if found["not_expected"]:
             lines.append("Not expected: " + "; ".join(f"{one['project']} ({one['why']}, {one['since'][:16]}Z)" for one in found["not_expected"])
                          + ".\n")
+        lines += [f"{name}: its start-up is NOT SEEN: its transcript cannot be read\n" for name in self.unseen]
         lines += [step["words"].rstrip("\n") + "\n" for step in self.done]
         return lead + "".join(lines) + ("Dry run: nothing was written, set, rung or sent.\n" if self.dry else "")
 

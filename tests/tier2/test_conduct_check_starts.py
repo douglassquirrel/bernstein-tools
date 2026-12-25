@@ -10,7 +10,6 @@ from test_conduct_tokens import named, store
 
 from tests.talk import start_up
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 BUDGETS = "FIXED_LOAD_BUDGET=70000\nSTARTUP_BUDGET=150000\n"
 
 
@@ -30,7 +29,6 @@ def sent(factory):
     return [done for done in factory.did() if done[0] == "send"]
 
 
-@WAITING
 def test_a_session_that_started_over_a_budget_is_told_once_with_both_figures_and_the_largest_things_read(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS, results=4)
@@ -45,7 +43,6 @@ def test_a_session_that_started_over_a_budget_is_told_once_with_both_figures_and
     assert factory.look(1)[1].count("over budget") == 0 and len(sent(factory)) == 1
 
 
-@WAITING
 def test_a_session_still_in_its_start_up_is_judged_once_it_is_over(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS, startup=None)
@@ -56,7 +53,6 @@ def test_a_session_still_in_its_start_up_is_judged_once_it_is_over(factory):
     assert "start-up 151,000 of 150,000 tokens, OVER, at request 2" in body
 
 
-@WAITING
 def test_one_within_its_budgets_is_never_said_and_not_read_again(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS, fixed=70_000, startup=150_000)
@@ -66,7 +62,6 @@ def test_one_within_its_budgets_is_never_said_and_not_read_again(factory):
     assert sent(factory) == [] and list(factory.state("check-state.json")["starts"]) == [factory.ident(SOUPS)]
 
 
-@WAITING
 def test_several_at_one_look_are_one_mail(factory):
     factory.has(SOUPS, "busy").has(STEWS, "idle")
     begins(factory, SOUPS)
@@ -76,7 +71,6 @@ def test_several_at_one_look_are_one_mail(factory):
     assert subject == "2 sessions started over budget" and body.count("\n- ") == 2
 
 
-@WAITING
 def test_the_next_session_of_a_project_is_judged_anew(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -87,7 +81,6 @@ def test_the_next_session_of_a_project_is_judged_anew(factory):
     assert [body.count('session "soups-tools 1"') for *_, body in sent(factory)] == [0, 1]
 
 
-@WAITING
 def test_a_dry_run_says_what_it_would_tell_and_remembers_nothing(factory):
     factory.has(SOUPS, "busy")
     factory.look(0)
@@ -98,7 +91,6 @@ def test_a_dry_run_says_what_it_would_tell_and_remembers_nothing(factory):
     assert sent(factory) == [] and factory.state("check-state.json") == before
 
 
-@WAITING
 def test_a_mail_that_could_not_be_sent_is_sent_at_the_next_look(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -112,7 +104,6 @@ def test_a_mail_that_could_not_be_sent_is_sent_at_the_next_look(factory):
     assert len(sent(factory)) == tried + 1
 
 
-@WAITING
 def test_bernstein_s_own_start_is_said_here_and_not_mailed(factory):
     folder = factory.world.conductor("bernstein", claw=SOUPS)
     factory.has(SOUPS, "idle").has("bernstein", "busy", folder=folder)
@@ -130,7 +121,6 @@ def test_an_old_session_that_has_handed_over_is_not_judged(factory):
     assert [one for one in sent(factory) if "over budget" in one[3]] == []
 
 
-@WAITING
 def test_with_neither_budget_set_no_transcript_is_read_and_nothing_kept(factory):
     factory.world.write_conf("REQUEST_BUDGET=1000\n")
     factory.has(SOUPS, "busy")
@@ -139,14 +129,12 @@ def test_with_neither_budget_set_no_transcript_is_read_and_nothing_kept(factory)
     assert sent(factory) == [] and factory.state("check-state.json")["starts"] == {}
 
 
-@WAITING
 def test_a_transcript_that_cannot_be_read_is_said_and_is_no_fault(factory):
     factory.has(SOUPS, "busy")
     code, out, err = factory.look(0)
     assert (code, err) == (0, "") and "soups-tools: its start-up is NOT SEEN: its transcript cannot be read\n" in out and sent(factory) == []
 
 
-@WAITING
 def test_what_was_judged_is_forgotten_a_week_after_its_session_has_gone(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -159,7 +147,6 @@ def test_what_was_judged_is_forgotten_a_week_after_its_session_has_gone(factory)
     assert old not in factory.state("check-state.json")["starts"]
 
 
-@WAITING
 def test_json_lists_what_was_told(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -167,7 +154,6 @@ def test_json_lists_what_was_told(factory):
     assert {"project": SOUPS, "do": "tell", "words": "Told bernstein that soups-tools started over budget."} in found["done"]
 
 
-@WAITING
 def test_a_state_file_from_before_is_read_as_it_is(factory):
     factory.has(SOUPS, "busy")
     factory.look(0)
