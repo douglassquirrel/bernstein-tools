@@ -374,7 +374,6 @@ def test_all_with_the_listing_unread_says_it_once_for_all_who_have_nobody_on_dut
     assert code == 6 and "nothing to stop" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)])
 def test_wake_all_with_nobody_on_duty_and_the_listing_unread_names_the_projects(world, extra):
     for name in ("soups-tools", "stews-tools"):
@@ -387,7 +386,6 @@ def test_wake_all_with_nobody_on_duty_and_the_listing_unread_names_the_projects(
                    "so no Wake was sent and nothing was rung\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_wake_all_with_nobody_on_duty_names_a_project_with_several_sessions_alive(world):
     claw(world, None, sessions=2)
     code, out, err = world.conduct("wake", "--all")

@@ -2934,8 +2934,8 @@ def wake(a, s, env, today, out, err, sleep):
     bells = Bells(s, env, "Wake", a.no_ring)
     found, nothing, boxes = targets_for(a, s, env, sleep, "wake", bells, stale_too=True)
     if nothing:
-        said = None if a.all else bells.refused(a.project, boxes[a.project], "wake it")
-        out.write(said or ("" if bells.unseen else nothing))
+        said = bells.refused_of_all(a, boxes, (), "wake it") if a.all else bells.refused(a.project, boxes[a.project], "wake it")
+        out.write((said or "") + ("" if bells.unseen or said and not a.all else nothing))
         bells.finish()
         return
 
