@@ -4377,47 +4377,77 @@ def rods_verb(a, s, env, now, out, err, sleep):
     """conduct rods in and conduct rods out (PLAN.md, Settled 265): set every project expected at work to the relaxed pace and keep that it was
     done on purpose, or set those back to normal. It sends no mail and rings nobody."""
     kept, why = rods.load(s["RODS"])
-    records, unlisted = atwork.load(s["AT_WORK"]) if a.way == "in" else ({}, None)
-    if why or unlisted:
-        raise Stop(4, f"{why or unlisted}: nothing was set")
-    if a.way == "out" and not kept["in"]:
+    if why:
+        raise Stop(4, f"{why}: nothing was set. Move the file away and the rods count as out")
+    if a.way == "in":
+        rods_in(a, kept, s, env, now, out, sleep)
+    elif kept["in"]:
+        rods_out(a, kept, s, env, now, out, sleep)
+    else:
         out.write("The rods are not in: nothing was set.\n")
-        return
+
+
+def rods_in(a, kept, s, env, now, out, sleep):
+    records, why = atwork.load(s["AT_WORK"])
+    if why:
+        raise Stop(4, f"{why}: nothing was set")
     boxes = listing(s, env, sleep)
-    level = "relaxed" if a.way == "in" else "normal"
-    names = [name for name, record in sorted(records.items()) if record["on"] and not own(name, s)] if a.way == "in" else kept["set"]
-    if a.way == "in" and not names:
+    names = [name for name, record in sorted(records.items()) if record["on"] and not own(name, s)]
+    if not names:
         out.write("Nobody is on the list of who is expected at work: nobody's pace was set.\n")
     names = [name for name in names if to_be_set(name, boxes.get(name), a.way, kept, out)]
-    after = rods.went_in(kept, names, now) if a.way == "in" else rods.went_out(now)
     if a.dry_run:
-        out.write("".join(f"Would set the pace of {name} to {level}.\n" for name in names)
-                  + f"Would keep that the rods are {a.way}{', so that conduct check leaves the relaxed pace alone' if a.way == 'in' else ''}.\n"
-                  "Dry run: nothing was set or kept.\n")
+        would_set(names, "relaxed", "in, so that conduct check leaves the relaxed pace alone", out)
         return
+    try:                                # kept before the first pace is set, or a check that looks meanwhile would set it back
+        after = rods.keep(s["RODS"], lambda held: rods.went_in(held, names, now))
+    except rods.NotKept as refused:
+        raise Stop(4, f"{refused}: nothing was set")
+    failed = set_paces(names, "relaxed", s, env, out)
+    out.write(f"The rods are in since {succession.said(after['since'], now)}. conduct check leaves the relaxed pace alone until: conduct rods out\n")
+    if failed:
+        raise Stop(4, not_set(failed, "relaxed"))
 
-    def keep():
-        try:
-            rods.keep(s["RODS"], after)
-        except rods.NotKept as refused:
-            raise Stop(4, str(refused) + (": nothing was set" if a.way == "in" else ": the paces are set, and conduct check still takes the rods to be in"))
-    if a.way == "in":                   # kept first, or a check that looks meanwhile would set the first ones back; at out, last
-        keep()
-    failed = []
+
+def rods_out(a, kept, s, env, now, out, sleep):
+    boxes = listing(s, env, sleep)
+    names = [name for name in kept["set"] if to_be_set(name, boxes.get(name), a.way, kept, out)]
+    if a.dry_run:
+        would_set(names, "normal", "out", out)
+        return
+    failed = set_paces(names, "normal", s, env, out)
+    wrong = [not_set(failed, "normal")] if failed else []
+    try:                                # those that failed stay set, so that a second run takes them up and the check leaves them alone till then
+        rods.keep(s["RODS"], lambda held: {**held, "set": sorted(failed)} if failed else rods.went_out(now))
+    except rods.NotKept as refused:
+        wrong.append(str(refused))
+    if wrong:
+        raise Stop(4, f"{'; '.join(wrong)}; so the rods still count as in for conduct check: run conduct rods out again")
+    out.write(f"The rods are out (they were in since {succession.said(kept['since'], now)}).\n")
+
+
+def would_set(names, level, kept_as, out):
+    """The dry run's words for the paces and for what would be kept."""
+    out.write("".join(f"Would set the pace of {name} to {level}.\n" for name in names)
+              + f"Would keep that the rods are {kept_as}.\nDry run: nothing was set or kept.\n")
+
+
+def set_paces(names, level, s, env, out):
+    """Set the pace of each and say so; {name: why} of those whose pace could not be set."""
+    failed = {}
     for name in names:
         try:
             pace(s, env, name, level)
         except Stop as stopped:
-            failed.append(f"{name} ({first_line(stopped)})")
+            failed[name] = first_line(stopped)
         else:
             out.write(f"Set the pace of {name} to {level}.\n")
-    if a.way == "out":
-        keep()
-        out.write(f"The rods are out (they were in since {succession.said(kept['since'], now)}).\n")
-    else:
-        out.write(f"The rods are in since {succession.said(after['since'], now)}. conduct check leaves the relaxed pace alone until: conduct rods out\n")
-    if failed:
-        raise Stop(4, f"the pace of {len(failed)} project{'' if len(failed) == 1 else 's'} could not be set to {level}: {'; '.join(failed)}")
+    return failed
+
+
+def not_set(failed, level):
+    return (f"the pace of {factorycheck.plural(len(failed), 'project')} could not be set to {level}: "
+            + "; ".join(f"{name} ({why})" for name, why in failed.items()))
 
 
 def to_be_set(name, entry, way, kept, out):
@@ -4426,6 +4456,8 @@ def to_be_set(name, entry, way, kept, out):
     if entry is None:
         why = "has no mailbox: passed over"
     elif way == "in":
+        if entry.get("pace") == "eager":
+            out.write(f"{name} is at the eager pace: rods out will set it to normal.\n")
         if entry.get("pace") != "relaxed" or name in kept["set"]:
             return entry.get("pace") != "relaxed"
         why = "is at the relaxed pace already: it is left so, and rods out will not change it"
@@ -4579,7 +4611,7 @@ class FactoryLook:
         gap = factorycheck.is_gap(self.last, self.now)
         counted = self.now if gap else atwork.when_of(state["counted_from"])
         for one in self.facts.values():         # not known whether they are in: a pace that may be relaxed on purpose is left alone
-            one["damped"] = one["pace"] == "relaxed" and (self.rods is None or self.rods["in"])
+            one["damped"] = one["pace"] == "relaxed" and (factorycheck.NOT_KNOWN if self.rods is None else self.rods["in"])
         faults = {name: factorycheck.judge(one, self.now, counted) for name, one in self.facts.items()}
         unsure = {name: {"asleep"} for name, one in self.facts.items() if one["watching"] is None}
         for name, why in self.refused.items():
@@ -4665,6 +4697,11 @@ class FactoryLook:
         self.paces.setdefault(name, []).append(atwork.stamp(self.clock()))
         self.did(step, f"Set the pace of {name} to normal.", "set to normal")
 
+    def line_for(self, name):
+        """The line, and the prompt that asks for it, that a session asleep is rung with."""
+        return bell.RELAXED if factorycheck.damped(self.facts[name]) else bell.WATCH
+
+
     def ring(self, step):
         """Ring a session asleep, if a fresh look says it still may be; [a step that tells bernstein] when the ring failed."""
         name = step["project"]
@@ -4685,7 +4722,7 @@ class FactoryLook:
         notes = io.StringIO()
         self.signed_out = login_state(self, notes)
         done, why = ("not", self.signed_out) if self.signed_out else bell.ring(
-            self.s["CLAUDE"], there[0], [x for each in found.values() for x in each], self.env, saying=bell.WATCH)
+            self.s["CLAUDE"], there[0], [x for each in found.values() for x in each], self.env, saying=self.line_for(name))
         self.mark(step, "acted")
         self.rings.setdefault(name, []).append(atwork.stamp(self.clock()))
         if done == "rung":
@@ -4727,7 +4764,7 @@ class FactoryLook:
             elif step["do"] == "pace":
                 words = f"Would set the pace of {name} to normal."
             elif step["do"] == "ring":
-                words = f"Would ring {name}'s session ({live.shown(self.facts[name]['sessions'][0])}) with this line: {bell.WATCH_LINE}"
+                words = f"Would ring {name}'s session ({live.shown(self.facts[name]['sessions'][0])}) with this line: {self.line_for(name)[0]}"
             elif name == "bernstein":
                 words = f"Would say here only that bernstein is {factorycheck.IS[step['kind']]}: it is not mailed about itself."
             if words:
@@ -4768,7 +4805,8 @@ class FactoryLook:
         return {"looked": atwork.stamp(self.now), "last_look": self.last, "expected": len(rows), "awake": sum(row["awake"] is True for row in rows),
                 "projects": rows, "not_expected": [{"project": name, "since": record["since"], "why": record["why"]}
                                                    for name, record in sorted((self.records or {}).items()) if not record["on"]],
-                "blind": self.blind, "done": self.done, "dry_run": self.dry, "rods_in": self.rods["since"] if self.rods and self.rods["in"] else None}
+                "blind": self.blind, "done": self.done, "dry_run": self.dry, "rods_in": self.rods["since"] if self.rods and self.rods["in"] else None,
+                "relaxed": sum(bool(one["damped"]) for one in self.facts.values())}
 
     def text(self):
         found = self.result()
@@ -4784,7 +4822,7 @@ class FactoryLook:
         lines = [self.last_words()] if self.dry else []
         lines += [f"NOT SEEN: {why}\n" for why in self.blind]
         if found["rods_in"]:
-            lines.append(f"The rods are in since {succession.said(found['rods_in'], self.now)}: a relaxed pace is left alone.\n")
+            lines.append(f"The rods are in since {succession.said(found['rods_in'], self.now)}: a relaxed pace is left alone ({factorycheck.plural(found['relaxed'], 'project')}).\n")
         for row in found["projects"]:
             lines += self.row_lines(row)
         if found["not_expected"]:

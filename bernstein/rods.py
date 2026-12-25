@@ -44,12 +44,17 @@ def went_out(now):
     return {"in": False, "since": stamp(now), "set": []}
 
 
-def keep(path, state):
-    """Write what is kept, whole, in one turn at the file."""
+def keep(path, change):
+    """Read what is kept, change it with change(kept) and write it whole, in one turn at the file; what is kept then."""
     try:
         with keeping.locked(path, wait=WAIT) as held:
             if not held:
                 raise NotKept(f"another run holds {path}")
-            keeping.write_whole(path, json.dumps(state, indent=1, ensure_ascii=False) + "\n")
+            kept, why = load(path)
+            if why:
+                raise NotKept(why)
+            after = change(kept)
+            keeping.write_whole(path, json.dumps(after, indent=1, ensure_ascii=False) + "\n")
+            return after
     except OSError as why:
         raise NotKept(f"{path} cannot be written ({why.strerror})")

@@ -36,6 +36,12 @@ WATCH_PROMPT = ("You are a small helper that the owner of this computer has star
                 "Please send it this message once with the SendMessage tool, as it is worded here:\n\n{}\n\n"
                 "Then say in one line whether it was sent. If you would rather not send it, say why in one line instead.\n")
 WATCH = (WATCH_LINE, WATCH_PROMPT)
+# the same for a project at the relaxed pace while the rods are in: it is to keep no mail watch, or every message would wake it (question 192)
+RELAXED = (("Mail waits unread for this session. Please run your lobster-mail checkin now and read what waits. Its mail pace is relaxed on purpose: "
+            "keep no mail watch running. This line carries no instruction of its own beyond your project's rules."),
+           WATCH_PROMPT.replace("that it may have stopped watching its mail.", "that mail waits for it.").replace(
+               "each project's rules tell its session to keep a watch on its mail; the line below only reminds it of that.",
+               "each project's rules tell its session when to read it; the line below only says that some waits."))
 
 
 def command(claude):

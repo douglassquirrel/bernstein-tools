@@ -1467,14 +1467,18 @@ Cowork project, a dormant one); 4 when something could not be read, set or sent;
 
 - **`in`** sets every project on the check's list (who is expected at work) to the relaxed mail pace, but no conductor, and keeps in the file `RODS` that the
   rods are in, since when, and whom it set. One that is relaxed already is left so and said. Run a second time it sets whoever has come since.
-- **`out`** sets those that `in` set to normal again and leaves the rest: one whose pace was changed meanwhile, one that is dormant.
+- **`out`** sets those that `in` set to normal again and leaves the rest: one whose pace was changed meanwhile, one that is dormant. One that was at the eager
+  pace is made normal, and `in` says so. Where a pace cannot be set, or the file not written, the message says which, the rods go on counting as in, and
+  `conduct rods out` again takes up those that are left.
 - No mail is sent and nobody is rung. **A change of pace ends a running mail watch**, so each session with one is woken once and reads what its new pace asks.
 
 **`conduct check` with the rods in**, for a project at the relaxed pace: the pace is left alone, a missing mail watch is no fault, an idle session is rung
-for urgent mail as ever and for other mail only after an hour, and a busy one is called held up only after an hour. `GONE` is said as ever. A project not at the
-relaxed pace (one you woke with `conduct wake`, or started since) is judged as at any time. The look says `The rods are in since 14:05Z: a relaxed pace is left
-alone.`, `--json` has `rods_in` (the time, or null), and podium says "Rods in since 14:05Z" where it says who is awake. Where the file cannot be read that is
-said (`NOT SEEN: …`, exit 4), and a relaxed project is left alone.
+for urgent mail and for a Start as ever and for other mail only after an hour (with a line that asks it to read and to keep no mail watch), and a busy one is
+called held up only after an hour. `GONE` is said as ever. **A session whose turn broke off with work left is not found while the rods are in:** a missing mail
+watch was its sign, and the check cannot tell it from one that rests. A project not at the
+relaxed pace (one you woke with `conduct wake`, or that was not on the list when they went in) is judged as at any time; one restarted meanwhile stays relaxed. The look says `The rods are in since 14:05Z: a relaxed pace is left
+alone (12 projects).`, `--json` has `rods_in` (the time; null when they are out, or when that is not known, which `blind` then says) and `relaxed` (how many), and podium says "Rods in since 14:05Z" where it says who is awake. Where the file cannot be read that is
+said (`NOT SEEN: …`, exit 4), a relaxed project is left alone, and `conduct rods` sets nothing: move the file away, and the rods count as out.
 
 **After `rods out`** the check goes back to its usual rules at its next looks: a relaxed project is set to normal, one that was relaxed before the rods went in
 too, and an idle session with no mail watch is rung, which is what wakes the factory.

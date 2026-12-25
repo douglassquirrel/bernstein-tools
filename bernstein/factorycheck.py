@@ -122,9 +122,17 @@ def awake(one, wrong):
     return False if wrong or not present(one) else None if doing(one) == UNKNOWN else True
 
 
+NOT_KNOWN = "not known"             # damped, where conduct cannot read whether the rods are in
+
+
+def pressing(message):
+    """Whether a message is rung for at any pace: an urgent one, or the Start of a session that may have broken off before it read it."""
+    return message["urgent"] or message["from"] == "bernstein" and message["subject"].startswith("Start: ")
+
+
 def damped(one):
     """Whether it is at the relaxed pace on purpose, the rods being in: it keeps no mail watch then, and is not to be woken for every message."""
-    return one.get("damped", False)
+    return bool(one.get("damped"))
 
 
 def left_unread(one, now):
@@ -137,7 +145,7 @@ def judge(one, now, counted_from):
     """{kind: the words} for what is wrong with a project at this look."""
     unread = left_unread(one, now)
     if damped(one):
-        unread = [m for m in unread if m["urgent"] or now - max(m["sent"], counted_from) > DAMPED]
+        unread = [m for m in unread if pressing(m) or now - max(m["sent"], counted_from) > DAMPED]
     if not present(one):
         return {} if starting(one, now) else {"gone": gone_words(one)}
     found = {"pace": "its mail pace is relaxed"} if one["pace"] == "relaxed" and not damped(one) else {}
@@ -163,7 +171,7 @@ def well(one, now):
     if doing(one) != "idle":
         return doing(one)
     if damped(one) and not one["watching"] and not will_wake(one):
-        return "idle at the relaxed pace, the rods in"
+        return "idle at the relaxed pace; whether the rods are in is not known" if one["damped"] == NOT_KNOWN else "idle at the relaxed pace, the rods in"
     return {True: "idle, its mail watch running", False: f"idle, with {will_wake(one) or 'no mail watch running'}"}.get(
         one["watching"], "idle; whether its mail watch runs is not known")
 

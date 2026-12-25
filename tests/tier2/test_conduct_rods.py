@@ -11,7 +11,6 @@ from test_conduct_check import SOUPS, STEWS, Factory, at, iso
 from bernstein import bell
 from bernstein import rods as rods_kept
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 PIES = "pies-tools"
 
 
@@ -96,7 +95,7 @@ def test_a_project_on_the_list_with_no_mailbox_is_passed_over_and_said(three):
     assert code == 0 and "stews-tools has no mailbox: passed over.\n" in out and three.did() == [("pace", SOUPS, "relaxed")]
 
 
-@pytest.mark.parametrize("name", ["at-work.json", pytest.param("rods.json", marks=waiting)])
+@pytest.mark.parametrize("name", ["at-work.json", "rods.json"])
 @pytest.mark.parametrize("way", ["in", "out"])
 def test_a_file_that_cannot_be_read_stops_it_with_nothing_set(three, name, way):
     if (name, way) == ("at-work.json", "out"):
@@ -172,7 +171,6 @@ def quiet(factory):
     return damped(factory.has(SOUPS, "idle", watch=False), SOUPS)
 
 
-@waiting
 def test_a_relaxed_pace_is_left_alone_and_a_missing_mail_watch_is_no_fault(quiet):
     before = quiet.did()
     for minutes in (1, 3, 5, 7, 9):
@@ -232,7 +230,6 @@ def test_with_the_rods_out_again_a_relaxed_pace_is_set_right_as_before(quiet):
     assert ("pace", SOUPS, "normal") in quiet.did()[before:]
 
 
-@waiting
 def test_where_it_cannot_be_read_whether_the_rods_are_in_that_is_said_and_a_relaxed_project_is_left_alone(quiet):
     path = os.path.join(quiet.world.home, ".bernstein", "rods.json")
     with open(path, "w", encoding="utf-8") as f:
@@ -266,7 +263,6 @@ def test_podium_says_that_the_rods_are_in_where_it_says_who_is_awake(quiet):
     assert "Rods in since 09:40Z on 18 October" in late
 
 
-@waiting
 def test_where_it_cannot_be_kept_in_sets_nobody_and_out_says_what_the_check_still_believes(three, monkeypatch):
     def refuse(path, change):
         raise rods_kept.NotKept(f"another run holds {path}")
@@ -284,7 +280,6 @@ def test_where_it_cannot_be_kept_in_sets_nobody_and_out_says_what_the_check_stil
 
 # --- after gardener's fresh reading, 25 December 2026 ---
 
-@waiting
 @pytest.mark.parametrize("kept", [True, False])
 def test_out_says_what_was_done_and_keeps_the_rods_in_for_those_that_failed(three, monkeypatch, kept):
     rods(three, "in")
@@ -302,7 +297,6 @@ def test_out_says_what_was_done_and_keeps_the_rods_in_for_those_that_failed(thre
     assert three.state("rods.json") == {"in": True, "since": iso(1), "set": [SOUPS, STEWS]}
 
 
-@waiting
 def test_a_second_out_takes_up_only_those_that_failed(three):
     rods(three, "in")
     damped(three, SOUPS, STEWS)
@@ -316,7 +310,6 @@ def test_a_second_out_takes_up_only_those_that_failed(three):
     assert three.state("rods.json")["in"] is False
 
 
-@waiting
 def test_a_relaxed_session_is_rung_with_a_line_that_asks_for_no_mail_watch(quiet):
     quiet.mail(SOUPS, (0, "bernstein", "Come at once")).gathers(SOUPS, -5, urgent=True)
     quiet.look(4)
@@ -328,7 +321,6 @@ def test_a_relaxed_session_is_rung_with_a_line_that_asks_for_no_mail_watch(quiet
     assert json.loads(data)["message"] == bell.RELAXED[0]
 
 
-@waiting
 def test_a_start_that_waits_unread_is_rung_for_as_ever(quiet):
     quiet.mail(SOUPS, (0, "bernstein", "Start: soups-tools"))
     for minutes in (4, 6, 9):
@@ -336,7 +328,6 @@ def test_a_start_that_waits_unread_is_rung_for_as_ever(quiet):
     assert [what for what in quiet.did() if what[0] == "ring"] == [("ring", f"{SOUPS} 0")]
 
 
-@waiting
 def test_one_at_the_eager_pace_is_told_apart_for_out_makes_it_normal(three):
     three.boxes[SOUPS]["pace"] = "eager"
     assert "soups-tools is at the eager pace: rods out will set it to normal.\nSet the pace of soups-tools to relaxed.\n" in rods(three, "in")[1]

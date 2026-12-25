@@ -8,7 +8,6 @@ import pytest
 
 from bernstein import rods
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 NOW = datetime.datetime(2026, 10, 18, 9, 40, 5, tzinfo=datetime.timezone.utc)
 
 
@@ -16,7 +15,6 @@ def test_with_no_file_the_rods_are_out(tmp_path):
     assert rods.load(str(tmp_path / "none.json")) == ({"in": False, "since": None, "set": []}, None)
 
 
-@waiting
 def test_what_is_kept_is_what_is_read(tmp_path):
     path = str(tmp_path / "state" / "rods.json")
     for state in (rods.went_in(rods.OUT, ["soups", "café"], NOW), rods.went_out(NOW)):
@@ -34,13 +32,17 @@ def test_a_file_that_is_something_else_is_not_taken_for_in_or_out(tmp_path, held
     assert rods.load(str(path)) == (None, f"{path} is not what conduct rods keeps")
 
 
-@waiting
 def test_a_file_that_cannot_be_read_or_written_or_that_another_run_holds_is_said(tmp_path, monkeypatch):
     folder = tmp_path / "rods.json"
     folder.mkdir()
     assert rods.load(str(folder)) == (None, f"{folder} cannot be read (Is a directory)")
-    with pytest.raises(rods.NotKept, match=r"cannot be written \("):
+    with pytest.raises(rods.NotKept, match=r"cannot be read \(Is a directory\)$"):
         rods.keep(str(folder), lambda _kept: rods.went_out(NOW))
+    def full(path, text):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as patched, pytest.raises(rods.NotKept, match=r"cannot be written \(No space left on device\)$"):
+        patched.setattr(rods.keeping, "write_whole", full)
+        rods.keep(str(tmp_path / "full.json"), lambda _kept: rods.went_out(NOW))
     monkeypatch.setattr(rods, "WAIT", 0)
     path = tmp_path / "held.json"
     with open(f"{path}.lock", "w") as other:
@@ -56,7 +58,6 @@ def test_a_second_in_keeps_the_first_time_and_joins_the_names():
     assert json.loads(json.dumps(first)) == first
 
 
-@waiting
 def test_what_another_run_has_kept_meanwhile_is_joined_and_not_written_over(tmp_path):
     path = str(tmp_path / "rods.json")
     rods.keep(path, lambda kept: rods.went_in(kept, ["a"], NOW))
