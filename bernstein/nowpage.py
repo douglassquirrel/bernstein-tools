@@ -10,7 +10,7 @@ import urllib.parse
 
 from bernstein import awake as awake_page
 from bernstein import background, fuel, podium, succession
-from bernstein.podium import e, span, stamp
+from bernstein.podium import as_of, e, old_line, span, stamp
 
 GROUPS = (("needs", "Needs you"), ("new", "New for you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
 WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
@@ -410,10 +410,17 @@ def needs_count(rows, now):
             + sum(1 for r in rows if unopened(r)))
 
 
-def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None, order=None):
+def heading(key, title, members, order, old):
+    """A group's heading: Needs you says beside its count when an old picture is from (Request 144), and under it how it is ordered."""
+    beside = f' <span class="small">as of {as_of(old)}</span>' if old and key == "needs" else ""
+    return f'<h2 class="g-{key}">{title} ({len(members)}){beside}</h2>' + (order_line(order) if key == "needs" else "")
+
+
+def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None, order=None, old=None):
     """The Now page's view: the groups of sessions, then the foot. The root says how many need you, for the tab's title.
     awake: what is known of the standing check (Panel.awake), or None: trouble above the groups, a quiet line in the foot.
-    order: the order of Needs you (Panel.needs_order), or None: the longest wait first and nothing said of it."""
+    order: the order of Needs you (Panel.needs_order), or None: the longest wait first and nothing said of it.
+    old: how old the rows are, and why (Panel.shown), or None when they are new: said first."""
     if error:
         return f'<div class="now" data-needs="0"><p class="error">{e(error)}</p></div>'
     rows = [r for r in rows if isinstance(r, dict)]
@@ -432,7 +439,7 @@ def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None, 
             continue
         if key == "needs":
             needs = len(members)
-        parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2>' + (order_line(order) if key == "needs" else "")
+        parts.append(f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
                      + '<ul class="sessions">' + "".join(
                          form_html(s, now, False) if s.get("form") else session_html(s, by_name, now) for s in members) + "</ul></section>")
     listing = top.get("live_listing") if isinstance(top, dict) else None
@@ -441,7 +448,7 @@ def now_view(rows, now, top=None, token="", usage=None, error=None, awake=None, 
     narrow = (f'<p class="stripline"><a class="stripopen" href="{e("/?t=" + urllib.parse.quote(token, safe="") + "&strip=1")}" '
               f'target="podium-strip">Strip</a></p>') if token else ""
     above, below = awake_parts(awake, now)
-    return (f'<div class="now" data-needs="{needs}">' + above + "".join(parts) + below + foot(rows, top, usage, token, now) + narrow
+    return (f'<div class="now" data-needs="{needs}">' + old_line(old, now) + above + "".join(parts) + below + foot(rows, top, usage, token, now) + narrow
             + "</div>")
 
 
@@ -617,13 +624,13 @@ def said_apart(says, shown):
     return f'<section class="grp" data-group="said"><h2 class="g-said">Just now</h2><ul>{"".join(items)}</ul></section>'
 
 
-def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=None, order=None):
+def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=None, order=None, old=None):
     """The Now page for a window about 180 points wide (Request 97): the same groups, an entry for each session, and nothing else.
     The token is the Fuel block's link to Fuel and server (the page's one link to the whole of Now is made with the page).
     says: what the actions podium has sent say, by project (Request 104). usage: what conduct usage said (a dict), or why it could not
     (text), or None when podium is not to say; the Fuel block (Requests 109 and 110) is the first thing in what is returned, above every
     group, whatever they hold, and an error, and ends in `fuel.MARK` so that the page can lift it above its own lines.
-    awake, order: as now_view's."""
+    awake, order, old: as now_view's."""
     block = fuel.html(usage, now, token)
     lead = block + fuel.MARK if block else ""
     if error:
@@ -640,11 +647,11 @@ def strip_view(rows, now, token="", error=None, says=None, usage=None, awake=Non
         if key in ("new", "project"):
             members.sort(key=lambda s: (stamp(s["since"]) is None, stamp(s["since"]) or now))
         if members:
-            parts.append(f'<section class="grp" data-group="{key}"><h2 class="g-{key}">{title} ({len(members)})</h2>' + (order_line(order) if key == "needs" else "")
+            parts.append(f'<section class="grp" data-group="{key}">' + heading(key, title, members, order, old)
                          + "<ul>" + "".join(form_html(s, now, True) if s.get("form") else strip_entry(s, now, says) for s in members) + "</ul></section>")
     if not found:
         parts.append('<p class="empty">No session is open.</p>')
     parts.append(said_apart(says or {}, {s["row"]["mailbox"] for s in found}))
     needs = needs_count(rows, now)
     above, below = awake_parts(awake, now, strip=True)
-    return lead + f'<div class="strip" data-needs="{needs}">' + above + "".join(parts) + below + "</div>"
+    return lead + f'<div class="strip" data-needs="{needs}">' + old_line(old, now) + above + "".join(parts) + below + "</div>"

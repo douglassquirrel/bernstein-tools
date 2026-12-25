@@ -193,7 +193,6 @@ def ran(returncode=0, stdout="", stderr=""):
     return run
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_asking_conduct_runs_status_json_as_an_argument_list_and_reads_the_rows():
     run = ran(stdout=RAW)
     assert podium.ask_conduct("/x y/conduct", {"HOME": "/h"}, run) == (ROWS, RAW, None)
@@ -217,7 +216,6 @@ def test_asking_conduct_refuses_output_that_is_not_its_json(printed):
         [], None, "conduct status --json did not print the expected JSON")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_asking_conduct_says_so_when_it_cannot_be_run_or_does_not_answer():
     def missing(argv, **kwargs):
         raise FileNotFoundError(2, "No such file or directory")

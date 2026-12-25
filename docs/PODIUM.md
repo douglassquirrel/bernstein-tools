@@ -287,10 +287,15 @@ It runs only while this command runs: stop it with Ctrl-C.
   If that port is in use, a free one is used and podium says so.
 - `--no-open` prints the link without opening the browser. If the browser cannot be opened, podium
   says so and serves all the same.
-- If `conduct status` fails, the page shows its message in place of the cards and tries again at the
-  next refresh; if podium itself has stopped, the page says so.
+- **When the Mac is busy podium keeps its last good picture** (Request 144). It runs one `conduct status` at a time, whoever asks, and gives it up to
+  120 seconds. A page waits up to 10 seconds for the answer; then, or where it fails, it shows the last good one with a line first on the page, the
+  strip too: "As of 10:12Z, 3 min ago: conduct status has not answered yet." (or the reason it failed). The time is when that answer was begun; one that
+  took over 30 seconds says so. From 5 minutes on the line is red. "Needs you (3)" then says "as of 10:12Z" beside its count, and so does the tab's title.
+  What became of a Start podium sent is said on an old picture only where it was seen to be right. The buttons work as ever: `conduct` looks again
+  at every press. Only where no answer has been good since podium started does the page show the failure's message alone; it tries again at the next
+  refresh. If podium itself has stopped, the page says so.
 - Addresses: `/` the page, `/view` the part that is made again, `/status` what `conduct status --json`
-  printed (502 with the reason when it failed), each answering GET with `?t=<token>`. The buttons POST
+  printed (the last good answer where a new one is late or failed, with `podium`: `as_of` and `why` put in; 502 with the reason when none has been good), each answering GET with `?t=<token>`. The buttons POST
   JSON to `/run` (`{"t": token, "action": {…}}`), which runs the action; there is no `/preview`.
 
 | Code | Meaning |

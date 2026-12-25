@@ -205,8 +205,9 @@ def test_a_start_that_worked_is_remembered_from_before_conduct_ran_with_its_plac
     panel = a_panel(tmp_path)
     panel.send({"verb": "wake", "project": "soups-tools"})
     panel.send({"verb": "start", "project": "soups-tools"})
-    assert panel.starts == {"soups-tools": {"at": SENT + datetime.timedelta(seconds=2), "entry": 1, "right": None}}
-    assert panel.entries[1]["time"] == f"{SENT + datetime.timedelta(seconds=3):%Y-%m-%dT%H:%M:%SZ}"
+    at = panel.starts["soups-tools"]["at"]                              # the clock moves a second each time it is read
+    assert panel.starts == {"soups-tools": {"at": at, "entry": 1, "right": None}}
+    assert panel.entries[1]["time"] == f"{at + datetime.timedelta(seconds=1):%Y-%m-%dT%H:%M:%SZ}"
     assert sorted(panel.entries[1]) == ["command", "error", "exit", "log_error", "output", "reminder", "time"]
 
 
@@ -292,16 +293,17 @@ def test_the_page_asked_for_is_made_with_the_panel_s_checks(tmp_path):
 
 def test_the_start_is_timed_before_conduct_runs_so_a_session_opened_while_it_ran_counts_as_new(tmp_path):
     panel = a_panel(tmp_path)
-    plain = panel.run
+    plain, before = panel.run, []
 
     def slow(argv, **kwargs):
         if argv[1:2] == ["start"]:
+            before.append(panel.clock.now)
             panel.clock.now += datetime.timedelta(seconds=20)       # conduct start takes its time
         return plain(argv, **kwargs)
 
     panel.run = slow
     panel.send({"verb": "start", "project": "soups-tools"})
-    assert panel.starts["soups-tools"]["at"] == SENT + datetime.timedelta(seconds=1)
+    assert [panel.starts["soups-tools"]["at"]] == before
     rows = [a_row("off", None, live=started(10))]                   # opened ten seconds in, while conduct ran
     assert panel.checks(rows, top(), NOW)[0]["state"] == "right"
 

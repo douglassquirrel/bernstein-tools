@@ -903,7 +903,27 @@ def usage_strip(found, now):
     return f'<p class="usage pace-{kind}">{e(" ".join(said))}</p>'
 
 
-def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None, part="all", says=None):
+FRESH = 30          # seconds: an answer begun no longer ago than this is shown as new
+OLD_MINUTES = 5     # from here on the line that says how old the picture is stands in red
+UNANSWERED = "conduct status has not answered yet"
+
+
+def as_of(old):
+    """The time of an old picture ({"as_of", "why"}, Panel.shown), as every page says it; "" for none."""
+    return f"{old['as_of']:%H:%M}Z" if old else ""
+
+
+def old_line(old, now):
+    """The line that says how old a picture is and why, first on every page that shows one; "" for a new one (Request 144)."""
+    if not old:
+        return ""
+    minutes = max(0, int((now - old["as_of"]).total_seconds() // 60))
+    age = f", {span(minutes)} ago" if minutes else ""
+    return (f'<p class="oldpicture{" error" if minutes >= OLD_MINUTES else ""}">As of {as_of(old)}{age}: '
+            f'{e(" ".join(old["why"].split()))}.</p>')
+
+
+def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), server_idle_warn=60, usage=None, part="all", says=None, old=None):
     """The part of the page that is made again at every refresh: when, then the usage strip, then the cards or the
     error, then what podium has run. top is everything conduct status --json printed (for whether it read the listing
     of live sessions, and the server's line); idle_warn, the minutes at which an idle session is marked;
@@ -912,12 +932,12 @@ def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), s
     (text), or None when podium is not to say. part says what is made: "all" (the one page as it was), or one of the
     pages Request 94 made of it: "projects" (the cards and the all buttons), "fuel" (the usage strip, the server line and
     each live session's context and budgets) or "activity" (what podium has run). says: what podium's own actions say, by
-    project, for a conductor's line (Request 136)."""
-    asof = f'<p class="asof">As of {now:%H:%M:%S} UTC</p>'
+    project, for a conductor's line (Request 136). old: how old rows is, and why (Panel.shown), or None when it is new."""
+    asof = old_line(old, now) if old and part != "activity" else f'<p class="asof">As of {now:%H:%M:%S} UTC</p>'
     tail = activity(entries, checks) if part == "all" else ""
     wrong = f'<p class="error">{e(error)}</p>' if error else ""
     if part == "activity":
-        return asof + wrong + (activity(entries, checks) or '<h2>Activity</h2><p class="empty">Nothing has been run yet.</p>')
+        return asof + old_line(old, now) + wrong + (activity(entries, checks) or '<h2>Activity</h2><p class="empty">Nothing has been run yet.</p>')
     parts = [asof + (usage_strip(usage, now) if part in ("all", "fuel") else "")]
     if error:
         return parts[0] + wrong + tail
@@ -1021,6 +1041,8 @@ h2, .asof { font-size: 13px; font-weight: 600; text-transform: uppercase; letter
   color: var(--small-accent); }
 h2 { margin: 14px 0 5px; }
 .asof { margin: 8px 0 12px; font-variant-numeric: tabular-nums; }
+.oldpicture { margin: 8px 0 12px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.oldpicture.error { font-weight: 600; }
 .asof::after { content: ""; display: block; width: 9rem; height: 3px; background: var(--accent); margin-top: 6px; }
 .usage { margin: 0 0 12px; padding: 6px 10px; font-size: 15px; background: var(--card); border: 1px solid var(--line);
   border-left: 4px solid var(--muted); border-radius: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -1373,7 +1395,8 @@ h2.g-said { color: var(--muted); }
       reask();
       var marker = document.getElementById("needs");
       var needing = marker ? parseInt(marker.getAttribute("data-needs"), 10) : 0;
-      document.title = (needing > 0 ? "(" + needing + ") " : "") + "podium";
+      var asof = marker ? marker.getAttribute("data-asof") : null;          // an old picture says so in the tab too
+      document.title = (needing > 0 ? "(" + needing + ") " : "") + "podium" + (asof ? ", as of " + asof : "");
       lost.hidden = true;
     }).catch(function (why) {
       lost.textContent = "podium is not answering (" + why.message + "). Is its Terminal command still running?";
@@ -1645,12 +1668,12 @@ def nav(current, token):
 TOP = '<header class="top"><span class="mark" aria-hidden="true">P</span><h1>podium</h1><button id="refresh" type="button">Refresh</button></header>\n'
 
 
-def page(made, current=None, token="", needs=0, strip=False):
+def page(made, current=None, token="", needs=0, strip=False, old=None):
     """The whole page around a view. The view is made here, in Python; the page's script only fetches
     a new one and puts it in place. current names the page (Now, Projects, Fuel and server, Activity), which gives
     the navigation, what the script fetches and, with needs, the count that starts the tab's title. strip (Request 97)
     is the page for a window about 180 points wide: no header and no navigation, and one small link to the whole page."""
-    title = f"({needs}) podium" if needs else "podium"
+    title = (f"({needs}) podium" if needs else "podium") + (f", as of {as_of(old)}" if old else "")
     body = f' data-page="{current}"' if current else ""
     top, links = TOP, nav(current, token) if current else ""
     if strip:
@@ -1663,7 +1686,8 @@ def page(made, current=None, token="", needs=0, strip=False):
             .replace("%%NAV%%", links).replace("%%VIEW%%", made))
 
 
-CONDUCT_SECONDS = 30
+CONDUCT_SECONDS = 120           # 84 were seen with the Mac busy; no page waits so long (LOOK_WAIT)
+LOOK_WAIT = 10                  # seconds a page waits for an answer before it shows the last good one
 CHECK_SECONDS = 900             # conduct check rings one session after another, up to 90 seconds each
 LOOKED = (0, 3, 4, 6)           # its exit codes when a look was made, or another is being made: what it says is in the look itself
 SERVER_SECONDS = 20 + 45        # server-up's limit and server-card status's, which conduct gives them (server.py)
@@ -1766,10 +1790,23 @@ NO_TOKEN = (403, "text/plain",
 BODY_LIMIT = 200000
 
 
+class Look:
+    """One run of conduct status, which whoever asks meanwhile waits for: `done` is set at its end, and then `answer` is what it gave or `fault` what
+    went wrong inside podium; `began` and `seconds`, when it was begun and how long it took."""
+
+    def __init__(self, began):
+        self.began, self.seconds, self.done, self.answer, self.fault = began, None, threading.Event(), None, None
+
+    def result(self):
+        if self.fault is not None:
+            raise self.fault
+        return self.answer
+
+
 def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=None, server_idle_warn=60,
             server_fallback=None, usage=None, says=None, awake=None, order=None):
     """(status, content type, body) for a request to look. Nothing is answered without the token; fetch,
-    which asks conduct, is called only for an address that shows the listing. idle_warn is the minutes at
+    which asks conduct and gives (rows, raw, error) and, from Panel.shown, how old they are, is called only for an address that shows the listing. idle_warn is the minutes at
     which the page marks an idle session; check(rows, top, now) says what became of the Starts podium sent;
     usage(), when given, says (what conduct usage said, why it could not), for the strip on the page and the view; says(), when given, gives
     what the strip's own actions say, by project (Request 104), for the strip alone; awake(), when given, gives what is known of the standing
@@ -1793,10 +1830,13 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     narrow = urllib.parse.parse_qs(parts.query, keep_blank_values=True).get("strip")
     if which is False or (narrow is not None and (narrow != ["1"] or which != "now")):      # the strip is Now's and says 1
         return 404, "text/plain", "podium: there is nothing at this address\n"
-    rows, raw, error = fetch()
+    rows, raw, error, *aged = fetch()
+    old = aged[0] if aged else None
     if parts.path == "/status":
         if error:
             return 502, "application/json", json.dumps({"error": error}) + "\n"
+        if old:
+            raw = json.dumps(dict(json.loads(raw), podium={"as_of": f"{old['as_of']:%Y-%m-%dT%H:%M:%SZ}", "why": old["why"]}), indent=1) + "\n"
         return 200, "application/json", raw
     try:
         top = json.loads(raw) if raw else None
@@ -1805,23 +1845,27 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     if isinstance(top, dict) and "server" not in top and server_fallback is not None:
         top = dict(top, server=server_fallback)                    # "not set up", on the page only
     checks = check(rows, top, now) if check and not error else ()
+    if old:                     # a session that came since is not in an old picture: only what was seen to be right is said
+        checks = [found for found in checks if found["state"] == "right"]
     told, why = usage() if usage else (None, None)
     if which is None:           # /view with no page named: the whole view, as it was
         return 200, "text/html", view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
-                                      server_idle_warn=server_idle_warn, usage=why or told)
+                                      server_idle_warn=server_idle_warn, usage=why or told, old=old)
     from bernstein import nowpage  # here and not above: nowpage uses what this module defines
     needs = 0 if error else nowpage.needs_count(rows, now)
     if which == "now" and narrow:
         made = nowpage.strip_view(rows, now, token=token, error=error, says=says() if says else None, usage=why or told,
-                                  awake=awake() if awake else None, order=order() if order else None)
+                                  awake=awake() if awake else None, order=order() if order else None, old=old)
     elif which == "now":
         made = nowpage.now_view(rows, now, top=top, token=token, usage=why or told, error=error, awake=awake() if awake else None,
-                                order=order() if order else None)
+                                order=order() if order else None, old=old)
     else:
         made = view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
-                    server_idle_warn=server_idle_warn, usage=why or told, part=which, says=says() if says and which == "projects" else None)
-    made += f'<span id="needs" data-needs="{needs}" hidden></span>'
-    return 200, "text/html", page(made, which, token, needs, strip=bool(narrow)) if whole else made
+                    server_idle_warn=server_idle_warn, usage=why or told, part=which, says=says() if says and which == "projects" else None,
+                    old=old)
+    marked = f' data-asof="{as_of(old)}"' if old else ""
+    made += f'<span id="needs" data-needs="{needs}"{marked} hidden></span>'
+    return 200, "text/html", page(made, which, token, needs, strip=bool(narrow), old=old) if whole else made
 
 
 def act(target, body, token, panel):
@@ -1849,7 +1893,7 @@ def answer(method, target, body, token, panel, now):
     try:
         if method == "POST":
             return act(target, body, token, panel)
-        return respond(method, target, token, panel.listing, now, panel.entries,
+        return respond(method, target, token, getattr(panel, "shown", panel.listing), now, panel.entries,
                        idle_warn=getattr(panel, "idle_warn", 60), check=getattr(panel, "checks", None),
                        server_idle_warn=getattr(panel, "server_idle_warn", 60),
                        server_fallback=getattr(panel, "server_fallback", None),
@@ -2232,8 +2276,50 @@ class Panel:
         # the standing check (Request 137): the minutes between looks (0: podium makes none), where conduct keeps the last, and the order
         self.check_every, self.check_state, self.order_path, self.check_why = check_every, check_state, order_path, None
         self.needs_path = needs_path
+        # one conduct status at a time, and the last that was good (Request 144)
+        self.look_lock, self.looking, self.good, self.look_wait = threading.Lock(), None, None, LOOK_WAIT
+
+    def asked(self):
+        """The Look under way, or a new one, begun in a thread of its own: podium never has two conduct status running."""
+        with self.look_lock:
+            if self.looking is None or self.looking.done.is_set():
+                self.looking = Look(self.clock())
+                threading.Thread(target=self.look, args=(self.looking,), daemon=True).start()
+            return self.looking
+
+    def look(self, looking):
+        try:
+            looking.answer = self.ask()
+            looking.seconds = (self.clock() - looking.began).total_seconds()
+            if looking.answer[2] is None:
+                self.good = looking
+        except Exception as fault:  # noqa: BLE001 - raised again by result() for whoever waits
+            looking.fault = fault
+        finally:
+            looking.done.set()
 
     def listing(self):
+        """(rows, what conduct printed, None) or ([], None, why) of the run under way or a new one, waited for to its end."""
+        looking = self.asked()
+        looking.done.wait()
+        return looking.result()
+
+    def shown(self):
+        """What a page shows: (rows, what conduct printed, the error, how old they are). The run under way or a new one is given look_wait seconds;
+        then, or where it fails, the last good answer is shown, with {"as_of": when it was begun, "why": why there is no newer}. The error is given
+        only where no answer has been good since podium started, and that first answer is waited for to its end."""
+        looking = self.asked()
+        looking.done.wait(self.look_wait if self.good else None)
+        rows, raw, error = looking.result() if looking.done.is_set() else ([], None, UNANSWERED)
+        if error is None:
+            slow = looking.seconds > FRESH
+            return rows, raw, None, {"as_of": looking.began, "why": f"conduct status took {looking.seconds:.0f} seconds to answer"} if slow else None
+        good = self.good
+        if good is None:
+            return rows, raw, error, None
+        return *good.answer, {"as_of": good.began, "why": error}
+
+    def ask(self):
         """conduct status --json, remembering the mailboxes it names for the actions that follow. With the server set
         up, --server at the first look and whenever the last is SERVER_EVERY minutes old; between, the last server
         facts are put into what conduct printed, so the page and /status always have them, with the time asked."""

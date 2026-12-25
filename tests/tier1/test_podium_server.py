@@ -146,7 +146,6 @@ def panel(tmp_path, every):
                         server_every=every), conduct
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_server_is_asked_at_the_first_look_then_only_every_so_many_minutes(tmp_path):
     p, conduct = panel(tmp_path, 15)
     rows, raw, _error = p.listing()
@@ -162,7 +161,6 @@ def test_the_server_is_asked_at_the_first_look_then_only_every_so_many_minutes(t
     assert conduct.calls[-1] == (["status", "--json", "--server"], 185)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_not_set_up_is_never_asked_and_said_on_the_page_alone_and_no_setting_given_is_as_before(tmp_path):
     p, conduct = panel(tmp_path, 0)
     _rows, raw, _error = p.listing()
