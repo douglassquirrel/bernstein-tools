@@ -30,7 +30,6 @@ def timer(world, folder, status="idle", record=True):
 
 # --- conduct restart, where nobody has handed over ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("flags", "why"), [((), NOT_OVER), (("--dry-run",), WOULD_NOT)])
 def test_a_stale_duty_and_two_sessions_alive_no_stop_is_sent_and_nothing_is_started(world, flags, why):
     folder = soups(world, duty="stale")
@@ -58,7 +57,6 @@ def test_a_handover_that_came_meanwhile_is_enough_though_no_stop_was_sent(world,
     assert code == 8 and "Step 2 of 3" in out and subjects(world) == ["Start: soups-tools"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stale_session_with_a_reminder_beside_it_is_sent_its_stop_and_restarted(world):
     folder = soups(world, duty="stale")
     world.live([session(folder), timer(world, folder)])
@@ -75,7 +73,6 @@ def test_a_restart_whose_old_session_has_handed_over_already_goes_on_as_ever(wor
 
 # --- stop and ring ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", ["stop", "dormant", "dream"])
 def test_a_session_with_no_watch_is_rung_though_a_reminder_is_beside_it(world, verb):
     folder = soups(world)
@@ -94,7 +91,6 @@ def status(world):
     return next(r for r in top["mailboxes"] if r["mailbox"] == "soups-tools"), top
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_shows_the_projects_own_session_and_lists_the_timed_run_apart(world, tmp_path):
     folder = soups(world)
     world.live([session(folder, status="busy"), timer(world, folder)])
@@ -108,7 +104,6 @@ def test_status_shows_the_projects_own_session_and_lists_the_timed_run_apart(wor
     assert top["live_elsewhere"] == [] and [r["folder"] for r in top["timed_runs"]] == [str(tmp_path / "elsewhere")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_with_no_timed_run_and_with_no_listing(world):
     soups(world)
     assert status(world)[1]["timed_runs"] == []
@@ -116,7 +111,6 @@ def test_status_with_no_timed_run_and_with_no_listing(world):
     assert status(world)[1]["timed_runs"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_not_yet_opened_still_waits_for_him_while_only_a_reminder_is_alive(world):
     folder = soups(world, duty=None, new=1)
     world.live([timer(world, folder)])
@@ -133,7 +127,6 @@ def test_a_session_with_no_record_counts_as_an_ordinary_one(world):
 
 # --- ask-restart ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reminder_in_the_conductors_folder_does_not_stand_in_the_way(world):
     folder = maestro(world, watching(world))
     with open(os.path.join(world.bin, "live.json"), encoding="utf-8") as f:
@@ -143,7 +136,6 @@ def test_a_reminder_in_the_conductors_folder_does_not_stand_in_the_way(world):
     assert (code, err) == (0, "") and len(asked(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_reminder_that_begins_is_not_the_conductors_handover(world):
     folder = maestro(world, watching(world))
     with open(os.path.join(world.bin, "live.json"), encoding="utf-8") as f:
@@ -154,7 +146,6 @@ def test_a_reminder_that_begins_is_not_the_conductors_handover(world):
 
 # --- one way to ask ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_plain_listing_is_read_only_where_everything_alive_is_wanted():
     """A command added later must not bring the fault back: whoever reads the plain listing in conduct.py is named here, with why."""
     with open(conduct.__file__, encoding="utf-8") as f:

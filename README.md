@@ -1270,6 +1270,8 @@ until you next talk to it.
     is sent all the same), or for bernstein's own and a conductor's. A Restart is `ok` where its Stop is, and not for a feeler, a dormant session or a
     project with nobody on duty and no session alive. podium draws the strip's symbols from it.
   - `live_listing`, beside `root`: `{"read": true, "why": null}`, or `false` with the reason.
+  - `timed_runs`, beside `root` (Request 146): the sessions alive that one of the app's scheduled tasks started, wherever they run, each as
+    `live_elsewhere` gives one; `null` when the listing cannot be read. They are in no mailbox's `live` and not in `live_elsewhere`.
   - `live_elsewhere`, beside `root`: the sessions alive in a folder that is no listed mailbox's folder,
     oldest first, each `{"folder", "name", "status", "kind", "started", "pid"}`; `[]` when there is none,
     `null` when the listing could not be read. A session opened in the wrong folder shows here. The text
@@ -1438,7 +1440,9 @@ Cowork project, a dormant one); 4 when something could not be read, set or sent;
 is high or it has got stuck, in three steps, each with a line and the time:
 
 1. **Stop** it exactly as `conduct stop` does (the doorbell too), and wait up to `--wait` seconds (default 600) for its
-   handover. If the handover does not come: exit 5, the Stop left as sent, and nothing started.
+   handover. If the handover does not come: exit 5, the Stop left as sent, and nothing started. **Where no Stop is sent** (a stale duty and more than one
+   session alive, say) **and nobody has handed over, nothing is started either** (Request 146): `PROJECT: no Stop was sent and it has not handed over:
+   nothing was started`, exit 5; the lines above it say why no Stop was sent, and `--dry-run` says the same.
 2. **Start** the next exactly as `conduct start` does (global files, the Start message, the app's form with the first line
    for Squirrel to send), with a brief that begins "Written by bernstein's conduct restart at Squirrel's word." and "This
    session follows a restart. Carry on from your handover: do its next step without waiting to be told, unless it needs
@@ -2751,6 +2755,7 @@ Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.m
 
 Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
 
+- 25 December 2026 (Request 146): **`conduct restart` starts nothing where no Stop was sent and nobody has handed over** (exit 5). Before, with a stale duty and two sessions alive in the folder, it opened the next session beside them after two minutes and said "Started, in the right folder". **And a run that one of the app's scheduled tasks started is no longer taken for the project's session by any command:** `stop`, `dormant`, `wake`, `dream`, `ring`, `reset`, `status`, `waiting`, `watch` and `ask-restart` now pass it over as `start`, `restart` and `check` do. `conduct status --json` lists such runs apart, in `timed_runs`, and no longer in a mailbox's `live` or in `live_elsewhere`. `promote` and `rename` still refuse while anything at all is alive in the folder.
 - 25 December 2026 (Request 144): **podium keeps its last good picture when `conduct status` is slow or fails**, in place of showing only the error, with a line that says how old it is and why; it never runs two `conduct status` at once, and gives one 120 seconds in place of 30. `/status` puts `podium` (`as_of`, `why`) into an old answer. Restart podium to have it.
 - 25 December 2026 (Settled 260): **`conduct check` no longer rings a session whose mail watch is gathering mail, and `conduct`'s Stop, Finish, Dormant, Wake, Dream and withdrawn Stop are sent as urgent mail**, so that a gathering watch hands them over at once and not up to ten minutes later. Listings put `URGENT: ` before their subjects. **Needs the `lobster-tools` of 25 December 2026** (`lobster-mail send --urgent`): with an older one these messages are not sent, and the run says so (exit 4).
 - 25 December 2026 (Request 142): **`conduct start` and `conduct restart` pass over the runs that the app's scheduled tasks start** (reminders and the like). A start is no longer refused because of one, says in a line that it was passed over, and never names it as the old session. A restart could report such a run as "Started, in the right folder" with nothing really opened; it no longer does. **New flag `conduct start PROJECT --beside --keep-old "WHY"`:** the new session is told to leave the old one open, and why, in place of archiving it.

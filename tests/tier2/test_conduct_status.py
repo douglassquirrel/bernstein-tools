@@ -55,7 +55,7 @@ def test_status_json_joins_each_mailbox_with_its_project(world):
     code, out, err = world.conduct("status", "--json")
     assert (code, err) == (0, "")
     said = json.loads(out)
-    assert sorted(said) == ["live_elsewhere", "live_listing", "mailboxes", "root", "server_waits_listing", "skipped"]
+    assert sorted(said) == ["live_elsewhere", "live_listing", "mailboxes", "root", "server_waits_listing", "skipped", "timed_runs"]
     assert (said["root"], said["skipped"]) == (world.mail, ["odd"])
     assert said["mailboxes"] == [
         {"mailbox": "recipes", "state": "running", "kind": "non-code", "folder": nc, "model": "opus",
@@ -100,7 +100,7 @@ def test_status_with_no_mailboxes_says_so_and_exits_0(world):
     assert world.conduct("status") == (0, f"No mailboxes in {world.mail}.\n", "")
     code, out, _err = world.conduct("status", "--json")
     assert code == 0 and json.loads(out) == {"root": world.mail, "mailboxes": [], "skipped": [],
-                                             "live_listing": {"read": True, "why": None}, "live_elsewhere": [],
+                                             "live_listing": {"read": True, "why": None}, "live_elsewhere": [], "timed_runs": [],
                                              "server_waits_listing": {"read": True, "why": None}}
 
 

@@ -113,6 +113,11 @@ def unrecorded(store, ident):
     return bool(ids) and ident not in ids
 
 
+def only(found, ids):
+    """The sessions by real folder, only those of these ids."""
+    return {folder: [session for session in there if session["id"] in ids] for folder, there in found.items()}
+
+
 def without(found, ids):
     """The sessions by real folder, those of these ids left out."""
     return {folder: [session for session in there if session["id"] not in ids] for folder, there in found.items()}

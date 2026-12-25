@@ -1010,10 +1010,18 @@ def young_message(s, env, project, now, wanted):
     return max(young) if young else None
 
 
-def own_sessions(s, env):
-    """live.read without the runs that the app's scheduled tasks started, which are no project's session (Settled 258, 259)."""
+def everyone(s, env):
+    """(every session alive on the Mac by folder, the ids of those that the app's scheduled tasks started, None), or (None, no ids, why). Only for
+    what wants them all: who is alive for a project is own_sessions' to say (Request 146)."""
     found, why = live.read(s["CLAUDE"], env)
-    return (None, why) if found is None else (live.without(found, live.timed(s["APP_SESSIONS"])), None)
+    return found, set() if found is None else live.timed(s["APP_SESSIONS"]), why
+
+
+def own_sessions(s, env):
+    """The sessions alive by folder, without the runs that the app's scheduled tasks started, which are no project's session (Settled 258, 259): the
+    one way to ask who is alive for a project. (None, why) where the listing cannot be read."""
+    found, timed, why = everyone(s, env)
+    return (None, why) if found is None else (live.without(found, timed), None)
 
 
 def wait_to_go(s, env, folder, ids, limit, sleep):
@@ -1454,10 +1462,9 @@ def folder_free(project, s, env, undone, allowed=(), out=None):
     "started"). allowed: the ids of sessions that may be (conduct restart's own, which have handed over), or None for any (a restart that
     could not read which they were). out: where each timed run passed over is said. Returns why the listing could not be read, or None: then it
     is known that none other is."""
-    found, why = live.read(s["CLAUDE"], env)
+    found, timed, why = everyone(s, env)
     if found is None:
         return why
-    timed = live.timed(s["APP_SESSIONS"])
     every = live.there(found, project.folder)
     there = [session for session in every if allowed is not None and session["id"] not in {*allowed, *timed}]
     if there:
@@ -1534,7 +1541,7 @@ def start_in_background(project, s, env, bg, mode, out, sleep, now):
                   f"{project.effort}, permission mode {mode}.\n")
 
     def listed():
-        return live.there(live.read(s["CLAUDE"], env)[0] or {}, project.folder)
+        return live.there(own_sessions(s, env)[0] or {}, project.folder)
 
     there = background.looked_for(listed, sleep, background.LISTED_LOOKS)
     if there:
@@ -1877,7 +1884,7 @@ class Alive:
     only when a project is asked about whose session it could show."""
 
     def __init__(self, s, env):
-        self.s, self.env, self.read, self.unread = s, env, None, None
+        self.s, self.env, self.read, self.unread, self.timed = s, env, None, None, set()
 
     def there(self, name):
         """The sessions alive in a project's folder; None when that cannot be said: the project cannot be
@@ -1891,9 +1898,10 @@ class Alive:
         if project.session == "cowork":
             return None
         if self.read is None:
-            self.read = live.read(self.s["CLAUDE"], self.env)
+            found, self.timed, why = everyone(self.s, self.env)
+            self.read = found, why
         found, self.unread = self.read
-        return None if found is None else live.there(found, project.folder)
+        return None if found is None else live.there(live.without(found, self.timed), project.folder)
 
     def every(self):
         """Every session listed, in whatever folder."""
@@ -2417,6 +2425,7 @@ def jobs_note(names, bells, s, env, now, what, boxes=None):
 def stop(a, s, env, today, out, err, sleep):
     if a.all == (a.project is not None):
         raise Stop(2, "name one project, or give --all")
+    a.sent = []                 # whom a Stop is sent, or would be: conduct restart asks
     boxes = listing(s, env, sleep)
     bells = Bells(s, env, "Stop", a.no_ring)
     ends = Endings(s, env, sleep, a.keep)
@@ -2467,6 +2476,7 @@ def stop(a, s, env, today, out, err, sleep):
             targets, passed, over = [], "", [a.project]
         else:
             targets, passed = [a.project], ""
+    a.sent = list(targets)
     body = stop_message(today)
     note = jobs_note(targets, bells, s, env, today, "A STOP ASKS ITS SESSION TO HAND OVER AND END, AND THAT MAY END THESE JOBS.", boxes) if targets else ""
     out.write(note)                    # before anything is sent, and in the dry run too (Request 100)
@@ -2587,7 +2597,7 @@ def not_gone(name, duty, s, env):
         return f"its project cannot be read ({why}), so whether its session is alive is not known"
     if project.session == "cowork":
         return "it runs as a Claude Cowork session, which nothing on this Mac can see"
-    found, why = live.read(s["CLAUDE"], env)
+    found, why = own_sessions(s, env)
     if found is None:
         return f"the listing of live sessions could not be read ({why}), so whether its session is alive is not known"
     there = live.there(found, project.folder)
@@ -2966,7 +2976,8 @@ def status(a, s, env, now, out, err, sleep):
         raise Stop(2, "--server goes with --json (conduct status --json --server)")
     skipped = []
     boxes = listing(s, env, sleep, skipped)
-    alive, why = live.read(s["CLAUDE"], env)
+    found, timed, why = everyone(s, env)
+    alive = None if found is None else live.without(found, timed)
     looked = {}
     def folder_of(name):
         """The folder of a mailbox whose project start would refuse, if it has one."""
@@ -3039,6 +3050,7 @@ def status(a, s, env, now, out, err, sleep):
                "live_listing": {"read": why is None, "why": why},
                "live_elsewhere": None if alive is None else live.elsewhere(
                    alive, [r["folder"] for r in rows if r["folder"]]),
+               "timed_runs": None if found is None else live.elsewhere(live.only(found, timed), []),
                "server_waits_listing": {"read": processes is not None, "why": unread}}
         if getattr(a, "server", False):                                   # Settled 194
             top["server"] = server.look(s, env, now)
@@ -3094,7 +3106,7 @@ def sessions_over_budget(s, env, found, err):
     """The sessions alive in the projects' folders that are over STARTUP_BUDGET or REQUEST_BUDGET (Request 90, D), by
     project name, each with its marks: [{project, session, startup, latest, marks}]. A listing that cannot be read, or a
     session whose figures are not known, is said (once) and leaves nobody listed."""
-    alive, why = live.read(s["CLAUDE"], env)
+    alive, why = own_sessions(s, env)
     if alive is None:
         err.write(f"conduct waiting: the listing of live sessions could not be read ({why}): which sessions are over "
                   "their token budgets is not known\n")
@@ -3308,7 +3320,7 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             boxes = listing(s, env, sleep)
         except Stop as stopped:
             boxes, unread["duty"] = {}, first_line(stopped)
-        alive, why = live.read(s["CLAUDE"], env)
+        alive, why = own_sessions(s, env)
         if alive is None:
             unread["live"] = why
         messages, why = bernstein_mail(s, env)
@@ -3464,6 +3476,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                                restarting=old)
     if a.dry_run:
         stop(stopping, s, env, today, out, err, napping)
+        if not stopping.sent and not handed_over(entry):
+            raise Stop(5, f"{a.project}: no Stop would be sent and it has not handed over: nothing would be started")
         out.write(f"Would wait up to {a.wait} seconds for its handover, then start the next session.\n")
         if old:
             out.write(f"Would wait up to {gone} seconds for its old session to leave its folder before opening the link.\n")
@@ -3480,6 +3494,9 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     except Stop as stopped:
         raise Stop(stopped.code, f"{stopped.message}\nconduct: the Stop was sent and the handover has not come: nothing "
                                  "was started")
+    if not handed_over(listing(s, env, napping).get(a.project)):         # stop returns too where it sent nothing (Request 146)
+        raise Stop(5, f"{a.project}: " + ("the Stop was sent, and no handover of its is waiting" if stopping.sent
+                                          else "no Stop was sent and it has not handed over") + ": nothing was started")
     say("Step 2 of 3: start the next session.")
     if on_the_mac and not old_known:           # nothing is opened yet, so whatever is alive in the folder now is an old session
         found, _ = read_live(s, env)
@@ -3716,10 +3733,10 @@ def ask_restart(a, s, env, today, out, err, sleep, clock=None):
     if name not in boxes:
         raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}; {UNASKED}")
     entry = boxes[name]
-    alive, unread = live.read(s["CLAUDE"], env)
-    if alive is None:
+    found, timed, unread = everyone(s, env)
+    if found is None:
         raise Stop(4, f"the listing of live sessions could not be read ({unread}), so whether a session of {name}'s is alive is not known; {UNASKED}")
-    there = live.there(alive, folder)
+    there = live.there(live.without(found, timed), folder)
     if not there:
         raise Stop(3, f"no session of {name}'s is alive: there is nothing to ask, and its next session is Squirrel's to open in the app; {UNASKED}")
     if len(there) > 1:
@@ -3731,7 +3748,7 @@ def ask_restart(a, s, env, today, out, err, sleep, clock=None):
     if already:
         raise Stop(3, f"{askrestart.already_words(name, already, today)}; {UNASKED}")
     bells = Bells(s, env, "Restart", a.no_ring, conductor=True)
-    bells.alive.read = (alive, None)
+    bells.alive.read, bells.alive.timed = (found, None), timed
     text = askrestart.body(name, today, s["PODIUM_LOG"])
     note = "Its session waits at a question to Squirrel: it reads this only once that is answered.\n" if there[0]["status"] == "waiting" else ""
     opening = int(s["RESTART_OPEN_WAIT"])
@@ -3757,7 +3774,7 @@ def ask_restart(a, s, env, today, out, err, sleep, clock=None):
     bells.ring(name, entry, out)
     out.write(note)
     if a.wait:
-        wait_for_restart(a.wait, opening, name, folder, {x["id"] for found in alive.values() for x in found}, s, env, today, out, sleep, clock)
+        wait_for_restart(a.wait, opening, name, folder, {x["id"] for each in found.values() for x in each}, s, env, today, out, sleep, clock)
     bells.finish()
     return 0
 
@@ -3773,7 +3790,7 @@ def wait_for_restart(seconds, opening, name, folder, before, s, env, today, out,
     now_of = clock or (lambda: today + datetime.timedelta(seconds=slept[0]))
 
     def followed():
-        alive, _why = live.read(s["CLAUDE"], env)
+        alive, _why = own_sessions(s, env)
         return any(x["id"] not in before for x in live.there(alive or {}, folder))
     waited = 0
     while not ((listing(s, env, napping).get(name) or {}).get("handover_waiting") or followed()):
@@ -4216,7 +4233,7 @@ class FactoryLook:
         self.s, self.env, self.sleep, self.clock, self.dry, self.err = s, env, sleep, clock, dry, err
         self.now = clock()
         self.code, self.signed_out = 0, None
-        self.blind, self.records, self.folders, self.timed = [], None, {}, set()
+        self.blind, self.records, self.folders = [], None, {}
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
         self.done, self.steps, self.spells, self.last = [], [], {}, None
 
@@ -4235,14 +4252,11 @@ class FactoryLook:
     def see(self):
         """Read the duties, the live sessions, the processes and each project's own mail, and bring the list up to date with them."""
         boxes = self.source("the duty listing", lambda: (listing(self.s, self.env, self.sleep), None))
-        alive = self.source("the listing of live sessions", lambda: live.read(self.s["CLAUDE"], self.env))
+        alive = self.source("the listing of live sessions", lambda: own_sessions(self.s, self.env))
         processes = self.source("the process list", lambda: serverwaits.read(self.s["PS"], self.env))
         self.records, why = atwork.load(self.s["AT_WORK"])
         if why:
             self.blind.append(why)
-        if alive is not None:
-            self.timed = live.timed(self.s["APP_SESSIONS"])
-            alive = live.without(alive, self.timed)
         if boxes is None or alive is None or self.records is None:
             self.refused = dict.fromkeys(self.expected(), None)
             return
@@ -4438,14 +4452,14 @@ class FactoryLook:
     def ring(self, step):
         """Ring a session asleep, if a fresh look says it still may be; [a step that tells bernstein] when the ring failed."""
         name = step["project"]
-        found, unread = live.read(self.s["CLAUDE"], self.env)
+        found, timed, unread = everyone(self.s, self.env)
         records, unlisted = atwork.load(self.s["AT_WORK"])
         why = f"the listing of live sessions cannot be read ({unread})" if found is None else unlisted
         if why:
             self.failed(4, f"{name} was not rung: {why}")
             self.did(step, f"Did not ring {name}: {why}.", f"not rung, {why}")
             return []
-        there = live.there(live.without(found, self.timed), self.folders[name])
+        there = live.there(live.without(found, timed), self.folders[name])
         if len(there) != 1 or there[0]["status"] != "idle":
             self.did(step, f"Did not ring {name}: its session is no longer idle, or no longer alone in its folder.", "not rung, no longer idle")
             return []
