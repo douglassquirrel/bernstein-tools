@@ -3008,7 +3008,7 @@ def status(a, s, env, now, out, err, sleep):
                        alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]), reply=lambda ident: dict(
                            reply_of(s["APP_TRANSCRIPTS"], ident),
                            **stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], ident))))
-    unkept = kept.keep()
+    unkept = kept.keep(all_asked=alive is not None)
     if unkept:
         err.write(f"conduct status: {unkept}\n")
     if figures.why:

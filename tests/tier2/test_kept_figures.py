@@ -209,7 +209,6 @@ def test_the_setting_is_a_path_in_bernstein_s_own_folder_by_default():
     assert read_settings("FIGURES=~/mine.json\n", "/h")["FIGURES"] == "/h/mine.json"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_look_that_cannot_read_the_listing_of_live_sessions_forgets_no_figure(one):
     assert percent(one) == 14                   # the app has no record of this session: only the listing names its transcript
     one.fail("claude")

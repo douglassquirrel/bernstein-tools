@@ -64,12 +64,14 @@ class KeptFigures:
             self.now[ident] = {"mark": mark, "figure": figure}
         return figure
 
-    def keep(self):
-        """Keep this run's figures for the next, and no other: a session not asked about is forgotten. The problem as words, or None."""
-        if self.now == self.before:
+    def keep(self, all_asked=True):
+        """Keep this run's figures for the next. A session not asked about is forgotten, but not where all_asked is False: the listing of live
+        sessions could not be read, so that some were not known of. The problem as words, or None."""
+        now = self.now if all_asked else {**self.before, **self.now}
+        if now == self.before:
             return None
         try:
-            keeping.write_whole(self.path, json.dumps(self.now))
+            keeping.write_whole(self.path, json.dumps(now))
         except OSError as why:
             return f"the context figures could not be kept in {self.path} ({why.strerror})"
         return None
