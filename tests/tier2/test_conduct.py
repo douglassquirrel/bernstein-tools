@@ -139,12 +139,13 @@ def test_stop_with_nobody_on_duty_sends_nothing_and_exits_0(world):
     assert sent(world) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_sends_the_stop_message_as_bernstein(world):
     world.duty({"recipes": "fresh"})
     code, out, _err = world.conduct("stop", "recipes")
     assert code == 0
     (mail,) = sent(world)
-    assert mail["args"] == ["send", "--as", "bernstein", "--to", "recipes", "--subject", "Stop: hand over",
+    assert mail["args"] == ["send", "--as", "bernstein", "--to", "recipes", "--subject", "Stop: hand over", "--urgent",
                             "--root", world.mail, "-"]
     assert mail["stdin"].startswith("Stop (from bernstein, 18 October 2026).")
     assert out == "Sent the Stop message to recipes.\n"

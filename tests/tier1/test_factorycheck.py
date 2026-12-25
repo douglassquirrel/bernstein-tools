@@ -15,8 +15,8 @@ def at(minutes):
     return NOW + datetime.timedelta(minutes=minutes)
 
 
-def mail(minutes, sender="stews", subject="Pies"):
-    return {"from": sender, "subject": subject, "sent": at(-minutes)}
+def mail(minutes, sender="stews", subject="Pies", urgent=False):
+    return {"from": sender, "subject": subject, "sent": at(-minutes), "urgent": urgent}
 
 
 def work(*jobs, helpers=0):
@@ -24,9 +24,10 @@ def work(*jobs, helpers=0):
     return {"jobs": [{"seconds": None if m is None else m * 60, "what": what} for m, what in jobs], "helpers": helpers}
 
 
-def project(*statuses, watching=True, unread=(), pace="normal", handover=None, start=None, asks=False, runs=None):
+def project(*statuses, watching=True, unread=(), pace="normal", handover=None, start=None, asks=False, runs=None, gathering=None):
     return {"sessions": [{"status": status, "name": f"soups {n}"} for n, status in enumerate(statuses)], "watching": watching,
-            "unread": list(unread), "pace": pace, "handover": handover, "start": start, "asks": asks, "work": runs or work()}
+            "unread": list(unread), "pace": pace, "handover": handover, "start": start, "asks": asks, "work": runs or work(),
+            "gathering": None if gathering is None else at(gathering)}
 
 
 def faults(one, counted_from=LONG_AGO):
@@ -245,3 +246,27 @@ def test_gone_with_the_old_session_still_at_a_command_of_its_own_says_so_and_nam
         "gone": before + '; its old session is still alive, with a command of its own running ("the proofs", for 75 minutes)'}
     assert faults(project("idle", handover=left, runs=work((None, None)))) == {
         "gone": before + "; its old session is still alive, with a command of its own running (with no description, for a time that is not known)"}
+
+
+# --- a watch that gathers mail (lobster-tools' Request 96, Settled 260) ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize(("status", "minutes"), [("idle", 7), ("idle", 59), ("busy", 25), ("waiting", 25)])
+def test_mail_that_a_watch_is_gathering_is_not_mail_left_unread(status, minutes):
+    assert faults(project(status, unread=[mail(minutes)], gathering=3)) == {}
+
+
+@pytest.mark.parametrize("gathering", [None, 0, -1])
+def test_once_the_gathering_is_over_mail_counts_from_when_it_was_sent(gathering):
+    assert faults(project("idle", unread=[mail(7)], gathering=gathering)) == {
+        "asleep": 'idle, with 1 message unread, for 7 minutes ("Pies" from stews)'}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_urgent_message_is_never_gathered_and_is_the_only_one_named():
+    assert faults(project("idle", unread=[mail(9), mail(7, subject="Stop", urgent=True)], gathering=3)) == {
+        "asleep": 'idle, with 1 message unread, for 7 minutes ("Stop" from stews)'}
+
+
+def test_a_gathering_does_not_hide_that_no_watch_runs():
+    assert faults(project("idle", watching=False, gathering=3)) == {"asleep": "idle, with no mail watch running"}

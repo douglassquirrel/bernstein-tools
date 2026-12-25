@@ -69,6 +69,16 @@ class Factory:
         self.boxes[name]["new"] = len(messages)
         return self
 
+    def gathers(self, name, until, urgent=False):
+        """Its watch gathers mail until this many minutes after NOW (or the text given); urgent: what waits is marked so."""
+        self.boxes[name]["duty"]["gathering_until"] = until if isinstance(until, str) else iso(until)
+        path = os.path.join(self.world.bin, f"check-{name}.json")
+        with open(path, encoding="utf-8") as f:
+            listed = json.load(f)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump([dict(m, urgent=urgent) for m in listed], f)
+        return self
+
     def look(self, minutes, *flags):
         """Run conduct check at this many minutes after NOW; (exit code, what it said, what it said on standard error)."""
         self.lay()
@@ -768,3 +778,20 @@ def test_a_second_look_that_cannot_be_read_is_said_as_that(factory, broken):
     assert f"Did not ring soups-tools: {why}.\n" in out and "no longer" not in out + factory.log()
     assert err == f"conduct check: soups-tools was not rung: {why}\n"
     assert factory.log() == f"2026-10-18T09:42Z soups-tools: idle, with no mail watch running: not rung, {why}\n"
+
+
+# --- a watch that gathers mail (lobster-tools' Request 96, Settled 260) ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_whose_watch_gathers_is_not_rung_for_the_mail_it_gathers(factory):
+    factory.has(SOUPS, "idle").mail(SOUPS, (2, "stews", "Pies")).gathers(SOUPS, 8)
+    outs = [factory.look(minutes)[1] for minutes in range(9)]
+    assert factory.did() == [] and "soups-tools: awake (idle, its mail watch running)\n" in outs[-1]
+
+
+@pytest.mark.parametrize("sign", [{"until": 1}, {"until": "soon"}, {"until": 30, "urgent": True}])
+def test_a_gathering_past_or_no_time_and_urgent_mail_left_unread_are_rung_as_ever(factory, sign):
+    factory.has(SOUPS, "idle").mail(SOUPS, (2, "stews", "Pies")).gathers(SOUPS, **sign)
+    for minutes in range(9):
+        factory.look(minutes)
+    assert factory.did()[0] == ("ring", "soups-tools 0")
