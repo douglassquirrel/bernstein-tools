@@ -12,7 +12,7 @@ from test_conduct_status import entry
 from test_second_look import AT_WORK, talk
 from test_second_look import ENDED as TURN_OVER
 from test_stop_background import ENDED, ID, after, claw, gone, one, stopped
-from test_stop_leaves_work import ASKED, OPEN, REPORTED, WARM, helper
+from test_stop_leaves_work import ASKED, JOB, OPEN, REPORTED, WARM, helper
 
 from bernstein import serverwaits
 
@@ -123,6 +123,55 @@ def test_nor_is_one_whose_message_waits_and_whose_turn_has_not_begun(busy, monke
 def left_open_while_busy(world):
     code, _out, err = world.conduct("stop", SOUPS, sleep=after(world))
     assert (code, stopped(world)) == (5, []) and f"{SOUPS}'s background session {ID} is still open: it is busy." in err
+
+
+def after_the_first(monkeypatch, happens):
+    """This happens once the process listing has been read for the first time, so that it shows nothing of it."""
+    real, looks = serverwaits.read, []
+
+    def read(*args, **more):
+        found = real(*args, **more)
+        looks.append(1)
+        if len(looks) == 1:
+            happens()
+        return found
+    monkeypatch.setattr(serverwaits, "read", read)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_job_that_a_whole_short_turn_started_while_it_looked_is_seen(busy, monkeypatch):
+    busy.processes(WARM)
+
+    def short_turn():
+        talk(busy, [*TURN_OVER, *TURN_OVER], sid=CLI)
+        busy.processes(ONE_JOB)
+    after_the_first(monkeypatch, short_turn)
+    left_open(busy, JOB)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_after_a_short_turn_that_started_nothing_it_is_ended_at_the_next_look(busy, monkeypatch):
+    busy.processes(WARM)
+    after_the_first(monkeypatch, lambda: talk(busy, [*TURN_OVER, *TURN_OVER], sid=CLI))
+    sleep = after(busy)
+    ended(busy, sleep=sleep)
+    assert sleep.waits == [10]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_no_time_left_to_look_again_it_is_left_open_and_that_is_said(busy, monkeypatch):
+    busy.processes(WARM)
+    lines = list(TURN_OVER)
+    real = serverwaits.read
+
+    def read(*args, **more):
+        lines.extend(TURN_OVER)
+        talk(busy, lines, sid=CLI)
+        return real(*args, **more)
+    monkeypatch.setattr(serverwaits, "read", read)
+    code, _out, err = busy.conduct("stop", SOUPS, "--wait", "20", sleep=after(busy))
+    assert (code, stopped(busy)) == (5, [])
+    assert f"{SOUPS}'s background session {ID} is still open: its transcript grew while it was looked at." in err
 
 
 def test_it_is_ended_once_that_turn_is_over_too(busy, monkeypatch):
