@@ -186,17 +186,24 @@ def fable_of(usage):
 def forecast_of(usage):
     """quartermaster-tools' forecast, from the figures' allowance object (Request 127): the reading it is of, its state, which bar,
     whether a target applies, the per cent used at the target, when the bar is reached, dollars a point and the recent points a day,
-    each None when not given; None when there is no allowance object."""
+    each None when not given; None when there is no allowance object. With the Fable bar named, the per cent at the target, when it is
+    reached and the dollars a point are that bar's own, and a time it does not give is "not known", never the main bar's."""
     given = usage.get("allowance") if isinstance(usage, dict) else None
     if not isinstance(given, dict):
         return None
     ahead = given.get("forecast") if isinstance(given.get("forecast"), dict) else {}
     point = given.get("per_point") if isinstance(given.get("per_point"), dict) else {}
     applies = given.get("target_applies") is True
+    bar = words_of(given.get("bar"))
+    if bar == "Fable":
+        part = given.get("fable") if isinstance(given.get("fable"), dict) else {}
+        reaches, at_target, dollars = words_of(part.get("reaches")) or "not known", num(part.get("at_target")), num(part.get("per_point"))
+    else:
+        reaches, at_target, dollars = words_of(ahead.get("lasts_to")), num(ahead.get("at_target")), num(point.get("used"))
     pace = num(ahead.get("points_a_day"))
-    return {"time": when_of(given.get("time")), "state": words_of(given.get("state")), "bar": words_of(given.get("bar")),
-            "applies": applies, "at_target": num(ahead.get("at_target")) if applies else None, "lasts_to": words_of(ahead.get("lasts_to")),
-            "per_point": num(point.get("used")), "points_a_day": pace if pace is not None and pace >= 0 else None,
+    return {"time": when_of(given.get("time")), "state": words_of(given.get("state")), "bar": bar,
+            "applies": applies, "at_target": at_target if applies else None, "lasts_to": reaches,
+            "per_point": dollars, "points_a_day": pace if pace is not None and pace >= 0 else None,
             "meant": meant_of(usage)}
 
 

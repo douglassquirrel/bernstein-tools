@@ -317,7 +317,6 @@ def forecast(**how):
     return fuel.forecast_of(found(allowance=allowance(**how), target=NINETY))
 
 
-@waiting
 def test_with_the_fable_bar_named_the_time_the_per_cent_and_the_dollars_are_its_own():
     got = forecast(bar="Fable", fable=dict(fable_part("early", SATURDAY), at_target=95.5, per_point=4.25))
     assert (got["lasts_to"], got["at_target"], got["per_point"]) == (SATURDAY, 95.5, 4.25)
@@ -329,7 +328,6 @@ def test_with_the_main_bar_named_they_are_the_main_bar_s_though_the_fable_bar_ha
     assert (got["lasts_to"], got["at_target"], got["per_point"]) == (MONDAY, 77.1, 20.69)
 
 
-@waiting
 @pytest.mark.parametrize("fable", [None, "x", [], {}, {"reaches": None, "at_target": None, "per_point": None},
                                    {"reaches": " ", "at_target": "95", "per_point": {"used": 4.0}}, {"reaches": 5, "at_target": True}])
 def test_what_the_fable_bar_does_not_give_is_not_known_and_never_the_main_bar_s(fable):
@@ -339,7 +337,6 @@ def test_what_the_fable_bar_does_not_give_is_not_known_and_never_the_main_bar_s(
     assert "when 90% of the Fable bar is reached: not known" in said and not any(main in said for main in ("Mon 08:43Z", "77.1%", "$20.69"))
 
 
-@waiting
 def test_with_no_target_the_fable_bar_s_per_cent_at_the_target_is_left_out_as_the_main_bar_s_is():
     got = forecast(bar="Fable", target_applies=False, fable=fable_part("early", SATURDAY))
     assert (got["at_target"], got["lasts_to"], got["meant"]) == (None, SATURDAY, None)
