@@ -122,3 +122,10 @@ def test_an_older_stranger_or_a_newer_scheduled_run_is_not_said(world):
 def test_with_none_of_the_project_s_name_there_is_no_newer_one_to_say(world):
     kept(world, claw(world), CHAT, LATE, "A chat")
     assert chosen(world)["newer"] is None
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("held, given", [("its-transcript", "its-transcript"), (None, None), (7, None), ("", None)])
+def test_the_session_says_which_transcript_is_its_own_so_that_a_reader_can_tell_it_from_the_one_alive(world, held, given):
+    kept(world, claw(world), OWN, LATE, "soups-tools · 18 October", cliSessionId=held)
+    assert chosen(world)["transcript"] == given

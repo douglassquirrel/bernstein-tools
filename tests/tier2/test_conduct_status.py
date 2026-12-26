@@ -1,6 +1,7 @@
 import json
 import os
 
+import pytest
 from conftest import tree
 
 
@@ -174,6 +175,7 @@ def app_store(world, sessions):
     return store
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_gives_each_project_the_link_to_its_newest_session_in_the_desktop_app(world):
     _nc, tools, video = a_pair(world)
     store = app_store(world, [(SID, tools, 1794401892175, False), (OLD, tools, 1794300000000, False),
@@ -185,12 +187,13 @@ def test_status_gives_each_project_the_link_to_its_newest_session_in_the_desktop
     assert (code, err) == (0, "")
     assert rows["recipes-tools"]["session"] == {"id": SID, "link": "claude://claude.ai/epitaxy/" + SID,
                                                 "app": "code", "titled": False, "newer": None, "last_activity": "2026-11-11T12:58:12Z", "focused": None,
-                                                "summary": None}
+                                                "summary": None, "transcript": None}
     assert rows["video-tools"]["session"] is None           # its only session is archived
     assert rows["recipes"]["session"] is None               # no Claude Code session was opened in its folder
     assert tree(store) == before                            # the app's store is only read
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_json_carries_when_he_last_opened_the_session_and_the_apps_account_of_its_last_turn(world):
     """Request 102: invented record; only the few facts podium needs, and the other things in the record are not passed on."""
     _nc, tools, _video = a_pair(world)
@@ -199,7 +202,7 @@ def test_status_json_carries_when_he_last_opened_the_session_and_the_apps_accoun
     record = {"sessionId": SID, "cwd": tools, "isArchived": False, "lastActivityAt": 1794401892175, "lastFocusedAt": 1794401000000,
               "postTurnSummary": {"status_category": "blocked", "status_detail": "Two proposals put", "needs_action": "Say yes to each",
                                   "asks_user": True, "summarizes_uuid": "u-2"},
-              "postTurnSummaryFor": "u-2", "lastAssistantUuid": "u-2", "title": "a private title"}
+              "postTurnSummaryFor": "u-2", "lastAssistantUuid": "u-2", "title": "a private title", "cliSessionId": "its-transcript"}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(record, f)
     world.listing([entry("recipes", "fresh"), entry("recipes-tools"), entry("video-tools")])
@@ -208,7 +211,7 @@ def test_status_json_carries_when_he_last_opened_the_session_and_the_apps_accoun
     assert (code, err) == (0, "")
     assert rows["recipes-tools"]["session"] == {
         "id": SID, "link": "claude://claude.ai/epitaxy/" + SID, "app": "code", "last_activity": "2026-11-11T12:58:12Z",
-        "titled": False, "newer": None, "focused": "2026-11-11T12:43:20Z",
+        "titled": False, "newer": None, "focused": "2026-11-11T12:43:20Z", "transcript": "its-transcript",
         "summary": {"category": "blocked", "detail": "Two proposals put", "needs_action": "Say yes to each", "asks_user": True,
                     "newest": True}}
     assert "a private title" not in out
