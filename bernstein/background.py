@@ -8,7 +8,6 @@ import datetime
 import json
 import os
 import re
-import shlex
 import subprocess
 import tempfile
 
@@ -30,8 +29,8 @@ def auth_status(claude, env, run=subprocess.run, limit=LIMIT):
         return f"{claude} could not be run ({why.strerror})", None
     except subprocess.TimeoutExpired:
         return f"{claude} auth status gave no answer in {limit} seconds", None
-    folder = env.get(claude_accounts.VARIABLE)          # typed without it, the line would sign in the first account's folder instead
-    fix = f"sign it in from Terminal with {f'{claude_accounts.VARIABLE}={shlex.quote(folder)} ' if folder else ''}{claude} auth login"
+    # typed without the variable, the line would sign in the first account's folder instead
+    fix = f"sign it in from Terminal with {claude_accounts.lead(env)}{claude} auth login"
     if done.returncode != 0:
         return f"{claude} is not signed in ({claude} auth status, exit {done.returncode}): {fix}", None
     try:
@@ -54,11 +53,11 @@ def not_signed_in(claude, env, run=subprocess.run, limit=LIMIT):
     return auth_status(claude, env, run, limit)[0]
 
 
-def login_note(ends, now, warn_days):
-    """What to say of a login that ends within warn_days of now (or has ended): when, and how to sign in again; else None."""
+def login_note(ends, now, warn_days, env):
+    """What to say of a login that ends within warn_days of now (or has ended): when, and how to sign in again; else None. env: that of the account."""
     if ends is None:
         return None
-    fix = "sign it in again from Terminal with claude auth login"
+    fix = f"sign it in again from Terminal with {claude_accounts.lead(env)}claude auth login"
     if ends <= now:
         return f"claude's login ended {minute(ends)}: {fix}, or the doorbell will not ring."
     if ends - now <= datetime.timedelta(days=warn_days):

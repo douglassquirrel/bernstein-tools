@@ -150,5 +150,6 @@ def test_the_plain_listing_is_read_only_where_everything_alive_is_wanted():
     """A command added later must not bring the fault back: whoever reads the plain listing in conduct.py is named here, with why."""
     with open(conduct.__file__, encoding="utf-8") as f:
         text = f.read()
-    homes = [re.findall(r"^    def (\w+)|^def (\w+)", text[:found.start()], re.MULTILINE)[-1] for found in re.finditer(r"\blive\.read\(", text)]
+    homes = [re.findall(r"^    def (\w+)|^def (\w+)", text[:found.start()], re.MULTILINE)[-1]
+             for found in re.finditer(r"\blive\.read\(|\blisting_of\(", text)]
     assert ["".join(home) for home in homes] == ["everyone"]          # own_sessions, the one way, asks it and leaves the timed runs out

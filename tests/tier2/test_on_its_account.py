@@ -2,6 +2,7 @@
 project's own account, and none beside a session of the project on another. claude is the stand-in, which answers and is logged by the CLAUDE_CONFIG_DIR
 it is given; every account, project, session and transcript is invented."""
 
+import datetime
 import json
 import os
 import re
@@ -13,13 +14,11 @@ from test_conduct import opened, sent
 from test_conduct_live import transcript
 from test_conduct_status import entry
 from test_notice import waits_unread
-from test_other_account import SIGNED, SOUPS, STEWS, claw
+from test_other_account import SOUPS, STEWS, claw
+from test_set_conf import setconf
 from test_two_accounts import A, B, alive, asked, two
 
 from bernstein import background
-
-waiting_for_the_code = pytest.mark.xfail(strict=True, reason="waiting for the code")
-pytestmark = waiting_for_the_code
 
 ID = "0a1b2c3d"
 LINK = "https://claude.ai/code/session_01Invented-Name_9"
@@ -252,9 +251,9 @@ def test_nobody_is_not_believed_of_an_account_that_was_signed_out_meanwhile(worl
 
 def test_the_note_that_a_login_ends_gives_the_line_for_that_account(world):
     (stews, _soups), account = two(world, stews="stale")
-    world.write_conf(SIGNED + "LOGIN_WARN=36500\n")
     world.live([away(stews, name="at work")], "second")
-    write_tree(world.bin, {"on-.claude-second-auth.json": json.dumps({"loggedIn": True, "loginExpiresAt": "2099-01-01T00:00:00Z"})})
+    tomorrow = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)            # that verb goes by the clock on the wall
+    write_tree(world.bin, {"on-.claude-second-auth.json": json.dumps({"loggedIn": True, "loginExpiresAt": f"{tomorrow:%Y-%m-%dT%H:%M:%SZ}"})})
     out = world.conduct("stop", STEWS, "--wait", "1")[1]
     assert f"sign it in again from Terminal with {lead(account)}claude auth login before then" in out
 
@@ -331,6 +330,14 @@ def test_the_trouble_of_one_account_does_not_hold_back_a_project_that_never_work
     code, out, err = world.conduct(argv[0], SOUPS, *argv[1:])
     assert (code, err) == (0, "") and len(sent(world)) == 1
     assert f"Not looked at: whether a session of the Claude account second is alive in its folder ({why}" in out
+
+
+def test_a_restart_goes_on_too_and_says_it_once(world):
+    (_stews, soups), account = two(world)
+    world.live([alive(soups, B, "soups 1")])
+    unread(world, "no JSON", account)
+    code, out, err = world.conduct("restart", SOUPS, "--dry-run")
+    assert (code, err) == (0, "") and out.count("Not looked at: whether a session of the Claude account second is alive in its folder (") == 1
 
 
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
@@ -413,6 +420,23 @@ def test_a_stop_says_that_an_account_the_project_worked_on_was_not_seen(world):
     kept(soups, "ACCOUNT=second\n")
     assert world.conduct("stop", SOUPS, "--dry-run")[1].startswith(
         "Not looked at: whether a session of the Claude account second is alive in its folder (claude agents --json did not print")
+
+
+def test_a_project_that_was_started_there_by_hand_gets_its_line_and_goes_on(world):
+    """The five steps of the README, in their order."""
+    (stews, _soups), account = two(world, soups="fresh")
+    soups = os.path.join(world.code, SOUPS)
+    world.live([away(soups, name="by hand")], "second")
+    code, out, _ = world.conduct("stop", SOUPS)
+    assert code == 0 and out.startswith("Beware: ") and f"Sent the Stop message to {SOUPS}.\n" in out and acts(world) == []
+    world.listing([entry(STEWS), entry(SOUPS, None, handover=True)])
+    assert setconf(world, SOUPS, "ACCOUNT=second")[0] == 0
+    write_tree(world.bin, {"on-.claude-second-live-stopped.json": "[]"})
+    code, out, _ = world.conduct("stop", SOUPS)
+    assert code == 0 and out.endswith(f"Ended {SOUPS}'s background session {ID}: the conversation is kept.\n") and "Beware" not in out
+    ready(world, soups, account)
+    code, _, err = world.conduct("start", SOUPS, "--background")
+    assert (code, err) == (0, "") and acts(world) == [("stop", account), ("--bg", account), ("logs", account)] and stews
 
 
 # --- several at once ---

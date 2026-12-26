@@ -1,4 +1,4 @@
-"""Who is alive on the Mac on every Claude account that a project is on, for the commands that only look (Request 155; PLAN.md, its section).
+"""Who is alive on the Mac on every Claude account that a project is on, for the commands that look, and for conduct before it acts (Request 155; PLAN.md).
 
 `claude agents` lists the sessions of one account: that of ~/.claude, or of the folder that CLAUDE_CONFIG_DIR names. A Sight asks the first account as
 ever, and each further one it is told of, and puts what they list together, each session of a further one marked with its `account`. What cannot be read
@@ -32,6 +32,23 @@ def not_set_up(folder):
     return None, False
 
 
+def listing_of(s, env, name):
+    """live.read of the account called name ("" for the first); (None, why) for a further one whose folder is not named in the settings or is not set up,
+    which is then not asked."""
+    if name:
+        folders = claude_accounts.folders(s, env["HOME"])
+        why = claude_accounts.unknown(name, s, env["HOME"], conf_path(env)) or not_set_up(folders[name])[0]
+        if why:
+            return None, why
+    return live.read(s["CLAUDE"], claude_accounts.environment(s, env, name))
+
+
+def signed_out(s, env, name):
+    """Why no session listed says nothing of an account, or None where it is signed in; given no longer than a listing."""
+    why = background.not_signed_in(s["CLAUDE"], claude_accounts.environment(s, env, name), limit=live.LIMIT)
+    return why and f"no session is listed there, and {why}"
+
+
 class Sight:
     """One look at the first account and at the further ones named in `accounts`. found: every session, {real folder: [them, oldest first]}; own: those
     that no scheduled task of the app started, which are the projects' own; timed: the ids of the others; whys: {account: why its listing could not be
@@ -42,7 +59,7 @@ class Sight:
         self.folders = claude_accounts.folders(s, env["HOME"])
         self.found, self.whys, self.homes, self.signed_out = {}, {}, {}, {}
         for name in ["", *self.accounts]:
-            listed, self.whys[name] = self.listing_of(name)
+            listed, self.whys[name] = listing_of(s, env, name)
             for folder, there in (listed or {}).items():
                 for session in there:
                     if name:
@@ -55,14 +72,6 @@ class Sight:
                 there.sort(key=lambda session: session["started"] or "")
         self.timed = live.timed(s["APP_SESSIONS"]) if self.any_read() else set()
         self.own = live.without(self.found, self.timed)
-
-    def listing_of(self, name):
-        """live.read of one account; (None, why) for one whose folder is not named in the settings or is not set up, which is then not asked."""
-        if name:
-            why = claude_accounts.unknown(name, self.s, self.env["HOME"], conf_path(self.env)) or not_set_up(self.folders[name])[0]
-            if why:
-                return None, why
-        return live.read(self.s["CLAUDE"], claude_accounts.environment(self.s, self.env, name))
 
     def any_read(self):
         return None in self.whys.values()
@@ -90,10 +99,9 @@ class Sight:
         return bool(self.accounts) and not any(not session.get("account") for each in self.found.values() for session in each)
 
     def why_signed_out(self, account):
-        """Why no session listed says nothing of this account, or None where it is signed in; asked once, and given no longer than a listing."""
+        """signed_out of this account, asked once."""
         if account not in self.signed_out:
-            why = background.not_signed_in(self.s["CLAUDE"], claude_accounts.environment(self.s, self.env, account), limit=live.LIMIT)
-            self.signed_out[account] = why and f"no session is listed there, and {why}"
+            self.signed_out[account] = signed_out(self.s, self.env, account)
         return self.signed_out[account]
 
     def unseen(self):

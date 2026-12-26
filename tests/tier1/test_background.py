@@ -115,10 +115,10 @@ def test_the_note_names_the_end_and_the_fix_only_within_the_warning_days():
     day = datetime.timedelta(days=1)
     said = ("claude's login ends 2027-01-15T06:56Z (in 2 d 3 h): sign it in again from Terminal with claude auth login before "
             "then, or the doorbell will not ring.")
-    assert background.login_note(ENDS, ENDS - 2 * day - datetime.timedelta(hours=3), 3) == said
-    assert background.login_note(ENDS, ENDS - 3 * day, 3) is not None
-    assert background.login_note(ENDS, ENDS - 3 * day - datetime.timedelta(minutes=1), 3) is None
-    assert background.login_note(None, ENDS, 3) is None
-    assert background.login_note(ENDS, ENDS + day, 3) == (
+    assert background.login_note(ENDS, ENDS - 2 * day - datetime.timedelta(hours=3), 3, {}) == said
+    assert background.login_note(ENDS, ENDS - 3 * day, 3, {}) is not None
+    assert background.login_note(ENDS, ENDS - 3 * day - datetime.timedelta(minutes=1), 3, {}) is None
+    assert background.login_note(None, ENDS, 3, {}) is None
+    assert background.login_note(ENDS, ENDS + day, 3, {}) == (
         "claude's login ended 2027-01-15T06:56Z: sign it in again from Terminal with claude auth login, or the doorbell "
         "will not ring.")

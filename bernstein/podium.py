@@ -99,7 +99,7 @@ def live_badge(row):
                 if sentence == "alive, not watching mail" and row.get("state") == "dormant":
                     words = "dormant, not watching mail"
                 if beyond_conduct(row):
-                    hint = f"It is on the Claude account {beyond_conduct(row)}, where conduct does not act yet: look at it by hand."
+                    hint = f"It is on the Claude account {beyond_conduct(row)}, where podium offers no verb yet: look at it by hand."
                 return words, tone, hint.replace("{name}", str(row["mailbox"]))
     return None
 
@@ -197,7 +197,7 @@ ASLEEP = ("dormant", "quiet", "stale")
 def buttons(row):
     """The verbs a row offers, from its state. conduct still decides when one is pressed."""
     if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor" or beyond_conduct(row):
-        return []           # conduct has nothing to do to the session that runs it, and does not act on a further Claude account
+        return []           # conduct has nothing to do to the session that runs it, and podium has no button yet for a further Claude account
     state = row["state"]
     if state == "running":
         return ["stop", "dormant", "dream"]
@@ -275,8 +275,8 @@ def account_of(found):
 
 
 def beyond_conduct(row):
-    """The further Claude account that the project or its live session is on, where conduct does not act yet: it does not see that session, and would open
-    a second beside it."""
+    """The further Claude account that the project or its live session is on, where podium offers no verb yet: conduct works there only on a project that
+    is on that account by its lobster.conf, one at a time."""
     return account_of(row) or account_of(row.get("live"))
 
 

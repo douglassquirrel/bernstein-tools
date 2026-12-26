@@ -6,6 +6,7 @@ by ACCOUNT in its lobster.conf which account it is on. Everything here is words 
 
 import os
 import re
+import shlex
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 FORM = "ACCOUNTS must be NAME=FOLDER, several separated by colons, as in second=~/.claude-second"
@@ -52,9 +53,32 @@ def environment(s, env, name=""):
     return {**first, VARIABLE: folders(s, env["HOME"])[name]} if name else first
 
 
+def working_on(s, env, name):
+    """(the settings, the environment) of a run that works on a further account: whatever goes by APP_TRANSCRIPTS then finds that account's own, and
+    the first's are kept for store."""
+    return ({**s, "ACCOUNT": name, "APP_TRANSCRIPTS": store(s, env["HOME"], name), "FIRST_TRANSCRIPTS": s["APP_TRANSCRIPTS"]},
+            environment(s, env, name))
+
+
+def of_run(s):
+    """The account that this run works on: "", the first, but where working_on gave its settings."""
+    return s.get("ACCOUNT", "")
+
+
+def lead(env):
+    """What a line that a person is to type begins with, so that it works on the account of this environment: nothing for the first."""
+    folder = env.get(VARIABLE)
+    return f"{VARIABLE}={shlex.quote(folder)} " if folder else ""
+
+
+def typed(env, words):
+    """A command as a line that a person can type, and that works on the account of this environment."""
+    return lead(env) + shlex.join(words)
+
+
 def store(s, home, name=""):
-    """The folder of the transcripts of an account's sessions."""
-    return os.path.join(folders(s, home)[name], "projects") if name else s["APP_TRANSCRIPTS"]
+    """The folder of the transcripts of an account's sessions, whichever account the run works on."""
+    return os.path.join(folders(s, home)[name], "projects") if name else s.get("FIRST_TRANSCRIPTS", s["APP_TRANSCRIPTS"])
 
 
 def called(name):
@@ -73,9 +97,14 @@ def unknown(name, s, home, conf):
     return None if name in named else f"ACCOUNTS in {conf} names no account {name} (it names {', '.join(named) or 'none'})"
 
 
-def not_yet(name, verb):
-    """What is so of a project on the account called name, for a verb that works on the first account alone."""
-    return f"it is on the Claude account {name}, where {verb} does not work yet"
+def not_yet(name, verb, instead=None):
+    """What is so of a project on the account called name, for what works on the first account alone; instead: the command that does work there."""
+    return f"it is on the Claude account {name}, where {verb} does not work yet" + (f": {instead} does" if instead else "")
+
+
+def not_offered(name):
+    """Why conduct status offers neither a Stop nor a Restart of a project that is, or whose session is, on the account called name."""
+    return f"it is on the Claude account {name}, where neither is offered yet"
 
 
 def not_known(project, why):
@@ -83,6 +112,11 @@ def not_known(project, why):
     return f"which Claude account {project} is on is not known ({why})"
 
 
+def said_of(project, name):
+    """The first words of a refusal: which account the project is on, and where that stands."""
+    return f"{project} is on {called(name)} (ACCOUNT in its lobster.conf)"
+
+
 def refusal(project, name, verb):
-    """The refusal of such a verb for one project; the caller adds how things are left."""
-    return f"{project} is on the Claude account {name} (ACCOUNT in its lobster.conf), where {verb} does not work yet"
+    """The refusal of a verb that works on the first account alone, for one project; the caller adds how things are left."""
+    return f"{said_of(project, name)}, where {verb} does not work yet"

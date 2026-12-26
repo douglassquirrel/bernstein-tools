@@ -6,10 +6,9 @@ project's own _to_delete/, the new one arrives by a rename, and nothing is commi
 
 import os
 import re
-import shlex
 from collections import namedtuple
 
-from bernstein import background, claude_accounts, conduct, facts, lobsterconf, replacing, sight
+from bernstein import claude_accounts, conduct, facts, lobsterconf, otheraccounts, replacing, sight
 from bernstein.settings import (
     Parser,
     SettingsRefused,
@@ -128,14 +127,10 @@ def counted(numbers):
 
 
 def ways_to_end(name, there, account, s, env):
-    """How the sessions that are in the way can be ended: the app does not show a background one, and conduct stop refuses one of a further account."""
-    it = "it" if len(there) == 1 else "them"
+    """How the sessions that are in the way can be ended: the app does not show a background one."""
     if not account:
-        return f"archive {it} in the app; conduct stop {name} for one in the background"
-    if all(session["kind"] == "background" and background.usable(session["short"] or "") for session in there):
-        lead = f"{claude_accounts.VARIABLE}={shlex.quote(claude_accounts.folders(s, env['HOME'])[account])}"
-        return "; ".join(f"{lead} {shlex.join([s['CLAUDE'], 'stop', session['short']])}" for session in there)
-    return f"archive {it} in the app, signed in to that account"
+        return f"archive {'it' if len(there) == 1 else 'them'} in the app; conduct stop {name} for one in the background"
+    return otheraccounts.by_hand(there, account, s, env)
 
 
 def refuse_left_behind(name, folder, account, s, env):

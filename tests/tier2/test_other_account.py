@@ -34,7 +34,6 @@ def both(world, duty="fresh"):
     return folders
 
 
-waiting_for_the_code = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def acted(world):
@@ -42,7 +41,6 @@ def acted(world):
     return [c for c in world.calls() if c["prog"] in ("claude", "open") or (c["prog"] == "lobster-mail" and c["args"][:2] != ["duty", "status"])]
 
 
-@waiting_for_the_code
 @pytest.mark.parametrize("argv", [("stop", "--all"), ("dormant", "--all"), ("dream", "--all"), ("ring", "--all")])
 def test_all_passes_it_over_and_says_so(world, argv):
     both(world)
@@ -50,7 +48,7 @@ def test_all_passes_it_over_and_says_so(world, argv):
     assert code == 0
     assert out.startswith(f"Passed over: {STEWS}: it is on the Claude account second, where conduct {argv[0]} --all does not work yet: conduct {argv[0]} "
                           f"{STEWS} does.\n")
-    assert out.count(STEWS) == (2 if argv[0] == "stop" else 1)          # stop says it again at its end
+    assert out.count(STEWS) == (4 if argv[0] == "stop" else 2)          # stop says it again at its end; each names it twice
     code, out, _ = world.conduct(*argv)
     assert all(STEWS not in c["args"] for c in sent(world)) and opened(world) == []
 
@@ -64,7 +62,6 @@ def test_wake_all_passes_it_over(world):
     assert [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == [SOUPS]
 
 
-@waiting_for_the_code
 def test_status_offers_neither_verb_and_names_its_account(world):
     both(world)
     rows = {r["mailbox"]: r for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]}
@@ -156,7 +153,6 @@ def test_promote_refuses_a_feeler_on_another_account(world):
     assert "agents is on the Claude account second (ACCOUNT in its lobster.conf), where promote-lobster does not work yet" in err
 
 
-@waiting_for_the_code
 def test_a_notice_reaches_it_by_mail_and_its_session_is_not_rung(world):
     from bernstein import conduct
     both(world)
@@ -217,7 +213,6 @@ def test_with_one_account_a_file_that_cannot_be_read_stops_reset_no_more_than_be
     assert (code, err) == (0, "") and "Would give up the duty of" in out and "account" not in out
 
 
-@waiting_for_the_code
 @pytest.mark.parametrize("dry, head", [((), "NOT STOPPED"), (("--dry-run",), "WOULD NOT BE STOPPED")])
 def test_stop_all_ends_with_whom_it_did_not_stop(world, dry, head):
     folders = both(world)
@@ -226,7 +221,6 @@ def test_stop_all_ends_with_whom_it_did_not_stop(world, dry, head):
     assert code == 0 and out.splitlines()[-1] == f"{head}, on another Claude account: {STEWS}: stop it by its name (conduct stop {STEWS})."
 
 
-@waiting_for_the_code
 def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(world):
     folders = both(world)
     world.listing([entry(STEWS, "fresh"), entry(SOUPS)])
@@ -240,7 +234,6 @@ def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(worl
     assert code == 5 and out.splitlines()[-1] == f"NOT STOPPED, on another Claude account: {STEWS}: stop it by its name (conduct stop {STEWS})."
 
 
-@waiting_for_the_code
 def test_stop_all_names_several_and_those_not_known_apart(world):
     unreadable(world, duty="fresh")
     for name in ("broths-tools", "pies-tools"):

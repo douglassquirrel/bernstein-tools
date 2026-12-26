@@ -41,6 +41,7 @@ from bernstein import (
     live,
     moving,
     noform,
+    otheraccounts,
     overstarts,
     ownjobs,
     papers,
@@ -76,7 +77,7 @@ from bernstein.settings import (
     settings_of,
     time_of,
 )
-from bernstein.sight import Sight
+from bernstein.sight import Sight, listing_of, not_set_up, signed_out
 from bernstein.usage import span
 
 PACES = ("eager", "normal", "relaxed")
@@ -1038,7 +1039,11 @@ def young_message(s, env, project, now, wanted):
 def everyone(s, env):
     """(every session alive on the Mac by folder, the ids of those that the app's scheduled tasks started, None), or (None, no ids, why). Only for
     what wants them all: who is alive for a project is own_sessions' to say (Request 146)."""
-    found, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
+    account = claude_accounts.of_run(s)
+    found, why = listing_of(s, env, account)
+    if account and found is not None and not found:         # an account that is signed out lists nobody either
+        why = signed_out(s, env, account)
+        found = None if why else found
     return found, set() if found is None else live.timed(s["APP_SESSIONS"]), why
 
 
@@ -1313,7 +1318,7 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             row["offers"] = offers_for(entry, name, row["kind"], None if unread else there, bool(unread), finished)
             further = account or next((session["account"] for session in there if session.get("account")), "")
             if further:
-                no = {"ok": False, "why": claude_accounts.not_yet(further, "conduct")}
+                no = {"ok": False, "why": claude_accounts.not_offered(further)}
                 row["offers"] = {"stop": no, "restart": dict(no)}
         if read and not in_cowork and (there or not unread):
             row["live"] = live.of(alive, row["folder"], links)
@@ -1523,23 +1528,43 @@ def compaction_hook(project, s, env, today, hook_found, guard_found, guard_text)
 
 
 def folder_free(project, s, env, undone, allowed=(), out=None):
-    """Stop if a session is alive in this project's folder, on duty or not; undone is what was not done ("opened" or
-    "started"). allowed: the ids of sessions that may be (conduct restart's own, which have handed over). out: where each timed run passed over is said. Returns why the listing could not be read, or None: then it
-    is known that none other is."""
-    found, timed, why = everyone(s, env)
-    if found is None:
-        return why
-    every = live.there(found, project.folder)
-    there = [session for session in every if session["id"] not in {*allowed, *timed}]
+    """Stop if a session is alive in this project's folder, on duty or not, on whatever Claude account; undone is what was not done ("opened" or
+    "started"). allowed: the ids of sessions that may be (conduct restart's own, which have handed over). out: where each timed run passed over is said,
+    and an account that could not be looked at. Returns why the listing of the project's own account could not be read, or None: then it is known that
+    none other is."""
+    sight = Sight(s, env, claude_accounts.folders(s, env["HOME"]))
+    refuse_elsewhere(project.name, project.folder, s, env, f"nothing was sent or {undone}", out, sight)
+    every, why = sight.of(project.folder, claude_accounts.of_run(s))
+    there = [session for session in every if session["id"] not in allowed]
     if there:
         one = len(there) == 1
         raise Stop(3, f"{sessions_alive(there)}: {'a second one' if one else 'another'} is never started there. Speak to "
                       f"{'that session, or stop it' if one else 'them, or stop them'}, first; nothing was sent or {undone}")
-    for session in every if out else ():
-        if session["id"] in timed:
+    for session in live.there(sight.found, project.folder) if out else ():
+        if session["id"] in sight.timed:
             out.write(f"Passed over in its folder: {live.shown(session)}: a run that one of the app's scheduled tasks started, not a session of "
                       f"{project.name}'s.\n")
-    return None
+    return why
+
+
+def refuse_elsewhere(name, folder, s, env, undone, out=None, sight=None):
+    """Stop where a session of a project is alive on another Claude account than its own, which conduct could neither see nor end afterwards; and where
+    that cannot be told of an account on which it has worked before, since one may be at work there. Of any other account that cannot be looked at
+    it is only said, on out: one account's trouble holds back no project that never was there. undone: how things are left."""
+    other = otheraccounts.Elsewhere(name, folder, s, env, sight)
+    if other.alive:
+        raise Stop(3, f"{other.said()}. conduct works on the project's own account alone, so end {'it' if len(other.alive) == 1 else 'them'} first "
+                      f"({other.by_hand()}), then run this again; {undone}")
+    for account, why in other.unread:
+        if other.worked_on(account):
+            raise Stop(4, f"whether a session of {claude_accounts.called(account)} is alive in the folder of {name} is not known ({why}), and {name} has "
+                          f"worked on that account before: put that right first; {undone}")
+        if out:
+            out.write(not_looked_at(account, why))
+
+
+def not_looked_at(account, why):
+    return f"Not looked at: whether a session of {claude_accounts.called(account)} is alive in its folder ({why}).\n"
 
 
 def gone_since_handover(a, project, s, env, today, out, sleep):
@@ -1597,7 +1622,7 @@ def model_asked(project, s):
                                                 "for an older one than the app does.\n")
 
 
-def say_model(project, s, asked, session, ident, looks, sleep, out):
+def say_model(project, s, env, asked, session, ident, looks, sleep, out):
     """The last line of a background start: which model the session's transcript shows, looked for up to `looks` times more; Stop where it is not the one
     that was asked for."""
     later = "conduct status --json says it, as model in live, once it has replied.\n"
@@ -1610,8 +1635,9 @@ def say_model(project, s, asked, session, ident, looks, sleep, out):
         return
     up = f"the background session of {project.name} is up, but"
     if model == NO_MODEL:
+        shows = claude_accounts.typed(env, [s["CLAUDE"], "logs", ident or session["short"] or session["id"]])
         raise Stop(ANOTHER_MODEL, f"{up} claude answered its first line with an error of its own and no model did: it may not know {asked}, which was "
-                                  f"asked for. What it shows: {shlex.join([s['CLAUDE'], 'logs', ident or session['short'] or session['id']])}")
+                                  f"asked for. What it shows: {shows}")
     how = difference(model, asked)
     if how:
         raise Stop(ANOTHER_MODEL, f"{up} it runs on {model}, {how} {asked}, which was asked for. It has its Start message and is at work: to end it, "
@@ -1658,7 +1684,7 @@ def start_in_background(project, s, env, bg, model, mode, out, pause, now):
                   f"{background.WAIT * background.LISTED_LOOKS} seconds: look with conduct status.\n")
 
     def which_model():
-        say_model(project, s, asked, there[-1] if there else None, ident, looks[0], sleep, out)
+        say_model(project, s, env, asked, there[-1] if there else None, ident, looks[0], sleep, out)
     if ident is None:
         return which_model
     link = background.looked_for(lambda: background.link(s["CLAUDE"], ident, env), sleep, background.LINK_LOOKS)
@@ -1671,8 +1697,8 @@ def start_in_background(project, s, env, bg, model, mode, out, pause, now):
         out.write("Its claude.ai/code link was not in claude logs after "
                   f"{background.WAIT * background.LINK_LOOKS} seconds: look again with the line below, or find the "
                   "session by its name in the Claude app.\n")
-    out.write(f"To see what it shows:\n  {shlex.join([s['CLAUDE'], 'logs', ident])}\n"
-              f"To end it:\n  {shlex.join([s['CLAUDE'], 'stop', ident])}\n")
+    out.write(f"To see what it shows:\n  {claude_accounts.typed(env, [s['CLAUDE'], 'logs', ident])}\n"
+              f"To end it:\n  {claude_accounts.typed(env, [s['CLAUDE'], 'stop', ident])}\n")
     return which_model
 
 
@@ -2076,8 +2102,9 @@ def start(a, s, env, today, out, err, sleep):
 def own(mailbox, s):
     """Whether a mailbox is one that --all passes over: bernstein's, or any conductor's. A conductor is the
     session that runs conduct, so no message to every session is meant for it. And, as yet, that of a project on another
-    Claude account than the first, whose session conduct cannot see (Request 155), or whose account is not known."""
-    return mailbox == "bernstein" or conductor_folder(mailbox, s["CODE_DIR"]) is not None or account_of(mailbox, s) != ("", None)
+    Claude account than this run works on, whose session it cannot see (Request 155), or whose account is not known."""
+    return (mailbox == "bernstein" or conductor_folder(mailbox, s["CODE_DIR"]) is not None
+            or account_of(mailbox, s) != (claude_accounts.of_run(s), None))
 
 
 def account_of(name, s):
@@ -2101,15 +2128,16 @@ def account_of(name, s):
     return (None, unread) if s["ACCOUNTS"] else ("", None)
 
 
-def passed_for_its_account(name, s, verb):
-    """Why a verb that works on the first account alone passes this project over, or None where it is on that one."""
+def passed_for_its_account(name, s, verb, instead=None):
+    """Why what works on one account alone passes this project over, or None where it is on the one that this run works on."""
     account, unread = account_of(name, s)
     if unread:
         return claude_accounts.not_known("it", unread)
-    return claude_accounts.not_yet(account, verb) if account else None
+    return claude_accounts.not_yet(account, verb, instead) if account != claude_accounts.of_run(s) else None
 
 
-ON_THE_FIRST_ALONE = ("start", "stop", "restart", "finish", "reset", "dormant", "wake", "dream", "cancel", "ring")
+ON_ITS_ACCOUNT = ("start", "stop", "restart", "finish", "reset", "dormant", "wake", "dream", "cancel", "ring")     # each acts on a project's session
+REFUSE_ELSEWHERE = ("start", "restart", "reset")            # those that look at every account themselves, and refuse
 
 
 def accounts_in_use(names, s):
@@ -2124,20 +2152,78 @@ def say_unseen(verb, sight, err):
                   "of its sessions are alive.\n")
 
 
-def leave_other_accounts(a, s, out):
-    """Before a verb that acts on sessions: a project named that is on another account than the first, or on one that is not known, is refused, and
-    those that --all (and conduct rods) passes over are said."""
-    for name in [getattr(a, "project", None), *getattr(a, "projects", ())] if a.verb in ON_THE_FIRST_ALONE else ():
-        account, unread = account_of(name, s) if name else ("", None)
+def on_its_account(a, s, env, out):
+    """(the settings, the environment) that a verb goes on with. For one that acts on the session of a project named they are those of the project's own
+    Claude account, so that every claude, transcript and session-check of the run is that account's and no verb asks which it is on: this is the one place
+    that decides it. Stop where that account is not known or cannot be worked on. Of a session of the project's on another account it is said that the
+    verb does not reach it."""
+    names = [name for name in (getattr(a, "project", None), *getattr(a, "projects", ())) if name] if a.verb in ON_ITS_ACCOUNT else []
+    on = {}
+    for name in names:
+        account, unread = account_of(name, s)
         if unread:
-            raise Stop(3, f"{claude_accounts.not_known(name, unread)}, and conduct {a.verb} works on the first account alone: nothing was done. Put "
-                          "that right first")
-        if account:
-            raise Stop(3, f"{claude_accounts.refusal(name, account, f'conduct {a.verb}')}: nothing was done. Speak to its session by hand, or put the "
-                          f"project back on the first account with set-conf {name} ACCOUNT=")
-    if a.verb == "rods" or (a.verb in ON_THE_FIRST_ALONE and getattr(a, "all", False)):
+            raise Stop(3, f"{claude_accounts.not_known(name, unread)}: nothing was done. Put that right first")
+        on.setdefault(account, []).append(name)
+    if len(on) > 1:
+        verb = "is" if len(next(iter(on.values()))) == 1 else "are"
+        where = " and ".join(f"{', '.join(those)} on {claude_accounts.called(account)}" for account, those in on.items())
+        raise Stop(3, f"{where.replace(' on ', f' {verb} on ', 1)}: conduct {a.verb} rings those of one account at a time, so run it once for each "
+                      "account; nothing was done")
+    for account in filter(None, on):
+        s, env = working_on(account, names[0], a, s, env)
+    if a.verb not in REFUSE_ELSEWHERE and s["ACCOUNTS"]:
+        say_elsewhere(names, a.verb, s, env, out)
+    return s, env
+
+
+def working_on(account, name, a, s, env):
+    """The settings and the environment of a run on a further account, for this project; Stop where nothing can be done there."""
+    said = f"{claude_accounts.said_of(name, account)}, and"
+    why, surely = claude_accounts.unknown(account, s, env["HOME"], conf_path(env)), True
+    if not why:
+        why, surely = not_set_up(claude_accounts.folders(s, env["HOME"])[account])
+    if why:
+        raise Stop(3 if surely else 4, f"{said} {why}: nothing was done")
+    if a.verb == "restart":
+        raise Stop(3, f"{said} conduct restart opens its next session in the app, which is on the first: nothing was done. Run these, the second only "
+                      f"when the first ends well:\n  conduct stop {name} --wait {RESTART_WAIT}\n  conduct start {name} --background")
+    if a.verb == "start" and not a.background:
+        raise Stop(3, f"{said} a session opened in the app is on the first: nothing was done. Start it with:\n  conduct start {name} --background")
+    s, env = claude_accounts.working_on(s, env, account)
+    why = background.not_signed_in(s["CLAUDE"], env, limit=live.LIMIT)
+    if why:
+        raise Stop(4, f"{said} {why}; nothing was done")
+    return s, env
+
+
+def folder_on_the_mac(name, s, env):
+    """The folder of a project whose session is a Claude Code one on the Mac, or None for any other mailbox."""
+    try:
+        project = find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"])
+    except ProjectRefused:
+        return None
+    return project.folder if project.session == "code" else None
+
+
+def say_elsewhere(names, verb, s, env, out):
+    """Before a verb that sends these projects a message, which reaches any session: that one on another account is neither rung nor ended by it, or that
+    this is not known where the project has worked before."""
+    folders = {name: folder for name in names for folder in [folder_on_the_mac(name, s, env)] if folder}
+    seen = Sight(s, env, claude_accounts.folders(s, env["HOME"])) if folders else None
+    for name, folder in folders.items():
+        other = otheraccounts.Elsewhere(name, folder, s, env, seen)
+        if other.alive:
+            it = "it" if len(other.alive) == 1 else "them"
+            out.write(f"Beware: {other.said()}. conduct {verb} does not reach {it}: end {it} by hand ({other.by_hand()}).\n")
+        out.write("".join(not_looked_at(account, why) for account, why in other.unread if other.worked_on(account)))
+
+
+def say_passed_over(a, s, out):
+    """Before a verb with --all, and conduct rods: the projects that it passes over for their account."""
+    if a.verb == "rods" or (a.verb in ON_ITS_ACCOUNT and getattr(a, "all", False)):
         for name in sorted(discovered(s)):
-            why = passed_for_its_account(name, s, f"conduct {a.verb}")
+            by_name = () if a.verb == "rods" else (f"conduct {a.verb} {name}",)
+            why = passed_for_its_account(name, s, f"conduct {a.verb}" + ("" if a.verb == "rods" else " --all"), *by_name)
             if why:
                 out.write(f"Passed over: {name}: {why}.\n")
 
@@ -2146,11 +2232,13 @@ def not_stopped(a, s, out):
     """The last words of stop --all: the projects it passed over for their account, whose sessions may be at work still. A SCRAM is over only when
     they are stopped too, and the lines at the top are far above by then."""
     passed = {name: account_of(name, s) for name in sorted(discovered(s))}
-    for where, names in (("another Claude account", [name for name, (account, _unread) in passed.items() if account]),
-                         ("a Claude account that is not known", [name for name, (_account, unread) in passed.items() if unread])):
+    away = [name for name, (account, _unread) in passed.items() if account]
+    unread = [name for name, (_account, why) in passed.items() if why]
+    for where, names, how in (("another Claude account", away, f"by its name (conduct stop {away[0] if away else ''})"),
+                              ("a Claude account that is not known", unread, "by hand")):
         if names:
             out.write(f"{'WOULD NOT BE STOPPED' if a.dry_run else 'NOT STOPPED'}, on {where}: {', '.join(names)}: stop "
-                      f"{'it' if len(names) == 1 else 'them'} by hand.\n")
+                      f"{'it' if len(names) == 1 else 'each'} {how}.\n")
 
 
 def not_watching(name, entry):
@@ -2305,7 +2393,7 @@ def login_state(owner, out):
         why, ends = background.auth_status(owner.s["CLAUDE"], owner.env)
         owner.signed_out = why or ""
         note = None if why else background.login_note(ends, datetime.datetime.now(datetime.timezone.utc),
-                                                      int(owner.s["LOGIN_WARN"]))
+                                                      int(owner.s["LOGIN_WARN"]), owner.env)
         if note:
             out.write(note + "\n")
     return owner.signed_out
@@ -2452,7 +2540,7 @@ class Ringer:
 
     def judge(self, name):
         """(the session to ring, None), (None, why it is passed over), or (None, None) for a failure, said at the end."""
-        why = passed_for_its_account(name, self.s, "conduct ring")
+        why = passed_for_its_account(name, self.s, "the ring of a notice", f"conduct ring {name}")
         if why:
             return None, why
         if own(name, self.s):
@@ -2666,8 +2754,7 @@ class Endings:
         del self.open[name]
         why = background.end(self.s["CLAUDE"], ident, self.env)
         if why:
-            self.failures.append(f"{name}'s background session {ident} was not ended: {why}\nTo end it:\n  "
-                                 + shlex.join([self.s["CLAUDE"], "stop", ident]))
+            self.failures.append(f"{name}'s background session {ident} was not ended: {why}\nTo end it:\n  {self.by_hand(ident)}")
             return
 
         def gone():
@@ -2680,6 +2767,9 @@ class Endings:
             self.failures.append(f"{name}'s background session {ident} was still listed, or the listing could not be read, "
                                  f"{background.WAIT * background.LISTED_LOOKS} seconds after claude stop: look with conduct status")
 
+    def by_hand(self, ident):
+        return claude_accounts.typed(self.env, [self.s["CLAUDE"], "stop", ident])
+
     def still_open(self, seconds):
         """One line for each session that could not be ended in the time."""
         for name, ident in self.open.items():
@@ -2687,8 +2777,7 @@ class Endings:
             how = (f"To end it once it has: conduct stop {name}" if why == "it has not handed over" else
                    f"Answer it, then: conduct stop {name}" if why == WAITS else
                    f"To end it once that is over: conduct stop {name}; to end it now, with whatever it runs:\n"
-                   f"  {shlex.join([self.s['CLAUDE'], 'stop', ident])}" if name in self.at_work else
-                   f"To end it:\n  {shlex.join([self.s['CLAUDE'], 'stop', ident])}")
+                   f"  {self.by_hand(ident)}" if name in self.at_work else f"To end it:\n  {self.by_hand(ident)}")
             yield f"after {seconds} seconds, {name}'s background session {ident} is still open: {why}. {how}"
 
 
@@ -2976,6 +3065,9 @@ def reset(a, s, env, today, out, err, sleep):
     boxes = listing(s, env, sleep)
     if a.project not in boxes:
         raise Stop(3, f"there is no mailbox {a.project} in {s['MAIL_ROOT']}")
+    folder = folder_on_the_mac(a.project, s, env) if s["ACCOUNTS"] else None
+    if folder:
+        refuse_elsewhere(a.project, folder, s, env, "nothing was closed, given up or sent", out)
     duty = boxes[a.project].get("duty")
     on_duty = fresh(boxes[a.project])
     if on_duty:
@@ -3930,6 +4022,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         raise Stop(3, f"there is no mailbox {a.project} in {s['MAIL_ROOT']}: nothing was sent")
     entry = boxes[a.project]
     on_the_mac = project.session == "code"
+    if on_the_mac:          # before the Stop: the start would be refused after it, and the project left with no session
+        refuse_elsewhere(a.project, project.folder, s, env, "nothing was sent")
     found, unread = read_live(s, env) if on_the_mac else (None, None)
     old, old_known = {x["id"] for x in live.there(found, project.folder)} if found is not None else set(), found is not None
     if state_of(entry) == "dormant":
@@ -5593,7 +5687,8 @@ def carry_out(argv, env, today, out, err, sleep, clock):
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")
-        leave_other_accounts(a, s, out)
+        s, env = on_its_account(a, s, env, out)
+        say_passed_over(a, s, out)
         if a.verb == "check":
             return check(a, s, env, today, out, err, sleep, clock)
         if a.verb == "watch":
