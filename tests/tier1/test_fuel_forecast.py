@@ -309,7 +309,6 @@ def test_an_allowance_that_is_no_object_means_no_per_cent_and_nothing_raises(giv
 
 # --- 7. with the Fable bar named, its own figures and never the main bar's (Request 152) ---
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 SATURDAY = "2026-10-24T20:00Z"
 
 
@@ -344,7 +343,6 @@ def test_with_no_target_the_fable_bar_s_per_cent_at_the_target_is_left_out_as_th
 
 # --- 8. whose figures they are is said, and the source's reason stands beside them (Request 152) ---
 
-@waiting
 def test_the_forecast_says_that_its_figures_are_the_fable_bar_s():
     said = strip(found(allowance=allowance(bar="Fable", at_target=25.0, per_point=4.0, fable=fable_part()), target=NINETY))
     assert ("Forecast (quartermaster-tools, from the reading at Sun 09:10Z): short against the target; at this pace 25% of the Fable bar used by the "
@@ -354,7 +352,6 @@ def test_the_forecast_says_that_its_figures_are_the_fable_bar_s():
 LONG = "the target file /invented/" + "allowance-target/" * 30 + "x.conf is named and is not there"
 
 
-@waiting
 @pytest.mark.parametrize("why, shown", [("the target file /x/<t>.conf is named and is not there", "the target file /x/<t>.conf is named and is not there"),
                                         ("two\n  lines.", "two lines"), (LONG, LONG)])
 def test_a_reason_beside_a_forecast_is_said_after_every_figure(why, shown):

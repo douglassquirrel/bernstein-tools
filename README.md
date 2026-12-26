@@ -2067,7 +2067,9 @@ conduct usage [--json]
   none, and 100% (a full bar) with no target, as quartermaster-tools gives `lasts_to` and `fable.reaches`; so it says "90% is
   not reached before the reset" or "90% is never reached at this pace", and "the bar lasts to the reset" only with no
   target. It never says "the bar is reached". `allowance.fable`
-  adds the Fable bar's state ("Fable 83% left · short"). Without an `allowance` object (`conduct usage`'s own figures, or a
+  adds the Fable bar's state ("Fable 83% left · short"). With `allowance.bar` Fable, the time, the per cent and the dollars a point are the Fable
+  bar's own, from `allowance.fable`, each said "of the Fable bar"; a time it does not give is "not known". Words in `allowance_why` beside a forecast
+  end the line: `quartermaster-tools adds: …`. Without an `allowance` object (`conduct usage`'s own figures, or a
   source that failed), the old lines stay, named `Pace against the week's own reset (no click), conduct usage's own figures
   at list prices: …`, and `allowance_why`, when given, is said. With a target the Fuel block's word says "under budget for the
   target". Wherever podium speaks of credits it says whether they are switched on, off or not known, from `newest.credits_on` of whichever
@@ -2976,6 +2978,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (Request 152): **podium's Fuel page no longer gives the main bar's time as the Fable bar's.** With the Fable bar named in the forecast, its time, per cent and dollars a point are that bar's own (the last two beyond what was asked, at `product-manager`'s yes). `allowance_why` is said beside a forecast too. Needs one restart of podium.
 - 26 December 2026 (gardener's review): **`conduct watch` marks an event as said only once it is printed.** With nowhere to print it (a full disk) it now stops with exit 4 and the next watch says the event; before, it was marked first, and could be lost. **`conduct rods` and `conduct ring` change and ring nothing** where what they say first cannot be printed: exit 4, as `start` and `stop` do. Nothing else changes.
 - 26 December 2026 (Request 149): **`conduct start` and `conduct restart` take `--no-form`: they open no form, and print what your session is to pass to the app's own `start_session`,** so that nobody need press Send. Where the project's own model, effort or usual permission mode is not known, or is above your session's own, the form is opened as ever and a line says why. Never use both the tool and the form's link. Without the flag nothing changes. **Before you use it on a real project:** (1) wait for the note here that the app's record of a session follows a change of its permission mode, which is still to be tried; the dry run may be used meanwhile. (2) It takes away a press that is Squirrel's: since 26 December 2026, 02:09Z, he lets bernstein start so a project that has handed over with "Carry on now: yes", and nothing else; where the app refuses or shows a card, the press is his. **Seen of the tool that day:** it starts on a turn that a mail began; it refuses, for that turn, while Squirrel works over Remote Control (`a session in another folder … can't be started that way yet`), and then he can start the session from his phone.
 

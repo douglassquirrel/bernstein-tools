@@ -840,11 +840,12 @@ def forecast_said(ahead):
     """The Fuel page's sentence on quartermaster-tools' forecast (Request 127), in place of the list-price pace: each part only when given."""
     when = ahead["time"]
     head = "Forecast (quartermaster-tools" + (f", from the reading at {DAYS[when.weekday()]} {when:%H:%M}Z" if when else "") + "): "
-    at = fuel.reached(ahead["lasts_to"], ahead["meant"], short=True, fable=ahead["bar"] == "Fable")
+    fable = ahead["bar"] == "Fable"
+    whose = " of the Fable bar" if fable else ""
     parts = [ahead["state"] + (" against the target" if ahead["applies"] else "") if ahead["state"] else None,
-             f"at this pace {fuel.g(ahead['at_target'])}% used by the target" if ahead["at_target"] is not None else None,
-             at,
-             f"${ahead['per_point']:.2f} a point" if ahead["per_point"] is not None else None]
+             f"at this pace {fuel.g(ahead['at_target'])}%{whose} used by the target" if ahead["at_target"] is not None else None,
+             fuel.reached(ahead["lasts_to"], ahead["meant"], short=True, fable=fable),
+             f"${ahead['per_point']:.2f} a point{whose}" if ahead["per_point"] is not None else None]
     told = [p for p in parts if p]
     return head + ("; ".join(told) if told else "no figures given") + "."
 
@@ -893,8 +894,9 @@ def usage_strip(found, now):
         said.append(f"{found['projection_why']}: a new reading is needed.")
     else:
         said.append("no projection yet (it needs two readings at least 2 points apart).")
-    if not ahead and fuel.words_of(found.get("allowance_why")):
-        said.append(f"quartermaster-tools' forecast is not shown: {fuel.words_of(found['allowance_why'])}.")
+    why = fuel.words_of(found.get("allowance_why"))
+    if why and not ahead:
+        said.append(f"quartermaster-tools' forecast is not shown: {why}.")
     if found.get("estimate_error") is not None:
         said.append(f"The last estimate was out by {abs(found['estimate_error']):.1f} points.")
     broken = len(found.get("bad_lines") or [])
@@ -911,6 +913,8 @@ def usage_strip(found, now):
     taken = stamp(newest.get("time"))           # the page's own time less the reading's: an answer kept a while does not hold its age still
     age = (now - taken).total_seconds() / 3600 if taken else newest["age_hours"]
     said.append(f"Reading {length_said(age)} old" + (" (OLD)" if newest["stale"] else "") + ".")
+    if why and ahead:                           # after every figure, since it may be long
+        said.append(f"quartermaster-tools adds: {why.rstrip('.')}.")
     kind = STATE_CLASS.get(ahead["state"], "none") if ahead else PACE_CLASS.get(found.get("pace"), "none")
     if paused:
         kind = "out"
