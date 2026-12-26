@@ -624,7 +624,7 @@ def test_stop_all_reaches_a_session_on_another_account_by_mail_and_names_it_at_t
     world.live([away(soups)], "second")
     code, out, err = world.conduct("stop", "--all", *dry)
     assert (code, err) == (0, "") and "Beware: a session is alive in its folder" in out and "no session is alive" not in out
-    assert [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == ([] if dry else [SOUPS])
+    assert sorted(c["args"][c["args"].index("--to") + 1] for c in sent(world)) == ([] if dry else [SOUPS, STEWS])       # stews-tools is on duty there
     assert out.splitlines()[-1] == (f"{'WOULD NOT BE ENDED' if dry else 'NOT ENDED'}, a session on another Claude account than its project's: {SOUPS}: see "
                                     "Beware above.")
 

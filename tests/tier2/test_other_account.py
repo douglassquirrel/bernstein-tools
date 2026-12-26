@@ -219,7 +219,6 @@ def not_seen(names):
             f"{'it' if it == 'it' else 'them'} by hand.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(world):
     folders = both(world)
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS)])
@@ -232,7 +231,6 @@ def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(worl
     assert code == 5 and out.splitlines()[-1] == not_seen(STEWS)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_names_several_and_those_not_known_together(world):
     unreadable(world, duty="fresh")
     for name in ("broths-tools", "pies-tools"):

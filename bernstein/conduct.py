@@ -1039,6 +1039,8 @@ def young_message(s, env, project, now, wanted):
 def everyone(s, env):
     """(every session alive on the Mac by folder, the ids of those that the app's scheduled tasks started, None), or (None, no ids, why). Only for
     what wants them all: who is alive for a project is own_sessions' to say (Request 146)."""
+    if s.get("UNSEEN"):
+        return None, set(), s["UNSEEN"]
     account = claude_accounts.of_run(s)
     found, why = listing_of(s, env, account)
     if s["ACCOUNTS"] and found is not None and not found:         # an account that is signed out lists nobody either
@@ -2120,10 +2122,12 @@ def start(a, s, env, today, out, err, sleep):
 
 def own(mailbox, s):
     """Whether a mailbox is one that --all passes over: bernstein's, or any conductor's. A conductor is the
-    session that runs conduct, so no message to every session is meant for it. And, as yet, that of a project on another
-    Claude account than this run works on, whose session it cannot see (Request 155), or whose account is not known."""
-    return (mailbox == "bernstein" or conductor_folder(mailbox, s["CODE_DIR"]) is not None
-            or account_of(mailbox, s) != (claude_accounts.of_run(s), None))
+    session that runs conduct, so no message to every session is meant for it. And, but for a verb that works on every Claude
+    account in one run, that of a project on another account than this run works on, whose session it cannot see (Request 155),
+    or whose account is not known."""
+    if mailbox == "bernstein" or conductor_folder(mailbox, s["CODE_DIR"]) is not None:
+        return True
+    return not s.get("EVERY_ACCOUNT") and account_of(mailbox, s) != (claude_accounts.of_run(s), None)
 
 
 def account_of(name, s):
@@ -2157,6 +2161,35 @@ def passed_for_its_account(name, s, verb, instead=None):
 
 ON_ITS_ACCOUNT = ("start", "stop", "restart", "finish", "reset", "dormant", "wake", "dream", "cancel", "ring")     # each acts on a project's session
 REFUSE_ELSEWHERE = ("start", "restart", "reset")            # those that look at every account themselves, and refuse
+ON_EVERY_ACCOUNT = ("stop",)                                # those that work, with --all, on every account in one run
+
+
+class Accounts:
+    """The settings and the environment that a run works on each project with: those of the project's own Claude account for a verb that works on every
+    account (EVERY_ACCOUNT in the settings), else the run's own. Where a project's account is not known or not set up its settings have UNSEEN, the
+    reason, and nobody is then asked who is alive there."""
+
+    def __init__(self, s, env):
+        self.s, self.env, self.made = s, env, {"": (s, env)}
+
+    def of(self, name):
+        if not self.s.get("EVERY_ACCOUNT"):
+            return self.s, self.env
+        account, unread = account_of(name, self.s)
+        if unread:
+            return {**self.s, "UNSEEN": claude_accounts.not_known("it", unread)}, self.env
+        if account not in self.made:
+            why = unusable(account, self.s, self.env)[0]
+            self.made[account] = (({**self.s, "ACCOUNT": account, "UNSEEN": why}, self.env) if why
+                                  else claude_accounts.working_on(self.s, self.env, account))
+        return self.made[account]
+
+
+def unusable(account, s, env):
+    """(why nothing can be asked of a further account: the settings do not name it, or its folder is not set up; else None, whether that is known for
+    certain)."""
+    why = claude_accounts.unknown(account, s, env["HOME"], conf_path(env))
+    return (why, True) if why else not_set_up(claude_accounts.folders(s, env["HOME"])[account])
 
 
 def accounts_in_use(names, s):
@@ -2191,8 +2224,10 @@ def on_its_account(a, s, env, out):
                       "account; nothing was done")
     for account in filter(None, on):
         s, env = working_on(account, names, a, s, env, out)
+    everybody = getattr(a, "all", False) and not names
+    if everybody and a.verb in ON_EVERY_ACCOUNT:
+        s = {**s, "EVERY_ACCOUNT": True}
     if a.verb in ON_ITS_ACCOUNT and a.verb not in REFUSE_ELSEWHERE and s["ACCOUNTS"]:
-        everybody = getattr(a, "all", False) and not names
         a.beyond.update(say_elsewhere([name for name in sorted(discovered(s)) if not own(name, s)] if everybody else names, a.verb, s, env, out,
                                       only_alive=everybody))
     return s, env
@@ -2203,9 +2238,7 @@ def working_on(account, names, a, s, env, out):
     reset also where it cannot be looked at now."""
     name = names[0]
     said = f"{claude_accounts.said_of(name, account)}, and"
-    why, surely = claude_accounts.unknown(account, s, env["HOME"], conf_path(env)), True
-    if not why:
-        why, surely = not_set_up(claude_accounts.folders(s, env["HOME"])[account])
+    why, surely = unusable(account, s, env)
     if why and surely:
         raise Stop(3, f"{said} {why}: nothing was done")
     brief = f" --brief {shlex.quote(a.brief)}" if getattr(a, "brief", None) is not None else ""
@@ -2247,8 +2280,11 @@ def say_elsewhere(names, verb, s, env, out, only_alive=False):
     not known, so that no message for every project waits for a session that may be long gone."""
     folders = {name: folder for name in names for folder in [folder_on_the_mac(name, s)] if folder}
     seen, found = Sight(s, env, claude_accounts.folders(s, env["HOME"])) if folders else None, {}
+    accounts = Accounts(s, env)
     for name, folder in folders.items():
-        other = otheraccounts.Elsewhere(name, folder, s, env, seen)
+        if account_of(name, s)[1]:              # its own account is not known, so nothing can be said to be another
+            continue
+        other = otheraccounts.Elsewhere(name, folder, *accounts.of(name), seen)
         if other.alive:
             found[name] = True
             then = f" Once it has handed over, {other.ending()}." if verb == "stop" else ""
@@ -2262,7 +2298,7 @@ def say_elsewhere(names, verb, s, env, out, only_alive=False):
 
 def say_passed_over(a, s, out):
     """Before a verb with --all, and conduct rods: the projects that it passes over for their account."""
-    if a.verb == "rods" or (a.verb in ON_ITS_ACCOUNT and getattr(a, "all", False)):
+    if a.verb == "rods" or (a.verb in ON_ITS_ACCOUNT and a.verb not in ON_EVERY_ACCOUNT and getattr(a, "all", False)):
         for name in sorted(discovered(s)):
             by_name = () if a.verb == "rods" else (f"conduct {a.verb} {name}",)
             why = passed_for_its_account(name, s, f"conduct {a.verb}" + ("" if a.verb == "rods" else " --all"), *by_name)
@@ -2270,20 +2306,18 @@ def say_passed_over(a, s, out):
                 out.write(f"Passed over: {name}: {why}.\n")
 
 
-def not_stopped(a, s, out):
-    """The last words of stop --all: the projects it passed over for their account, whose sessions may be at work still. A SCRAM is over only when
-    they are stopped too, and the lines at the top are far above by then."""
-    passed = {name: account_of(name, s) for name in sorted(discovered(s))}
-    away = [name for name, (account, _unread) in passed.items() if account]
-    unread = [name for name, (_account, why) in passed.items() if why]
-    for where, names, how in (("another Claude account", away, f"by its name (conduct stop {away[0] if away else ''})"),
-                              ("a Claude account that is not known", unread, "by hand")):
-        if names:
-            out.write(f"{'WOULD NOT BE STOPPED' if a.dry_run else 'NOT STOPPED'}, on {where}: {', '.join(names)}: stop "
-                      f"{'it' if len(names) == 1 else 'each'} {how}.\n")
+def not_stopped(a, s, env, out):
+    """The last words of stop --all: the projects whose account could not be looked at, or whose session is on another, and may be at work still. A SCRAM
+    is over only when they are stopped too, and the lines at the top are far above by then."""
     if a.beyond:
         out.write(f"{'WOULD NOT BE ENDED' if a.dry_run else 'NOT ENDED'}, a session on another Claude account than its project's: {', '.join(a.beyond)}: see "
                   "Beware above.\n")
+    accounts = Accounts(s, env)
+    unseen = [name for name in sorted(discovered(s)) if not own(name, s) and accounts.of(name)[0].get("UNSEEN")]
+    if unseen:
+        it, they_are, them = ("it", "it is", "it") if len(unseen) == 1 else ("each", "they are", "them")
+        out.write(f"{'WOULD NOT BE SEEN' if a.dry_run else 'NOT SEEN'}, on a Claude account that is not known or not set up: {', '.join(unseen)}: a Stop "
+                  f"{'would go' if a.dry_run else 'went'} to {it} if {they_are} on duty; look at {them} by hand.\n")
 
 
 def not_watching(name, entry):
@@ -2296,11 +2330,23 @@ def not_watching(name, entry):
 
 
 class Alive:
-    """The sessions alive on the Mac, for the verbs that only speak of them: the listing is read once, and
-    only when a project is asked about whose session it could show."""
+    """The sessions alive on the Mac, for the verbs that only speak of them: the listing of each project's account (Accounts, `on`) is
+    read once, and only when a project is asked about whose session it could show."""
 
     def __init__(self, s, env):
-        self.s, self.env, self.read, self.unread, self.timed = s, env, None, None, set()
+        self.s, self.env, self.on, self.reads, self.unread = s, env, Accounts(s, env), {}, None
+
+    def read(self, name):
+        """What everyone gives of the account of this project."""
+        s, env = self.on.of(name)
+        key = claude_accounts.of_run(s), s.get("UNSEEN")
+        if key not in self.reads:
+            self.reads[key] = everyone(s, env)
+        return self.reads[key]
+
+    def why(self, name):
+        """Why the listing of this project's account could not be read, or None."""
+        return self.read(name)[2]
 
     def there(self, name):
         """The sessions alive in a project's folder; None when that cannot be said: the project cannot be
@@ -2313,15 +2359,12 @@ class Alive:
             return None
         if project.session == "cowork":
             return None
-        if self.read is None:
-            found, self.timed, why = everyone(self.s, self.env)
-            self.read = found, why
-        found, self.unread = self.read
-        return None if found is None else live.there(live.without(found, self.timed), project.folder)
+        found, timed, self.unread = self.read(name)
+        return None if found is None else live.there(live.without(found, timed), project.folder)
 
-    def every(self):
-        """Every session listed, in whatever folder."""
-        return [session for there in (self.read[0] or {}).values() for session in there]
+    def every(self, name):
+        """Every session listed on the account of this project, in whatever folder: those among which a ring finds it by its name."""
+        return [session for there in (self.read(name)[0] or {}).values() for session in there]
 
 
 def stale(entry):
@@ -2431,17 +2474,17 @@ def offers_for(entry, name, kind, there, unread, finished=None):
             **({"ask_restart": askrestart.offer(entry, there)} if kind == "conductor" else {})}
 
 
-def login_state(owner, out):
-    """Why claude cannot ring ("" when it can), asked once for the whole run (open question 138, Request 89); when it can,
-    and its login ends within LOGIN_WARN days, say so once, with the fix."""
-    if owner.signed_out is None:
-        why, ends = background.auth_status(owner.s["CLAUDE"], owner.env)
-        owner.signed_out = why or ""
-        note = None if why else background.login_note(ends, datetime.datetime.now(datetime.timezone.utc),
-                                                      int(owner.s["LOGIN_WARN"]), owner.env)
+def login_state(asked, s, env, out):
+    """Why claude cannot ring on the account of these settings ("" when it can), asked once an account for the whole run and kept in `asked`
+    (open question 138, Request 89); when it can, and its login ends within LOGIN_WARN days, say so once, with the fix."""
+    account = claude_accounts.of_run(s)
+    if account not in asked:
+        why, ends = background.auth_status(s["CLAUDE"], env)
+        asked[account] = why or ""
+        note = None if why else background.login_note(ends, datetime.datetime.now(datetime.timezone.utc), int(s["LOGIN_WARN"]), env)
         if note:
             out.write(note + "\n")
-    return owner.signed_out
+    return asked[account]
 
 
 def login_check(s, env, out):
@@ -2466,18 +2509,23 @@ class Bells:
         self.s, self.env, self.kind, self.off = s, env, kind, off
         self.beyond = beyond                # the projects whose session may be one that this run does not see (on_its_account)
         self.conductor = conductor          # the one verb that rings a conductor's session: ask-restart
-        self.alive, self.looked, self.failed, self.signed_out = Alive(s, env), {}, [], None
+        self.alive, self.looked, self.failed, self.signed_out = Alive(s, env), {}, [], {}
         self.processes, self.unlisted = None, set()     # the processes on the Mac, read once; the mailboxes whose watch could not be looked for
         self.unseen = []                    # those with nobody on duty, of whom it is not known whether a session is there
 
     @property
     def failures(self):
-        """What went wrong, one text for each; for all those with nobody on duty of whom it is not known whether a session is there, one together."""
-        if not self.unseen:
-            return self.failed
-        whom = self.unseen[0] if len(self.unseen) == 1 else f"{len(self.unseen)} projects ({', '.join(self.unseen)})"
-        return [*self.failed, (f"nobody is on duty for {whom}, and whether a session is alive there is not known (the listing of live sessions could not "
-                               f"be read: {self.alive.read[1]}), so no {self.kind} was sent and nothing was rung")]
+        """What went wrong, one text for each; for all those with nobody on duty of whom it is not known whether a session is there, one together for
+        each reason."""
+        reasons = {}
+        for name in self.unseen:
+            reasons.setdefault(self.alive.why(name), []).append(name)
+        return [*self.failed, *(self.nobody_known(names, why) for why, names in reasons.items())]
+
+    def nobody_known(self, names, why):
+        whom = names[0] if len(names) == 1 else f"{len(names)} projects ({', '.join(names)})"
+        return (f"nobody is on duty for {whom}, and whether a session is alive there is not known (the listing of live sessions could not "
+                f"be read: {why}), so no {self.kind} was sent and nothing was rung")
 
     def waits(self, name):
         """The mail watches running for a mailbox (watches.found), or None when the processes could not be listed (Request 116, part 3)."""
@@ -2521,7 +2569,7 @@ class Bells:
                 self.unseen.append(name)
                 return None
             self.failed.append(f"whether a session is alive for {name} is not known (the listing of live sessions could "
-                                 f"not be read: {self.alive.read[1]}), so no {self.kind} was sent and nothing was rung")
+                                 f"not be read: {self.alive.why(name)}), so no {self.kind} was sent and nothing was rung")
             return None
         if what != SEVERAL or fresh(entry):
             return None
@@ -2550,7 +2598,7 @@ class Bells:
         sent = f"the {self.kind} message was sent to {name}, but"
         if what == UNREAD:
             self.failed.append(f"{sent} whether its session should be rung is not known (the listing of live sessions "
-                                 f"could not be read: {self.alive.read[1]}), so nothing was rung. Speak to that session "
+                                 f"could not be read: {self.alive.why(name)}), so nothing was rung. Speak to that session "
                                  "in the app.")
         elif what == SEVERAL:
             out.write(f"{name}'s pace is relaxed and {sessions_alive(there)}: which to ring is not clear, so none was "
@@ -2558,9 +2606,9 @@ class Bells:
         if what != RING:
             return
         session = there[0]
-        self.signed_out = login_state(self, out)
-        done, why = ("not", self.signed_out) if self.signed_out else bell.ring(
-            self.s["CLAUDE"], session, self.alive.every(), self.env)
+        signed_out = login_state(self.signed_out, *self.alive.on.of(name), out)
+        done, why = ("not", signed_out) if signed_out else bell.ring(
+            self.s["CLAUDE"], session, self.alive.every(name), self.alive.on.of(name)[1])
         shown = live.shown(session)
         if done == "rung":
             heard = {"idle": "delivered", "busy": "queued behind its turn"}.get(session["status"], "accepted")
@@ -2584,7 +2632,7 @@ class Ringer:
 
     def __init__(self, s, env, waiting=True, err=None, beyond=()):
         self.s, self.env, self.waiting, self.err, self.beyond = s, env, waiting, err, beyond
-        self.alive, self.failures, self.signed_out = Alive(s, env), [], None
+        self.alive, self.failures, self.signed_out = Alive(s, env), [], {}
 
     def judge(self, name):
         """(the session to ring, None), (None, why it is passed over), or (None, None) for a failure, said at the end."""
@@ -2618,12 +2666,12 @@ class Ringer:
 
     def ring(self, name, session, out):
         """Ring one session with the doorbell's line, and say how it went; a failure is kept for the end."""
-        self.signed_out = login_state(self, out)
-        if self.signed_out:
-            done, why = "not", self.signed_out
+        signed_out = login_state(self.signed_out, *self.alive.on.of(name), out)
+        if signed_out:
+            done, why = "not", signed_out
         else:
             prints.last_look(self.err)
-            done, why = bell.ring(self.s["CLAUDE"], session, self.alive.every(), self.env)
+            done, why = bell.ring(self.s["CLAUDE"], session, self.alive.every(name), self.alive.on.of(name)[1])
         shown = live.shown(session)
         if done == "rung":
             heard = {"idle": "was delivered", "busy": "is queued behind its turn",
@@ -2724,6 +2772,7 @@ class Endings:
 
     def __init__(self, s, env, sleep, keep, clock):
         self.s, self.env, self.sleep, self.keep, self.clock = s, env, sleep, keep, clock
+        self.on = Accounts(s, env)
         self.at_work = set()                                 # those left open for what they run of their own
         self.open, self.why, self.failures = {}, {}, []      # open: {project: its session's short id}
 
@@ -2746,7 +2795,7 @@ class Endings:
                 out.write(f"{name}'s background session was left open: {sessions_alive(there)}. Look at them in the app.\n")
             elif not background.usable(there[0]["short"]):
                 out.write(f"{name}'s background session ({live.shown(there[0])}) was left open: the listing gives no id for "
-                          f"it. {claude_accounts.lead(self.env)}claude agents shows it.\n")
+                          f"it. {claude_accounts.lead(self.on.of(name)[1])}claude agents shows it.\n")
             else:
                 self.open[name] = there[0]["short"]
                 self.why[name] = "it has not handed over"
@@ -2761,7 +2810,7 @@ class Endings:
     def would(self, name, entry, out):
         """The dry run's line for a project whose session would be ended."""
         ident, there = self.open[name], self.there(name)[0] or []
-        work = still_runs(there[0], self.s, self.env, self.clock()) if len(there) == 1 else None
+        work = still_runs(there[0], *self.on.of(name), self.clock()) if len(there) == 1 else None
         if not handed_over(entry):
             when = " once it has handed over" + (f", and only once this is over: {work}" if work else "")
         elif len(there) == 1 and why_not_idle(there[0], entry) is None:
@@ -2797,14 +2846,14 @@ class Endings:
         self.why[name] = why_not_idle(there[0], again) if handed_over(again) else "it has not handed over"
         if self.why[name]:            # taken up again since it was read
             return
-        self.why[name] = still_runs(there[0], self.s, self.env, self.clock())
+        self.why[name] = still_runs(there[0], *self.on.of(name), self.clock())
         self.at_work = self.at_work | {name} if self.why[name] else self.at_work - {name}
         if self.why[name]:
             return
         del self.open[name]
-        why = background.end(self.s["CLAUDE"], ident, self.env)
+        why = background.end(self.s["CLAUDE"], ident, self.on.of(name)[1])
         if why:
-            self.failures.append(f"{name}'s background session {ident} was not ended: {why}\nTo end it:\n  {self.by_hand(ident)}")
+            self.failures.append(f"{name}'s background session {ident} was not ended: {why}\nTo end it:\n  {self.by_hand(name, ident)}")
             return
 
         def gone():
@@ -2817,8 +2866,8 @@ class Endings:
             self.failures.append(f"{name}'s background session {ident} was still listed, or the listing could not be read, "
                                  f"{background.WAIT * background.LISTED_LOOKS} seconds after claude stop: look with conduct status")
 
-    def by_hand(self, ident):
-        return claude_accounts.typed(self.env, [self.s["CLAUDE"], "stop", ident])
+    def by_hand(self, name, ident):
+        return claude_accounts.typed(self.on.of(name)[1], [self.s["CLAUDE"], "stop", ident])
 
     def still_open(self, seconds):
         """One line for each session that could not be ended in the time."""
@@ -2827,7 +2876,7 @@ class Endings:
             how = (f"To end it once it has: conduct stop {name}" if why == "it has not handed over" else
                    f"Answer it, then: conduct stop {name}" if why == WAITS else
                    f"To end it once that is over: conduct stop {name}; to end it now, with whatever it runs:\n"
-                   f"  {self.by_hand(ident)}" if name in self.at_work else f"To end it:\n  {self.by_hand(ident)}")
+                   f"  {self.by_hand(name, ident)}" if name in self.at_work else f"To end it:\n  {self.by_hand(name, ident)}")
             yield f"after {seconds} seconds, {name}'s background session {ident} is still open: {why}. {how}"
 
 
@@ -2861,7 +2910,9 @@ def jobs_note(names, bells, s, env, now, what, boxes=None):
     said = "" if found is not None else (
         f"THE PROCESS LIST COULD NOT BE READ ({why.upper()}), SO WHETHER JOBS ARE MOVING UNDER THESE SESSIONS IS NOT KNOWN. NOTHING IS REFUSED.\n")
     jobbed = found is not None and any(ownjobs.job_shell(command) for _parent, _secs, command in serverwaits.table(found).values())
-    helpers_at = working.sessions_with_helpers(s["APP_TRANSCRIPTS"], now, int(s["HELPER_MINUTES"]), apart=True)
+    helpers_at = {}
+    for store in sorted({bells.alive.on.of(name)[0]["APP_TRANSCRIPTS"] for name in names}):
+        helpers_at.update(working.sessions_with_helpers(store, now, int(s["HELPER_MINUTES"]), apart=True))
     ends = {name: working.declared(((boxes or {}).get(name) or {}).get("reported"), now) for name in names}
     ends = {name: end for name, end in ends.items() if end is not None and not end["passed"]}
     if not jobbed and not helpers_at and not ends:
@@ -2984,6 +3035,7 @@ def stop(a, s, env, today, out, err, sleep):
         else:
             list_change(s, name, "its Stop was sent", today, err)
         out.write(f"Sent the Stop message to {name}.\n")
+    for name in targets:                # a ring takes up to a minute and a half: nobody's Stop waits for another's
         bells.ring(name, boxes[name], out)
         ends.choose(name, out)
     for name in over:
@@ -4417,7 +4469,7 @@ def ask_restart(a, s, env, today, out, err, sleep, clock=None):
     if already:
         raise Stop(3, f"{askrestart.already_words(name, already, today)}; {UNASKED}")
     bells = Bells(s, env, "Restart", a.no_ring, conductor=True)
-    bells.alive.read, bells.alive.timed = (found, None), timed
+    bells.alive.reads["", None] = found, timed, None            # what was read above, so that it is asked no second time
     text = askrestart.body(name, today, s["PODIUM_LOG"])
     note = "Its session waits at a question to Squirrel: it reads this only once that is answered.\n" if there[0]["status"] == "waiting" else ""
     opening = int(s["RESTART_OPEN_WAIT"])
@@ -5205,7 +5257,7 @@ class FactoryLook:
     def __init__(self, s, env, sleep, clock, dry, err):
         self.s, self.env, self.sleep, self.clock, self.dry, self.err = s, env, sleep, clock, dry, err
         self.now = clock()
-        self.code, self.signed_out = 0, None
+        self.code, self.signed_out = 0, {}
         self.blind, self.records, self.folders = [], None, {}
         self.rods = rods.OUT                      # whether the rods are in, as conduct rods keeps it; None where that cannot be read
         self.sight, self.there, self.accounts = None, {}, {}         # who is alive, on every account; and by project: its sessions, and its account
@@ -5529,8 +5581,8 @@ class FactoryLook:
             self.did(step, f"Did not ring {name}: it is no longer expected at work.", "not rung, no longer expected")
             return []
         notes = io.StringIO()
-        self.signed_out = login_state(self, notes)
-        done, why = ("not", self.signed_out) if self.signed_out else bell.ring(
+        cannot = login_state(self.signed_out, self.s, self.env, notes)
+        done, why = ("not", cannot) if cannot else bell.ring(
             self.s["CLAUDE"], there[0], [x for each in found.values() for x in each], self.env, saying=self.line_for(name))
         self.mark(step, "acted")
         self.rings.setdefault(name, []).append(atwork.stamp(self.clock()))
@@ -5763,7 +5815,7 @@ def carry_out(argv, env, today, out, err, sleep, clock):
             verbs[a.verb](a, s, env, today, out, err, sleep)
         finally:
             if a.verb == "stop" and a.all:
-                not_stopped(a, s, out)
+                not_stopped(a, s, env, out)
     except Stop as stopped:
         err.write(f"conduct: {stopped.message}\n")
         return stopped.code

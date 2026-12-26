@@ -36,7 +36,6 @@ def both(world, duty="stale", **how):
     return account
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("given", [None, "/elsewhere/.claude-second"])
 def test_every_session_is_told_first_and_then_rung_and_ended_on_its_own_account(world, monkeypatch, given):
     account = both(world)
@@ -54,7 +53,6 @@ def test_every_session_is_told_first_and_then_rung_and_ended_on_its_own_account(
     assert "Passed over" not in out and "NOT " not in out and "Beware" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_names_them_all_and_does_nothing(world):
     both(world)
     code, out, err = world.conduct("stop", "--all", "--dry-run")
@@ -65,7 +63,6 @@ def test_the_dry_run_names_them_all_and_does_nothing(world):
     assert "PASSED" not in out.upper() and "WOULD NOT" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_has_handed_over_is_ended_there(world):
     account = both(world)
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS)])
@@ -75,14 +72,12 @@ def test_one_that_has_handed_over_is_ended_there(world):
     assert out == f"{STEWS} has handed over already: no Stop was sent.\nEnded {STEWS}'s background session 0a1b2c3d: the conversation is kept.\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_waits_for_the_handovers_of_both(world):
     both(world, duty="fresh")
     code, _, err = world.conduct("stop", "--all", "--keep", "--wait", "10")
     assert code == 5 and "after 10 seconds, still on duty: " in err and STEWS in err and SOUPS in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_a_session_there_still_does_is_said_before_it_is_told(world):
     account = both(world)
     helper = os.path.join(account, "projects", "-invented", A, "subagents")
@@ -91,7 +86,6 @@ def test_what_a_session_there_still_does_is_said_before_it_is_told(world):
     assert f"{STEWS.upper()} HAS 1 HELPER AGENT WRITING INSIDE ITS SESSION" in world.conduct("stop", "--all", "--dry-run")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_left_open_there_comes_with_the_line_for_its_account(world):
     account = both(world)
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS)])
@@ -119,17 +113,15 @@ def trouble(world, how, account):
         world.write_conf("")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how", ["signed out", "no JSON", "never set up", "not named", "no text", "no accounts"])
 def test_whatever_is_wrong_with_an_account_whoever_is_on_duty_gets_the_stop(world, how):
     account = both(world, duty="fresh")
     trouble(world, how, account)
-    code, out, err = world.conduct("stop", "--all")
-    assert code in (0, 6) and sorted(told(world)) == [SOUPS, STEWS] and not [c for c in acts(world) if c[1]] and "Traceback" not in err
+    code, out, err = world.conduct("stop", "--all", "--keep")
+    assert code == 0 and sorted(told(world)) == [SOUPS, STEWS] and not [c for c in acts(world) if c[1]] and "Traceback" not in err
     assert "Passed over" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("how", ["never set up", "not named", "no text"])
 def test_a_project_whose_account_is_not_known_or_not_set_up_is_named_last(world, how, dry):
@@ -140,7 +132,6 @@ def test_a_project_whose_account_is_not_known_or_not_set_up_is_named_last(world,
                     f"{'would go' if dry else 'went'} to it if it is on duty; look at it by hand.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stale_duty_on_an_account_that_is_not_seen_is_a_failure_that_says_which_account(world):
     both(world)
     world.live([], "second")
@@ -153,7 +144,6 @@ def test_a_stale_duty_on_an_account_that_is_not_seen_is_a_failure_that_says_whic
     assert f"nobody is on duty for {PIES}, and whether a session is alive there is not known (the listing of live sessions could not be read: no session" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_trouble_of_the_first_account_does_not_hide_the_second_s_sessions(world):
     account = both(world)
     world.live("Please sign in.")
@@ -161,7 +151,6 @@ def test_the_trouble_of_the_first_account_does_not_hide_the_second_s_sessions(wo
     assert code in (6, 7) and told(world) == [STEWS] and acts(world) == [("-p", account), ("stop", account)] and SOUPS in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_login_that_ends_soon_is_said_of_each_account_once(world):
     import datetime
     account = both(world)
@@ -172,7 +161,6 @@ def test_a_login_that_ends_soon_is_said_of_each_account_once(world):
     assert out.count("sign it in again from Terminal with ") == 2 and out.count(f"with {lead(account)}claude auth login") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_on_another_account_than_its_projects_is_told_whichever_the_two_are(world):
     account = both(world)
     world.live([away(os.path.join(world.code, STEWS), A, "stray")])
