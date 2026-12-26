@@ -190,7 +190,7 @@ def test_an_entry_that_conduct_would_accept_has_a_square_and_an_arrow_beside_its
     ("a running session", alive("soups"), ["stop", "restart"]),
     ("bernstein's own", alive("bernstein"), []),
     ("a conductor's", alive("roost", kind="conductor"), []),
-    ("a feeler's: a Stop, never a Restart", alive("peep", kind="feeler"), ["stop"]),
+    ("a feeler's, from a conduct so old that it gives no offers: that one refuses its Restart", alive("peep", kind="feeler"), ["stop"]),
     ("a dormant one", alive("sleepy", state="dormant"), []),
     ("a missing one", alive("gone", missing=True), []),
 ])
@@ -329,6 +329,16 @@ def test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_d
     finish(panel)
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_feelers_restart_goes_to_conduct_too(panel, popens):
+    popens.script = [HOLD]
+    code, said = panel.send_later({"verb": "restart", "project": "peep"})
+    assert (code, said.get("command")) == (202, "conduct restart peep")
+    assert popens.procs[0].argv == ["/x/conduct", "restart", "peep"]
+    popens.procs[0].release()
+    finish(panel)
+
+
 def test_a_restart_goes_to_conduct_restart_for_that_project(panel, popens):
     popens.script = [HOLD]
     code, said = panel.send_later({"verb": "restart", "project": "stews"})
@@ -344,7 +354,6 @@ def test_a_restart_goes_to_conduct_restart_for_that_project(panel, popens):
     ({"verb": "stop", "project": "bernstein"}, "podium does not act on bernstein's own session"),
     ({"verb": "stop", "project": "roost"}, "roost is a conductor: podium does not stop or restart it"),
     ({"verb": "restart", "project": "roost"}, "roost is a conductor: podium does not stop or restart it"),
-    ({"verb": "restart", "project": "peep"}, "peep is a feeler: it is finished, not restarted"),
     ({"verb": "stop", "project": "nobody"}, "'nobody' is not a mailbox in the listing podium last showed"),
     ({"verb": "stop", "project": "--all"}, "'--all' is not a mailbox in the listing podium last showed"),
     ({"verb": "dormant", "project": "soups"}, "the strip offers Shut down and Restart only"),
@@ -753,6 +762,11 @@ def test_the_symbols_are_those_conduct_says_it_would_accept_for_a_session_that_i
     assert verbs_of(strip([quiet])) == []                                       # what the earlier rule said: conduct was not asked
     assert verbs_of(strip([offered(quiet)])) == ["stop", "restart"]
     assert verbs_of(strip([offered(alive("soups", state="stale"))])) == ["stop", "restart"]
+
+
+def test_a_feelers_symbols_are_those_conduct_offers():
+    assert verbs_of(strip([offered(alive("peep", kind="feeler"))])) == ["stop", "restart"]
+    assert verbs_of(strip([offered(alive("peep", kind="feeler"), restart=False)])) == ["stop"]
 
 
 def test_one_verb_alone_is_drawn_where_conduct_offers_that_one_alone():

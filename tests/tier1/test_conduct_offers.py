@@ -95,8 +95,7 @@ def test_a_restart_is_offered_where_conduct_restart_would_go_on_and_its_stop_wou
     says(offers(entry, sessions), "restart", True)
 
 
-def test_a_restart_is_not_offered_for_a_feeler_a_dormant_session_or_a_project_with_nobody_on_duty_and_no_session():
-    says(offers(box("fresh"), [session()], kind="feeler"), "restart", False, "a feeler is finished with conduct finish, not restarted")
+def test_a_restart_is_not_offered_for_a_dormant_session_or_a_project_with_nobody_on_duty_and_no_session():
     says(offers(box("stale", pace="relaxed", reported=DORMANT), [session()]), "restart", False, "it is dormant: speak to its session in the app first")
     says(offers(box(None), []), "restart", False, "nobody is on duty and no session is alive in its folder: there is nothing to restart")
     says(offers(box(None, handover=True), [session()]), "restart", False,
@@ -108,9 +107,44 @@ def test_a_restart_is_not_offered_where_its_own_stop_would_send_nothing():
          "2 sessions are alive in its folder: which to ring is not clear")
 
 
-def test_a_feeler_has_a_stop_and_no_restart_and_a_dormant_session_has_a_stop():
-    both = offers(box("fresh"), [session()], kind="feeler")
-    assert both["stop"] == {"ok": True, "why": None} and both["restart"]["ok"] is False
+WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
+FINISHED = "it was asked to finish at 08:00Z: start it with conduct start if there is more to do"
+
+
+def feelers(entry, sessions, finished):
+    """(the `offers` of the feeler peep on the Mac, whose mail was asked for); finished: what is said of a Finish to it, or None."""
+    made, asked = project("peep", "feeler"), []
+    made.session = "code"
+
+    def finished_of(name):
+        asked.append(name)
+        return finished
+    (row,) = conduct.status_rows({"peep": dict(entry, mailbox="peep")}, lookup_in({"peep": made}), alive={"/p/peep": list(sessions)},
+                                 finished=finished_of)
+    return row["offers"], asked
+
+
+@WAITING
+def test_a_feeler_has_both_as_a_claw_has_and_no_restart_once_it_is_asked_to_finish():
+    both = {"stop": {"ok": True, "why": None}, "restart": {"ok": True, "why": None}}
+    assert feelers(box("fresh"), [session()], None) == (both, ["peep"])
+    assert feelers(box("fresh"), [session()], FINISHED) == (dict(both, restart={"ok": False, "why": FINISHED}), ["peep"])
+
+
+@WAITING
+def test_a_feelers_mail_is_not_read_where_no_restart_would_be_offered_anyway():
+    said, asked = feelers(box("stale", pace="relaxed", reported=DORMANT), [session()], None)
+    assert said["restart"] == {"ok": False, "why": "it is dormant: speak to its session in the app first"} and asked == []
+    said, asked = feelers(box("stale"), [session(), session(short="ef567890")], None)
+    assert said["restart"] == said["stop"] and asked == []
+
+
+@WAITING
+def test_a_feeler_of_whom_it_was_not_asked_whether_it_is_to_finish_has_no_restart():
+    says(offers(box("fresh"), [session()], kind="feeler"), "restart", False, "whether it was asked to finish is not known")
+
+
+def test_a_dormant_session_has_a_stop():
     assert offers(box("stale", pace="relaxed", reported=DORMANT), [session()])["stop"] == {"ok": True, "why": None}
 
 

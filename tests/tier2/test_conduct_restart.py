@@ -7,7 +7,7 @@ import os
 
 import pytest
 from conftest import write_tree
-from test_conduct import feeler, opened, sent
+from test_conduct import opened, sent
 from test_conduct_status import entry
 
 OLD = "00000000-0000-4000-8000-000000000000"
@@ -293,12 +293,7 @@ def test_a_project_with_nothing_to_restart_or_dormant_is_refused_and_nothing_is_
     assert sent(world) == [] and opened(world) == []
 
 
-def test_a_feeler_a_conductor_and_an_unknown_project_are_refused(world):
-    feeler(world)
-    world.listing([entry("agents", "fresh")])
-    code, _, err = world.conduct("restart", "agents")
-    assert (code, err) == (3, ("conduct: agents is a feeler: it is finished with conduct finish, not restarted: nothing was "
-                              "sent\n"))
+def test_a_conductor_and_an_unknown_project_are_refused(world):
     world.conductor("bernstein")
     code, _, err = world.conduct("restart", "bernstein")
     assert code == 3 and "is a conductor" in err
