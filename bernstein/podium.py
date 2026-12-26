@@ -854,7 +854,7 @@ def forecast_table(ahead):
 
     def name(row):
         return ("Main bar" if row["name"] == fuel.MAIN_BAR else row["name"]) + (f" ({row['state']})" if row["state"] else "")
-    head = ["Used now", *(["At the target"] if aimed else []), reached[0].upper() + reached[1:], "Cost a point"]
+    head = ["Used", *(["At the target"] if aimed else []), reached[0].upper() + reached[1:], "Cost a point"]
     return (f"{verdict}<table class=\"bars\"><caption>{e('quartermaster-tools' + chr(39) + ' forecast')}"
             + (f", from the reading at {DAYS[when.weekday()]} {when:%H:%M}Z" if when else "") + "</caption><thead><tr><td></td>"
             + "".join(f'<th scope="col">{e(h)}</th>' for h in head) + "</tr></thead><tbody>"

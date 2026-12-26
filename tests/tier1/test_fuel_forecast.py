@@ -127,7 +127,7 @@ def test_with_the_forecast_the_fuel_page_shows_it_as_a_table_in_place_of_the_bud
     said = strip(found(allowance=allowance(), out24=30.0, target=NINETY))
     assert said.startswith('<div class="usage forecast pace-within"><p class="verdict">short against the target</p>\n'
                            "quartermaster-tools' forecast, from the reading at Sun 09:10Z\n"
-                           " | Used now | At the target | 90% reached | Cost a point\n"
+                           " | Used | At the target | 90% reached | Cost a point\n"
                            "Main bar | 22% | 77.1% | Mon 08:43Z | $20.69\n<p>Weekly 22%, resets in 3 d 12 h. Last 3 h ")
     assert said.endswith(" Reading 30 min old.</p></div>")
     assert not any(gone in said for gone in ("Budget line", "Pace", "credits needed", "allowance out"))
@@ -135,11 +135,11 @@ def test_with_the_forecast_the_fuel_page_shows_it_as_a_table_in_place_of_the_bud
 
 def test_the_table_shows_only_what_it_is_given_and_says_what_is_not_known():
     plain = strip(found(allowance=allowance(state=None, at_target=None, target_applies=False, lasts_to="the reset")))
-    assert " | Used now | 100% reached | Cost a point\nMain bar | 22% | not before the reset | $20.69\n" in plain and "verdict" not in plain
+    assert " | Used | 100% reached | Cost a point\nMain bar | 22% | not before the reset | $20.69\n" in plain and "verdict" not in plain
     no_target = strip(found(allowance=allowance(state=None, at_target=50.0, target_applies=False)))
     assert "At the target" not in no_target and "against the target" not in no_target
     bare = strip(found(allowance={"time": "soon", "forecast": "x", "per_point": None}))
-    assert "\nquartermaster-tools' forecast\n | Used now | 100% reached | Cost a point\nMain bar | 22% | not known | not known\n" in bare
+    assert "\nquartermaster-tools' forecast\n | Used | 100% reached | Cost a point\nMain bar | 22% | not known | not known\n" in bare
     assert "Pace" not in bare
 
 
@@ -272,7 +272,7 @@ def everything(meant_target, applies=True, lasts_to=MONDAY, reaches=MONDAY):
 def test_with_a_target_both_pages_say_its_per_cent_is_reached_never_the_bar(percent):
     said = everything(target(percent=percent))
     shown = f"{percent:g}%"
-    assert f" | Used now | At the target | {shown} reached | Cost a point\nMain bar | 22% | 77.1% | Mon 08:43Z | $20.69\n" in said
+    assert f" | Used | At the target | {shown} reached | Cost a point\nMain bar | 22% | 77.1% | Mon 08:43Z | $20.69\n" in said
     assert "\nFable (short) | 17% | 25% | Mon 08:43Z | $4.00\n" in said
     assert f"quartermaster-tools' forecast for it: short, {shown} is reached Monday 08:43 UTC." in said
     assert f"at it {shown} is reached Monday 08:43 UTC." in said
@@ -281,7 +281,7 @@ def test_with_a_target_both_pages_say_its_per_cent_is_reached_never_the_bar(perc
 
 def test_without_a_target_that_applies_the_time_is_said_as_the_full_bar():
     for said in (everything(None, applies=False), everything(target(percent=90), applies=False)):
-        assert " | Used now | 100% reached | Cost a point\nMain bar | 22% | Mon 08:43Z | $20.69\nFable (short) | 17% | Mon 08:43Z | $4.00\n" in said
+        assert " | Used | 100% reached | Cost a point\nMain bar | 22% | Mon 08:43Z | $20.69\nFable (short) | 17% | Mon 08:43Z | $4.00\n" in said
         assert "at it 100% is reached Monday 08:43 UTC." in said and "90% is reached" not in said and "the bar is reached" not in said
 
 
@@ -437,8 +437,8 @@ def shown(name, **more):
     return [verdict.group(1) if verdict else "", *said[verdict.end() if verdict else said.index(">") + 1:].strip().split("\n")[1:]]
 
 
-HEAD = " | Used now | At the target | 90% reached | Cost a point"
-FULL = " | Used now | 100% reached | Cost a point"
+HEAD = " | Used | At the target | 90% reached | Cost a point"
+FULL = " | Used | 100% reached | Cost a point"
 
 
 @pytest.mark.parametrize("name, lines", [

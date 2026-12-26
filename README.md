@@ -2061,7 +2061,7 @@ conduct usage [--json]
   carry an `allowance` object (quartermaster-tools' `allowance-figures --json` gives one), podium shows its forecast in place
   of the list-price lines and of that sentence, as a table (since 26 December 2026) under the verdict, `CLICK NOW against the target, by the Fable bar`:
 
-  | | Used now | At the target | 90% reached | Cost a point |
+  | | Used | At the target | 90% reached | Cost a point |
   |---|---|---|---|---|
   | Fable | 92% | 113.5% | already used | $4.55 |
   | Main bar | 30% | 34.9% | not before the reset | $20.00 |
@@ -2983,7 +2983,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
-- 26 December 2026 (Squirrel's yes): **podium's Fuel page shows the forecast as a table:** the verdict on top, then a row for each bar with used now, at the target, when the per cent is reached and the cost a point, the bar nearer its limit first. It takes the place of the long sentence, and of the sentence on the Fable bar. Nothing is left out. Needs one restart of podium.
+- 26 December 2026 (Squirrel's yes): **podium's Fuel page shows the forecast as a table:** the verdict on top, then a row for each bar with the per cent used, at the target, when the per cent is reached and the cost a point, the bar nearer its limit first. It takes the place of the long sentence, and of the sentence on the Fable bar. Nothing is left out. Needs one restart of podium.
 - 26 December 2026 (gardener's review of Request 152): **podium's Fuel page is right in every state of a target:** a bar at or over the target's per cent is "already used"; once the target's time has passed the time is that of the full bar; with the Fable bar named the main bar's figures follow; an assumed figure is called so. `conduct watch` that cannot print says how many events wait. Needs the same restart of podium.
 - 26 December 2026 (Request 152): **podium's Fuel page no longer gives the main bar's time as the Fable bar's.** With the Fable bar named in the forecast, its time, per cent and dollars a point are that bar's own (the last two beyond what was asked, at `product-manager`'s yes). `allowance_why` is said beside a forecast too. A time that falls after the reset is said as "not reached before the reset", or "the bar lasts to the reset"; it was said by its weekday, as if it were this week's. Needs one restart of podium.
 - 26 December 2026 (gardener's review): **`conduct watch` marks an event as said only once it is printed.** With nowhere to print it (a full disk) it now stops with exit 4 and the next watch says the event; before, it was marked first, and could be lost. **`conduct rods` and `conduct ring` change and ring nothing** where what they say first cannot be printed: exit 4, as `start` and `stop` do. Nothing else changes.

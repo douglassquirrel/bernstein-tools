@@ -216,7 +216,7 @@ def test_over_the_socket_the_source_s_fable_bar_and_forecast_are_on_both_pages_a
 
     assert serving(world, talk) == (0, "")
     cells = re.findall("<t[hd](?: [^>]*)?>([^<]*)", got["fuel"])
-    assert cells[:5] == ["", "Used now", "At the target", "97% reached", "Cost a point"] and cells[7:10] == ["100%", "Mon 02:10Z", "$3.50"]
+    assert cells[:5] == ["", "Used", "At the target", "97% reached", "Cost a point"] and cells[7:10] == ["100%", "Mon 02:10Z", "$3.50"]
     assert cells[10:] == ["Fable (on course)", "17%", "not known", "not before the reset", "not known"]
     assert "<strong>CLICK NOW</strong> against the target<" in got["fuel"] and "quartermaster-tools' forecast, from the reading at Sun 09:00Z" in got["fuel"]
     assert "Pace" not in got["fuel"] and "Budget line" not in got["fuel"] and 'class="usage forecast pace-out"' in got["fuel"]
