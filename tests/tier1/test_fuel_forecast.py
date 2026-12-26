@@ -126,7 +126,7 @@ def test_the_forecast_says_only_what_it_is_given():
     assert "Forecast (quartermaster-tools, from the reading at Sun 09:10Z): the bar lasts to the reset; $20.69 a point." in plain
     no_target = strip(found(allowance=allowance(state=None, at_target=50.0, target_applies=False)))
     assert "used by the target" not in no_target and "against the target" not in no_target
-    fable = strip(found(allowance=allowance(bar="Fable"), target=NINETY))
+    fable = strip(found(allowance=allowance(bar="Fable", fable=fable_part()), target=NINETY))
     assert "90% of the Fable bar is reached Mon 08:43Z" in fable
     bare = strip(found(allowance={"time": "soon", "forecast": "x", "per_point": None}))
     assert "Forecast (quartermaster-tools): no figures given." in bare and "Pace" not in bare
@@ -244,7 +244,7 @@ def test_a_forecast_about_the_fable_bar_draws_no_recent_pace_on_the_week_s_chart
     """Written after the code (Request 127): the all-models chart is not the Fable bar's; seen to fail by breaking the code on purpose."""
     got = fuel.model(found(allowance=allowance(bar="Fable"), target=NINETY), NOW)
     assert got["down"]["recent"] is None and "dotted line" not in got["title"]
-    assert "90% of the Fable bar is reached Mon 08:43Z" in strip(found(allowance=allowance(bar="Fable"), target=NINETY))
+    assert "90% of the Fable bar is reached Mon 08:43Z" in strip(found(allowance=allowance(bar="Fable", fable=fable_part()), target=NINETY))
 
 
 # --- 6. which per cent is reached (Request 129, Settled 244) ---
@@ -305,3 +305,76 @@ def test_an_allowance_that_is_no_object_means_no_per_cent_and_nothing_raises(giv
     told = with_fable(found(allowance=given, target=NINETY), 17)
     assert fuel.meant_of(told) is None
     assert "Fable bar 17% used." in strip(told) and "The Fable bar, a limit of its own: 17% used, 83% left." in title(told)
+
+
+# --- 7. with the Fable bar named, its own figures and never the main bar's (Request 152) ---
+
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
+SATURDAY = "2026-10-24T20:00Z"
+
+
+def forecast(**how):
+    return fuel.forecast_of(found(allowance=allowance(**how), target=NINETY))
+
+
+@waiting
+def test_with_the_fable_bar_named_the_time_the_per_cent_and_the_dollars_are_its_own():
+    got = forecast(bar="Fable", fable=dict(fable_part("early", SATURDAY), at_target=95.5, per_point=4.25))
+    assert (got["lasts_to"], got["at_target"], got["per_point"]) == (SATURDAY, 95.5, 4.25)
+    assert (got["bar"], got["state"], got["applies"], got["meant"], got["points_a_day"]) == ("Fable", "short", True, "90%", 24.0)
+
+
+def test_with_the_main_bar_named_they_are_the_main_bar_s_though_the_fable_bar_has_figures():
+    got = forecast(fable=dict(fable_part("early", SATURDAY), at_target=95.5, per_point=4.25))
+    assert (got["lasts_to"], got["at_target"], got["per_point"]) == (MONDAY, 77.1, 20.69)
+
+
+@waiting
+@pytest.mark.parametrize("fable", [None, "x", [], {}, {"reaches": None, "at_target": None, "per_point": None},
+                                   {"reaches": " ", "at_target": "95", "per_point": {"used": 4.0}}, {"reaches": 5, "at_target": True}])
+def test_what_the_fable_bar_does_not_give_is_not_known_and_never_the_main_bar_s(fable):
+    got = forecast(bar="Fable", fable=fable)
+    assert (got["lasts_to"], got["at_target"], got["per_point"]) == ("not known", None, None)
+    said = strip(found(allowance=allowance(bar="Fable", fable=fable), target=NINETY))
+    assert "when 90% of the Fable bar is reached: not known" in said and not any(main in said for main in ("Mon 08:43Z", "77.1%", "$20.69"))
+
+
+@waiting
+def test_with_no_target_the_fable_bar_s_per_cent_at_the_target_is_left_out_as_the_main_bar_s_is():
+    got = forecast(bar="Fable", target_applies=False, fable=fable_part("early", SATURDAY))
+    assert (got["at_target"], got["lasts_to"], got["meant"]) == (None, SATURDAY, None)
+
+
+# --- 8. whose figures they are is said, and the source's reason stands beside them (Request 152) ---
+
+@waiting
+def test_the_forecast_says_that_its_figures_are_the_fable_bar_s():
+    said = strip(found(allowance=allowance(bar="Fable", at_target=25.0, per_point=4.0, fable=fable_part()), target=NINETY))
+    assert ("Forecast (quartermaster-tools, from the reading at Sun 09:10Z): short against the target; at this pace 25% of the Fable bar used by the "
+            "target; 90% of the Fable bar is reached Mon 08:43Z; $4.00 a point of the Fable bar.") in said
+
+
+LONG = "the target file /invented/" + "allowance-target/" * 30 + "x.conf is named and is not there"
+
+
+@waiting
+@pytest.mark.parametrize("why, shown", [("the target file /x/<t>.conf is named and is not there", "the target file /x/<t>.conf is named and is not there"),
+                                        ("two\n  lines.", "two lines"), (LONG, LONG)])
+def test_a_reason_beside_a_forecast_is_said_after_every_figure(why, shown):
+    plain = strip(found(allowance=allowance(), target=NINETY))
+    assert strip(found(allowance=allowance(), target=NINETY, allowance_why=why)) == plain.replace("</p>", f" quartermaster-tools adds: {shown}.</p>")
+
+
+def test_a_reason_s_own_marks_are_text_on_the_page():
+    html = podium.usage_strip(found(allowance=allowance(), allowance_why="a <b>bold</b> file"), NOW)
+    assert "<b>" not in html
+
+
+@pytest.mark.parametrize("why", [None, "", "  ", 5, ["x"]])
+def test_with_no_words_of_a_reason_nothing_is_added(why):
+    assert strip(found(allowance=allowance(), allowance_why=why)) == strip(found(allowance=allowance()))
+
+
+def test_with_no_forecast_the_reason_is_said_as_before_and_once():
+    said = strip(found(allowance=None, allowance_why="no price file, so no dollars"))
+    assert said.count("no price file, so no dollars") == 1 and "adds:" not in said
