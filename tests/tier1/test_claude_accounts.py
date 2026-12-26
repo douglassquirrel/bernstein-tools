@@ -4,7 +4,6 @@ import pytest
 
 from bernstein.settings import SettingsRefused, read_settings
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 HOME = "/home/sq"
 FORM = "line 1: ACCOUNTS must be NAME=FOLDER, several separated by colons, as in second=~/.claude-second: "
 
@@ -14,21 +13,18 @@ def folders(value):
     return claude_accounts.folders(read_settings(f"ACCOUNTS={value}\n", HOME), HOME)
 
 
-@WAITING
 def test_with_no_setting_there_is_the_first_account_alone():
     from bernstein import claude_accounts
     assert claude_accounts.folders(read_settings("", HOME), HOME) == {}
     assert folders("") == {}
 
 
-@WAITING
 def test_each_name_has_its_folder_with_home_filled_in():
     assert folders("second=~/.claude-second") == {"second": "/home/sq/.claude-second"}
     assert folders("second=~/.claude-second:third-one=/srv/my claude/") == {"second": "/home/sq/.claude-second", "third-one": "/srv/my claude"}
     assert folders(" second = ~/a b : third=/c=d ") == {"second": "/home/sq/a b", "third": "/c=d"}
 
 
-@WAITING
 @pytest.mark.parametrize("value, why", [
     ("second", '"second" is not NAME=FOLDER'),
     ("second=", '"second=" is not NAME=FOLDER'),

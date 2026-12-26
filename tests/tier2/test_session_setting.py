@@ -70,7 +70,7 @@ def test_status_says_a_conductor_that_names_a_session_cannot_start(world):
 def test_help_of_set_conf_names_the_sixth_setting(world):
     code, out, err = setconf(world, "--help")
     assert (code, err) == (0, "")
-    assert "SISTER, CLAWS, FOLDERS, MODEL, EFFORT or SESSION" in " ".join(out.split())
+    assert "SISTER, CLAWS, FOLDERS, MODEL, EFFORT, SESSION or ACCOUNT" in " ".join(out.split())
 
 
 def test_set_conf_sets_the_session_and_sets_it_back_keeping_the_file_each_time(world):

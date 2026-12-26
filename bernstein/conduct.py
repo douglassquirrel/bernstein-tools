@@ -30,6 +30,7 @@ from bernstein import (
     bell,
     beside,
     cancelling,
+    claude_accounts,
     doing,
     factorycheck,
     facts,
@@ -664,7 +665,13 @@ def checked_project(name, found, settings, code_dir, home=None, any_model=False)
                              "which kind of session it runs in (a tools project and a conductor run in Claude "
                              "Code): take the line out")
     session = "cowork" if kind in ("non-code", "feeler") and said != "code" else "code"
-    if kind == "conductor":         # outside the template: its folder is the whole of it, with no START-HERE.txt
+    account = settings.get("ACCOUNT", "")
+    if account and not claude_accounts.NAME.fullmatch(account):
+        raise ProjectRefused(f"{conf} says ACCOUNT={account}: an account's name has only a-z, 0-9 and -")
+    if account and (session == "cowork" or kind == "conductor"):
+        raise ProjectRefused(f"{conf} says ACCOUNT={account}, but only a project that runs in Claude Code on the Mac, and is no conductor, can be on "
+                             "another Claude account: take the line out")
+    if kind == "conductor":       # outside the template: its folder is the whole of it, with no START-HERE.txt
         if placed != "code":
             raise ProjectRefused(f"{conf} says KIND=conductor, but {folder} is in the non-code folder: a "
                                  f"conductor lives in {code_dir}, in {name}-code/ or {name}/")
@@ -706,7 +713,7 @@ def checked_project(name, found, settings, code_dir, home=None, any_model=False)
     folders = further_folders(settings, conf, kind, home, connected, session)
     return SimpleNamespace(name=name, kind=kind, folder=folder, checkout=checkout, sister=sister, claws=claws,
                            claw_names=claw_names, model=settings.get("MODEL", ""),
-                           effort=settings.get("EFFORT", ""), folders=folders, session=session,
+                           effort=settings.get("EFFORT", ""), folders=folders, session=session, account=account,
                            serves_conductor=conductor_folder(sister, code_dir) if kind == "code" else None)
 
 
@@ -1297,6 +1304,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             row["runs_in"] = "cowork" if in_cowork else "code"
             row.update(kind=p.kind, folder=p.folder, model=p.model, effort=p.effort, sister=p.sister,
                        claws=list(p.claw_names))
+            if getattr(p, "account", ""):       # a project on the first account has no such key: its row is what it was
+                row["account"] = p.account
         if row["folder"]:
             real = os.path.realpath(row["folder"])
             first, second = (cowork, sessions) if in_cowork else (sessions, cowork)
@@ -1304,6 +1313,9 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
         if read and not in_cowork:      # what a Stop and a Restart would do (Request 105); alive None: the listing was not read
             row["offers"] = offers_for(entry, name, row["kind"], None if alive is None else live.there(alive, row["folder"]), alive is None,
                                        finished)
+            if row.get("account"):
+                no = {"ok": False, "why": claude_accounts.not_yet(row["account"], "conduct")}
+                row["offers"] = {"stop": no, "restart": dict(no)}
         if alive is not None and read and not in_cowork:
             there = live.there(alive, row["folder"])
             row["live"] = live.of(alive, row["folder"], links)
@@ -2010,8 +2022,36 @@ def start(a, s, env, today, out, err, sleep):
 
 def own(mailbox, s):
     """Whether a mailbox is one that --all passes over: bernstein's, or any conductor's. A conductor is the
-    session that runs conduct, so no message to every session is meant for it."""
-    return mailbox == "bernstein" or conductor_folder(mailbox, s["CODE_DIR"]) is not None
+    session that runs conduct, so no message to every session is meant for it. And, as yet, that of a project on another
+    Claude account than the first, whose session conduct cannot see (Request 155)."""
+    return mailbox == "bernstein" or conductor_folder(mailbox, s["CODE_DIR"]) is not None or account_of(mailbox, s) != ""
+
+
+def account_of(name, s):
+    """The Claude account a project's lobster.conf names, or "" for the first; "" too for a mailbox with no project that can be read."""
+    try:
+        found = find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"])
+        return read_conf_file(os.path.join(found[0], "lobster.conf")).get("ACCOUNT", "") if found else ""
+    except (ProjectRefused, UnicodeDecodeError, OSError):
+        return ""
+
+
+ON_THE_FIRST_ALONE = ("start", "stop", "restart", "finish", "reset", "dormant", "wake", "dream", "cancel", "ring")
+
+
+def leave_other_accounts(a, s, out):
+    """Before a verb that acts on sessions: a project named that is on another account than the first is refused, and those that --all (and
+    conduct rods) passes over are said."""
+    for name in [getattr(a, "project", None), *getattr(a, "projects", ())] if a.verb in ON_THE_FIRST_ALONE else ():
+        account = account_of(name, s) if name else ""
+        if account:
+            raise Stop(3, f"{claude_accounts.refusal(name, account, f'conduct {a.verb}')}: nothing was done. Speak to its session by hand, or put the "
+                          f"project back on the first account with set-conf {name} ACCOUNT=")
+    if a.verb == "rods" or (a.verb in ON_THE_FIRST_ALONE and getattr(a, "all", False)):
+        for name in sorted(discovered(s)):
+            account = account_of(name, s)
+            if account:
+                out.write(f"Passed over: {name}: {claude_accounts.not_yet(account, f'conduct {a.verb}')}.\n")
 
 
 def not_watching(name, entry):
@@ -2319,6 +2359,9 @@ class Ringer:
 
     def judge(self, name):
         """(the session to ring, None), (None, why it is passed over), or (None, None) for a failure, said at the end."""
+        account = account_of(name, self.s)
+        if account:
+            return None, claude_accounts.not_yet(account, "conduct ring")
         if own(name, self.s):
             return None, ("bernstein's own mailbox is never rung" if name == "bernstein"
                           else "a conductor's mailbox is never rung")
@@ -4849,6 +4892,10 @@ class FactoryLook:
             if on:
                 self.refused[name] = f"its project cannot be read ({refused})"
             return {}
+        if project.account:
+            if on:
+                self.refused[name] = claude_accounts.not_yet(project.account, "conduct check")
+            return {}
         self.folders[name] = project.folder
         handover = None
         if on and handed_over(entry):
@@ -5311,6 +5358,7 @@ def carry_out(argv, env, today, out, err, sleep, clock):
         if a.verb in NOT_FOR_A_CONDUCTOR and a.project and conductor_folder(a.project, s["CODE_DIR"]):
             raise Stop(3, f"{a.project} is a conductor, the session that runs conduct: conduct {a.verb} has nothing "
                           "to do to it; Squirrel starts and stops it himself")
+        leave_other_accounts(a, s, out)
         if a.verb == "check":
             return check(a, s, env, today, out, err, sleep, clock)
         if a.verb == "watch":

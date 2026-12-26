@@ -8,8 +8,15 @@ import os
 import re
 from collections import namedtuple
 
-from bernstein import conduct, facts, replacing
-from bernstein.settings import Parser, SettingsRefused, check_effort, check_model, settings_of
+from bernstein import claude_accounts, conduct, facts, replacing
+from bernstein.settings import (
+    Parser,
+    SettingsRefused,
+    check_effort,
+    check_model,
+    conf_path,
+    settings_of,
+)
 
 # was, now: the line before and after, without its ending (was is None for a line that is added).
 # on_lines: the numbers of the lines that set the key in the text as it was, from 1.
@@ -60,7 +67,7 @@ class Stop(Exception):
         self.message = message
 
 
-KEYS = ("SISTER", "CLAWS", "FOLDERS", "MODEL", "EFFORT", "SESSION")
+KEYS = ("SISTER", "CLAWS", "FOLDERS", "MODEL", "EFFORT", "SESSION", "ACCOUNT")
 NOTHING = "nothing was changed"
 
 
@@ -83,7 +90,7 @@ def setting(argument):
 
 def parser():
     p = Parser(prog="set-conf", description="Set one setting in one lobster project's lobster.conf: SISTER, CLAWS, "
-               "FOLDERS, MODEL, EFFORT or SESSION. One line changes or is added and every other byte stays. The file as it "
+               "FOLDERS, MODEL, EFFORT, SESSION or ACCOUNT. One line changes or is added and every other byte stays. The file as it "
                "was is kept in the project's _to_delete/. Refused while anyone is on duty for the project, and "
                "when conduct start would refuse the project with the new value. Nothing is committed or sent.")
     p.add_argument("project", metavar="PROJECT", help="a lobster project's name, as conduct takes it")
@@ -168,6 +175,9 @@ def run(a, s, env, today, out, sleep, owed=True):
         check_model(then["MODEL"], "MODEL")
         check_effort(then["EFFORT"], "EFFORT")
     except SettingsRefused as why:
+        raise Stop(3, f"with {key}={value} the file would not do: {why}; {NOTHING}")
+    why = claude_accounts.unknown(value, s, env["HOME"], conf_path(env)) if key == "ACCOUNT" and value else None
+    if why:
         raise Stop(3, f"with {key}={value} the file would not do: {why}; {NOTHING}")
     try:
         boxes = conduct.listing(s, env, sleep)

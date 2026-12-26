@@ -13,7 +13,7 @@ import re
 import subprocess
 from types import SimpleNamespace
 
-from bernstein import conduct, facts, live, newlobster, replacing, setconf
+from bernstein import claude_accounts, conduct, facts, live, newlobster, replacing, setconf
 from bernstein.names import NameRefused, check_name
 from bernstein.settings import Parser, SettingsRefused, settings_of
 
@@ -157,6 +157,13 @@ def others_naming(old, new, folder, new_folder, s, boxes, home):
     return others
 
 
+def refuse_other_account(project, command):
+    """Stops for a project on another Claude account than the first: its sessions and transcripts are not where command looks (Request 155)."""
+    if project.account:
+        raise Stop(3, f"{claude_accounts.refusal(project.name, project.account, command)}: put it back on the first account with set-conf "
+                      f"{project.name} ACCOUNT= first; {NOTHING}")
+
+
 def plan(a, s, env):
     """Every check, in order; the rename as it would be made. Stop when any fails, with nothing changed."""
     old, new, home = a.old, a.new, env["HOME"]
@@ -170,6 +177,7 @@ def plan(a, s, env):
         project = conduct.find_project(old, s["NON_CODE_DIR"], s["CODE_DIR"], home)
     except conduct.ProjectRefused as why:
         raise Stop(3, f"{why}; {NOTHING}")
+    refuse_other_account(project, "rename-lobster")
     if project.kind == "feeler":
         raise Stop(3, f"{old} is a feeler, a one-off project: it is not renamed; {NOTHING}")
     try:

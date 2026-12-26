@@ -1,0 +1,55 @@
+"""The Claude accounts that projects are on (Request 155): Claude Code keeps each account in a folder of its own, which CLAUDE_CONFIG_DIR names.
+
+The first account is the one of ~/.claude, and it has no name here. The setting ACCOUNTS says which folder each further one has, and a project says
+by ACCOUNT in its lobster.conf which account it is on. Everything here is words and paths: nothing is read, run or made.
+"""
+
+import os
+import re
+
+NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
+FORM = "ACCOUNTS must be NAME=FOLDER, several separated by colons, as in second=~/.claude-second"
+
+
+def parsed(value, home):
+    """{name: folder} of the setting's value; ValueError, with what is wrong in it, where it does not say plainly which folder each has."""
+    found = {}
+    first = os.path.join(home, ".claude")
+    for part in value.split(":") if value.strip() else []:
+        name, _, folder = (word.strip() for word in part.partition("="))
+        if not name or not folder:
+            raise ValueError(f'"{part}" is not NAME=FOLDER')
+        if not NAME.fullmatch(name):
+            raise ValueError(f'the name "{name}" may have only a-z, 0-9 and -, and begins with none of those dashes')
+        if not (os.path.isabs(folder) or folder.startswith("~/")):
+            raise ValueError(f"{folder} is not a full path: start it with / or ~/")
+        folder = os.path.normpath(os.path.join(home, folder[2:]) if folder.startswith("~/") else folder)
+        if name in found:
+            raise ValueError(f"{name} is named twice")
+        if folder in found.values():
+            raise ValueError(f"{folder} is the folder of two accounts")
+        if folder == first:
+            raise ValueError(f"{folder} is the first account's own folder, which needs no name")
+        found[name] = folder
+    return found
+
+
+def folders(s, home):
+    """{name: folder} of the further accounts, from settings that have been read (and so are well formed)."""
+    return parsed(s["ACCOUNTS"], home)
+
+
+def unknown(name, s, home, conf):
+    """Why a project cannot be put on the account called name, or None: the settings, in the file conf, name none such."""
+    named = folders(s, home)
+    return None if name in named else f"ACCOUNTS in {conf} names no account {name} (it names {', '.join(named) or 'none'})"
+
+
+def not_yet(name, verb):
+    """What is so of a project on the account called name, for a verb that works on the first account alone."""
+    return f"it is on the Claude account {name}, where {verb} does not work yet"
+
+
+def refusal(project, name, verb):
+    """The refusal of such a verb for one project; the caller adds how things are left."""
+    return f"{project} is on the Claude account {name} (ACCOUNT in its lobster.conf), where {verb} does not work yet"

@@ -6,6 +6,7 @@ import os
 import re
 from types import SimpleNamespace
 
+from bernstein import claude_accounts
 from bernstein.names import NameRefused, check_name
 
 
@@ -88,6 +89,7 @@ DEFAULTS = {
     "PROJECT_ORDER": "",
     "NEEDS_ORDER": "",
     "LOAD_WORD": "",
+    "ACCOUNTS": "",
 }
 
 # settings that are whole numbers: the least and the most each may be. CHECK_EVERY: over 5 minutes between two looks is a gap to conduct check
@@ -231,6 +233,11 @@ def read_settings(text, home):
             check_time(value, f"line {number}: RATE_CHANGED")
         if key == "OPUS_ONLY":
             check_opus_only(value, f"line {number}: OPUS_ONLY")
+        if key == "ACCOUNTS":
+            try:
+                claude_accounts.parsed(value, home)
+            except ValueError as why:
+                raise SettingsRefused(f"line {number}: {claude_accounts.FORM}: {why}")
         if key in WHOLE:
             check_whole(value, f"line {number}: {key}", *WHOLE[key], or_none=key in OR_NONE)
         found[key] = value

@@ -91,6 +91,7 @@ def plan(a, s, env, today):
     if project.kind != "feeler":
         what = "a non-code project" if project.kind == "non-code" else "a tools project"
         raise Stop(3, f"{old} is {what}: only a feeler is promoted; {NOTHING}")
+    rename.refuse_other_account(project, "promote-lobster")
     if project.session != "code":
         raise Stop(3, f"{old} runs as a Claude Cowork session: only a feeler on the Mac is promoted, since a "
                       f"ganglion made from it runs in Claude Code; {NOTHING}")

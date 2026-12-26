@@ -277,6 +277,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `PROJECT_ORDER` | empty (a file with a project's name a line, the most important first: the order in which podium names those not awake) | |
 | `NEEDS_ORDER` | empty (a file with a mailbox's name a line, highest first: the order of podium's "Needs you"; its lines `== NAME` are the results of podium's page By result: see docs/PODIUM.md) | |
 | `LOAD_WORD` | empty (a file that says whether to send more work, in one of four words, for podium's strip: see docs/PODIUM.md) | |
+| `ACCOUNTS` | empty (the folders of further Claude accounts: see "A second Claude account" below) | |
 
 **`BERNSTEIN_CONF`, once it is set, must name a file that is there and can be read** (since 25 December 2026). With one wrong letter in it, or set to nothing, every command
 stops with exit 2 and nothing done: `BERNSTEIN_CONF names PATH, which cannot be read (No such file or directory): nothing was done. Name a settings file that is there, or unset
@@ -595,6 +596,24 @@ feeler too (it was empty), so a passage of `feeler/START-HERE.txt` or `feeler/LO
 differs goes in `common/sections/<name>-cowork.md` and `<name>-code.md`, included with
 `{{> sections/<name>-{{SESSION}}.md}}`; `{{CLAW_MOUNTS}}` names each claw's checkout on the Mac; and
 `feeler/.claude/settings.json` holds the hook (a Cowork feeler gets the file too, and does not use it).
+
+## A second Claude account
+
+Claude Code keeps each account in a folder of its own: `~/.claude` for the first, and for a further one the folder that `CLAUDE_CONFIG_DIR` named when you
+signed in. Two lines tell these commands of it (since 26 December 2026, Request 155):
+
+- in `~/.bernstein.conf`, `ACCOUNTS=second=~/.claude-second`: a name of your choice (a-z, 0-9 and -) and its folder, several separated by colons. The first
+  account has no name;
+- in the `lobster.conf` of a project that is to be on it, `ACCOUNT=second`, which `set-conf NAME ACCOUNT=second` writes (`ACCOUNT=` puts the project back).
+  Only a project whose session is a Claude Code one on the Mac may have it, and no conductor.
+
+**What works as yet: nothing that acts.** `conduct start`, `stop`, `restart`, `finish`, `reset`, `dormant`, `wake`, `dream`, `cancel` and `ring` refuse such a
+project (exit 3, nothing done), as `rename-lobster` and `promote-lobster` do, since each would look for its session on the first account: `NAME is on the
+Claude account second (ACCOUNT in its lobster.conf), where conduct start does not work yet: nothing was done.` With `--all`, and in `conduct rods`, it is
+passed over with a line that says so. `conduct check` says that it does not look at it. `conduct status --json` has `account` in its row (a project
+on the first account has no such key), and `offers` neither a Stop nor a Restart; it does not see that project's session yet, and says that none is alive.
+
+Nothing here signs in, makes an account's folder or asks `claude` anything of it.
 
 ## The script guard: lobster-tools' script-guard in every tools project and ganglion on the Mac
 
@@ -2246,8 +2265,9 @@ set-conf [--dry-run] PROJECT KEY=VALUE
 
 A project's `lobster.conf` says which tools projects and further folders its session is connected to
 and which model and effort it must run on. `set-conf` changes one of those settings in one project:
-`SISTER`, `CLAWS`, `FOLDERS`, `MODEL`, `EFFORT` or `SESSION` (a non-code project's kind of session,
-`cowork` or `code`: "A ganglion on the Mac" above). It never changes `KIND` or `SELF`, which say what the
+`SISTER`, `CLAWS`, `FOLDERS`, `MODEL`, `EFFORT`, `SESSION` (a non-code project's kind of session,
+`cowork` or `code`: "A ganglion on the Mac" above) or `ACCOUNT` ("A second Claude account" above; a name that the setting `ACCOUNTS` does
+not have is refused, and `ACCOUNT=` puts the project back on the first account). It never changes `KIND` or `SELF`, which say what the
 project is, and it knows no other key. Run it with `--dry-run` first.
 
 ```
@@ -2853,6 +2873,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (Request 155, second piece): **a project can be said to be on a second Claude account:** the setting `ACCOUNTS`, and `ACCOUNT` in its `lobster.conf`, which `set-conf` writes. As yet every verb that acts on its session refuses it, and `--all` passes it over and says so. With no such line nothing changes, in what is printed too. See "A second Claude account".
 - 26 December 2026 (Request 155, first piece): **podium opens a session that runs in the background,** on every page: its button says "Open on claude.ai" and opens a page beside podium's. Before, the Projects page had no such link, and wherever the app still kept an earlier session of the project podium opened that one, and took its unread reply or question for the background session's. Where the link is not known podium says so. `conduct status --json`: `session` has `transcript` besides. Needs one restart of podium.
 - 26 December 2026 (Request 153): **`conduct restart` takes a feeler, and podium offers Restart on its entry,** as for any other project: the same checks, dry run, `--brief` and `--no-form`. Refused, and not offered, while a Finish stands: where bernstein's newest Start or Finish to it is a Finish. `conduct finish` is as it was. Needs one restart of podium.
 - 26 December 2026 (Squirrel's yes): **podium's Fuel page shows the forecast as a table:** the verdict on top, then a row for each bar with the per cent used, at the target, when the per cent is reached and the cost a point, the bar nearer its limit first. It takes the place of the long sentence, and of the sentence on the Fable bar. Nothing is left out. Needs one restart of podium.

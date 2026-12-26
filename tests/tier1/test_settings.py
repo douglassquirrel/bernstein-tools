@@ -77,6 +77,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "PROJECT_ORDER": "",
         "NEEDS_ORDER": "",
         "LOAD_WORD": "",
+        "ACCOUNTS": "",
     }
 
 

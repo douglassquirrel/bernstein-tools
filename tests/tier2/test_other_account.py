@@ -9,9 +9,9 @@ from conftest import tree
 from test_conduct import opened, sent
 from test_conduct_restart import session
 from test_conduct_status import entry
+from test_feeler_on_the_mac import mac_feeler
 from test_set_conf import setconf
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 STEWS, SOUPS = "stews-tools", "soups-tools"
 SIGNED = "ACCOUNTS=second=~/.claude-second\n"
 
@@ -43,7 +43,6 @@ def acted(world):
     return [c for c in world.calls() if c["prog"] in ("claude", "open") or (c["prog"] == "lobster-mail" and c["args"][:2] != ["duty", "status"])]
 
 
-@WAITING
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("argv", [("start",), ("start", "--background"), ("start", "--no-form"), ("start", "--beside"), ("stop",), ("restart",),
                                   ("finish",), ("dormant",), ("wake",), ("dream",), ("reset",), ("cancel",), ("ring",)])
@@ -55,14 +54,12 @@ def test_every_verb_that_acts_on_a_session_refuses_it(world, argv, dry):
     assert acted(world) == [] and [tree(folder) for folder in folders] == before
 
 
-@WAITING
 def test_ring_names_the_one_it_refuses_among_others_and_rings_nobody(world):
     both(world)
     code, out, err = world.conduct("ring", SOUPS, STEWS)
     assert (code, out, err) == (3, "", refusal("ring")) and acted(world) == []
 
 
-@WAITING
 @pytest.mark.parametrize("argv", [("stop", "--all"), ("dormant", "--all"), ("dream", "--all"), ("ring", "--all")])
 def test_all_passes_it_over_and_says_so(world, argv):
     both(world)
@@ -74,7 +71,6 @@ def test_all_passes_it_over_and_says_so(world, argv):
     assert all(STEWS not in c["args"] for c in sent(world)) and opened(world) == []
 
 
-@WAITING
 def test_wake_all_passes_it_over(world):
     both(world)
     asleep = {"status": "dormant", "set": "2026-10-18T09:00:00Z", "until": None}
@@ -84,16 +80,14 @@ def test_wake_all_passes_it_over(world):
     assert [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == [SOUPS]
 
 
-@WAITING
 def test_status_offers_neither_verb_and_names_its_account(world):
     both(world)
     rows = {r["mailbox"]: r for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]}
     no = {"ok": False, "why": "it is on the Claude account second, where conduct does not work yet"}
     assert rows[STEWS]["offers"] == {"stop": no, "restart": no} and rows[STEWS]["account"] == "second"
-    assert rows[SOUPS]["offers"]["stop"]["ok"] is True and rows[SOUPS]["account"] is None
+    assert rows[SOUPS]["offers"]["stop"]["ok"] is True and "account" not in rows[SOUPS]      # on the first account a row is what it was
 
 
-@WAITING
 def test_the_standing_check_leaves_it_alone_and_says_that_it_does(world):
     both(world)
     with open(world.conf, "a", encoding="utf-8") as f:
@@ -106,7 +100,6 @@ def test_the_standing_check_leaves_it_alone_and_says_that_it_does(world):
 
 # --- the line itself ---
 
-@WAITING
 def test_set_conf_writes_the_line_and_takes_it_out_again(world):
     world.write_conf(SIGNED)
     folder = claw(world, STEWS)
@@ -119,7 +112,6 @@ def test_set_conf_writes_the_line_and_takes_it_out_again(world):
     assert tree(folder)["lobster.conf"].endswith(b"ACCOUNT=\n")
 
 
-@WAITING
 @pytest.mark.parametrize("conf, value, why", [
     ("", "second", "ACCOUNTS in {conf} names no account second (it names none)"),
     (SIGNED, "third", "ACCOUNTS in {conf} names no account third (it names second)"),
@@ -135,7 +127,6 @@ def test_set_conf_refuses_an_account_that_is_not_there(world, conf, value, why):
     assert why.format(conf=world.conf, file=os.path.join(folder, "lobster.conf")) in err
 
 
-@WAITING
 def test_a_project_in_cowork_or_a_conductor_has_no_account_of_its_own(world):
     folder = world.project("recipes", "non-code")
     world.project("recipes-tools", "code")
@@ -150,7 +141,6 @@ def test_a_project_in_cowork_or_a_conductor_has_no_account_of_its_own(world):
 
 # --- what moves a project ---
 
-@WAITING
 def test_rename_and_promote_refuse_it(world):
     world.write_conf(SIGNED)
     folder = claw(world, STEWS, "second")
@@ -169,3 +159,27 @@ def test_with_no_account_named_anywhere_nothing_is_said_of_accounts(world):
     for argv in (("stop", "--all", "--dry-run"), ("status",), ("ring", "--all", "--dry-run"), ("restart", SOUPS, "--dry-run")):
         code, out, err = world.conduct(*argv)
         assert code == 0 and "Claude account" not in out + err and "ACCOUNT" not in out + err, argv
+
+
+def test_promote_refuses_a_feeler_on_another_account(world):
+    world.write_conf(SIGNED)
+    folder, _hook = mac_feeler(world, line="SESSION=code\nACCOUNT=second")
+    before = tree(folder)
+    code, _, err = world.promote("agents", "stews")
+    assert code == 3 and tree(folder) == before
+    assert "agents is on the Claude account second (ACCOUNT in its lobster.conf), where promote-lobster does not work yet" in err
+
+
+def test_a_notice_reaches_it_by_mail_and_its_session_is_not_rung(world):
+    from bernstein import conduct
+    both(world)
+    ringer = conduct.Ringer(conduct.settings_of(world.env()), world.env(), waiting=False)
+    assert ringer.judge(STEWS) == (None, "it is on the Claude account second, where conduct ring does not work yet")
+
+
+def test_the_standing_check_says_nothing_of_it_where_nobody_put_it_on_the_list(world):
+    both(world)
+    with open(world.conf, "a", encoding="utf-8") as f:
+        f.write("".join(f"{key}={world.home}/{key.lower()}\n" for key in ("AT_WORK", "CHECK_STATE", "CHECK_LOG")))
+    _, out, _ = world.conduct("check", "--dry-run")
+    assert STEWS not in out
