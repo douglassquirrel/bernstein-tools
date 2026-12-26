@@ -175,7 +175,6 @@ def test_no_session_that_tells_the_usual_mode(store, folder):
                                   "folder")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("undated", [None, True, "late", 1.5])
 def test_where_which_session_was_the_last_cannot_be_told_the_usual_mode_is_not_known(store, folder, undated):
     me(store)
@@ -185,14 +184,12 @@ def test_where_which_session_was_the_last_cannot_be_told_the_usual_mode_is_not_k
                                   "active, so which was the last is not known")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_s_only_session_is_its_last_whenever_it_was(store, folder):
     me(store)
     past(store, folder, "default", None)
     assert asked(store, folder)[0]["permission_mode"] == "default"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_of_two_records_of_the_caller_with_one_undated_neither_is_gone_by(store, folder):
     me(store)
     me(store, model="claude-haiku-5-5", last=None, name="undated")

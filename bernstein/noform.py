@@ -21,9 +21,11 @@ BACKGROUND = ("This is the next session of {}, one of the lobster projects, star
 
 
 def newest(records):
-    """The record of the session that was active last, or None; one that does not say when is passed over."""
-    dated = [record for record in records if type(record.get("lastActivityAt")) is int]
-    return max(dated, key=lambda record: record["lastActivityAt"], default=None)
+    """The record of the session that was active last, or None where there is none. ValueError where there are several and one does not say when."""
+    found = list(records)
+    if len(found) > 1 and any(type(record.get("lastActivityAt")) is not int for record in found):
+        raise ValueError("which record is the newest is not known")
+    return max(found, key=lambda record: record.get("lastActivityAt"), default=None)
 
 
 def last_session(records, folder, begins):
@@ -53,13 +55,20 @@ def to_pass(project, store, ident, begins):
     if not ident:
         return None, "this run is in no Claude Code session (it has no CLAUDE_CODE_SESSION_ID), and only a session can call start_session"
     records = list(live.records(store))
-    caller = newest(record for record in records if record["cliSessionId"] == ident)
+    try:
+        caller = newest(record for record in records if record["cliSessionId"] == ident)
+    except ValueError:
+        return None, "the app has more than one record of the session that runs this, and which is the newest is not known"
     if caller is None:
         return None, "the app has no record of the session that runs this, so what it may start is not known"
     for key, value, order in (("MODEL", project.model, MODELS), ("EFFORT", project.effort, EFFORTS)):
         if place(value, order) is None:
             return None, f"its lobster.conf says {key}={value}, which is none of {listed(order)}"
-    last = last_session(records, project.folder, begins)
+    try:
+        last = last_session(records, project.folder, begins)
+    except ValueError:
+        return None, ("its usual permission mode is not known: one of the app's records of its sessions does not say when it was last active, so "
+                      "which was the last is not known")
     if last is None:
         return None, f'its usual permission mode is not known: the app has no record of a session titled "{begins}..." in its folder'
     mode = last.get("permissionMode")
