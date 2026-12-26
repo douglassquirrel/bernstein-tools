@@ -120,7 +120,6 @@ def test_a_reading_that_is_recorded_is_not_said_to_have_stopped(world):
     assert code == 0 and "Recorded a reading" in err and "it stopped" not in err and read(readings_path(world)).count("\n") == 1
 
 
-@pytest.mark.xfail(strict=False, reason="waiting for the code")
 @pytest.mark.parametrize("flags", [(), ("--json",)])
 @pytest.mark.parametrize("err", [io.StringIO, Full])
 def test_an_event_that_watch_could_not_print_is_not_marked_as_said_and_the_next_watch_says_it(world, flags, err):

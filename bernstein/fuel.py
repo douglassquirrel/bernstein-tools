@@ -138,41 +138,68 @@ def words_of(value):
     return " ".join(value.split()) if isinstance(value, str) and value.strip() else None
 
 
-def before_reset(text, usage):
-    """The words of a forecast's time, or None; "the reset" for a time at or after the reading's own reset, which never comes: the bar starts afresh
-    then, and podium says a time by its weekday alone."""
+MAIN_BAR, FABLE_BAR = "all models", "Fable"         # the names quartermaster-tools gives its bars
+USED = "reached"                                    # its word for a bar at or over the per cent its times are about
+
+
+def aims_at_target(usage):
+    """Whether the times of a forecast are about the target's per cent: a target applies, and the source still aims at it, which it says by naming a
+    bar. It names none once the target's time has passed."""
+    given = usage.get("allowance") if isinstance(usage, dict) else None
+    return isinstance(given, dict) and given.get("target_applies") is True and words_of(given.get("bar")) is not None
+
+
+def goal_of(usage):
+    """The per cent those times are about: the target's while the source aims at it, None where the figures give none from 0 to 100; else 100, a full
+    bar's."""
+    if not aims_at_target(usage):
+        return 100.0
+    target = usage.get("target")
+    percent = num(target.get("percent")) if isinstance(target, dict) else None
+    return percent if percent is not None and 0 <= percent <= 100 else None
+
+
+def meant_of(usage):
+    """That per cent in words ("90%", or "the target per cent" when the figures give none); None when the time is that of a full bar."""
+    goal = goal_of(usage)
+    return (f"{g(goal)}%" if goal is not None else "the target per cent") if aims_at_target(usage) else None
+
+
+def time_said(text, used, usage):
+    """The words of a bar's time in a forecast, or None. USED for a bar whose per cent used is at or over the per cent meant, whatever time is given;
+    "the reset" for a time at or after the reading's own reset, which never comes: the bar starts afresh then, and podium says a time by its weekday
+    alone."""
+    used, goal = num(used), goal_of(usage)
+    if used is not None and goal is not None and used >= goal:
+        return USED
     words, newest = words_of(text), usage.get("newest")
     at, reset = minute_of(words), when_of(newest.get("resets")) if isinstance(newest, dict) else None
     return "the reset" if at and reset and at >= reset else words
 
 
-def meant_of(usage):
-    """The per cent a forecast's time is about (Request 129): with a target that applies, its per cent ("90%"), or "the target per cent"
-    when the figures give none from 0 to 100; None with no target, when the time is that of a full bar (quartermaster-tools' README)."""
-    given = usage.get("allowance") if isinstance(usage, dict) else None
-    if not isinstance(given, dict) or given.get("target_applies") is not True:
-        return None
-    target = usage.get("target")
-    percent = num(target.get("percent")) if isinstance(target, dict) else None
-    return f"{g(percent)}%" if percent is not None and 0 <= percent <= 100 else "the target per cent"
+def whose(bar):
+    """" of the Fable bar" for any bar named but the main one, or ""."""
+    return "" if bar in (None, MAIN_BAR) else f" of the {bar} bar"
 
 
-def reached(text, meant=None, short=False, fable=False):
+def reached(text, meant=None, short=False, bar=None):
     """When the per cent meant (100% with none) is reached, in the forecast's own words, as a whole phrase: "90% is reached Monday 08:43
-    UTC" ("Mon 08:43Z" with short), "90% is not reached before the reset", "90% is never reached at this pace", "when 90% is reached: "
-    and its words; with no target, "the bar lasts to the reset" for the reset; "of the Fable bar" after the per cent with fable. Never
-    "the bar is reached", which would read as the moment sessions pause. None when it says nothing."""
+    UTC" ("Mon 08:43Z" with short), "90% is not reached before the reset", "90% is never reached at this pace", "90% is already used", "when 90% is
+    reached: " and its words; with no target, "the bar lasts to the reset" for the reset; "of the Fable bar" after the per cent with that bar's
+    name. Never "the bar is reached", which would read as the moment sessions pause. None when it says nothing."""
     words = words_of(text)
     if words is None:
         return None
-    what = (meant or "100%") + (" of the Fable bar" if fable else "")
+    what = (meant or "100%") + whose(bar)
     when = minute_of(words)
     if when:
         return f"{what} is reached {(DAYS if short else FULL)[when.weekday()]} {when:%H:%M}" + ("Z" if short else " UTC")
     if words == "the reset":
-        return f"{what} is not reached before the reset" if meant else ("the Fable bar" if fable else "the bar") + " lasts to the reset"
+        return f"{what} is not reached before the reset" if meant else f"the{'' if not whose(bar) else ' ' + bar} bar lasts to the reset"
     if words == "never at this pace":
         return f"{what} is never reached at this pace"
+    if words == USED:
+        return f"{what} is already used"
     return f"when {what} is reached: {words}"
 
 
@@ -188,31 +215,34 @@ def fable_of(usage):
     part = part if isinstance(part, dict) else {}
     left = 100.0 - used
     return {"used": used, "left": left, "percent": "under 1%" if 0 < left < 1 else f"{whole(left)}%", "state": words_of(part.get("state")),
-            "reaches": before_reset(part.get("reaches"), usage)}
+            "reaches": time_said(part.get("reaches"), part.get("percent", used), usage)}
 
 
 def forecast_of(usage):
     """quartermaster-tools' forecast, from the figures' allowance object (Request 127): the reading it is of, its state, which bar,
-    whether a target applies, the per cent used at the target, when the bar is reached, dollars a point and the recent points a day,
-    each None when not given; None when there is no allowance object. With the Fable bar named, the per cent at the target, when it is
-    reached and the dollars a point are that bar's own, and a time it does not give is "not known", never the main bar's."""
+    whether a target applies, the per cent used at the target, when the bar is reached, dollars a point (and whether they are only assumed) and the
+    recent points a day, each None when not given; None when there is no allowance object. The figures are those of the bar named: the Fable bar's from
+    its own part, and a time not given there, or any figure of a bar that podium does not know, is "not known", never the main bar's. The main bar's
+    are then beside them, in `main`."""
     given = usage.get("allowance") if isinstance(usage, dict) else None
     if not isinstance(given, dict):
         return None
     ahead = given.get("forecast") if isinstance(given.get("forecast"), dict) else {}
     point = given.get("per_point") if isinstance(given.get("per_point"), dict) else {}
-    applies = given.get("target_applies") is True
-    bar = words_of(given.get("bar"))
-    if bar == "Fable":
-        part = given.get("fable") if isinstance(given.get("fable"), dict) else {}
-        reaches, at_target, dollars = before_reset(part.get("reaches"), usage) or "not known", num(part.get("at_target")), num(part.get("per_point"))
-    else:
-        reaches, at_target, dollars = before_reset(ahead.get("lasts_to"), usage), num(ahead.get("at_target")), num(point.get("used"))
+    applies, bar = given.get("target_applies") is True, words_of(given.get("bar"))
+
+    def figures(time, used, at_target, dollars, assumed=False):
+        return {"lasts_to": time_said(time, used, usage), "at_target": num(at_target) if applies else None, "per_point": num(dollars), "assumed": assumed}
+    assumed = all(key in point and point[key] is None for key in ("recent", "week"))         # the source has no reading to take them from yet
+    main = figures(ahead.get("lasts_to"), given.get("weekly"), ahead.get("at_target"), point.get("used"), assumed)
+    named = main
+    if bar not in (None, MAIN_BAR):
+        part = given.get("fable") if bar == FABLE_BAR and isinstance(given.get("fable"), dict) else {}
+        named = figures(part.get("reaches"), part.get("percent"), part.get("at_target"), part.get("per_point"))
+        named["lasts_to"] = named["lasts_to"] or "not known"
     pace = num(ahead.get("points_a_day"))
-    return {"time": when_of(given.get("time")), "state": words_of(given.get("state")), "bar": bar,
-            "applies": applies, "at_target": at_target if applies else None, "lasts_to": reaches,
-            "per_point": dollars, "points_a_day": pace if pace is not None and pace >= 0 else None,
-            "meant": meant_of(usage)}
+    return {"time": when_of(given.get("time")), "state": words_of(given.get("state")), "bar": bar, "applies": applies, **named,
+            "points_a_day": pace if pace is not None and pace >= 0 else None, "meant": meant_of(usage), "main": None if named is main else main}
 
 
 def gauge_of(newest, estimate, target=None):
@@ -415,7 +445,7 @@ def model(usage, now):
     got["credits"] = credits_of(usage, newest)
     got["credits_short"] = credits_short(got["credits"], usage)
     forecast = got["forecast"]
-    recent = forecast["points_a_day"] if forecast and forecast["bar"] != "Fable" else None      # a Fable forecast is not this chart's
+    recent = forecast["points_a_day"] if forecast and not forecast["main"] else None      # a forecast of another bar is not this chart's
     got["down"] = down_of(newest, got["gauge"], usage.get("week"), now, target, recent)
     road = got["road"]
     if got["gauge"]["used"]:
@@ -450,7 +480,7 @@ def chart_words(down, gauge, forecast=None):
     if down["recent"]:
         at = reached(forecast["lasts_to"], forecast["meant"]) if forecast else None
         said.append(f"The dotted line is the recent pace, {g(down['points_a_day'])} points a day, from quartermaster-tools' forecast"
-                    + (f"; at it {at}." if at else "."))
+                    + (f"; {'' if forecast['lasts_to'] == USED else 'at it '}{at}." if at else "."))
     said.append(f"The chart's days run from {down['starts']} UTC, the time of the reset.")
     return said
 

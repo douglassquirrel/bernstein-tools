@@ -1390,7 +1390,7 @@ Rang soups-tools's session ("soups-tools · 10 December", busy): the line is que
 Passed over: stews-tools: nothing from bernstein waits unread for it.
 ```
 
-Exit 0; 2 for no project and no `--all`, both, or a project named twice; 3 for a project with no mailbox, before anything
+Exit 0; 2 for no project and no `--all`, both, or a project named twice; 4 where what it says before its first ring cannot be printed; 3 for a project with no mailbox, before anything
 is rung; 6 when a ring failed (not signed in, the one-shot failed or did something else) or the listing of live sessions
 could not be read, said at the end, the others rung all the same.
 
@@ -1531,7 +1531,7 @@ said (`NOT SEEN: …`, exit 4), a relaxed project is left alone, and `conduct ro
 **After `rods out`** the check goes back to its usual rules at its next looks: a relaxed project is set to normal, one that was relaxed before the rods went in
 too, and an idle session with no mail watch is rung, which is what wakes the factory.
 
-Exit 0; 2 for bad usage; 4 when the list, `RODS` or the duty listing cannot be read (nothing is set), or a pace could not be set (the others are).
+Exit 0; 2 for bad usage; 4 when the list, `RODS` or the duty listing cannot be read or its first words cannot be printed (nothing is set), or a pace could not be set (the others are).
 
 ### conduct restart: a fresh session that carries on
 
@@ -2063,12 +2063,14 @@ conduct usage [--json]
   the target; at this pace 77.1% used by the target; 90% is reached Thu 08:43Z; $20.69 a point.` (each part only when
   given) and leaves out the budget line and the pace; the burn-down chart draws the recent pace (`forecast.points_a_day`) as a
   dotted line from now beside the dashed week's average, and the hover says when 90% is reached at it. **The time is that of
-  the target's per cent** (`target.percent`, while `allowance.target_applies`), "the target per cent" when the figures give
+  the target's per cent** (`target.percent`, while `allowance.target_applies` and `allowance.bar` names a bar: it is null once the target's time has passed), "the target per cent" when the figures give
   none, and 100% (a full bar) with no target, as quartermaster-tools gives `lasts_to` and `fable.reaches`; so it says "90% is
   not reached before the reset" (of a time given for after the reset too) or "90% is never reached at this pace", and "the bar lasts to the reset" only with no
   target. It never says "the bar is reached". `allowance.fable`
   adds the Fable bar's state ("Fable 83% left · short"). With `allowance.bar` Fable, the time, the per cent and the dollars a point are the Fable
-  bar's own, from `allowance.fable`, each said "of the Fable bar"; a time it does not give is "not known". Words in `allowance_why` beside a forecast
+  bar's own, from `allowance.fable`, each said "of the Fable bar"; a time it does not give is "not known", and the main bar's three follow, named
+  (`the main bar: 34.9% used by the target, …`). A bar of any other name has "not known". A bar at or over the per cent meant is "already used", whatever
+  time is given. `$28.00 a point assumed`: the source has no reading to take it from yet (`per_point.recent` and `week` null). Words in `allowance_why` beside a forecast
   end the line: `quartermaster-tools adds: …`. Without an `allowance` object (`conduct usage`'s own figures, or a
   source that failed), the old lines stay, named `Pace against the week's own reset (no click), conduct usage's own figures
   at list prices: …`, and `allowance_why`, when given, is said. With a target the Fuel block's word says "under budget for the
@@ -2186,7 +2188,7 @@ a plan or an approval, or idle on a question, for more than `QUESTION_WAIT` minu
 job still running more than a minute past its limit, which card should have ended itself. Left out: younger questions,
 mail to bernstein, and the lines about Cowork projects. Without it nothing changes.
 
-Each event is said once, and marked as said only once it is printed: one that could not be printed is said by the next watch. What has been said is kept in `WATCH_STATE` (default `~/.bernstein/watch-state.json`), the one
+Each event is said once, and marked as said only once it is printed: one that could not be printed stops the watch (exit 4, and standard error says how many wait) and is said by the next one. What has been said is kept in `WATCH_STATE` (default `~/.bernstein/watch-state.json`), the one
 file it writes, so a watch run again after an event says only what is new, and a state that goes and comes back (a
 question answered, then another asked) is said again. A state already true when a watch starts is said at once, unless an
 earlier watch said it. `--json` prints `{"events": [{"project", "kind", "what", "since"}], "unread": [{"source", "why"}],
@@ -2978,6 +2980,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's review of Request 152): **podium's Fuel page is right in every state of a target:** a bar at or over the target's per cent is "already used"; once the target's time has passed the time is that of the full bar; with the Fable bar named the main bar's figures follow; an assumed figure is called so. `conduct watch` that cannot print says how many events wait. Needs the same restart of podium.
 - 26 December 2026 (Request 152): **podium's Fuel page no longer gives the main bar's time as the Fable bar's.** With the Fable bar named in the forecast, its time, per cent and dollars a point are that bar's own (the last two beyond what was asked, at `product-manager`'s yes). `allowance_why` is said beside a forecast too. A time that falls after the reset is said as "not reached before the reset", or "the bar lasts to the reset"; it was said by its weekday, as if it were this week's. Needs one restart of podium.
 - 26 December 2026 (gardener's review): **`conduct watch` marks an event as said only once it is printed.** With nowhere to print it (a full disk) it now stops with exit 4 and the next watch says the event; before, it was marked first, and could be lost. **`conduct rods` and `conduct ring` change and ring nothing** where what they say first cannot be printed: exit 4, as `start` and `stop` do. Nothing else changes.
 - 26 December 2026 (Request 149): **`conduct start` and `conduct restart` take `--no-form`: they open no form, and print what your session is to pass to the app's own `start_session`,** so that nobody need press Send. Where the project's own model, effort or usual permission mode is not known, or is above your session's own, the form is opened as ever and a line says why. Never use both the tool and the form's link. Without the flag nothing changes. The app's record of a session follows a change of its permission mode at once (tried on 26 December 2026), so the mode passed is the one the project runs in now. **It takes away a press that is Squirrel's:** since 26 December 2026, 02:09Z, he lets bernstein start so a project that has handed over with "Carry on now: yes", and nothing else; where the app refuses or shows a card, the press is his. **When the tool starts one, as seen that day:** on a turn begun by Squirrel's own words, typed at the Mac ("start NAME"). On a turn that a mail or a timer began it refuses (`Start sessions only on the user's own words to you here`; one start at 01:56Z went through, unexplained), and so it does while he works over Remote Control. So give the flag for a start that he asks for in the chat, and leave it out for a handover that comes by mail: the form is then opened at once. After a refusal, `conduct start NAME --again` opens the form.

@@ -109,3 +109,11 @@ def test_a_listing_that_is_no_text_is_said_to_be_unread():
     def run(argv, **kwargs):
         raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
     assert watches.read("/bin/ps", {}, run) == (None, "/bin/ps -axo pid=,command= printed what is not text")
+
+
+@pytest.mark.parametrize("count, said", [
+    (0, ""), (1, "conduct watch: 1 event could not be printed and is not marked as said: the next watch says it\n"),
+    (2, "conduct watch: 2 events could not be printed and are not marked as said: the next watch says them\n")])
+def test_what_is_said_of_events_that_could_not_be_printed(count, said):
+    from bernstein import conduct
+    assert conduct.not_marked([{}] * count) == said

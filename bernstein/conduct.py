@@ -3520,6 +3520,13 @@ def say_card_short(queue, s, env, short, said, err):
     return True
 
 
+def not_marked(events):
+    """What conduct watch says of events that it could not print, or "" where there is none."""
+    is_, it = ("is", "it") if len(events) == 1 else ("are", "them")
+    return (f"conduct watch: {factorycheck.plural(len(events), 'event')} could not be printed and {is_} not marked as said: the next watch says {it}\n"
+            if events else "")
+
+
 def watch(a, s, env, today, out, err, sleep, clock=None):
     """conduct watch (PLAN.md, "`conduct watch`", Settled 200): look every WATCH_EVERY seconds at the named projects'
     sessions, bernstein's new mail, the duties and, with --card, the card, and return the moment something there needs
@@ -3639,16 +3646,19 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
         elapsed = (now - started).total_seconds()
         timed_out = not new and a.timeout and elapsed >= a.timeout
         if new or timed_out:
-            if a.json:
-                out.write(json.dumps({"events": [{k: e[k] for k in ("project", "kind", "what", "since", "percent") if k in e}
-                                                 for e in new],
-                                      "unread": [{"source": source_name(k), "why": v} for k, v in unread.items()],
-                                      "timed_out": bool(timed_out)}, indent=1, ensure_ascii=False) + "\n")
-            else:
-                out.write("".join(stuck.line(e) + "\n" for e in new))
-                if timed_out:
-                    err.write(f"conduct watch: nothing needed attention in {a.timeout} seconds ({', '.join(names)})\n")
-        if after != said:               # only once it is printed: at worst an event is then said twice, and never lost
+            try:
+                if a.json:
+                    out.write(json.dumps({"events": [{k: e[k] for k in ("project", "kind", "what", "since", "percent") if k in e}
+                                                     for e in new],
+                                          "unread": [{"source": source_name(k), "why": v} for k, v in unread.items()],
+                                          "timed_out": bool(timed_out)}, indent=1, ensure_ascii=False) + "\n")
+                else:
+                    out.write("".join(stuck.line(e) + "\n" for e in new))
+                    if timed_out:
+                        err.write(f"conduct watch: nothing needed attention in {a.timeout} seconds ({', '.join(names)})\n")
+            except prints.Unprinted:
+                err.write(not_marked(new))
+                raise
             try:
                 stuck.save(path, after)
             except OSError as why:

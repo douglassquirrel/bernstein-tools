@@ -23,7 +23,6 @@ def minute(when):
 
 
 MONDAY = minute(after(23.05))               # Monday 19 October 08:43 UTC
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 NINETY = target(percent=90)                 # a target of 90% used 24 hours from now (Request 129)
 
 
@@ -347,7 +346,6 @@ def test_with_no_target_the_fable_bar_s_per_cent_at_the_target_is_left_out_as_th
 
 # --- 8. whose figures they are is said, and the source's reason stands beside them (Request 152) ---
 
-@waiting
 def test_the_forecast_says_that_its_figures_are_the_fable_bar_s():
     said = strip(found(allowance=allowance(bar="Fable", at_target=25.0, per_point=4.0, fable=fable_part()), target=NINETY))
     assert ("Forecast (quartermaster-tools, from the reading at Sun 09:10Z): short against the target; at this pace 25% of the Fable bar used by the "
@@ -395,7 +393,8 @@ def test_a_time_at_or_after_the_reset_is_said_as_the_reset_on_both_pages_and_the
 
 
 def test_so_is_the_fable_bar_s_when_it_is_the_bar_named():
-    said = strip(found(allowance=allowance(bar="Fable", fable=fable_part("early", minute(after(84 + 83)))), target=NINETY))
+    late = minute(after(84 + 83))
+    said = strip(found(allowance=allowance(bar="Fable", lasts_to=late, fable=fable_part("early", late)), target=NINETY))
     assert "90% of the Fable bar is not reached before the reset" in said and "is reached" not in said
 
 
@@ -442,7 +441,6 @@ def test_the_main_bar_s_ordinary_states(name, said):
     assert forecast_line(name) == said
 
 
-@waiting
 @pytest.mark.parametrize("name, said", [
     ("fable", "on course against the target; at this pace 89.6% of the Fable bar used by the target; 90% of the Fable bar is reached Fri 08:00Z; $5.00 a "
               "point of the Fable bar" + MAIN_BESIDE),
@@ -454,7 +452,6 @@ def test_with_the_fable_bar_named_its_figures_come_first_and_the_main_bar_s_foll
     assert forecast_line(name) == said
 
 
-@waiting
 @pytest.mark.parametrize("name, said", [
     ("main-over", "CLICK NOW against the target; at this pace 103.8% used by the target; 90% is already used; $16.67 a point."),
     ("main-over-idle", "CLICK NOW against the target; at this pace 92% used by the target; 90% is already used; $6.25 a point."),
@@ -465,7 +462,6 @@ def test_a_bar_at_or_over_the_target_is_said_to_be_used_and_never_reached_at_a_t
     assert "90% is reached" not in hover and "never reached" not in hover and "at it 90%" not in hover
 
 
-@waiting
 def test_the_fable_bar_s_own_sentences_say_that_it_is_used():
     line, hover = pages("fable-over")
     assert "Fable bar 92% used; its forecast: CLICK NOW, 90% is already used." in line
@@ -473,17 +469,14 @@ def test_the_fable_bar_s_own_sentences_say_that_it_is_used():
     assert "Fable bar 92% used; its forecast: CLICK NOW, 90% is already used." in pages("fable-over-no-dollars")[0]
 
 
-@waiting
 def test_exactly_at_the_target_is_used_and_a_hair_under_is_not():
     assert "90% is already used" in forecast_line("early", weekly=90) and "90% is reached Thu 20:00Z" in forecast_line("early", weekly=89.9)
 
 
-@waiting
 def test_with_no_target_a_full_bar_is_used():
     assert "100% is already used" in forecast_line("no-target-fable", weekly=100)
 
 
-@waiting
 def test_once_the_target_s_time_has_passed_the_time_is_that_of_the_full_bar():
     assert forecast_line("passed") == "DEADLINE PASSED against the target; the bar lasts to the reset; $16.67 a point."
     assert forecast_line("passed", weekly=92) == forecast_line("passed")
@@ -497,7 +490,6 @@ def test_with_no_target_the_fable_bar_lasts_to_the_reset():
     assert "Fable bar 9% used; its forecast: the bar lasts to the reset." in pages("no-target-fable")[0]
 
 
-@waiting
 @pytest.mark.parametrize("name", ["begun", "assumed"])
 def test_dollars_a_point_that_no_reading_gave_are_said_to_be_assumed(name):
     assert forecast_line(name).endswith("; $28.00 a point assumed.")
@@ -507,7 +499,6 @@ def test_dollars_a_point_of_a_source_that_does_not_say_where_they_are_from_are_s
     assert forecast_line("short", per_point={"used": 28.0}).endswith("; $28.00 a point.")
 
 
-@waiting
 @pytest.mark.parametrize("name", ["Sonnet", "fable", "All Models"])
 def test_a_bar_of_another_name_gets_none_of_the_main_bar_s_figures_as_its_own(name):
     assert forecast_line("short", bar=name) == (

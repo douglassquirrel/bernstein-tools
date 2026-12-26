@@ -837,16 +837,21 @@ def fable_said(fable, meant=None):
 
 
 def forecast_said(ahead):
-    """The Fuel page's sentence on quartermaster-tools' forecast (Request 127), in place of the list-price pace: each part only when given."""
+    """The Fuel page's sentence on quartermaster-tools' forecast (Request 127), in place of the list-price pace: each part only when given. The figures
+    are those of the bar named; the main bar's stand after them when that is another."""
     when = ahead["time"]
     head = "Forecast (quartermaster-tools" + (f", from the reading at {DAYS[when.weekday()]} {when:%H:%M}Z" if when else "") + "): "
-    fable = ahead["bar"] == "Fable"
-    whose = " of the Fable bar" if fable else ""
-    parts = [ahead["state"] + (" against the target" if ahead["applies"] else "") if ahead["state"] else None,
-             f"at this pace {fuel.g(ahead['at_target'])}%{whose} used by the target" if ahead["at_target"] is not None else None,
-             fuel.reached(ahead["lasts_to"], ahead["meant"], short=True, fable=fable),
-             f"${ahead['per_point']:.2f} a point{whose}" if ahead["per_point"] is not None else None]
-    told = [p for p in parts if p]
+
+    def figures(part, bar, pace):
+        return [w for w in (f"{pace}{fuel.g(part['at_target'])}%{fuel.whose(bar)} used by the target" if part["at_target"] is not None else None,
+                            fuel.reached(part["lasts_to"], ahead["meant"], short=True, bar=bar),
+                            f"${part['per_point']:.2f} a point{fuel.whose(bar)}" + (" assumed" if part["assumed"] else "")
+                            if part["per_point"] is not None else None) if w]
+    told = [ahead["state"] + (" against the target" if ahead["applies"] else "")] if ahead["state"] else []
+    told += figures(ahead, ahead["bar"], "at this pace ")
+    beside = figures(ahead["main"], None, "") if ahead["main"] else []
+    if beside:
+        told.append("the main bar: " + ", ".join(beside))
     return head + ("; ".join(told) if told else "no figures given") + "."
 
 
