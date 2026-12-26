@@ -269,7 +269,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `OPUS_ONLY` | empty (project names separated by spaces, or `none`: the projects `set-model` never lowers from opus; empty means `set-model` refuses every run) | |
 | `AT_WORK` | `~/.bernstein/at-work.json` (the list of who is expected at work, kept by `conduct check` and the verbs that let a session go) | `--in`, `--out` |
 | `FIGURES` | `~/.bernstein/figures.json` (the context figures `conduct status` keeps, each until its transcript changes) | |
-| `STARTS` | `~/.bernstein/starts` (the folder of the locks by which `conduct start` and `restart` keep to one start of a project at a time) | |
+| `STARTS` | `~/.bernstein/starts` (the folder of the locks by which `conduct start` and `restart` keep to one start of a project at a time, and of the notes that a Start was left to `start_session`) | |
 | `RODS` | `~/.bernstein/rods.json` (that the rods are in, since when and whom `conduct rods in` set: written by `conduct rods`, read by `conduct check`) | |
 | `CHECK_STATE` | `~/.bernstein/check-state.json` (what `conduct check` remembers from one look to the next, and its last look) | |
 | `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
@@ -750,15 +750,22 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   confirm the folders and send the prefilled first line. For a Claude Code session it reminds you
   to have a bernstein session set its model and effort, which a program cannot do.
   **`--no-form`** (Request 149; `restart` too) is for a run by a Claude session in the app, which can start another with the app's own tool
-  `start_session`, so that nobody need press Send. All is done as ever, the Start message sent, but no form is opened: after `No form was opened
-  (--no-form), so nothing has started yet. Pass these to the app's start_session, each value as it stands:` come `cwd`, `use_worktree`, `title`,
-  `prompt`, `background`, `model`, `effort` and `permission_mode`, one to a line, and the form's link for the case that the tool refuses. Never use both:
-  that is two sessions in one folder. What is passed is the project's own, never the caller's: `MODEL` and `EFFORT` of its `lobster.conf` (the model as
-  the word it has there: pass the full id), and the permission mode its last session ran in, from the app's record of the newest session in its folder
-  titled `NAME · …`. **The form is opened as ever, and `--no-form: the form is opened all the same: WHY.` says so,** where one of the three is not
-  known or is above the caller's own (the tool would start the session lower, and ignores a higher model without a word); where that mode is
-  `bypassPermissions`, which is never passed on; for a project in Claude Cowork; and for a run in no Claude session, a Terminal say. The exit code is 0
-  in both cases, so go by that line. `--dry-run` says which it would be. Exit 2 with `--background`.
+  `start_session`, so that nobody need press Send. All is done as ever, the Start message sent, but no form is opened. After `No form was opened
+  (--no-form).` come the form's link, for the case that the tool refuses, then `cwd`, `use_worktree`, `title`, `prompt`, `background`, `model`, `effort`
+  and `permission_mode`, one to a line, each to be passed as it stands (but the model, which is the word of the `lobster.conf`: pass the full id), and as
+  the last line `NOT STARTED YET: call start_session now with the values above.` The tool also asks for `initiation`, which only its caller can say.
+  Never use both the tool and the link: that is two sessions in one folder.
+  **What is passed is the project's own, never the caller's:** `MODEL` and `EFFORT` of its `lobster.conf`, each exactly one of the known words, and the
+  permission mode it runs in, from the app's records of its sessions. In a restart, and with `--beside`, that is the mode of the very session that is replaced
+  (of several, the lowest); else that of the newest session in its folder titled `NAME · …`. **The form is opened as ever, and `--no-form: the form is
+  opened all the same: WHY.` says so,** where one of the three is not known or is above the caller's own (the tool would start the session lower, and
+  ignores a higher model without a word); where any other session in the folder, as new or newer, ran in a lower mode or one not known, or a record
+  cannot be read; where the mode is `bypassPermissions`, which is never passed on; for a project in Claude Cowork; and for a run in no Claude
+  session, a Terminal say. The exit code is 0 in both cases, so go by the last line. `--dry-run` says which it would be. Exit 2 with `--background`.
+  **For ten minutes after it nobody is given the form,** since that session may just be beginning: a second `start` or `restart` is refused (exit 3) with
+  words of its own and no link, and `start_waiting` of `conduct status --json` is null, so podium shows no "press send". After that, if the Start still
+  waits unread, all is as for a form nobody sent. What tells the two apart is a note, `NAME.left`, in the folder `STARTS` names; if it cannot be written:
+  exit 4, nothing sent.
   **Further folders.** A non-code project or a feeler whose session needs a folder that is neither its
   own nor a claw's (a folder of downloaded models, say) names it in its `lobster.conf`:
   `FOLDERS=~/models/kokoro`, several separated by colons, each a full path or one starting `~/`. `start`
@@ -1331,7 +1338,7 @@ until you next talk to it.
     `null` when the listing could not be read. A session opened in the wrong folder shows here. The text
     form does not show it, nor the model, effort or reply.
   - `start_waiting` (since 25 December 2026; `--json` only): `{"sent", "link"}` of the newest Start from bernstein still unread in the mailbox of
-    a project with no session alive, the link being the one that opens its form; else `null`.
+    a project with no session alive, the link being the one that opens its form; else `null`, as for ten minutes after a `--no-form` start too.
   - `server_waits` (since 10 December 2026; `--json` only): what the project waits on, on the rented server, from
     the Mac's own process listing (`PS -axo pid=,ppid=,etime=,command=`, one run): a list, `[]` when nothing,
     each `{"what": "card" or "server", "job", "tool", "pid", "since"}`; `null` when the listing could not be
@@ -1579,7 +1586,7 @@ is high or it has got stuck, in three steps, each with a line and the time:
 
 **With `--no-form`** (`conduct start` above says what it prints, and when the form is opened all the same) the restart ends with step 2, exit 0: `Step 3 of 3
 is start_session's: its session is not waited for here. Once it is called, conduct status shows whether it is alive.` The lines that say `opening the
-link` say `starting the next`, and a line to run again keeps the flag. Where the form had to be opened, step 3 waits as ever. A conductor's restart
+link` say `starting the next`, a line to run again keeps the flag, and the last line is `NOT STARTED YET: …`. Where the form had to be opened, step 3 waits as ever. A conductor's restart
 refuses it (exit 2): once its session has ended, nobody is there to call the tool.
 
 **A project that has handed over and gone:** with nobody on duty, no session alive in its folder and its handover waiting in its mailbox, there is no

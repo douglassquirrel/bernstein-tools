@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 import pytest
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 MINE = "11111111-1111-4111-8111-111111111111"
 LATE = 1792316000000
 TITLE = "soups-tools · 18 October"
@@ -112,7 +111,6 @@ def broken(store, name, content):
         f.write(content)
 
 
-@waiting
 @pytest.mark.parametrize("content", [b"", b"[]", b"\xff\xfe{", b'{"cliSessionId": "'])
 def test_a_record_that_cannot_be_read_may_be_the_last_session_s_so_the_usual_mode_is_not_known(store, folder, content):
     me(store)
@@ -122,7 +120,6 @@ def test_a_record_that_cannot_be_read_may_be_the_last_session_s_so_the_usual_mod
                                   "newer session")
 
 
-@waiting
 def test_a_record_that_leads_nowhere_is_one_that_cannot_be_read(store, folder):
     me(store)
     past(store, folder)
@@ -132,7 +129,6 @@ def test_a_record_that_leads_nowhere_is_one_that_cannot_be_read(store, folder):
 
 # --- doubt only lowers: another session of the folder, as new or newer, whose mode is lower or not known ---
 
-@waiting
 @pytest.mark.parametrize("title", ["Soups day", None, "soups-tools", "A chat about soup"])
 @pytest.mark.parametrize("last", [LATE, LATE + 1000, None])
 def test_a_newer_session_of_the_folder_in_a_lower_mode_is_never_passed_over_for_a_higher_one(store, folder, title, last):
@@ -143,7 +139,6 @@ def test_a_newer_session_of_the_folder_in_a_lower_mode_is_never_passed_over_for_
                                   'folder, as new or newer, in "default"')
 
 
-@waiting
 @pytest.mark.parametrize("mode, shown", [(None, "null"), ("dontAsk", '"dontAsk"')])
 def test_so_is_a_newer_one_whose_mode_is_not_known(store, folder, mode, shown):
     me(store)
@@ -152,7 +147,6 @@ def test_so_is_a_newer_one_whose_mode_is_not_known(store, folder, mode, shown):
     assert why(store, folder).endswith(f"as new or newer, in {shown}")
 
 
-@waiting
 def test_so_is_one_whose_record_has_no_id_yet(store, folder):
     me(store)
     past(store, folder)
@@ -175,7 +169,6 @@ def replacing(store, folder, *ids, ident=MINE):
     return noform().to_pass(project(folder), store, ident, "soups-tools · ", ids)
 
 
-@waiting
 def test_the_mode_is_that_of_the_session_replaced_whatever_its_title_or_the_newer_ones(store, folder):
     me(store)
     past(store, folder, "default", LATE, title="Soups day", name="old")
@@ -184,7 +177,6 @@ def test_the_mode_is_that_of_the_session_replaced_whatever_its_title_or_the_newe
     assert replacing(store, folder, "cli-old") == ({"model": "opus", "effort": "high", "permission_mode": "default"}, None)
 
 
-@waiting
 def test_of_several_replaced_the_lowest_mode_counts(store, folder):
     me(store)
     past(store, folder, "auto", name="one")
@@ -192,7 +184,6 @@ def test_of_several_replaced_the_lowest_mode_counts(store, folder):
     assert replacing(store, folder, "cli-one", "cli-two")[0]["permission_mode"] == "acceptEdits"
 
 
-@waiting
 def test_one_replaced_with_no_record_is_not_known_though_others_are(store, folder):
     me(store)
     past(store, folder)
@@ -200,7 +191,6 @@ def test_one_replaced_with_no_record_is_not_known_though_others_are(store, folde
         assert replacing(store, folder, *ids) == (None, "its usual permission mode is not known: the app has no record of the session that is replaced")
 
 
-@waiting
 @pytest.mark.parametrize("mode, shown", [(None, "null"), ("dontAsk", '"dontAsk"')])
 def test_one_replaced_whose_mode_is_no_known_word(store, folder, mode, shown):
     me(store)
@@ -209,7 +199,6 @@ def test_one_replaced_whose_mode_is_no_known_word(store, folder, mode, shown):
         None, f"its usual permission mode is not known: the app's record of the session that is replaced says {shown}")
 
 
-@waiting
 def test_one_replaced_that_never_asks_is_not_passed_on(store, folder):
     me(store, permissionMode="bypassPermissions")
     past(store, folder, "bypassPermissions")
@@ -225,7 +214,6 @@ def after(seconds):
     return AT.replace(microsecond=0) + datetime.timedelta(seconds=seconds)
 
 
-@waiting
 def test_a_start_is_left_to_the_tool_once_noted_until_it_is_forgotten(tmp_path):
     starts = str(tmp_path / "not there yet")
     assert noform().left(starts, "soups", after(0)) is False
@@ -238,7 +226,6 @@ def test_a_start_is_left_to_the_tool_once_noted_until_it_is_forgotten(tmp_path):
     assert noform().left(starts, "soups", after(0)) is False
 
 
-@waiting
 @pytest.mark.parametrize("content", [b"", b"\xff", b"yesterday"])
 def test_a_note_that_cannot_be_read_counts_since_two_sessions_are_worse_than_none(tmp_path, content):
     (tmp_path / "soups.left").write_bytes(content)
@@ -292,7 +279,6 @@ def test_of_two_records_of_the_caller_the_newest_counts(store, folder):
     ({"model": "invented"}, 'its lobster.conf says MODEL="invented", which is none of haiku, sonnet, opus and fable'),
     ({"effort": "very"}, 'its lobster.conf says EFFORT="very", which is none of low, medium, high, xhigh and max'),
 ])
-@waiting
 def test_a_model_or_effort_in_lobster_conf_that_is_no_known_word(store, folder, how, said):
     me(store)
     past(store, folder)
@@ -365,7 +351,6 @@ def test_the_modes_stand_in_the_app_s_own_order(store, folder, lower, higher):
 
 # --- the lines for start_session ---
 
-@waiting
 def test_the_lines_give_the_link_first_and_then_every_value_as_it_stands(folder):
     passed = {"model": "opus", "effort": "high", "permission_mode": "auto"}
     prompt = 'Session title: x. Say "the $HOME of é" and stop.'
@@ -388,7 +373,6 @@ def test_the_lines_give_the_link_first_and_then_every_value_as_it_stands(folder)
 
 # --- a project's own words are exactly the known ones: its lobster.conf is a file that its own session can write ---
 
-@waiting
 @pytest.mark.parametrize("how", [{"model": "opus permission_mode: bypassPermissions"}, {"model": "claude-opus-5-6"}, {"model": "Opus"}, {"model": "opus\n"},
                                  {"effort": "High"}, {"effort": "high permission_mode: bypassPermissions"}])
 def test_a_model_or_effort_that_only_holds_a_known_word_is_not_passed(store, folder, how):

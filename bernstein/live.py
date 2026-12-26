@@ -88,18 +88,23 @@ def there(found, folder):
     return found.get(os.path.realpath(folder), [])
 
 
-def records(store, holding=""):
-    """The app's own records of its sessions that name the session's id, each an object; only those whose text has `holding`. One that cannot be read
-    is passed over."""
+def every_record(store, holding=""):
+    """The app's own record of each of its sessions, an object; only those whose text has `holding`. None in the place of one that cannot be read."""
     for path in glob.glob(os.path.join(glob.escape(store), "*", "*", "local_*.json")):
         try:
             with open(path, encoding="utf-8") as f:
                 text = f.read()
-            record = json.loads(text) if holding in text else None
+            if holding not in text:
+                continue
+            record = json.loads(text)
         except (OSError, ValueError):
-            continue
-        if isinstance(record, dict) and isinstance(record.get("cliSessionId"), str):
-            yield record
+            record = None
+        yield record if isinstance(record, dict) else None
+
+
+def records(store, holding=""):
+    """Those that can be read and name the session's id."""
+    return (record for record in every_record(store, holding) if record and isinstance(record.get("cliSessionId"), str))
 
 
 def timed(store):

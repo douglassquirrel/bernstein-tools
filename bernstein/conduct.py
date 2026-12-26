@@ -1634,9 +1634,15 @@ def left_unopened(name, why, once, lines, code=5, after=""):
                       f"one is opened: {f'{once}, ' if once else ''}run {lines[0]}{otherwise}")
 
 
+def left_to_tool(s, name, sent, now):
+    """Whether the newest Start that waits for a project, sent at this time, was left to the app's start_session (--no-form) so lately that its
+    session may still be beginning: nobody is then given its form (Request 149)."""
+    return sent is not None and now - sent < START_WAIT and noform.left(s["STARTS"], name, sent)
+
+
 def after_handover(name, s, env, now):
-    """(when the newest handover waiting in a project's mailbox was sent, when the newest Start from bernstein waiting there was, or None where
-    that one is older than the handover), each in words. A Start whose place cannot be told counts."""
+    """(when the newest handover waiting in a project's mailbox was sent, in words; when the newest Start from bernstein waiting there was, as the
+    message says it, or None where that one is older than the handover). A Start whose place cannot be told counts."""
     text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
     try:
         listed = json.loads(text)
@@ -1645,7 +1651,7 @@ def after_handover(name, s, env, now):
         starts = [m["date"] for m in listed if m["from"] == "bernstein" and m["subject"] == f"Start: {name}"]
         later = [at for at in starts if since is None or succession.when(at) is None or succession.when(at) >= since]
         return (succession.said(handed["date"], now) if handed else "a time that is not known",
-                succession.said(later[-1], now) if later else None)
+                later[-1] if later else None)
     except (ValueError, KeyError, TypeError, AttributeError):
         raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}: {beside.UNDONE}")
 
@@ -1762,6 +1768,10 @@ def start(a, s, env, today, out, err, sleep):
         raise Stop(3, f"a session is already running for {a.project}: {d['holder']} has been on duty since "
                       f"{d['since']}, last beat {d['last_beat']}")
     earlier = None if a.again else waiting_start(s, env, a.project, today)
+    if left_to_tool(s, a.project, earlier, today):
+        raise Stop(3, f"a Start sent to {a.project} at {earlier:%H:%M}Z was left to start_session (--no-form) and still waits unread in its "
+                      "mailbox, so its session may be beginning now: open no form beside it. If no session came of it, run conduct start "
+                      f"again after {earlier + START_WAIT:%H:%M}Z, or now with --again")
     if earlier is not None:
         raise Stop(3, f"a Start sent to {a.project} at {earlier:%H:%M}Z is still waiting unread in its mailbox, "
                       "so its session may be opening now: confirm its folder and send its first line. If no "
@@ -1785,8 +1795,8 @@ def start(a, s, env, today, out, err, sleep):
     behind = [rel for rel, how in states if how == "behind"]
     left = [(rel, LEFT_WHY[how]) for rel, how in states if how in LEFT_WHY]
     link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), name)
-    passed, why_form = (noform.to_pass(project, s["APP_SESSIONS"], env.get("CLAUDE_CODE_SESSION_ID"), title_begins(a.project)) if a.no_form
-                        else (None, None))
+    passed, why_form = (noform.to_pass(project, s["APP_SESSIONS"], env.get("CLAUDE_CODE_SESSION_ID"), title_begins(a.project),
+                                       tuple(restarting or ()) + ((old["id"],) if old else ())) if a.no_form else (None, None))
     on_the_mac = project.kind in ("non-code", "feeler") and project.session == "code"
     hook_found, hook_text, hook_kept = mail_hook(project, s, env, today) if on_the_mac else ("right", None, None)
     hook_path = os.path.join(project.folder, hook.REL)
@@ -1863,7 +1873,7 @@ def start(a, s, env, today, out, err, sleep):
             if isolation == "none":
                 out.write(UNISOLATED.format("would be able to edit"))
         elif passed:
-            out.write("Would open no form (--no-form), and print these for the app's start_session:\n"
+            out.write("Would open no form (--no-form), and print:\n"
                       + noform.lines(project, name, code_line(project, name), passed, link))
         else:
             if why_form:
@@ -1957,6 +1967,14 @@ def start(a, s, env, today, out, err, sleep):
                          added=added, left=left, old=old_said,
                          guard=said_of(guard_found, guard_text, guard_kept),
                          compact=said_of(compact_found, compact_text, compact_kept))
+    try:
+        if passed:
+            noform.note(s["STARTS"], a.project, today)
+        else:
+            noform.forget(s["STARTS"], a.project)
+    except OSError as why:
+        raise Stop(4, f"that this Start {'is left to start_session' if passed else 'has a form of its own'} could not be noted in {s['STARTS']} "
+                      f"({why.strerror}): {UNSENT}")
     if a.pace:
         pace(s, env, a.project, a.pace)
     send(s, env, a.project, f"Start: {a.project}", body, err, urgent=False)       # a new session reads its mail first
@@ -1974,8 +1992,9 @@ def start(a, s, env, today, out, err, sleep):
         if isolation == "none":
             out.write(UNISOLATED.format("may edit"))
     elif passed:
-        out.write("No form was opened (--no-form), so nothing has started yet. Pass these to the app's start_session, each value as it stands:\n"
-                  + noform.lines(project, name, code_line(project, name), passed, link))
+        out.write("No form was opened (--no-form).\n" + noform.lines(project, name, code_line(project, name), passed, link))
+        if restarting is None:
+            out.write(noform.NOT_STARTED)
     elif project.session == "cowork":
         out.write(f"Opened a Claude session for {a.project}: confirm its folders, then send its first line.\n")
     else:
@@ -3143,7 +3162,7 @@ def working_of(row, jobs, said, s, now):
 
 def unopened(row, s, env, now, err):
     """`start_waiting` of a row (Request 140): {"sent", "link"} of the newest Start from bernstein still unread in the mailbox of a project whose
-    session runs in Claude Code and has none alive, so that its form still waits for Squirrel; or None. A mailbox that cannot be read is said."""
+    session runs in Claude Code and has none alive, so that its form still waits for Squirrel; or None, as while that Start may be start_session's. A mailbox that cannot be read is said."""
     name = row["mailbox"]
     if row["runs_in"] != "code" or row["live"] is not None or not row["new"]:
         return None
@@ -3154,9 +3173,10 @@ def unopened(row, s, env, now, err):
     except (Stop, ValueError, KeyError, TypeError) as why:
         err.write(f"conduct status: whether a Start waits unopened for {name} is not known (its mailbox could not be read: {why})\n")
         return None
-    if not sent:
+    last = max(sent, key=succession.when, default=None)
+    if last is None or left_to_tool(s, name, succession.when(last), now):
         return None
-    return {"sent": max(sent, key=succession.when),
+    return {"sent": last,
             "link": link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(name, now))}
 
 
@@ -3729,8 +3749,14 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(a.project, today, None))
     if handed_over(entry):              # no Stop will be sent, so a restart before this one may have left its Start unread, however long ago
         handed_at, start_at = after_handover(a.project, s, env, now_of())
+        started = succession.when(start_at)
+        if left_to_tool(s, a.project, started, now_of()):
+            raise Stop(3, f"a Start sent to {a.project} at {succession.said(start_at, now_of())}, after its handover, was left to start_session "
+                          "(--no-form) and still waits unread in its mailbox, so its session may be beginning now: nothing was sent or opened, and "
+                          "no form is to be opened beside it. If no session came of it, run this again after "
+                          f"{started + START_WAIT:%H:%M}Z, which then gives the form's link")
         if start_at:
-            raise Stop(3, f"a Start sent to {a.project} at {start_at}, after its handover, still waits unread in its mailbox: its form may be open, or "
+            raise Stop(3, f"a Start sent to {a.project} at {succession.said(start_at, now_of())}, after its handover, still waits unread in its mailbox: its form may be open, or "
                           "its session has not read it yet. Nothing was sent or opened. Send the first line in that form, or open it again with "
                           f"this link:\n  {link}\nWhere you know that there is neither, run {lines[1]} --again, which does not tell its session to "
                           "carry on")
@@ -3799,6 +3825,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     since = now_of() if found is None else None
     if start(starting, s, env, today, out, err, napping):
         say("Step 3 of 3 is start_session's: its session is not waited for here. Once it is called, conduct status shows whether it is alive.")
+        out.write(noform.NOT_STARTED)
         return 0
     if not on_the_mac:
         say(f"{a.project} runs in Claude Cowork: whether its new session was opened cannot be seen from the Mac.")

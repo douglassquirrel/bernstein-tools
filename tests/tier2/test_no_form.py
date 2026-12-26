@@ -10,7 +10,6 @@ from conftest import NOW, tree
 from test_conduct import opened, sent
 from test_conduct_restart import NEW, OLD, handing_over, session, soups, start_body, subjects
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 MINE = "11111111-1111-4111-8111-111111111111"
 LATE = 1792316000000
 SAID = "No form was opened (--no-form)."
@@ -62,7 +61,6 @@ def link_in(out):
 
 # --- start ---
 
-@waiting
 def test_the_start_is_sent_no_form_is_opened_and_the_values_are_printed(world):
     folder = claw(world)
     code, out, err = run(world, "start", "soups-tools", "--no-form")
@@ -91,7 +89,6 @@ def test_the_name_given_is_the_title_and_in_the_prompt(world):
     assert values(out)["title"] == "Soups: the $HOME day" and values(out)["prompt"].startswith("Session title: Soups: the $HOME day. ")
 
 
-@waiting
 def test_the_dry_run_prints_the_same_values_and_does_nothing(world):
     claw(world)
     before = tree(world.home)
@@ -166,7 +163,6 @@ def restarting(world, **how):
     return folder
 
 
-@waiting
 def test_a_restart_ends_once_the_values_are_printed_and_waits_for_no_session(world):
     folder = restarting(world)
     sleep = handing_over(world, folder, then_new=False)
@@ -187,7 +183,6 @@ def test_a_restart_that_has_to_open_the_form_waits_for_its_session_as_ever(world
     assert out.splitlines()[-1] == '09:40Z Started, in the right folder: "soups-tools · next".'
 
 
-@waiting
 def test_the_dry_run_of_a_restart_says_where_it_would_end(world):
     restarting(world)
     code, out, err = run(world, "restart", "soups-tools", "--no-form", "--dry-run")
@@ -256,7 +251,6 @@ def test_the_store_is_only_read(world):
 
 # --- the last line, and the link before the values ---
 
-@waiting
 def test_the_link_comes_before_the_values_and_the_last_line_says_that_nothing_has_started(world):
     claw(world)
     lines = run(world, "start", "soups-tools", "--no-form")[1].splitlines()
@@ -265,7 +259,6 @@ def test_the_link_comes_before_the_values_and_the_last_line_says_that_nothing_ha
     assert NOW_CALL not in run(world, "start", "soups-tools", "--no-form", "--dry-run", "--again")[1]
 
 
-@waiting
 def test_a_restart_has_the_same_last_line(world):
     folder = restarting(world)
     lines = run(world, "restart", "soups-tools", "--no-form", sleep=handing_over(world, folder, then_new=False))[1].splitlines()
@@ -274,7 +267,6 @@ def test_a_restart_has_the_same_last_line(world):
 
 # --- the mode is that of the very session that is replaced ---
 
-@waiting
 def test_a_restart_goes_by_the_record_of_the_session_it_replaces(world):
     """Nothing but its id finds it: its title is another, and a newer session with the project's title ran higher."""
     folder = restarting(world)
@@ -284,7 +276,6 @@ def test_a_restart_goes_by_the_record_of_the_session_it_replaces(world):
     assert values(out)["permission_mode"] == "default"
 
 
-@waiting
 def test_so_does_a_start_beside_an_old_session(world):
     from test_conduct_live import CLI
     from test_start_beside import left
@@ -327,14 +318,12 @@ def left_to_the_tool(world):
     return folder
 
 
-@waiting
 def test_status_gives_no_form_for_ten_minutes_and_then_gives_it(world):
     left_to_the_tool(world)
     assert waits(world, at(1)) is None and waits(world, at(9)) is None
     assert waits(world, at(10))["link"].startswith("claude://code/new?")
 
 
-@waiting
 def test_a_second_start_is_told_of_the_tool_and_not_to_send_a_first_line(world):
     left_to_the_tool(world)
     for flags in ((), ("--no-form",), ("--dry-run",)):
@@ -345,7 +334,6 @@ def test_a_second_start_is_told_of_the_tool_and_not_to_send_a_first_line(world):
                        "now with --again\n")
 
 
-@waiting
 def test_a_restart_gives_no_link_for_ten_minutes_and_then_gives_it(world):
     left_to_the_tool(world)
     code, out, err = run(world, "restart", "soups-tools", now=at(2))
@@ -372,7 +360,6 @@ def test_a_form_opened_after_the_tool_was_tried_takes_its_place(world):
     assert waits(world, at(3))["sent"] == "2026-10-18T09:42:00Z"
 
 
-@waiting
 def test_where_it_cannot_be_noted_nothing_is_sent(world):
     claw(world)
     starts = os.path.join(world.home, ".bernstein", "starts")
