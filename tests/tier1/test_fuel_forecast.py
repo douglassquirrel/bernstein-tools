@@ -309,7 +309,7 @@ def test_an_allowance_that_is_no_object_means_no_per_cent_and_nothing_raises(giv
 
 # --- 7. with the Fable bar named, its own figures and never the main bar's (Request 152) ---
 
-SATURDAY = "2026-10-24T20:00Z"
+TUESDAY = "2026-10-20T20:00Z"                # before the reset, which is on Wednesday 21 October, 21:40Z
 
 
 def forecast(**how):
@@ -317,13 +317,13 @@ def forecast(**how):
 
 
 def test_with_the_fable_bar_named_the_time_the_per_cent_and_the_dollars_are_its_own():
-    got = forecast(bar="Fable", fable=dict(fable_part("early", SATURDAY), at_target=95.5, per_point=4.25))
-    assert (got["lasts_to"], got["at_target"], got["per_point"]) == (SATURDAY, 95.5, 4.25)
+    got = forecast(bar="Fable", fable=dict(fable_part("early", TUESDAY), at_target=95.5, per_point=4.25))
+    assert (got["lasts_to"], got["at_target"], got["per_point"]) == (TUESDAY, 95.5, 4.25)
     assert (got["bar"], got["state"], got["applies"], got["meant"], got["points_a_day"]) == ("Fable", "short", True, "90%", 24.0)
 
 
 def test_with_the_main_bar_named_they_are_the_main_bar_s_though_the_fable_bar_has_figures():
-    got = forecast(fable=dict(fable_part("early", SATURDAY), at_target=95.5, per_point=4.25))
+    got = forecast(fable=dict(fable_part("early", TUESDAY), at_target=95.5, per_point=4.25))
     assert (got["lasts_to"], got["at_target"], got["per_point"]) == (MONDAY, 77.1, 20.69)
 
 
@@ -337,8 +337,8 @@ def test_what_the_fable_bar_does_not_give_is_not_known_and_never_the_main_bar_s(
 
 
 def test_with_no_target_the_fable_bar_s_per_cent_at_the_target_is_left_out_as_the_main_bar_s_is():
-    got = forecast(bar="Fable", target_applies=False, fable=fable_part("early", SATURDAY))
-    assert (got["at_target"], got["lasts_to"], got["meant"]) == (None, SATURDAY, None)
+    got = forecast(bar="Fable", target_applies=False, fable=fable_part("early", TUESDAY))
+    assert (got["at_target"], got["lasts_to"], got["meant"]) == (None, TUESDAY, None)
 
 
 # --- 8. whose figures they are is said, and the source's reason stands beside them (Request 152) ---
@@ -372,3 +372,37 @@ def test_with_no_words_of_a_reason_nothing_is_added(why):
 def test_with_no_forecast_the_reason_is_said_as_before_and_once():
     said = strip(found(allowance=None, allowance_why="no price file, so no dollars"))
     assert said.count("no price file, so no dollars") == 1 and "adds:" not in said
+
+
+# --- 9. a time at or after the reset never comes: the bar starts afresh then (gardener's M1, 26 December 2026) ---
+
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
+RESET = minute(after(84))
+
+
+@waiting
+@pytest.mark.parametrize("late", [RESET, minute(after(84 + 83)), minute(after(84 + 17 * 24)), "2027-01-12T13:24Z"])
+def test_a_time_at_or_after_the_reset_is_said_as_the_reset_on_both_pages_and_the_hover(late):
+    said = everything(NINETY, lasts_to=late, reaches=late)
+    assert said == everything(NINETY, lasts_to="the reset", reaches="the reset") and "is reached" not in said
+    assert "its forecast: short, 90% is not reached before the reset." in said and "the target; 90% is not reached before the reset; $20.69" in said
+    plain = everything(None, applies=False, lasts_to=late, reaches=late)
+    assert "its forecast: short, the bar lasts to the reset." in plain and "is reached" not in plain
+
+
+@waiting
+def test_so_is_the_fable_bar_s_when_it_is_the_bar_named():
+    said = strip(found(allowance=allowance(bar="Fable", fable=fable_part("early", minute(after(84 + 83)))), target=NINETY))
+    assert "90% of the Fable bar is not reached before the reset" in said and "is reached" not in said
+
+
+def test_a_time_one_minute_before_the_reset_is_said_with_its_day():
+    said = everything(NINETY, lasts_to="2026-10-21T21:39Z", reaches="2026-10-21T21:39Z")
+    assert "short, 90% is reached Wed 21:39Z." in said and "the target; 90% is reached Wed 21:39Z;" in said
+
+
+@pytest.mark.parametrize("resets", [None, "soon", 5])
+def test_with_a_reading_that_does_not_say_its_reset_the_time_is_said_as_it_is_given(resets):
+    told = with_fable(found(allowance=allowance(fable=fable_part()), target=NINETY), 17)
+    told["newest"]["resets"] = resets
+    assert fuel.forecast_of(told)["lasts_to"] == fuel.fable_of(told)["reaches"] == MONDAY
