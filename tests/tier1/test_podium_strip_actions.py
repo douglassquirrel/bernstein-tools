@@ -269,6 +269,21 @@ def test_the_question_never_says_that_nothing_runs_on_a_guess(what, row, said):
     assert f"for the handover. {said} Shut down Cancel" in found and "Nothing is running" not in found
 
 
+def in_background(row):
+    """The row, its session one in the background."""
+    return dict(row, live=dict(row["live"], kind="background"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("found, said", [
+    (working(), "Running under it: tonight's seven items · 1 h 24 min. "),
+    (runs([{"seconds": 720, "what": "a server"}]), 'It has a command of its own running ("a server", for 12 minutes). ')])
+def test_of_a_session_in_the_background_it_says_that_what_runs_is_waited_for_since_conduct_never_ends_it(found, said):
+    html = strip([in_background(bg("soups", found))])
+    assert said + "Shutting down waits for them; if they go on, the session is left open. Shut down Cancel" in ask_text(html, "soups", "stop")
+    assert said + "Restarting waits for them; if they go on, the session is left open. Restart Cancel" in ask_text(html, "soups", "restart")
+
+
 def test_a_restart_names_its_own_word_in_what_it_says_is_running():
     html = strip([bg("soups", working())])
     assert "Running under it: tonight's seven items · 1 h 24 min. Restarting ends them." in ask_text(html, "soups", "restart")
