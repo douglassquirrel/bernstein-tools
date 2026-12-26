@@ -24,7 +24,9 @@ def lower(model, effort, asked_model, asked_effort):
 
 def same(used, asked):
     """Whether the model a session runs on is the one that was asked for: an id's date and its window ([1m]) are no difference."""
-    return re.sub(r"-\d{8}$", "", used) == re.sub(r"\[.*\]$|-\d{8}$", "", asked)
+    def plain(ident):
+        return re.sub(r"(-\d{8})?(\[.*\])?$", "", ident)
+    return plain(used) == plain(asked)
 
 
 def difference(used, asked):

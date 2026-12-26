@@ -159,7 +159,6 @@ def test_no_form_with_no_id_for_the_word_is_as_it_was(world):
     assert values(out)["model"] == "opus" and "pass the full id of the newest model of that name" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_id_with_a_date_and_a_window_is_the_same_model(world):
     claw(world)
     world.write_conf("MODEL_IDS=opus=claude-opus-5-6-20261201[1m]\n")

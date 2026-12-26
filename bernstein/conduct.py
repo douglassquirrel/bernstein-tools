@@ -4387,13 +4387,16 @@ def account_or_first(verb, name, s, err):
     return account or ""
 
 
-def closed_store(store):
-    """Why the folder of an account's transcripts cannot be read, or None."""
+def look_at_store(store):
+    """(whether the folder of an account's transcripts is there, why it cannot be read, or None). Only "not found" says that it is not there, as that of an
+    account that is new."""
     try:
         os.listdir(store)
+    except (FileNotFoundError, NotADirectoryError):
+        return False, None
     except OSError as why:
-        return f"the transcripts in {store} cannot be read ({why.strerror or why})"
-    return None
+        return True, f"the transcripts in {store} cannot be read ({why.strerror or why})"
+    return True, None
 
 
 def tokens_accounts(name, folder, runs_in, own, s, env, only, unread):
@@ -4406,12 +4409,12 @@ def tokens_accounts(name, folder, runs_in, own, s, env, only, unread):
 
     def sessions_on(account):
         store = claude_accounts.store(s, env["HOME"], account)
-        why = closed_store(store) if os.path.lexists(store) else None
+        there, why = look_at_store(store)
         if why and (not account or unread is None):
             raise Stop(4, why)
         if why:
             unread[account] = why
-        sessions = tokens.transcripts_of(store, folder)[0] if not why and os.path.lexists(store) else []
+        sessions = tokens.transcripts_of(store, folder)[0] if there and not why else []
         return sessions if only is None else tokens.sessions_named(only, sessions)
     held = {account: sessions_on(account) for account in ["", *further] if only is not None or account != own}
     if only is None:
@@ -4432,11 +4435,12 @@ def tokens_rows(place, own, s, env, start, end, prices, by_session, only, unread
             continue
         unnamed = claude_accounts.unknown(account, s, env["HOME"], conf_path(env))
         store = None if unnamed else claude_accounts.store(s, env["HOME"], account)
-        if unnamed or not os.path.isdir(store):         # a new account has no such folder yet
+        there, why = (False, None) if unnamed else look_at_store(store)
+        if not there:
             row = tokens_blank(*place[:2], f"{unnamed}: not counted." if unnamed else f"no transcripts for its folder in {store}.")
-        elif unread is not None and closed_store(store):
-            unread[account] = closed_store(store)
-            row = tokens_blank(*place[:2], f"NOT COUNTED: {unread[account]}.")
+        elif why and unread is not None:
+            unread[account] = why
+            row = tokens_blank(*place[:2], f"NOT COUNTED: {why}.")
         else:
             row = tokens_row(*place, store, start, end, prices, by_session, only)
         rows.append(dict(row, account=account))
@@ -4717,7 +4721,10 @@ def transcript_row(name, folder, runs_in, account, sight, timed, figure):
         if len(found) > 1:
             return dict(row, note=f"NOT SEEN: its session {here['id'][:8]} has {len(found)} transcripts in {store}, and which is its own is not known."), None
         return row, found[0]
-    path = newest_transcript(store, folder, timed) if not account or os.path.isdir(store) else None      # a new account has no such folder yet
+    there, why = look_at_store(store) if account else (True, None)          # the first's is read as ever
+    if why:
+        return dict(row, note=f"NOT SEEN: {why}."), None
+    path = newest_transcript(store, folder, timed) if there else None
     if path is None:
         return dict(row, note=f"no transcripts for its folder in {store}."), None
     return dict(row, session=tokens.session_of(path)), path

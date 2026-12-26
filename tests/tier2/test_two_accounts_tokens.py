@@ -277,7 +277,6 @@ def test_a_project_whose_account_cannot_be_read_is_not_taken_for_one_of_the_firs
     assert code == 0 and err == f"conduct {verb}: which Claude account {STEWS} is on is not known (gone bad): it is taken for one of the first\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_account_s_folder_that_cannot_be_entered_is_not_one_without_transcripts(world):
     _stews, _soups, account = spent(world)
     os.chmod(account, 0)
