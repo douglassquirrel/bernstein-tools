@@ -143,6 +143,45 @@ def test_where_a_feelers_mail_cannot_be_read_nothing_is_sent(world):
     assert sent(world) == [] and opened(world) == []
 
 
+MEANWHILE = pytest.mark.xfail(strict=True, reason="waiting for the code")
+COMES = [mail("m1", "bernstein", FINISH, "2026-10-18T09:41:00Z")]
+
+
+@MEANWHILE
+@pytest.mark.parametrize("at_call, old_until", [(1, 0), (2, 1)])
+def test_a_finish_that_comes_while_the_restart_waits_is_not_undone_by_its_start(world, at_call, old_until):
+    """It comes with the handover (at_call 1), or while the old session, which has handed over, is still alive in its folder (at_call 2)."""
+    folder = agents(world)
+    old, calls = [session(folder, name="agents · 18 October")], []
+
+    def sleep(seconds):
+        calls.append(seconds)
+        world.listing([entry("agents", None, handover=True)])
+        world.live(old if len(calls) <= old_until else [])
+        if len(calls) == at_call:
+            lists(world, "new", "agents", COMES)
+    code, _, err = world.conduct("restart", "agents", sleep=sleep)
+    assert code == 3
+    assert err == ("conduct: agents was asked to finish at 09:41Z: start it with conduct start if there is more to do: its session has "
+                   "handed over, and nothing was started\n")
+    assert subjects(world) == ["Stop: hand over"] and opened(world) == []
+
+
+@MEANWHILE
+def test_where_a_feelers_mail_cannot_be_read_before_its_start_nothing_is_started(world):
+    folder = agents(world)
+    hands_over = handing_over(world, folder)
+
+    def sleep(seconds):
+        hands_over(seconds)
+        lists(world, "done", "agents", "not JSON")
+    code, _, err = world.conduct("restart", "agents", sleep=sleep)
+    assert code == 4
+    assert err == ("conduct: lobster-mail list --done --json did not print the expected JSON for agents\n"
+                   "conduct: whether agents was asked to finish is not known: its session has handed over, and nothing was started\n")
+    assert subjects(world) == ["Stop: hand over"] and opened(world) == []
+
+
 def test_a_claws_mail_is_not_read_for_a_finish(world):
     folder = world.project("soups-tools", "code", sister="")
     world.listing([entry("soups-tools", "fresh")])
