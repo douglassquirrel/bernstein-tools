@@ -249,7 +249,7 @@ def project_link(name, by_name, now):
         link, web = podium.way_to(row)
         says = web or ' title="Open its newest session in the Claude app"'
         return f'<a class="to" href="{e(link)}"{says}>{e(name)}</a>' if link else plain
-    if row.get("kind") is not None and not row.get("refused"):
+    if row.get("kind") is not None and not row.get("refused") and not podium.account_of(row):
         note = podium.noted(podium.button_note(row, "start")) or f' title="Start {e(name)}"'
         return f'<button type="button" class="act to" data-verb="start" data-project="{e(name)}"{note}>{e(name)}</button>'
     return plain
@@ -307,14 +307,14 @@ def session_html(found, by_name, now):
     bar = thermometer(row)
     marks = (" bg" if group == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return (f'<li class="sess g-{group}{marks}" data-project="{e(row["mailbox"])}"><div class="head">'
-            f'<span class="name">{e(row["mailbox"])}</span>{said_span(found, said)}{ONLY if only_him(found) else ""}{link}</div>{small}{more}{bar}</li>')
+            f'<span class="name">{e(row["mailbox"])}</span>{podium.account_html(row)}{said_span(found, said)}{ONLY if only_him(found) else ""}{link}</div>{small}{more}{bar}</li>')
 
 
 def foot(rows, top, usage, token, now):
     parts = []
     unread = podium.unread_said(top)
     if not unread:
-        none = sum(1 for r in rows if r.get("runs_in") == "code" and r.get("live") is None)
+        none = sum(1 for r in rows if r.get("runs_in") == "code" and r.get("live") is None and not r.get("live_unread"))
         parts.append(f"{none} {'project has' if none == 1 else 'projects have'} no session open")
     server = top.get("server") if isinstance(top, dict) else None
     up = server.get("up") if isinstance(server, dict) else None
@@ -326,9 +326,7 @@ def foot(rows, top, usage, token, now):
             and isinstance(ends, (int, float)) and not isinstance(ends, bool) and ends > 0):      # a week that has ended has no figure
         parts.append(f"{newest['weekly']}% of the week used")
     html = f'<p class="foot">{e("; ".join(parts))}</p>' if parts else ""
-    wrong = []
-    if unread:
-        wrong.append(unread)
+    wrong = ([unread] if unread else []) + podium.accounts_said(top)
     named = [f"{r['mailbox']}: {r['live_note']}" for r in rows if isinstance(r.get("live_note"), str) and r["live_note"]]
     wrong.extend(named[:SHOWN])
     if len(named) > SHOWN:
@@ -434,8 +432,8 @@ def by_mailbox(rows):
 
 
 def listing_unread(top):
-    """Whether conduct says that the listing of live sessions could not be read (podium.unread_said)."""
-    return podium.unread_said(top) is not None
+    """Whether conduct says that the listing of live sessions could not be read (podium.unread_said), on whichever Claude account."""
+    return podium.unread_said(top) is not None or bool(podium.accounts_said(top))
 
 
 def entry_html(found, by_name, now):
@@ -652,8 +650,9 @@ def strip_view(rows, now, top=None, token="", error=None, says=None, usage=None,
     unread = podium.unread_said(top)
     if unread:
         parts.append(f'<p class="error">Which sessions are open is not known: {e(unread)}.</p>')
-    elif not sessions_in(groups):
+    elif not sessions_in(groups) and not listing_unread(top):
         parts.append('<p class="empty">No session is open.</p>')
+    parts += [f'<p class="error">Which sessions of some projects are open is not known: {e(said)}.</p>' for said in podium.accounts_said(top)]
     parts.append(said_apart(says or {}, sessions_in(groups), unread is not None))
     needs = needs_count(rows, now)
     above, below = awake_parts(awake, now, strip=True)

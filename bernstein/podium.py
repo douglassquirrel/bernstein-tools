@@ -193,8 +193,8 @@ ASLEEP = ("dormant", "quiet", "stale")
 
 def buttons(row):
     """The verbs a row offers, from its state. conduct still decides when one is pressed."""
-    if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor":
-        return []           # conduct has nothing to do to the session that runs it
+    if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor" or account_of(row):
+        return []           # conduct has nothing to do to the session that runs it, and refuses a project on a further Claude account
     state = row["state"]
     if state == "running":
         return ["stop", "dormant", "dream"]
@@ -253,8 +253,8 @@ def noted(note):
 
 
 def buttons_for_all(rows):
-    """The verbs offered for every session at once: bernstein's own and a conductor's are never among them."""
-    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor"]
+    """The verbs offered for every session at once: bernstein's own and a conductor's are never among them, nor one on a further Claude account."""
+    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor" and not account_of(r)]
     states = {r["state"] for r in own}
     over = any(ends_only(r) for r in own)
     return (["stop", "dormant", "dream"] if "running" in states else ["stop"] if over else []) + (
@@ -263,6 +263,31 @@ def buttons_for_all(rows):
 
 OPEN_LINK = re.compile(r"claude://claude\.ai/(epitaxy/local_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
                        r"|cowork/session_[A-Za-z0-9]{8,64})")
+
+
+def account_of(found):
+    """The further Claude account that a row's project, or its live session, is on; None for the first, of which nothing is said (Request 155)."""
+    name = found.get("account") if isinstance(found, dict) else None
+    return name if isinstance(name, str) and name else None
+
+
+def account_html(row):
+    """The account of a row's project, to stand beside its name; nothing for the first."""
+    name = account_of(row)
+    return f' <span class="kind">account {e(name)}</span>' if name else ""
+
+
+def accounts_said(top):
+    """A sentence for each further Claude account whose sessions could not be seen for certain, from what conduct status printed. It is no fault of the
+    answer (unread_said), which is as good as ever for every other project: an account may be signed out for days."""
+    listed = top.get("accounts") if isinstance(top, dict) else None
+    return [f"the listing of live sessions on the Claude account {one['account']} could not be read ({one['why']})"
+            for one in (listed if isinstance(listed, list) else []) if account_of(one) and isinstance(one.get("why"), str)]
+
+
+def row_unread(row, top):
+    """Whether it is not known if a session of this row's project is alive: its own account's listing was not read."""
+    return bool(row.get("live_unread")) or (unread_said(top) is not None and not account_of(row))
 
 
 def in_background(row):
@@ -282,6 +307,7 @@ def app_record(row):
 
 BESIDE = ' target="_blank" rel="noopener noreferrer"'       # a page of the web opens beside podium's, never in its place
 IN_BACKGROUND = "A session in the background, which the Claude app does not show: opens it on claude.ai/code"
+SIGNED_IN = "signed in to the Claude account "
 
 
 def way_to(row):
@@ -292,7 +318,8 @@ def way_to(row):
         return link, ""
     kept = (in_background(row) or {}).get("link")
     if isinstance(kept, str) and background.LINK.fullmatch(kept):
-        return kept, f'{BESIDE} title="{e(IN_BACKGROUND)}"'
+        account = account_of(row["live"])
+        return kept, f'{BESIDE} title="{e(IN_BACKGROUND + (f", where you must be {SIGNED_IN}{account}" if account else ""))}"'
     return None, ""
 
 
@@ -306,7 +333,9 @@ def open_link(row, now):
         return '<span class="nolink">link not known</span>' if in_background(row) else ""
     found = app_record(row)
     when = stamp(found.get("last_activity"))
-    title = "Open its newest session in the Claude app" + (f" (last active {clock(when, now)})" if when else "")
+    account = account_of(row.get("live"))
+    title = ("Open its newest session in the Claude app" + (f", {SIGNED_IN}{account}" if account else "")
+             + (f" (last active {clock(when, now)})" if when else ""))
     return f'<a class="open" href="{e(link)}" title="{e(title)}">Open</a>' + newer_link(found.get("newer"), now)
 
 
@@ -715,7 +744,7 @@ def row_html(row, now, label=None, claw=False, anchor=False, unread=False, idle_
     start = f'<div class="row claw"{mark}>' if claw else f'<div class="row"{mark}>'
     kind = label or row.get("kind")
     who = f'<div class="who"><span class="name">{e(row["mailbox"])}</span>'
-    who += f' <span class="kind">{e(kind)}</span></div>' if kind else "</div>"
+    who += (f' <span class="kind">{e(kind)}</span>' if kind else "") + account_html(row) + "</div>"
     if row.get("missing"):
         return f'{start}{who}<span class="badge off">no mailbox</span></div>'
     words, tone = badge(row, now)
@@ -1043,7 +1072,7 @@ def view(rows, now, error=None, entries=(), top=None, idle_warn=60, checks=(), s
     on_line = {found["project"]: found for found in checks if found["line"]}
 
     def line(r, label=None, claw=False):
-        return row_html(r, now, label, claw, anchor=r["mailbox"] in pointed, unread=unread_said(top) is not None, idle_warn=idle_warn,
+        return row_html(r, now, label, claw, anchor=r["mailbox"] in pointed, unread=row_unread(r, top), idle_warn=idle_warn,
                         check=on_line.get(r["mailbox"]), acted=(says or {}).get(r["mailbox"]))
 
     for head, claws, labels in found["cards"]:
