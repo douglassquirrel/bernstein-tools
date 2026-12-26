@@ -5,8 +5,11 @@ command takes it for idle, by the end of its transcript (bernstein's trial of 26
 import os
 
 import pytest
+from conftest import CLAUDE
+from test_conduct import opened
 from test_conduct_check import SOUPS
 from test_conduct_moving import ONE_JOB
+from test_conduct_restart import OLD, soups, staying
 from test_on_its_account import acts, away
 from test_second_look import AT_WORK, ENDED, talk
 from test_stop_background import ENDED as IS_ENDED
@@ -132,6 +135,30 @@ def test_one_still_in_its_turn_is_not_ended(world):
     world.processes(WARM)
     code, _, err = world.conduct("stop", SOUPS)
     assert code == 5 and stopped(world) == [] and "it is busy" in err
+
+
+# --- a restart whose old session is still there ---
+
+def restart_beside(world, status):
+    """conduct restart where stop left the old session out, since it is in the background with no id that claude stop could take. Its turn is over, and
+    nothing of its own is found."""
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=20\nRESTART_OPEN_WAIT=20\n")
+    talk(world, ENDED, sid=OLD)
+    world.processes(CLAUDE)
+    return world.conduct("restart", SOUPS, sleep=staying(world, folder, kind="background", status=status))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_nothing_is_opened_beside_one_with_nothing_found_that_explains_why_it_is_listed_busy(world):
+    code, _out, err = restart_beside(world, "busy")
+    assert code == 5 and opened(world) == []
+    assert "is still at work after 20 seconds (whether it has commands of its own running is not known). No Start was sent" in err
+
+
+def test_beside_one_listed_as_idle_the_next_is_opened(world):
+    code, out, _err = restart_beside(world, "idle")
+    assert code == 8 and len(opened(world)) == 1 and "and does nothing any more: opening the link beside it." in out
 
 
 # --- the first round of rings, for everybody ---
