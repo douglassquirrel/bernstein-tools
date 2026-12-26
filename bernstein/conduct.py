@@ -2967,6 +2967,16 @@ def asked_to_finish(name, s, env, now):
             "to do")
 
 
+def refuse_finished(name, s, env, now, left):
+    """Stops the restart of a feeler that was asked to finish, or of which that cannot be told. left: how things are left, for the end of the message."""
+    try:
+        asked = asked_to_finish(name, s, env, now)
+    except Stop as stopped:
+        raise Stop(stopped.code, f"{stopped.message}\nconduct: whether {name} was asked to finish is not known: {left}")
+    if asked:
+        raise Stop(3, f"{name} was {asked}: {left}")
+
+
 def targets_for(a, s, env, sleep, what, bells, stale_too=False):
     """(the mailboxes a stop-like verb acts on, None, the duty listing), or (None, the words that say there
     is nothing to do, the listing). Those whose session is to be rung are among them."""
@@ -3778,12 +3788,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         raise Stop(3, f"nobody is on duty for {a.project} and no session is alive in its folder: there is nothing to "
                       "restart; start it with conduct start: nothing was sent")
     if project.kind == "feeler":            # one whose job is ended is not taken up again (Request 153)
-        try:
-            asked = asked_to_finish(a.project, s, env, now_of())
-        except Stop as stopped:
-            raise Stop(stopped.code, f"{stopped.message}\nconduct: whether {a.project} was asked to finish is not known: nothing was sent")
-        if asked:
-            raise Stop(3, f"{a.project} was {asked}: nothing was sent")
+        refuse_finished(a.project, s, env, now_of(), "nothing was sent")
     brief = CARRY_ON + ("\n" + extra if extra else "")
     opening = int(s["RESTART_OPEN_WAIT"])
     gone = int(s["RESTART_GONE_WAIT"])
@@ -3870,6 +3875,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     found, unread = read_live(s, env) if on_the_mac else (None, None)
     before = old | {x["id"] for there in (found or {}).values() for x in there}
     since = now_of() if found is None else None
+    if project.kind == "feeler":            # once more: a Finish that came during the waits would be undone by this Start
+        refuse_finished(a.project, s, env, now_of(), "its session has handed over, and nothing was started")
     if start(starting, s, env, today, out, err, napping):
         say("Step 3 of 3 is start_session's: its session is not waited for here. Once it is called, conduct status shows whether it is alive.")
         out.write(noform.NOT_STARTED)

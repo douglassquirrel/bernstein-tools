@@ -1602,7 +1602,8 @@ that Start's time, the link that opens the form again, and `conduct start NAME -
 **A feeler** is restarted as any other project (since 26 December 2026, Request 153), on the Mac or in Claude Cowork, unless its job is ended: where the
 newest of bernstein's Start and Finish messages in its mailbox, closed ones too, is a Finish, it is refused (exit 3): `NAME was asked to finish at TIME: start
 it with conduct start if there is more to do: nothing was sent`. `conduct start` then opens its next session, and from that Start on it can be restarted
-again. Where its mailbox cannot be read, nothing is sent (exit 4). `conduct finish` is still what ends a feeler's job.
+again. Where its mailbox cannot be read, nothing is sent (exit 4). Both are looked at once more just before the Start: a Finish that came while the restart
+waited stops it there, `…: its session has handed over, and nothing was started`. `conduct finish` is still what ends a feeler's job.
 
 It refuses (exit 3, nothing sent) a feeler that was asked to finish (above), a dormant session
 (speak to it first), and a project with nobody on duty, no session alive in its folder and no handover waiting (that is a plain `conduct

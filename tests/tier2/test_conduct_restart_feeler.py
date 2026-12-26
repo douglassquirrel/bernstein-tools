@@ -143,11 +143,9 @@ def test_where_a_feelers_mail_cannot_be_read_nothing_is_sent(world):
     assert sent(world) == [] and opened(world) == []
 
 
-MEANWHILE = pytest.mark.xfail(strict=True, reason="waiting for the code")
 COMES = [mail("m1", "bernstein", FINISH, "2026-10-18T09:41:00Z")]
 
 
-@MEANWHILE
 @pytest.mark.parametrize("at_call, old_until", [(1, 0), (2, 1)])
 def test_a_finish_that_comes_while_the_restart_waits_is_not_undone_by_its_start(world, at_call, old_until):
     """It comes with the handover (at_call 1), or while the old session, which has handed over, is still alive in its folder (at_call 2)."""
@@ -167,7 +165,6 @@ def test_a_finish_that_comes_while_the_restart_waits_is_not_undone_by_its_start(
     assert subjects(world) == ["Stop: hand over"] and opened(world) == []
 
 
-@MEANWHILE
 def test_where_a_feelers_mail_cannot_be_read_before_its_start_nothing_is_started(world):
     folder = agents(world)
     hands_over = handing_over(world, folder)
