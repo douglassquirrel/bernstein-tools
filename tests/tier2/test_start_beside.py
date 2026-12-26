@@ -129,7 +129,6 @@ def test_a_session_on_duty_is_refused_as_ever(world):
     assert refused_as_ever == world.conduct("start", "soups-tools") and refused_as_ever[0] == 3 and ran(world, "open") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_the_process_list_does_not_show_is_refused(world):
     left(world, ps="  300     1 05:00:00 something else\n")
     refused(world, "whether it has commands of its own running is not known")
@@ -141,7 +140,6 @@ def dead(ident):
             "again")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_refusal_names_the_old_session_to_archive_where_its_helper_agent_has_died(world):
     left(world)
     helper(world, ASKED, minutes_ago=90)

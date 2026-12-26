@@ -1756,13 +1756,13 @@ def start_in_background(project, s, env, bg, model, mode, out, pause, now):
 
 
 def own_work(session, name, s, env):
-    """What a live session runs of its own, for beside.refusal: {"jobs", "watching", "helpers"}, or None where it cannot be told. A helper agent counts
-    until its transcript has come to its end: one that is only silent wakes the session all the same."""
+    """What a live session runs of its own, for beside.refusal: {"jobs", "watching", "helpers"}, or None where it cannot be told, as where the process
+    listing does not show the session itself. A helper agent counts until its transcript has come to its end: one that is only silent wakes the session
+    all the same."""
     processes, _why = serverwaits.read(s["PS"], env)
-    jobs = None if processes is None else ownjobs.of(processes, session["pid"])
-    if jobs is None:
+    if processes is None or session["pid"] not in serverwaits.table(processes):
         return None
-    return {"jobs": jobs["count"], "watching": watches.own(processes, name, [session["pid"]]),
+    return {"jobs": ownjobs.of(processes, session["pid"])["count"], "watching": watches.own(processes, name, [session["pid"]]),
             "helpers": working.helpers_unfinished(s["APP_TRANSCRIPTS"], session["id"])}
 
 

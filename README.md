@@ -839,7 +839,8 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   start is not known; a busy one; two or more; a background one; a listing of sessions or processes that cannot be read; a conductor; Cowork;
   `--background`. Two reasons need a word: **a command, a mail watch or a helper agent of its own still running** wakes the old session when it
   ends, and **a card other than its archive card** sets it working again once it is answered: either would leave two sessions at work in one folder.
-  A helper agent counts, here and in `conduct restart`, until its own transcript has come to its end, however long it writes nothing.
+  A helper agent counts, here and in `conduct restart`, until its own transcript has come to its end, however long it writes nothing. One that died without a word never ends, so
+  the refusal names the old session, by its title and its id, to be archived in the app if that is so; then run the same line again.
   The output and the Start message name the old session; the message tells the new one to read the handover first and then archive it. **The one
   risk left:** the old session does nothing unless somebody writes in it. While both are alive `conduct check` rings neither, since it cannot tell
   which to ring. With no session alive it is a plain start; the dry run decides the same.
@@ -2875,6 +2876,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's reading of the changes below): **`conduct start --beside` and `conduct restart` open nothing beside an old session that the Mac's process list does
+  not show:** `whether it has commands of its own running is not known`, where they took it for one that runs nothing. And where a helper agent holds the next session up, they say
+  what to do if it died without a word: `...; one that died without a word never ends: if so, archive the old session, "soups-tools · 18 October" (id 00000000-...), in the app, then
+  run this again`. The exit codes are as they were (3 and 5).
 - 26 December 2026 (gardener's Request 96): **`conduct check` and `conduct rods in` name a project on duty that they cannot read** (its `lobster.conf` is no text, its name is in two
   places, it has no `START-HERE.txt`). Nothing was said of it before, and with the rods in it went on at full pace. `check` counts it among those expected and says `OUT OF SIGHT`,
   with why, tells `bernstein` once, and ends with 4 as long as it is so; in `--json` its `on_since` is null. `rods in` sets the others, names it last and ends with 4, where it ended

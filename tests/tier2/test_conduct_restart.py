@@ -510,7 +510,6 @@ def test_nothing_is_sent_or_opened_beside_an_old_session_still_at_work(world, ho
     assert "Step 3 of 3" not in out and "opening the link anyway" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nor_beside_one_whose_helper_agent_has_long_been_silent(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=20\n")
@@ -520,7 +519,6 @@ def test_nor_beside_one_whose_helper_agent_has_long_been_silent(world):
     assert f'archive the old session, "soups-tools · 18 October" (id {OLD}), in the app, then run this again). No Start was sent' in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nor_beside_one_that_the_process_list_does_not_show(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=20\n")

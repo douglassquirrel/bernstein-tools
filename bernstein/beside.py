@@ -20,7 +20,16 @@ def plural(n, one, many):
     return f"{n} {one if n == 1 else many}"
 
 
-def of_its_own(work):
+def if_it_died(session):
+    """What to do where the helper agent that holds the next session up died without a word: nothing else ever says that it has ended. "" for a session in
+    the background, which the app does not show."""
+    if session["kind"] != "interactive":
+        return ""
+    ident = f" (id {session['id']})," if session["id"] else ","
+    return f"; one that died without a word never ends: if so, archive the old session, {named(session)}{ident} in the app, then run this again"
+
+
+def of_its_own(session, work):
     """Why what an idle session runs of its own would wake it, or None. work: {"jobs", "watching", "helpers"}, or None where it is not known."""
     if work is None:
         return "whether it has commands of its own running is not known"
@@ -29,7 +38,7 @@ def of_its_own(work):
     if work["watching"]:
         return "it is still watching its mail, and new mail wakes it"
     if work["helpers"]:
-        return f"it has {plural(work['helpers'], 'helper agent', 'helper agents')} still at work, whose end wakes it"
+        return f"it has {plural(work['helpers'], 'helper agent', 'helper agents')} still at work, whose end wakes it{if_it_died(session)}"
     return None
 
 
@@ -61,7 +70,7 @@ def at_work(session, work, tool):
         return "it is busy"
     if session["status"] not in ("idle", "waiting"):
         return "what it is doing is not known"
-    return of_its_own(work) or (at_a_card(tool) if session["status"] == "waiting" else None)
+    return of_its_own(session, work) or (at_a_card(tool) if session["status"] == "waiting" else None)
 
 
 def refusal(session, mail, project, work, tool):
