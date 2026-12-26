@@ -104,3 +104,45 @@ def test_a_name_and_a_reason_are_text_never_markup():
     top = dict(READ, accounts=[{"account": "<i>", "read": False, "why": "<u>"}])
     html = view([made], top) + projects([made], top) + strip([made], top=top)
     assert "<b>" not in html and "<i>" not in html.replace('<i class="to">', "") and "<u>" not in html and "&lt;u&gt;" in html
+
+
+# --- the mends of a fresh reader's review ---
+
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
+def astray(made):
+    """The row of a project on the first account whose session is alive on the second."""
+    made = second(made)
+    del made["account"]
+    return made
+
+
+@waiting
+def test_no_verb_is_offered_where_the_session_is_on_another_account_than_its_project():
+    for state in ("running", "off"):
+        html = projects([astray(dict(alive("a"), state=state))])
+        assert "data-verb=" not in html and "a Start is refused" not in html
+
+
+@waiting
+def test_a_session_of_the_second_account_is_not_taken_for_a_start_that_went_wrong():
+    start = {"a": {"at": NOW, "entry": 0, "right": None}}
+    away = {"folder": "/h/elsewhere", "name": "x", "status": "idle", "kind": "interactive", "started": "2026-10-18T09:40:30Z", "pid": 1}
+    none = dict(gone("a"), state="off", duty=None)
+    (check,) = podium.start_checks(dict(start), [none], dict(READ, live_elsewhere=[dict(away, account="second")]), NOW)
+    assert check["state"] == "waiting"
+    (check,) = podium.start_checks(dict(start), [none], dict(READ, live_elsewhere=[away]), NOW)
+    assert check["state"] == "wrong"
+    here = astray(alive("a"))
+    here["live"]["started"] = "2026-10-18T09:41:00Z"
+    (check,) = podium.start_checks({"a": {"at": NOW, "entry": 0, "right": None}}, [here], READ, NOW)
+    assert check["state"] == "waiting"
+
+
+@waiting
+def test_the_badge_of_a_project_on_the_second_account_advises_no_verb_that_refuses():
+    made = second(gone("a"), live_note="no session alive: it ended without a handover")
+    html = projects([made])
+    assert "ended without a handover" in html and "conduct reset" not in html
+    assert "It is on the Claude account second, where conduct does not act yet: look at it by hand." in html
