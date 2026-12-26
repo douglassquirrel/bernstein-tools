@@ -163,7 +163,6 @@ def test_a_mailbox_whose_project_cannot_be_found_is_passed_over_saying_why(world
         "), so it cannot be rung.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv", [("soups-tools",), ("--all",), ("soups-tools", "--dry-run")])
 def test_one_that_has_handed_over_is_passed_over(world, argv):
     """The line would make it check in, and so take its duty back (gardener, 26 December 2026)."""
@@ -174,7 +173,6 @@ def test_one_that_has_handed_over_is_passed_over(world, argv):
     assert "Passed over: soups-tools: it has handed over: the mail waits for its next session.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_hands_over_while_another_is_rung_is_passed_over(world, monkeypatch):
     soups(world)
     folder = world.project("jams-tools", "code", sister="")
@@ -192,7 +190,6 @@ def test_one_that_hands_over_while_another_is_rung_is_passed_over(world, monkeyp
     assert (code, rung) == (0, ["j"]) and "Passed over: soups-tools: it has handed over" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_that_cannot_be_read_it_is_not_rung_and_that_is_a_failure(world, monkeypatch):
     soups(world)
     monkeypatch.setattr(conduct, "duty_now", lambda *_: None)

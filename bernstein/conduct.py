@@ -2333,12 +2333,13 @@ def folder_on_the_mac(name, s):
 IN_COWORK = "it runs in Claude Cowork, which cannot be seen from the Mac"
 
 
-def runs_in_cowork(name, s):
-    """Whether a mailbox is that of a project whose session is a Cowork one."""
+def out_of_view(name, s):
+    """Why a mailbox has no folder on the Mac in which a session could be looked for, where folder_on_the_mac gives none."""
     try:
-        return bool(find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"])) and folder_on_the_mac(name, s) is None
-    except ProjectRefused:
-        return False
+        found = find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"])
+    except ProjectRefused as why:
+        return f"its project cannot be read: {why}"
+    return IN_COWORK if found else "no project of that name was found"
 
 
 def say_elsewhere(names, verb, s, env, out, only_alive=False):
@@ -2464,6 +2465,8 @@ def not_known_words(name, entry, unread, message):
 
 RING, SEVERAL, UNREAD, PLAIN, LATER = "ring", "several", "unread", "plain", "later"
 LATER_LOOKS = 6         # how often, WAIT_STEP seconds apart, a session that was in a turn when its message was sent is looked at again
+IN_A_TURN = "it is in a turn"
+NOT_KNOWN_HANDED = "whether it has handed over is not known (the duty listing could not be read)"
 
 
 def idle(session):
@@ -2478,7 +2481,7 @@ def look_for(entry, mine, off, get, waits=None, at_rest=idle):
     for the mailbox, or None when the processes could not be listed: an idle session alone in its folder with none running is rung, as a
     relaxed one is (its watch has ended, and a fresh duty does not say so); one with a watch running, a busy one, one of several, a
     dormant one and a Cowork one are not. at_rest(session) says whether its turn is over. LATER: a relaxed one in a turn, which looks at its mail when
-    that ends, but may have looked already."""
+    that ends, but may have looked already; or none alive, where a relaxed one should be."""
     resting = fresh(entry) and entry.get("pace") == "relaxed" and holder_of(entry) == ON_THE_MAC and (
         state_of(entry) != "dormant")
     handed = entry.get("duty") is None and entry.get("handover_waiting")
@@ -2497,7 +2500,7 @@ def look_for(entry, mine, off, get, waits=None, at_rest=idle):
     if len(there) > 1:
         return SEVERAL, there
     if not there:
-        return PLAIN, there
+        return (LATER if resting else PLAIN), there
     return (LATER if resting and not at_rest(there[0]) else RING), there
 
 
@@ -2590,7 +2593,7 @@ class Bells:
 
     def __init__(self, s, env, kind, off, conductor=False, beyond=(), again=False):
         self.s, self.env, self.kind, self.off, self.again = s, env, kind, off, again
-        self.later = {}                     # those to look at again: {project: why it was not rung at the last look, or None while it is in its turn}
+        self.later = {}                     # those to look at again: {project: why it was not rung at the last look}
         self.beyond = beyond                # the projects whose session may be one that this run does not see (on_its_account)
         self.conductor = conductor          # the one verb that rings a conductor's session: ask-restart
         self.alive, self.looked, self.failed, self.signed_out = Alive(s, env), {}, [], {}
@@ -2604,14 +2607,15 @@ class Bells:
         reasons = {}
         for name in self.unseen:
             reasons.setdefault(self.alive.why(name), []).append(name)
-        in_a_turn = [name for name, why in self.later.items() if why is None]
+        in_a_turn = [name for name, why in self.later.items() if why == IN_A_TURN]
         return [*self.failed, *(self.nobody_known(names, why) for why, names in reasons.items()),
                 *(f"the {self.kind} message was sent to {name} and was not seen to be read: {why}, so nothing was rung"
-                  for name, why in self.later.items() if why), *([self.in_a_turn(in_a_turn)] if in_a_turn else [])]
+                  for name, why in self.later.items() if why != IN_A_TURN), *([self.in_a_turn(in_a_turn)] if in_a_turn else [])]
 
     def in_a_turn(self, names):
         return (f"the {self.kind} message lies unread in the mailbox of {len(names)} project{'' if len(names) == 1 else 's'} whose session is still in a turn: "
-                f"{', '.join(names)}. It is read when that turn ends, if the session looks at its mail then; for one that does not: conduct ring NAME")
+                f"{', '.join(names)}. It is read when that turn ends, if the session looks at its mail then. For one that does not, once its turn is over and it "
+                f"is still on duty (conduct status): conduct ring {' '.join(names)}")
 
     def nobody_known(self, names, why):
         whom = names[0] if len(names) == 1 else f"{len(names)} projects ({', '.join(names)})"
@@ -2642,11 +2646,27 @@ class Bells:
         return (PLAIN if what == LATER and not self.again else what), there
 
     def at_rest(self, name, session):
-        """Whether a session's turn is over. claude lists one in the background as busy for as long as a command of its own runs, its mail watch and its
-        keep-warm too: of such a one its transcript tells."""
-        if session["kind"] != "background" or session["status"] != "busy":
-            return idle(session)
-        return turn_over(self.alive.on.of(name)[0]["APP_TRANSCRIPTS"], session["id"]) is True
+        """Whether it is known that a session's turn is over."""
+        return self.turn_over(name, session) is True
+
+    def turn_over(self, name, session):
+        """Whether a session's turn is over, or None where that is not known. claude lists one in the background as busy for as long as a command of its own
+        runs, its mail watch and its keep-warm too: of such a one its transcript tells."""
+        if session["kind"] == "background" and session["status"] == "busy":
+            return turn_over(self.alive.on.of(name)[0]["APP_TRANSCRIPTS"], session["id"])
+        return {"idle": True, "busy": False, "waiting": False}.get(session["status"])
+
+    def kept(self, name, there, unread):
+        """Why the session of a project whose message lies unread is not to be rung now, or None where it is to be: one alone there whose turn is over.
+        there, unread: what Alive.there gave of its folder, and why it gave none."""
+        if there is None:
+            return f"whether its session is alive is not known (the listing of live sessions could not be read: {unread})"
+        if len(there) != 1:
+            return f"{sessions_alive(there)}: which to ring is not clear" if there else "no session is alive in its folder"
+        if there[0]["status"] == "waiting":
+            return "its session waits for an answer, and reads nothing before it has one"
+        over = self.turn_over(name, there[0])
+        return None if over else "whether its session's turn is over is not known" if over is None else IN_A_TURN
 
     def wants(self, name, entry, otherwise):
         """Whether the message is sent to a mailbox: to one that is rung; not to several sessions, nor where the listing
@@ -2691,8 +2711,10 @@ class Bells:
                 out.write(f"The processes on this Mac could not be listed, so whether {name} is watching its mail is not known: it would "
                           "be rung all the same.\n")
             out.write(f"Would ring {name}'s session ({live.shown(there[0])}) with this line: {bell.LINE}\n")
-        elif what == LATER:
+        elif what == LATER and there:
             out.write(f"Would ring {name}'s session ({live.shown(there[0])}) once its turn is over, if the message is still unread then.\n")
+        elif what == LATER:
+            out.write(f"No session is alive in the folder of {name}: the message would lie unread.\n")
 
     def ring(self, name, entry, out):
         """Ring the session of a mailbox whose message has been sent, if it is to be rung."""
@@ -2705,10 +2727,21 @@ class Bells:
         elif what == SEVERAL:
             out.write(f"{name}'s pace is relaxed and {sessions_alive(there)}: which to ring is not clear, so none was "
                       "rung.\n")
-        elif what == LATER:
-            self.later[name] = None
+        if what == LATER or what == SEVERAL and self.again:
+            self.later[name] = self.kept(name, there, None)
         elif what == RING:
             self.ring_one(name, there, self.alive, out)
+
+    def ring_after_others(self, name, entry, sleep, out):
+        """ring, where others were rung since the duty listing was read: one that has handed over since then is not, and one of which that is not known is
+        looked at again."""
+        handed = handed_over_now(name, self.s, self.env, sleep) if self.look(name, entry)[0] == RING else False
+        if handed:
+            out.write(f"{name} has handed over by now: it was not rung.\n")
+        elif handed is None:
+            self.later[name] = NOT_KNOWN_HANDED
+        else:
+            self.ring(name, entry, out)
 
     def ring_one(self, name, there, alive, out):
         """Ring the one session there, which `alive` has seen."""
@@ -2733,42 +2766,36 @@ class Bells:
         except Stop:
             return None
 
-    def look_again(self, boxes, out):
-        """One more look at each session that was in a turn when its message was sent, with the duty listing read just now: it is rung once its turn is over
-        and the message still unread. Never one that has handed over: it would check in, and so take its duty back."""
+    def look_again(self, sleep, out):
+        """One more look at each session whose message may lie unread: it is rung once its turn is over and the message still unread. Never one that has
+        handed over, or of which that is not known: it would check in, and so take its duty back. A ring takes up to a minute and a half, so all of it is
+        read for each just before."""
         alive = Alive(self.s, self.env)
         for name in list(self.later):
-            unread, there = self.unread(name), None
-            if unread is not False and handed_over(boxes.get(name)):
-                out.write(f"{name} has handed over by now: it was not rung.\n")
-                unread = False
-            if unread:
-                there = alive.there(name)
-            if unread and there and len(there) == 1 and self.at_rest(name, there[0]):
-                self.ring_one(name, there, alive, out)
-                unread = False
+            unread = self.unread(name)
             if unread is False:
                 del self.later[name]
-            elif unread is None:
-                self.later[name] = "whether it was read is not known (its mailbox could not be listed)"
-            elif there is None:
-                self.later[name] = f"whether its session is alive is not known (the listing of live sessions could not be read: {alive.unread})"
-            elif not there:
-                self.later[name] = "no session is alive in its folder any more"
+                continue
+            there = alive.there(name)
+            why = self.kept(name, there, alive.unread) if unread else "whether it was read is not known (its mailbox could not be listed)"
+            handed = handed_over_now(name, self.s, self.env, sleep)
+            if handed:
+                out.write(f"{name} has handed over by now: it was not rung.\n")
+                del self.later[name]
+            elif why or handed is None:
+                self.later[name] = why or NOT_KNOWN_HANDED
             else:
-                self.later[name] = None if len(there) == 1 else f"{sessions_alive(there)}: which to ring is not clear"
+                self.ring_one(name, there, alive, out)
+                del self.later[name]
+                alive = Alive(self.s, self.env)
 
     def settle(self, sleep, out):
-        """Look again at those that were in a turn, for as long as there are any and a minute at most."""
+        """Look again at those whose message may lie unread, for as long as there are any: LATER_LOOKS times at most."""
         for _look in range(LATER_LOOKS):
             if not self.later:
                 return
             sleep(WAIT_STEP)
-            try:
-                boxes = listing(self.s, self.env, sleep)
-            except Stop:
-                boxes = {}
-            self.look_again(boxes, out)
+            self.look_again(sleep, out)
 
     def finish(self):
         """Stop with the failures, if there were any: the messages were sent all the same."""
@@ -2781,8 +2808,8 @@ class Ringer:
     in a project's folder, busy, idle or waiting for an answer, at any pace, is rung once, unless it is a Cowork one or one
     of several. With waiting, only a project with something from bernstein unread in its mailbox."""
 
-    def __init__(self, s, env, waiting=True, err=None, beyond=()):
-        self.s, self.env, self.waiting, self.err, self.beyond = s, env, waiting, err, beyond
+    def __init__(self, s, env, sleep, waiting=True, err=None, beyond=()):
+        self.s, self.env, self.sleep, self.waiting, self.err, self.beyond = s, env, sleep, waiting, err, beyond
         self.alive, self.failures, self.signed_out = Alive(s, env), [], {}
 
     def judge(self, name):
@@ -2810,7 +2837,11 @@ class Ringer:
             return None, "no session is alive in its folder: the mail waits for its next session"
         if len(there) > 1:
             return None, f"{sessions_alive(there)}: which to ring is not clear"
-        return there[0], None
+        handed = handed_over_now(name, self.s, self.env, self.sleep)            # the line would make it check in, and so take its duty back
+        if handed is None:
+            self.failures.append(f"whether {name} has handed over is not known (the duty listing could not be read), so nothing was rung")
+            return None, None
+        return (None, "it has handed over: the mail waits for its next session") if handed else (there[0], None)
 
     def ring(self, name, session, out):
         """Ring one session with the doorbell's line, and say how it went; a failure is kept for the end."""
@@ -2865,7 +2896,7 @@ def ring_verb(a, s, env, today, out, err, sleep):
     for name in names:
         if name not in boxes:
             raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}: nothing was rung")
-    ringer = Ringer(s, env, err=err, beyond=a.beyond)
+    ringer = Ringer(s, env, sleep, err=err, beyond=a.beyond)
     ringer.go(names, a.dry_run, out)
     if a.dry_run:
         out.write("Dry run: nothing was rung.\n")
@@ -3137,10 +3168,11 @@ def stop(a, s, env, today, out, err, sleep):
             return not_known_words(name, entry, unread, "Stop")
         if asleep(entry):
             return not_watching(name, entry, on.where(name))
-        if a.all and runs_in_cowork(name, s):
-            a.untold.append(name)
-            return not_known_words(name, entry, IN_COWORK, "Stop")
-        return None
+        if not a.all or unread or on.of(name)[0].get("UNSEEN"):         # a failure of the bells, or last_words, says it
+            return None
+        why = out_of_view(name, s)
+        a.untold += [name] if why == IN_COWORK else []
+        return not_known_words(name, entry, why, "Stop")
 
     over = []
     a.boxes, a.alive = boxes, bells.alive
@@ -3206,8 +3238,8 @@ def stop(a, s, env, today, out, err, sleep):
             list_change(s, name, "its Stop was sent", today, err)
         out.write(f"Sent the Stop message to {name}.\n")
     for name in a.told:                # a ring takes up to a minute and a half: nobody's Stop waits for another's
-        if a.all and bells.look(name, boxes[name])[0] == RING and handed_over(duty_now(name, s, env, sleep)):
-            out.write(f"{name} has handed over by now: it was not rung.\n")
+        if a.all:
+            bells.ring_after_others(name, boxes[name], sleep, out)
         else:
             bells.ring(name, boxes[name], out)
         if getattr(a, "beyond", {}).get(name, False) is None:
@@ -3230,7 +3262,7 @@ def stop(a, s, env, today, out, err, sleep):
         boxes = listing(s, env, sleep)
         left = [n for n in watched if not handed_over(boxes.get(n))]
         if bells.later:
-            bells.look_again(boxes, out)
+            bells.look_again(sleep, out)
         ends.look(boxes, out)
         if not left and not ends.open:
             for name in watched:
@@ -3242,6 +3274,12 @@ def stop(a, s, env, today, out, err, sleep):
             finish([*late, *ends.still_open(waiting)])
         sleep(WAIT_STEP)
         waited += WAIT_STEP
+
+
+def handed_over_now(name, s, env, sleep):
+    """Whether a mailbox's session has handed over, read now; None where that is not known."""
+    entry = duty_now(name, s, env, sleep)
+    return None if entry is None else handed_over(entry)
 
 
 def duty_now(name, s, env, sleep):

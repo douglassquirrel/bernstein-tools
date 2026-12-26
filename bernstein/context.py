@@ -224,9 +224,11 @@ def turn_over(transcripts, transcript_id, block=BLOCK):
     if len(found) != 1:
         return None
     try:
+        last = True
         for line in lines_from_the_end(found[0], block):
-            if b'"user"' not in line and b'"assistant"' not in line:
+            if not line.strip() or not last and b'"user"' not in line and b'"assistant"' not in line:
                 continue
+            last = False
             try:
                 row = json.loads(line)
             except ValueError:              # half written: something is going on

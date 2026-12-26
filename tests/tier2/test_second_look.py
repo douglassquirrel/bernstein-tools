@@ -80,7 +80,6 @@ def test_one_that_reads_it_in_its_turn_is_not_rung_and_not_waited_for(world, ver
     assert (code, err) == (0, "") and "Rang" not in out and ran(world, "-p") == [] and sleep.waited == [10, 10]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", VERBS)
 def test_one_still_in_its_turn_after_a_minute_is_named_and_the_run_is_not_done(world, verb):
     in_a_turn(world, verb=verb)
@@ -91,7 +90,6 @@ def test_one_still_in_its_turn_after_a_minute_is_named_and_the_run_is_not_done(w
                    + READ_THEN + "conduct ring soups-tools\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("status, why", [("waiting", "its session waits for an answer, and reads nothing before it has one"),
                                          (None, "whether its session's turn is over is not known")])
 def test_one_at_a_question_and_one_of_which_that_is_not_known_are_named_as_that(world, status, why):
@@ -117,7 +115,6 @@ def test_a_ring_that_fails_then_is_a_failure_as_ever(world):
     assert code == 6 and "the Stop message was sent to soups-tools, but its session" in err and "was not rung" in err and "lies unread" not in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how, why", [
     ("gone", "no session is alive in its folder"),
     ("duty", "whether it has handed over is not known (the duty listing could not be read)"),
@@ -145,7 +142,6 @@ def kept_from_being_rung(world, how, why):
     assert (code, err) == (6, NOT_SEEN.format(why)) and ran(world, "-p") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", VERBS)
 @pytest.mark.parametrize("sessions, why", [(0, "no session is alive in its folder"),
                                            (2, f'2 sessions are alive in its folder ("{NAME}", idle; "second 1", idle): which to ring is not clear')])
@@ -157,7 +153,6 @@ def test_with_none_or_several_there_from_the_first_an_unread_message_is_said_too
     assert (code, err) == (6, NOT_SEEN.format(why).replace("Stop", WORD[verb])) and ran(world, "-p") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_that_nobody_is_there_to_read_it(world):
     claw(world, "fresh", pace="relaxed", sessions=0)
     code, out, err = world.conduct("stop", SOUPS, "--dry-run")
@@ -184,7 +179,6 @@ def two_whose_turns_end_together(world, monkeypatch, meanwhile):
     return rung, lambda: world.live([listed(jams, name="j"), listed(pies, name="p")])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_hands_over_while_another_is_rung_is_not_rung(world, monkeypatch):
     rung, over = two_whose_turns_end_together(world, monkeypatch, lambda _pies: world.listing(
         [entry("jams-tools", "fresh", pace="relaxed"), entry("pies-tools", None, handover=True)]))
@@ -192,14 +186,12 @@ def test_one_that_hands_over_while_another_is_rung_is_not_rung(world, monkeypatc
     assert (code, err, rung) == (0, "", ["j"]) and "pies-tools has handed over by now: it was not rung.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_begins_a_new_turn_while_another_is_rung_is_not_rung_in_it(world, monkeypatch):
     rung, over = two_whose_turns_end_together(world, monkeypatch, lambda pies: world.live([listed(pies, name="p", status="busy")]))
     code, _, err = world.conduct("stop", "--all", "--keep", sleep=Steps(over, nothing, lambda: is_read(world, "pies-tools")))
     assert (code, err, rung) == (0, "", ["j"])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_in_the_first_round_too_nobody_is_rung_of_whom_it_is_not_known_whether_it_has_handed_over(world, monkeypatch):
     folder = claw(world)
     unread(world)
@@ -288,7 +280,6 @@ def test_of_one_opened_in_the_app_the_listing_is_believed(world):
 
 # --- everybody ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_all_each_is_rung_on_its_own_account_and_those_in_a_turn_are_named_last_with_their_number(world):
     (stews, soups), account = two(world)
     more = [world.project(name, "code", sister="") for name in ("jams-tools", "pies-tools")]

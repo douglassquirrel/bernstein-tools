@@ -59,7 +59,6 @@ def test_a_notice_rings_each_on_its_own_account(world, tmp_path):
     assert acts(world) == [("-p", account), ("-p", None)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_notice_rings_nobody_that_has_handed_over(world, tmp_path):
     both(world, duty="fresh")
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS, "fresh")])

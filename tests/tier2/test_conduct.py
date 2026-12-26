@@ -213,7 +213,6 @@ def no_project(name):
             "found): no Stop was sent.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_with_nobody_on_duty_says_so(world):
     world.duty({"bernstein": "fresh", "recipes": "stale"})
     code, out, _err = world.conduct("stop", "--all")
@@ -1177,7 +1176,6 @@ def test_stop_still_says_nobody_is_on_duty_for_a_stale_duty_that_reports_nothing
     assert sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_stops_who_is_watching_and_says_which_dormant_sessions_it_passed_over(world):
     world.listing([held("bernstein", "mac"), held("recipes-tools", "mac", reported=DORMANT),
                    held("recipes", "device", stale=True, pace="relaxed", reported=DORMANT),

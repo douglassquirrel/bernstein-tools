@@ -33,7 +33,6 @@ def test_a_turn_is_over_where_the_last_line_of_the_talk_is_a_reply_that_ends_it(
     assert over(tmp_path, lines) is said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_line_that_is_being_written_is_a_turn_that_goes_on(tmp_path):
     assert over(tmp_path, [ASKED, ENDED, ASKED], end="") is False
     assert over(tmp_path, [ASKED, ENDED], end='\n{"type": "user", "mess') is False

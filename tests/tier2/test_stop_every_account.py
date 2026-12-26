@@ -341,14 +341,12 @@ def test_a_cowork_session_with_a_stale_duty_is_named_and_leaves_the_stop_unfinis
     assert out.count(UNSEEN) == 1 and out.count("letters") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_mailbox_with_no_project_and_a_stale_duty_is_named_and_leaves_the_exit_code(world):
     world.listing([entry("letters", "stale")])
     said = UNSEEN.replace("it runs in Claude Cowork, which cannot be seen from the Mac", "no project of that name was found")
     assert world.conduct("stop", "--all") == (0, said + "Nobody is on duty anywhere but bernstein: nothing to stop.\n", "")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_name_in_two_places_is_named_too_with_one_account(world):
     world.project("stews", "non-code")
     write_tree(os.path.join(world.code, "stews-code"), {"stews/x": "x", "lobster.conf": "KIND=code\nSELF=stews\n"})

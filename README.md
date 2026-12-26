@@ -685,11 +685,12 @@ since mail needs no `claude`; then each is rung, and ended after its handover, o
 - **A Stop that could not be sent keeps none from the others:** `NAME was sent no Stop: ...`, one for each, and the exit code is 4. A message is given 60 seconds.
 - **Whoever is on duty and could not be looked for is named last,** with whether it was sent the Stop: `NOT SEEN, on a Claude account that is not known, not set up or
   could not be listed: NAME (sent a Stop), NAME (sent none): look at them by hand.` The exit code is then 6, unless something worse has one, and so it is where a
-  session is on another account than its project's (`NOT ENDED, ...`): a Stop for everybody that ends with 0 has reached everybody.
+  session is on another account than its project's (`NOT ENDED, ...`). **Exit 0: everybody on duty was told; whoever was sent nothing is named, with why.**
 - A stale duty is sent a Stop only where a session is seen to be alive; else it is said, with why, also with `--no-ring`.
 - **A stale duty of a project that runs in Claude Cowork** is sent none, since nothing on the Mac can see its session: `NAME's duty is stale (last beat ...) and whether a
   session is alive in its folder is not known (it runs in Claude Cowork, which cannot be seen from the Mac): no Stop was sent.` The exit code is then 6 too, with one
-  account as well. (One that reports itself dormant is said as ever, and leaves the exit code as it is.)
+  account as well. A stale duty in a mailbox with no project is named in the same words (`no project of that name was found`), and one that reports itself dormant as
+  ever; both leave the exit code as it is.
 - A folder in the code folder whose `lobster.conf` cannot be read and which has no `START-HERE.txt` may be a conductor's: it is told nothing, and the first line says so.
 
 **So do `dormant`, `wake`, `dream` and `ring` with `--all`, `conduct rods`, the ring of a notice and that of `conduct check`.** The first three end with the line `NOT SEEN, ...`
@@ -1275,8 +1276,10 @@ the line is always:
 - **A second look at one in a turn** (since 26 December 2026). A session at the relaxed pace that is in a turn reads its mail when the turn ends, but it may have
   looked already, and the message then lay unread. So after all the messages are sent, `stop`, `dormant`, `wake` and `dream` look at each such session again, every 10
   seconds for at most a minute (with `stop --wait`, for as long as that waits): once its turn is over and the message still unread, it is rung. One that has read it is
-  waited for no longer, and one that has handed over is never rung, since it would check in and take its duty back. The exit code is 6 as long as any message lies
-  unread: `the Stop message lies unread in the mailbox of 2 projects whose session is still in a turn: NAME, NAME. ...` comes last. `--no-ring` looks at nobody again.
+  waited for no longer, and one that has handed over is never rung, since it would check in and take its duty back; nor is one of which that is not known. The duty, the
+  mailbox and the session are read again just before each ring, since a ring takes up to a minute and a half. The exit code is 6 as long as any message of a relaxed
+  session lies unread, each with why (it waits for an answer, no session is alive in its folder, two are, something could not be read), and those still in a turn last,
+  with their number: `the Stop message lies unread in the mailbox of 2 projects whose session is still in a turn: ...`. `--no-ring` looks at nobody again.
 - **Whether a turn is over** is what the listing says (idle) of a session opened in the app. One in the background is listed as busy for as long as any command of its
   own runs, its mail watch and `keep-warm` too, so there the end of its transcript tells; where that cannot be read it counts as in a turn.
 - **Not rung, and nothing sent:** two or more sessions in the folder (with a fresh duty the message is sent, and none is
@@ -1335,7 +1338,7 @@ until you next talk to it.
 | 3 | No such project or mailbox, or the project lacks a part `start` needs; or, for `start`, a session is already on duty or alive in its folder, or a Start sent in the last ten minutes still waits unread; or, for `reset`, a session is fresh on duty |
 | 4 | A program failed, or the duty listing or a list of the project's mail could not be read; for `waiting`, `git` failed in a repository too; or what it prints could not be written, and it stopped: a run that reads at once, one that sends or changes something before it had done so (below) |
 | 5 | `--wait` ran out before the handover arrived, or before a background session could be ended; or, for `restart`, it has handed over, and its old session is still at work or cannot be seen: nothing was opened, and the message has the line to run again |
-| 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. For `stop`, `dormant`, `wake` and `dream`: a session was not rung as it should have been, or whether to ring it could not be told (with nobody on duty too, where the listing of live sessions could not be read). The message says what was sent, and what to do |
+| 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. For `stop`, `dormant`, `wake` and `dream`: a session was not rung as it should have been, or a relaxed one has not read the message, or whether to ring it could not be told (with nobody on duty too, where the listing of live sessions could not be read). The message says what was sent, and what to do |
 | 7 | For `stop`: a background session was not ended (`claude stop` failed, or it was still listed). The message gives the line to run |
 | 9 | It did all it was asked, and not all it said could be printed anywhere (below) |
 | 10 | `start --background`: the session is up, and runs on another model than was asked for (Request 156) |
@@ -1521,7 +1524,8 @@ rings no one.
 A project is passed over, in a line that says why ("Passed over: NAME: …"), when nothing from bernstein waits unread in
 its mailbox (not with `notice --ring`, where the notice is what waits); when it is bernstein's own or a conductor's
 mailbox; when its project cannot be read or runs as a Claude Cowork session (only the Mac's Claude Code sessions can be
-rung); or when no session, or more than one, is alive in its folder.
+rung); when no session, or more than one, is alive in its folder; or when its session has handed over, since the line would make it check in and take its duty back
+(where that cannot be read, nothing is rung and the exit code is 6).
 
 ```
 $ ./conduct ring soups-tools stews-tools
@@ -2855,8 +2859,10 @@ Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-2
 
 - 26 December 2026 (bernstein's trial of the second account): **a Stop, Dormant, Wake or Dream to a session at the relaxed pace no longer lies unread.** One that was in a turn is
   looked at again, for a minute at most, and rung once the turn is over and the message still unread; a session in the background is no longer taken for busy because its
-  `keep-warm` runs. **So these verbs can take a minute longer, and end with 6 where a message is unread at the end,** with the projects named last. The dry run says `Would ring
-  NAME's session (...) once its turn is over, if the message is still unread then.` `--no-ring` is as it was. See "The doorbell".
+  `keep-warm` runs. **So these verbs can take a minute longer, and the rings of that minute, and end with 6 where a message is unread at the end,** each project named with why;
+  also where a relaxed one has no session alive, or two, which ended with 0 before. The dry run says `Would ring NAME's session (...) once its turn is over, if the message is still
+  unread then.` `--no-ring` is as it was. **`conduct ring` and a notice's `--ring` pass over a session that has handed over.** `conduct stop --all` names a stale duty in a
+  mailbox with no project. See "The doorbell".
 - 26 December 2026 (Request 155, part 2, small mends): **`conduct stop --all` names a project in Claude Cowork whose duty is stale, and ends with 6:** it is sent no Stop, since
   nothing on the Mac can see its session, and nothing said so. **For a session on a further Claude account the words no longer say "in the app",** which does not show it; and
   where its start fails with "Workspace not trusted", the line that trusts the folder on that account follows. For the first account no such words change.

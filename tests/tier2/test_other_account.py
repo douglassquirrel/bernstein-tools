@@ -165,7 +165,7 @@ def test_a_project_in_two_places_has_no_account_that_is_known(world):
 def test_a_notice_does_not_ring_one_whose_account_cannot_be_read(world):
     from bernstein import conduct
     folder = unreadable(world)[0]
-    ringer = conduct.Ringer(dict(conduct.settings_of(world.env()), EVERY_ACCOUNT=True), world.env(), waiting=False)
+    ringer = conduct.Ringer(dict(conduct.settings_of(world.env()), EVERY_ACCOUNT=True), world.env(), None, waiting=False)
     session_of, why = ringer.judge(STEWS)
     assert session_of is None and f"{folder}/lobster.conf is not plain UTF-8 text" in why
 
