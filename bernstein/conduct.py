@@ -3353,8 +3353,8 @@ def unopened(row, s, env, now, err):
     """`start_waiting` of a row (Request 140): {"sent", "link"} of the newest Start from bernstein still unread in the mailbox of a project whose
     session runs in Claude Code and has none alive, so that its form still waits for Squirrel; or None, as while that Start may be start_session's. A mailbox that cannot be read is said."""
     name = row["mailbox"]
-    if row["runs_in"] != "code" or row["live"] is not None or row.get("live_unread") or not row["new"]:
-        return None
+    if row["runs_in"] != "code" or row["live"] is not None or row.get("live_unread") or not row["new"] or row.get("account"):
+        return None             # a form opens on the app's own account, which is the first's
     try:
         mail = json.loads(run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}"))
         sent = [m["date"] for m in mail if m["from"] == "bernstein" and m["subject"] == f"Start: {name}" and succession.when(m["date"])]
@@ -3428,8 +3428,8 @@ def status(a, s, env, now, out, err, sleep):
         return ident
 
     def context_of(session, live_row):
-        """The figure of a row's session."""
-        return kept.of(ident_of(session, live_row), UNKNOWN if alive is None else (live_row or {}).get("pid"))
+        """The figure of a row's session. Where some account was not seen, one that is not listed may be alive: its process number is then not known."""
+        return kept.of(ident_of(session, live_row), (live_row or {}).get("pid") if live_row or sight.whole() else UNKNOWN)
 
     def finished_of(name):
         """Why a feeler is offered no Restart because of a Finish to it, or None."""
@@ -5133,8 +5133,9 @@ class FactoryLook:
             return {}
         there, why = self.sight.of(project.folder, project.account)
         if why:
-            if on:              # that the first account cannot be read is said once, for the look itself
-                self.refused[name] = f"whether a session of its is alive is not known ({why})" if project.account else None
+            if on:              # that the first account's listing cannot be read is said once, for the look itself
+                said_once = not project.account and self.sight.whys[""]
+                self.refused[name] = None if said_once else f"whether a session of its is alive is not known ({why})"
             return {}
         self.folders[name], self.there[name], self.accounts[name] = project.folder, there, project.account
         handover = None
@@ -5257,7 +5258,7 @@ class FactoryLook:
         if not any(budgets) or not self.facts:
             return
         starts = startups.Starts(self.sight.store_of, self.env["HOME"])
-        self.judged = overstarts.still_kept(judged, self.alive, self.now)
+        self.judged = self.still_kept(judged)
         for name, one in sorted(self.facts.items()):
             for session in factorycheck.present(one):
                 if session["id"] in self.judged:
@@ -5271,13 +5272,17 @@ class FactoryLook:
                 elif over is False:
                     self.judged[session["id"]] = atwork.stamp(self.now)
 
+    def still_kept(self, judged):
+        """overstarts.still_kept; all of it while an account was not seen, since who is alive there is not known."""
+        return overstarts.still_kept(judged, self.alive, self.now) if self.sight.whole() else dict(judged)
+
     def see_growth(self, kept):
         """Whether each session of a project expected grows faster than GROWTH_BUDGET over its last GROWTH_STRETCH replies (Request 150). One whose
         transcript is as large as when it was last read is not read again; with no budget set, or the live sessions not known, none is."""
         self.growth, budget = dict(kept), int(self.s["GROWTH_BUDGET"])
         if not budget or not self.facts:
             return
-        seen = overstarts.still_kept({ident: one["seen"] for ident, one in kept.items()}, self.alive, self.now)
+        seen = self.still_kept({ident: one["seen"] for ident, one in kept.items()})
         self.growth = {ident: kept[ident] for ident in seen}
         for name, one in sorted(self.facts.items()):
             for session in factorycheck.present(one):

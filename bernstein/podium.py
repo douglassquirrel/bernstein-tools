@@ -98,6 +98,8 @@ def live_badge(row):
             if part == sentence:
                 if sentence == "alive, not watching mail" and row.get("state") == "dormant":
                     words = "dormant, not watching mail"
+                if beyond_conduct(row):
+                    hint = f"It is on the Claude account {beyond_conduct(row)}, where conduct does not act yet: look at it by hand."
                 return words, tone, hint.replace("{name}", str(row["mailbox"]))
     return None
 
@@ -194,8 +196,8 @@ ASLEEP = ("dormant", "quiet", "stale")
 
 def buttons(row):
     """The verbs a row offers, from its state. conduct still decides when one is pressed."""
-    if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor" or account_of(row):
-        return []           # conduct has nothing to do to the session that runs it, and refuses a project on a further Claude account
+    if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor" or beyond_conduct(row):
+        return []           # conduct has nothing to do to the session that runs it, and does not act on a further Claude account
     state = row["state"]
     if state == "running":
         return ["stop", "dormant", "dream"]
@@ -255,7 +257,7 @@ def noted(note):
 
 def buttons_for_all(rows):
     """The verbs offered for every session at once: bernstein's own and a conductor's are never among them, nor one on a further Claude account."""
-    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor" and not account_of(r)]
+    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor" and not beyond_conduct(r)]
     states = {r["state"] for r in own}
     over = any(ends_only(r) for r in own)
     return (["stop", "dormant", "dream"] if "running" in states else ["stop"] if over else []) + (
@@ -270,6 +272,12 @@ def account_of(found):
     """The further Claude account that a row's project, or its live session, is on; None for the first, of which nothing is said (Request 155)."""
     name = found.get("account") if isinstance(found, dict) else None
     return name if isinstance(name, str) and name else None
+
+
+def beyond_conduct(row):
+    """The further Claude account that the project or its live session is on, where conduct does not act yet: it does not see that session, and would open
+    a second beside it."""
+    return account_of(row) or account_of(row.get("live"))
 
 
 def account_html(row):
@@ -663,7 +671,7 @@ def start_checks(starts, rows, top, now):
             continue
         age = now - start["at"]
         here = alive(row)
-        began = stamp(here.get("started")) if here else None
+        began = stamp(here.get("started")) if here and not account_of(here) else None       # podium's Starts are on the first account
         if start["right"] is None and began is not None and began >= start["at"]:
             name = here.get("name") if isinstance(here.get("name"), str) else "a session with no name"
             on = ", ".join(here[key] for key in ("model", "effort") if isinstance(here.get(key), str)
@@ -675,7 +683,7 @@ def start_checks(starts, rows, top, now):
             continue
         strays = []
         for session in top.get("live_elsewhere") or []:
-            if not isinstance(session, dict) or not isinstance(session.get("folder"), str):
+            if not isinstance(session, dict) or not isinstance(session.get("folder"), str) or account_of(session):
                 continue
             opened = stamp(session.get("started"))
             if opened is not None and opened >= start["at"] and session["folder"] not in strays:

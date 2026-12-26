@@ -6,9 +6,10 @@ project's own _to_delete/, the new one arrives by a rename, and nothing is commi
 
 import os
 import re
+import shlex
 from collections import namedtuple
 
-from bernstein import claude_accounts, conduct, facts, replacing, sight
+from bernstein import background, claude_accounts, conduct, facts, replacing, sight
 from bernstein.settings import (
     Parser,
     SettingsRefused,
@@ -126,13 +127,27 @@ def counted(numbers):
     return ", ".join(str(n) for n in numbers[:-1]) + f" and {numbers[-1]}"
 
 
+def ways_to_end(name, there, account, s, env):
+    """How the sessions that are in the way can be ended: the app does not show a background one, and conduct stop refuses one of a further account."""
+    it = "it" if len(there) == 1 else "them"
+    if not account:
+        return f"archive {it} in the app; conduct stop {name} for one in the background"
+    if all(session["kind"] == "background" and background.usable(session["short"] or "") for session in there):
+        lead = f"{claude_accounts.VARIABLE}={shlex.quote(claude_accounts.folders(s, env['HOME'])[account])}"
+        return "; ".join(f"{lead} {shlex.join([s['CLAUDE'], 'stop', session['short']])}" for session in there)
+    return f"archive {it} in the app, signed in to that account"
+
+
 def refuse_left_behind(name, folder, account, s, env):
     """Stops where a session of the account that the project leaves is alive in its folder, with nobody on duty: once the project is on another conduct
     looks for its session there, and could not end this one. Where that is not known it stops too. An account never signed in to has none, and of one
-    that the settings do not name nothing can be asked: the line that names it can be mended."""
+    that the settings do not name nothing can be asked, so that the line that names it can be mended: then it gives the line that says it was not
+    looked at, else ""."""
     named = claude_accounts.folders(s, env["HOME"])
-    if account and (account not in named or sight.never_set_up(named[account])):
-        return
+    unnamed = claude_accounts.unknown(account, s, env["HOME"], conf_path(env)) if account else None
+    why, never = (unnamed, True) if unnamed else sight.not_set_up(named[account]) if account else (None, False)
+    if never:
+        return f"Not looked at: whether a session of {claude_accounts.called(account)} is alive in its folder ({why}).\n"
     there, unread = sight.Sight(s, env, {account} - {""}).of(folder, account)
     there = [session for session in there if session.get("account", "") == account]
     if unread:
@@ -140,8 +155,9 @@ def refuse_left_behind(name, folder, account, s, env):
                       f"one once {name} is on another account: put that right and run this again; {NOTHING}")
     if there:
         it = "it" if len(there) == 1 else "them"
-        raise Stop(3, f"{conduct.sessions_alive(there)}, and conduct could not end {it} once {name} is on another account: end {it} first (archive {it} "
-                      f"in the app{'' if account else f'; conduct stop {name} for one in the background'}), then run this again; {NOTHING}")
+        raise Stop(3, f"{conduct.sessions_alive(there)}, and conduct could not end {it} once {name} is on another account: end {it} first "
+                      f"({ways_to_end(name, there, account, s, env)}), then run this again; {NOTHING}")
+    return ""
 
 
 def run(a, s, env, today, out, sleep, owed=True):
@@ -206,14 +222,15 @@ def run(a, s, env, today, out, sleep, owed=True):
         raise Stop(3, f"{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): a project's files "
                       "are not changed under a session. Stop it with conduct stop, or conduct reset if it is gone; "
                       f"{NOTHING}")
+    not_looked = ""
     if key == "ACCOUNT":
-        refuse_left_behind(name, folder, conduct.conf_settings(line for line, _end in lines_of(text)).get("ACCOUNT", ""), s, env)
+        not_looked = refuse_left_behind(name, folder, conduct.conf_settings(line for line, _end in lines_of(text)).get("ACCOUNT", ""), s, env)
     temp = conf + ".set-conf-new"
     if os.path.lexists(temp):
         raise Stop(3, f"{temp} is in the way: set-conf writes the new file there first, and never writes over "
                       f"anything. Look at it, and move it away if an earlier run left it; {NOTHING}")
     kept = kept_place(folder, f"{today:%Y-%m-%d-%H%M}")
-    head = f"{name}: {conf}\n"
+    head = f"{not_looked}{name}: {conf}\n"
     if len(changed.on_lines) > 1:
         head += (f"  {key} is set on lines {counted(changed.on_lines)}: conduct reads the last, and that is the "
                  "line changed\n")

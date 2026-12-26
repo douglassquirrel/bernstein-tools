@@ -617,15 +617,18 @@ its own account's folder (`FOLDER/projects`).
   the folder it is pointed at, and writes `.claude.json` and `backups/` in it: seen with Claude Code 2.1.332.) To set one up:
   `CLAUDE_CONFIG_DIR=~/.claude-second claude auth login`.
 - **"No session alive" is believed only of an account that is signed in,** since a signed-out one lists nobody either; `claude auth status` is asked when a
-  project of that account has no session listed.
+  project of that account has no session listed, and of the first account when it lists nobody at all while a further one is in use. The reason then ends with the
+  whole line to type. **Type it whole:** `claude auth login` without the variable signs in the first account's folder, and every project on it.
 - **What cannot be read of one account is not known of its own projects, and says nothing of the others'.** `status` says why on standard error; in its JSON
   the project's row has `live_unread` (why), and `accounts` lists each further account, `read` and `why`. `watch` says it once and goes on. `check` says it of
   each such project that is expected at work, and ends with 4.
 - In `status --json` a session on a further account has `account`, in `live` and in `live_elsewhere`. **A session on another account than its project's** is said in
   `live_note`: `its session is on the first Claude account, and the project is on the Claude account second`. (One of the second account is seen only while some
-  project is on that account.)
+  project is on that account.) **`conduct start` and `reset` do not see such a session yet,** and would open a second beside it or clear its duty; podium offers no
+  verb there.
+- podium names the account beside the project's name on Now and Projects; on the strip only the hover of a claude.ai link does.
 - **`conduct check` rings nobody on a further account, and tells bernstein instead:** `it was not rung: it is on the Claude account second, where conduct check
-  rings nobody yet`.
+  rings nobody yet`. A relaxed pace it sets to normal there as for any other project, since that touches the mailbox alone.
 - **`conduct tokens` counts each project from its own account's folder.** A project that has been moved leaves behind what it did on the last account, and gets
   a row for each: `NAME, on the Claude account second: ...` and `NAME, on the first Claude account: ...`. In `--json` a row of a further account has `account`, and
   `by_account` has the sum of each account besides `total`, the sum of all: each account has an allowance of its own. In the text the sums come last, `all on the
@@ -646,8 +649,9 @@ key), and `offers` neither a Stop nor a Restart.
 
 **An account that cannot be read is not taken for the first** (where `ACCOUNTS` is set): with a `lobster.conf` that is no text or cannot be opened, or a name
 in two places, each of these verbs refuses the project (exit 3), and `--all` passes it over and says why. **`set-conf NAME ACCOUNT=...` refuses while a session of
-the account that the project leaves is alive in its folder** (exit 3), on duty or not, since `conduct` could not end that one afterwards; and where that
-account's listing cannot be read (exit 4).
+the account that the project leaves is alive in its folder** (exit 3, with the line that ends a background one), on duty or not, since `conduct` could not end that
+one afterwards; and where that account's listing or folder cannot be read (exit 4). An account that was never signed in to, or that `ACCOUNTS` does not name, is
+not looked at, and the first line says so.
 
 Nothing here signs in or makes an account's folder. What is run on a further account is `claude agents --json`, `claude auth status` and lobster-tools'
 `session-check context`, and nothing else.
@@ -2927,7 +2931,7 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 - 26 December 2026 (Request 156): **`conduct start --background` asks for the model by its full id,** which the new setting `MODEL_IDS` gives for each word (`opus=claude-opus-5-6 sonnet=claude-sonnet-5-6`), since the `claude` command takes `opus` and `sonnet` for older models than the app does. Until it is set the word is passed as before, and a line says so. The last line now says which model the session came up on, and **exit code 10 is new: the session is up on another model than was asked for.** A start may take up to 30 seconds as before, and now does so where the session has not replied sooner. `--no-form` prints the id.
 - 26 December 2026 (Request 155, fourth piece): **`conduct tokens`, `startup` and `growth` go by the Claude account that a project is on,** and `tokens` gives each account's sum apart (`by_account` in `--json`), with the sum of all as `total`, as before. `conduct usage` is of the first account alone. With every project on the first account nothing that is printed changes. See "A second Claude account".
-- 26 December 2026 (Request 155, third piece): **`conduct status`, `waiting`, `watch` and `check` see the sessions of a second Claude account,** for the projects whose `lobster.conf` names it; so does podium, which says the account beside the name. `conduct check` rings nobody there, and tells bernstein. `status --json` has new keys, only where a further account is in use: `accounts` at the top, `live_unread` in a row, `account` in `live` and `live_elsewhere`. With no `ACCOUNT` line anywhere nothing that is printed changes, and `claude` is asked what it was. See "A second Claude account". podium needs one restart.
+- 26 December 2026 (Request 155, third piece): **`conduct status`, `waiting`, `watch` and `check` see the sessions of a second Claude account,** for the projects whose `lobster.conf` names it; so does podium, which says the account beside the name. `conduct check` rings nobody there, and tells bernstein. `status --json` has new keys, only where a further account is in use: `accounts` at the top, `live_unread` in a row, `account` in `live` and `live_elsewhere`. With no `ACCOUNT` line anywhere `claude` is asked what it was, and nothing that is printed changes but one thing: beside a background session that is alive `conduct status` no longer speaks of an earlier session of the app as the project's. See "A second Claude account". podium needs one restart.
 - 26 December 2026 (gardener's review of Request 155): **where a second Claude account is set up,** `conduct stop --all` ends with the projects it did not stop for their account; a project whose account cannot be read is refused, or passed over by `--all`, and not taken for one of the first; and `set-conf NAME ACCOUNT=...` refuses while a session of the first account is alive there. With no `ACCOUNTS` in the settings nothing changes.
 - 26 December 2026 (Request 155, second piece): **a project can be said to be on a second Claude account:** the setting `ACCOUNTS`, and `ACCOUNT` in its `lobster.conf`, which `set-conf` writes. As yet every verb that acts on its session refuses it, and `--all` passes it over and says so. With no such line nothing changes, in what is printed too. See "A second Claude account".
 - 26 December 2026 (Request 155, first piece): **podium opens a session that runs in the background,** on every page: its button says "Open on claude.ai" and opens a page beside podium's. Before, the Projects page had no such link, and wherever the app still kept an earlier session of the project podium opened that one, and took its unread reply or question for the background session's. Where the link is not known podium says so. `conduct status --json`: `session` has `transcript` besides. Needs one restart of podium.

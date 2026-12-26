@@ -106,21 +106,23 @@ def test_a_folder_that_is_not_set_up_is_never_asked_and_never_made(world, made):
 
 
 def test_no_session_is_believed_only_of_an_account_that_is_signed_in(world):
-    _folders, account = two(world, stews="stale")
+    (_stews, soups), account = two(world, stews="stale")
+    world.live([alive(soups, B, "soups 1")])
     rows, _top, err = status(world)
     assert (rows[STEWS]["live"], rows[STEWS]["live_note"], err) == (None, "no session alive: it ended without a handover", "")
     assert asked(world, "auth") == [account]
     two_out = world.account(signed_in=False)
     rows, top, err = status(world)
     claude = os.path.join(world.bin, "claude")
-    why = (f"no session is listed there, and claude is not signed in (claude auth status, exit 1): sign it in from Terminal with claude auth login, "
-           f"CLAUDE_CONFIG_DIR set to {two_out}")
+    why = (f"no session is listed there, and claude is not signed in (claude auth status, exit 1): sign it in from Terminal with "
+           f"CLAUDE_CONFIG_DIR='{two_out}' claude auth login")
     assert rows[STEWS]["live_note"] is None and rows[STEWS]["live_unread"].replace(claude, "claude") == why
     assert top["accounts"][0]["read"] is True and "on the Claude account second" in err
 
 
 def test_a_session_that_is_alive_is_believed_though_nobody_asks_whether_the_account_is_signed_in(world):
-    (stews, _soups), _account = two(world, signed_in=False)
+    (stews, soups), _account = two(world, signed_in=False)
+    world.live([alive(soups, B, "soups 1")])
     world.live([alive(stews)], "second")
     rows, _top, err = status(world)
     assert rows[STEWS]["live"]["name"] == "stews 1" and err == "" and asked(world, "auth") == []
@@ -379,7 +381,8 @@ def test_the_text_of_status_says_where_it_is_not_known_whether_a_session_is_aliv
 
 
 def test_whether_an_account_is_signed_in_is_asked_once_for_all_its_projects(world):
-    _folders, account = two(world, signed_in=False)
+    (_stews, soups), account = two(world, signed_in=False)
+    world.live([alive(soups, B, "soups 1")])
     claw(world, "pies-tools", "second")
     world.listing([entry(name, "fresh") for name in (STEWS, SOUPS, "pies-tools")])
     rows, _top, err = status(world)

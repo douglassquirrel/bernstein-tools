@@ -8,9 +8,11 @@ import datetime
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 
+from bernstein import claude_accounts
 from bernstein.usage import minute, span
 
 LIMIT = 20          # seconds for each of claude's own short commands
@@ -28,7 +30,8 @@ def auth_status(claude, env, run=subprocess.run, limit=LIMIT):
         return f"{claude} could not be run ({why.strerror})", None
     except subprocess.TimeoutExpired:
         return f"{claude} auth status gave no answer in {limit} seconds", None
-    fix = f"sign it in from Terminal with {claude} auth login"
+    folder = env.get(claude_accounts.VARIABLE)          # typed without it, the line would sign in the first account's folder instead
+    fix = f"sign it in from Terminal with {f'{claude_accounts.VARIABLE}={shlex.quote(folder)} ' if folder else ''}{claude} auth login"
     if done.returncode != 0:
         return f"{claude} is not signed in ({claude} auth status, exit {done.returncode}): {fix}", None
     try:

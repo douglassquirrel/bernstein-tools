@@ -13,7 +13,6 @@ from test_other_account import SOUPS, STEWS, claw
 from test_set_conf import setconf
 from test_two_accounts import A, B, alive, asked, factory, status, two
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 assert factory          # a fixture
 
 
@@ -23,7 +22,6 @@ def sign_in(account):
 
 # --- 1: the line to type ---
 
-@waiting
 def test_the_line_that_signs_an_account_in_names_its_folder_and_is_whole(world):
     _folders, account = two(world, signed_in=False)
     why = status(world)[0][STEWS]["live_unread"]
@@ -40,7 +38,6 @@ def test_the_line_for_the_first_account_is_as_it_was(world):
 
 # --- 3: a Start that waits for a project that has been moved ---
 
-@waiting
 def test_no_form_is_offered_for_a_project_on_the_second_account(world):
     (stews, soups), _account = two(world, stews=None, soups=None)
     for name in (STEWS, SOUPS):
@@ -52,7 +49,6 @@ def test_no_form_is_offered_for_a_project_on_the_second_account(world):
 
 # --- 4: a folder that cannot be looked into ---
 
-@waiting
 def test_a_folder_that_cannot_be_looked_into_is_not_one_that_was_never_set_up(world):
     (stews, _soups), account = two(world, stews=None)
     before = tree(stews)
@@ -63,10 +59,9 @@ def test_a_folder_that_cannot_be_looked_into_is_not_one_that_was_never_set_up(wo
     finally:
         os.chmod(account, 0o755)
     assert (code, out) == (4, "") and tree(stews) == before and f"{account}/.claude.json cannot be looked at (Permission denied)" in err
-    assert f"{account}/.claude.json cannot be looked at (Permission denied)" in rows[STEWS]["live_unread"] and asked(world) == [None]
+    assert f"{account}/.claude.json cannot be looked at (Permission denied)" in rows[STEWS]["live_unread"] and set(asked(world)) == {None}
 
 
-@waiting
 @pytest.mark.parametrize("conf, why", [(None, "it has no .claude.json"), ("ACCOUNTS=third=~/.claude-third\n", "names no account second")])
 def test_set_conf_says_that_an_account_was_not_looked_at(world, conf, why):
     _folders, account = two(world, stews=None)
@@ -83,7 +78,6 @@ def test_set_conf_says_that_an_account_was_not_looked_at(world, conf, why):
 
 # --- 6: the way on for a background session there ---
 
-@waiting
 def test_set_conf_gives_the_line_that_ends_a_background_session_of_the_second_account(world):
     (stews, _soups), account = two(world, stews=None)
     world.live([alive(stews, kind="background", short="0a1b2c3d")], "second")
@@ -96,7 +90,6 @@ def test_set_conf_gives_the_line_that_ends_a_background_session_of_the_second_ac
 
 # --- 7: a listing that fails alone ---
 
-@waiting
 @pytest.mark.parametrize("unread", [None, "second"])
 def test_a_listing_that_fails_alone_has_no_figure_reckoned_again(world, unread):
     (stews, soups), account = two(world)
@@ -127,7 +120,6 @@ def test_a_listing_that_fails_alone_has_no_figure_reckoned_again(world, unread):
 
 # --- the improvements ---
 
-@waiting
 def test_the_first_account_that_lists_nobody_is_believed_only_where_it_is_signed_in(world):
     two(world)
     world.live([alive(os.path.join(world.code, STEWS))], "second")
@@ -145,7 +137,6 @@ def test_with_no_further_account_in_use_nobody_asks_whether_the_first_is_signed_
     assert status(world)[0][SOUPS]["live_note"].startswith("no session alive") and asked(world, "auth") == []
 
 
-@waiting
 def test_check_says_that_the_first_account_is_signed_out(factory):
     factory.look(0)
     lay = factory.lay
@@ -160,7 +151,6 @@ def test_check_says_that_the_first_account_is_signed_out(factory):
     assert f"{STEWS}: awake" in out
 
 
-@waiting
 def test_check_forgets_nothing_it_judged_while_an_account_is_not_seen(factory):
     """What was judged more than a week ago is kept for a session that is alive: an account that cannot be read says nothing of who is."""
     with open(factory.world.conf, "a", encoding="utf-8") as f:
@@ -182,7 +172,6 @@ def test_check_forgets_nothing_it_judged_while_an_account_is_not_seen(factory):
     assert factory.ident(STEWS) in factory.state("check-state.json")["starts"]
 
 
-@waiting
 def test_an_account_line_written_while_status_runs_is_no_traceback(world):
     from bernstein import claude_accounts, conduct, sight
     two(world)
@@ -191,7 +180,6 @@ def test_an_account_line_written_while_status_runs_is_no_traceback(world):
     assert there == [] and why == "the Claude account second was not asked: its line in lobster.conf is newer than this look" and claude_accounts
 
 
-@waiting
 def test_an_account_s_sign_in_is_given_no_longer_than_its_listing(world, monkeypatch):
     from bernstein import background, conduct, live, sight
     two(world)

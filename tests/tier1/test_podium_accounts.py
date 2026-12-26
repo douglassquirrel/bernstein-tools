@@ -108,7 +108,6 @@ def test_a_name_and_a_reason_are_text_never_markup():
 
 # --- the mends of a fresh reader's review ---
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def astray(made):
@@ -118,14 +117,12 @@ def astray(made):
     return made
 
 
-@waiting
 def test_no_verb_is_offered_where_the_session_is_on_another_account_than_its_project():
     for state in ("running", "off"):
         html = projects([astray(dict(alive("a"), state=state))])
         assert "data-verb=" not in html and "a Start is refused" not in html
 
 
-@waiting
 def test_a_session_of_the_second_account_is_not_taken_for_a_start_that_went_wrong():
     start = {"a": {"at": NOW, "entry": 0, "right": None}}
     away = {"folder": "/h/elsewhere", "name": "x", "status": "idle", "kind": "interactive", "started": "2026-10-18T09:40:30Z", "pid": 1}
@@ -140,7 +137,6 @@ def test_a_session_of_the_second_account_is_not_taken_for_a_start_that_went_wron
     assert check["state"] == "waiting"
 
 
-@waiting
 def test_the_badge_of_a_project_on_the_second_account_advises_no_verb_that_refuses():
     made = second(gone("a"), live_note="no session alive: it ended without a handover")
     html = projects([made])
