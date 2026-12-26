@@ -6,7 +6,7 @@ import json
 import os
 
 import pytest
-from conftest import tree, write_tree
+from conftest import CLAUDE, tree, write_tree
 from test_conduct_live import DORMANT, NAME, listed
 from test_conduct_live_verbs import BEAT, gone_words
 from test_conduct_status import entry
@@ -31,7 +31,7 @@ def claw(world, duty="stale", sessions=1, status="idle", **how):
 
 def watching(*names):
     """What `ps` lists for sessions whose mail watch is running (Request 116, part 3: a fresh duty alone no longer says a session is watching)."""
-    return "".join(f"  {300 + i} /Users/x/lobster-mail wait --as {name} --session mac --timeout 2700\n" for i, name in enumerate(names))
+    return CLAUDE + "".join(f"  {300 + i} /Users/x/lobster-mail wait --as {name} --session mac --timeout 2700\n" for i, name in enumerate(names))
 
 
 def ran(world, *first):

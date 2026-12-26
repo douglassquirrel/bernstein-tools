@@ -24,7 +24,7 @@ stub's `agents --json` prints the text in `live.json` (default: `[]`, no session
 Its `--bg` prints `bg.txt`, if there is one, and makes `live-after.json` what `agents --json` prints from then on;
 its `stop ID` makes `live-stopped-ID.json` or `live-stopped.json` what `agents --json` prints and says "stopped ID"; its `logs` prints
 `logs.txt`; its `-p` records the prompt and prints `ring.txt`, or, with none, what a one-shot that sent
-exactly what it was asked to send would print. The ps stub prints `ps.txt` (default: nothing, no process;
+exactly what it was asked to send would print. The ps stub prints `ps.txt` (a World's default: CLAUDE, one session that runs nothing;
 World.processes() writes it); the settings name it as PS. The server-up and server-card stubs print `server-up.json`
 and `server-card.json` and exit with the number in `server-up-exit` and `server-card-exit` (World.server() writes them), and
 record the SERVER_TOOLS_SETTINGS they were given as `settings`. Given a CLAUDE_CONFIG_DIR, claude and session-check record it as `config` and
@@ -168,6 +168,9 @@ def tree(root):
 NOW = datetime.datetime(2026, 10, 18, 9, 40, tzinfo=datetime.timezone.utc)
 
 
+CLAUDE = " 4242     1 05:00:00 claude\n"           # what `ps` lists of a session that runs nothing of its own: the process number that the tests' sessions have
+
+
 class World:
     def __init__(self, base):
         self.home = os.path.join(base, "home sq")          # a space, on purpose
@@ -183,6 +186,7 @@ class World:
             os.symlink(STUB, os.path.join(self.bin, prog))
         self.conf = os.path.join(base, "bernstein.conf")
         self.write_conf("")
+        self.processes(CLAUDE)
 
     @property
     def template(self):

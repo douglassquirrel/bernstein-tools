@@ -66,6 +66,15 @@ def test_check_rings_one_that_has_fallen_asleep_with_a_command_running(factory, 
     assert [what for what, _account in acts(factory.world)] == ["-p"]
 
 
+def test_check_leaves_one_alone_whose_turn_is_over_with_a_render_running(factory):
+    factory.look(0)
+    behind(factory, SOUPS, ENDED)
+    factory.jobs[SOUPS] = [(2, None, "/x/render")]
+    for minutes in range(5, 25, 5):
+        _code, out, _ = factory.look(minutes)
+    assert acts(factory.world) == [] and f"{SOUPS}: awake (idle, with a command of its own running (with no description, for 2 minutes))" in out
+
+
 def test_check_leaves_one_at_work_alone(factory):
     factory.look(0)
     behind(factory, SOUPS, AT_WORK)

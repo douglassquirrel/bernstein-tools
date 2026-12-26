@@ -27,12 +27,17 @@ def over(world):
     return world
 
 
-def helper(world, minutes_ago=1):
+ASKED = [{"type": "user", "message": {"content": "private words"}}]            # a helper agent's transcript, at work
+REPORTED = [*ASKED, {"type": "assistant", "message": {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "t1", "name": "SubagentHandback"}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "x"}]}}]
+
+
+def helper(world, lines=ASKED, minutes_ago=1):
     folder = os.path.join(world.home, ".claude", "projects", "-invented-folder", CLI, "subagents")
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, "agent-a1.jsonl")
     with open(path, "w", encoding="utf-8") as f:
-        f.write("{}\n")
+        f.write("".join(json.dumps(line) + "\n" for line in lines))
     when = (NOW - datetime.timedelta(minutes=minutes_ago)).timestamp()
     os.utime(path, (when, when))
 
@@ -71,21 +76,15 @@ def test_it_is_ended_when_its_command_ends_in_the_time(over):
     assert (code, err) == (0, "") and out.endswith(ENDED)
 
 
-def test_a_helper_agent_that_has_stopped_writing_is_seen_to_have_stopped_as_the_wait_goes_on(over):
-    helper(over, minutes_ago=2)
-    sleep = after(over)
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_helper_agent_that_hands_its_report_over_is_seen_to_have_ended_as_the_wait_goes_on(over):
+    helper(over, minutes_ago=20)
+    sleep = after(over, lambda: None, lambda: helper(over, REPORTED))
     code, out, _err = stop(over, sleep=sleep)
-    assert code == 0 and out.endswith(ENDED)
+    assert code == 0 and out.endswith(ENDED) and sleep.waits == [10, 10]
 
 
-def test_and_it_was_waited_for(over):
-    helper(over, minutes_ago=2)
-    sleep = after(over)
-    stop(over, sleep=sleep)
-    assert 60 <= sum(sleep.waits) <= 80
-
-
-@pytest.mark.parametrize("processes", [WARM, WATCH, NO_JOB, ""], ids=["keep-warm", "its mail watch", "nothing", "no line at all"])
+@pytest.mark.parametrize("processes", [WARM, WATCH, NO_JOB], ids=["keep-warm", "its mail watch", "nothing"])
 def test_what_is_no_work_does_not_hold_it_open(over, processes):
     over.processes(processes)
     code, out, err = stop(over)
