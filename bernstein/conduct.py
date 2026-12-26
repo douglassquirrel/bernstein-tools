@@ -1755,14 +1755,15 @@ def start_in_background(project, s, env, bg, model, mode, out, pause, now):
     return which_model
 
 
-def own_work(session, name, s, env, now):
-    """What a live session runs of its own, for beside.refusal: {"jobs", "watching", "helpers"}, or None where it cannot be told."""
+def own_work(session, name, s, env):
+    """What a live session runs of its own, for beside.refusal: {"jobs", "watching", "helpers"}, or None where it cannot be told. A helper agent counts
+    until its transcript has come to its end: one that is only silent wakes the session all the same."""
     processes, _why = serverwaits.read(s["PS"], env)
     jobs = None if processes is None else ownjobs.of(processes, session["pid"])
     if jobs is None:
         return None
     return {"jobs": jobs["count"], "watching": watches.own(processes, name, [session["pid"]]),
-            "helpers": working.helpers_writing(s["APP_TRANSCRIPTS"], session["id"], now, int(s["HELPER_MINUTES"]))}
+            "helpers": working.helpers_unfinished(s["APP_TRANSCRIPTS"], session["id"])}
 
 
 def card_of(session, s):
@@ -1806,7 +1807,7 @@ def quiet_beside(project, there, waited, lines, s, env, now):
     still at work, or may be: nothing is opened beside it. lines: as left_unopened takes them."""
     name = project.name
     for old in there:
-        why = beside.at_work(old, own_work(old, name, s, env, now), card_of(old, s))
+        why = beside.at_work(old, own_work(old, name, s, env), card_of(old, s))
         if why:
             raise left_unopened(name, f"its old session, {beside.named(old)}, is still at work after {waited} seconds ({why})",
                            "once the old one has finished", lines)
@@ -1837,7 +1838,7 @@ def old_beside(project, entry, s, env, now):
     try:
         mail = json.loads(text)
         tool = card_of(old, s)
-        why = beside.refusal(old, mail, name, own_work(old, name, s, env, now), tool)
+        why = beside.refusal(old, mail, name, own_work(old, name, s, env), tool)
         if why is None:
             return old, beside.handed_over_at(old, mail, name, now)
     except (ValueError, KeyError, TypeError, AttributeError):

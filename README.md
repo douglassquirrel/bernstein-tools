@@ -839,6 +839,7 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   start is not known; a busy one; two or more; a background one; a listing of sessions or processes that cannot be read; a conductor; Cowork;
   `--background`. Two reasons need a word: **a command, a mail watch or a helper agent of its own still running** wakes the old session when it
   ends, and **a card other than its archive card** sets it working again once it is answered: either would leave two sessions at work in one folder.
+  A helper agent counts, here and in `conduct restart`, until its own transcript has come to its end, however long it writes nothing.
   The output and the Start message name the old session; the message tells the new one to read the handover first and then archive it. **The one
   risk left:** the old session does nothing unless somebody writes in it. While both are alive `conduct check` rings neither, since it cannot tell
   which to ring. With no session alive it is a plain start; the dry run decides the same.
@@ -2870,8 +2871,11 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's reading of the change below): **`conduct start --beside` and `conduct restart` open no session beside an old one whose helper agent is still at work,
+  though it has written nothing for more than 3 minutes:** its end would wake the old session, and two would be at work in one folder. One that has given its report no longer holds
+  the next session up for those 3 minutes. The words and the exit codes are as they were (3 and 5).
 - 26 December 2026 (gardener's reading of the change below): **`conduct stop` ends a background session only when nothing is cut off with it.** A helper agent counts as at work until
-  its transcript has come to its end, not only while it wrote in the last 3 minutes (`HELPER_MINUTES` still says so for podium, `conduct status`, `check` and `start --beside`); a
+  its transcript has come to its end, not only while it wrote in the last 3 minutes (`HELPER_MINUTES` still says so for podium, `conduct status` and `check`); a
   command beside `keep-warm` or the mail watch in one shell counts; a turn that the end of a job begins while `stop` looks is waited for. New reasons why one is left open (exit 5):
   `whether it has commands of its own running is not known (the process listing does not show its process)` and `what it still runs is not known (claude lists it as busy, and no
   command or helper agent of its own was found)`. `conduct check` no longer calls an idle session asleep while the processes cannot be read. podium needs no restart for this.

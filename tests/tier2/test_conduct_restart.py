@@ -510,7 +510,6 @@ def test_nothing_is_sent_or_opened_beside_an_old_session_still_at_work(world, ho
     assert "Step 3 of 3" not in out and "opening the link anyway" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nor_beside_one_whose_helper_agent_has_long_been_silent(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=20\n")

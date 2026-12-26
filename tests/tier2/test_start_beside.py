@@ -135,7 +135,6 @@ def test_a_helper_agent_at_work_is_refused_while_it_writes(world):
     refused(world, "has 1 helper agent still at work, whose end wakes it")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("minutes_ago", [4, 90])
 def test_and_however_long_it_has_written_nothing(world, minutes_ago):
     left(world)
@@ -143,7 +142,6 @@ def test_and_however_long_it_has_written_nothing(world, minutes_ago):
     refused(world, "has 1 helper agent still at work, whose end wakes it")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_has_handed_its_report_over_just_now_holds_nothing_up(world):
     left(world)
     helper(world, REPORTED, minutes_ago=0)
