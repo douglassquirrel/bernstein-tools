@@ -9,17 +9,20 @@ import pytest
 from conftest import NOW, tree
 from test_conduct import opened, rolled_out, sent
 from test_conduct_background_notes import agents
+from test_conduct_check import SOUPS, STEWS, Factory
 from test_conduct_reset import lost, writes
 from test_conduct_restart import JOB, handing_over, session, soups, staying, subjects
 from test_conduct_restart_conductor import MINE, maestro
 from test_conduct_status import entry
 from test_conduct_usage import RECORD, read, readings_path
-from test_conduct_watch import QUESTION_LINE, at_question
+from test_conduct_watch import QUESTION_LINE, at_question, state_file
+from test_ring_verb import soups as waiting_for
 
 from bernstein import conduct
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WHY = "No space left on device"
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 STOPPED = f"conduct: what it prints cannot be written ({WHY}): it stopped"
 BEFORE = " before anything was sent or changed\n"
 GOES_ON = f"conduct: what it prints cannot be written ({WHY}): the run goes on, and keeps what it could not print until it can\n"
@@ -117,10 +120,30 @@ def test_a_reading_that_is_recorded_is_not_said_to_have_stopped(world):
     assert code == 0 and "Recorded a reading" in err and "it stopped" not in err and read(readings_path(world)).count("\n") == 1
 
 
-def test_an_event_that_watch_has_marked_as_said_is_said_somewhere(world):
+@waiting
+@pytest.mark.parametrize("flags", [(), ("--json",)])
+@pytest.mark.parametrize("err", [io.StringIO, Full])
+def test_an_event_that_watch_could_not_print_is_not_marked_as_said_and_the_next_watch_says_it(world, flags, err):
     at_question(world)
-    code, err = run(world, Full(), "watch", "soups-tools")
-    assert (code, err) == (0, GOES_ON + FOLLOWS.format("output") + QUESTION_LINE)
+    code, said = run(world, Full(), "watch", "soups-tools", *flags, err=err())
+    assert (code, said) == (4, "" if err is Full else STOPPED + "\n") and not os.path.exists(state_file(world))
+    out = io.StringIO()
+    assert run(world, out, "watch", "soups-tools") == (0, "") and out.getvalue() == QUESTION_LINE
+
+
+@waiting
+def test_watch_prints_an_event_before_it_marks_it_as_said(world):
+    at_question(world)
+    marked = []
+
+    class Looking(io.StringIO):
+        def write(self, text):
+            marked.append(os.path.exists(state_file(world)))
+            return super().write(text)
+    out = Looking()
+    assert run(world, out, "watch", "soups-tools") == (0, "")
+    assert (out.getvalue(), marked) == (QUESTION_LINE, [False]) and os.path.exists(state_file(world))
+    assert run(world, io.StringIO(), "watch", "soups-tools", "--timeout", "10")[0] == 5                # it was marked: not said again
 
 
 def test_a_reset_whose_warning_cannot_be_printed_changes_nothing(world):
@@ -191,3 +214,59 @@ def test_a_reader_that_has_gone_gives_a_plain_message_and_no_traceback(world):
                           check=False)
     os.close(writer)
     assert (done.returncode, done.stderr) == (4, "conduct: what it prints cannot be written (Broken pipe): it stopped\n")
+
+
+# --- rods and ring: a last look before the first pace, and before the first ring ---
+
+@pytest.fixture
+def factory(world):
+    """soups and stews at the normal pace and pies at the relaxed one, all three on the check's list."""
+    made = Factory(world)
+    made.has(SOUPS, "idle").has(STEWS, "busy").has("pies-tools", "idle", watch=False).look(0)
+    made.boxes["pies-tools"]["pace"] = "relaxed"
+    made.lay()
+    return made
+
+
+@waiting
+def test_rods_in_whose_first_words_cannot_be_printed_sets_and_keeps_nothing(world, factory):
+    assert run(world, Full(), "rods", "in") == (4, STOPPED + BEFORE)
+    assert factory.did() == [] and not os.path.exists(os.path.join(world.home, ".bernstein", "rods.json"))
+
+
+@waiting
+def test_rods_out_whose_first_words_cannot_be_printed_sets_nothing_and_the_rods_stay_in(world, factory):
+    assert run(world, io.StringIO(), "rods", "in") == (0, "")
+    kept = factory.state("rods.json")
+    factory.boxes[STEWS]["pace"] = "relaxed"                    # soups is at the normal pace, which rods out says first
+    factory.lay()
+    done = len(factory.did())
+    assert run(world, Full(), "rods", "out") == (4, STOPPED + BEFORE)
+    assert len(factory.did()) == done and factory.state("rods.json") == kept
+
+
+def test_rods_out_that_says_nothing_first_goes_on_to_its_end(world, factory):
+    assert run(world, io.StringIO(), "rods", "in") == (0, "")
+    for name in (SOUPS, STEWS):
+        factory.boxes[name]["pace"] = "relaxed"
+    factory.lay()
+    code, err = run(world, Full(), "rods", "out")
+    assert code == 0 and err.startswith(GOES_ON + FOLLOWS.format("output") + f"Set the pace of {SOUPS} to normal.\n")
+    assert factory.state("rods.json")["in"] is False
+
+
+def rings(world):
+    return [c for c in world.calls() if c["prog"] == "claude" and c["args"][:1] == ["-p"]]
+
+
+@waiting
+def test_a_ring_whose_first_words_cannot_be_printed_rings_nobody(world):
+    waiting_for(world)
+    assert run(world, Full(), "ring", "stews-tools", "soups-tools") == (4, STOPPED + BEFORE) and rings(world) == []
+
+
+def test_a_ring_that_says_nothing_first_goes_on_to_its_end(world):
+    waiting_for(world)
+    code, err = run(world, Full(), "ring", "soups-tools", "stews-tools")
+    assert code == 0 and len(rings(world)) == 1
+    assert err.startswith(GOES_ON + FOLLOWS.format("output") + "Rang soups-tools's session (") and "Passed over: stews-tools: " in err
