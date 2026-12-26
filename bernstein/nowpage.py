@@ -9,7 +9,7 @@ import re
 import urllib.parse
 
 from bernstein import awake as awake_page
-from bernstein import fuel, loadword, podium, succession
+from bernstein import factorycheck, fuel, loadword, podium, succession
 from bernstein.live import app_record
 from bernstein.podium import as_of, e, old_line, span, stamp
 
@@ -512,16 +512,29 @@ STRIP_VERBS = {"stop": ("Shut down", "Shutting down", SQUARE, STOP_ASKS),
                podium.ASK: ("Restart", "Restarting", ARROW, ASK_ASKS)}
 
 
+def runs_words(found):
+    """Every command and helper agent that conduct found under a session (`live.working.runs`), in words; "" for none, None where it is not known."""
+    runs = found.get("runs") if isinstance(found.get("runs"), dict) else {}
+    jobs, helpers = runs.get("jobs"), runs.get("helpers")
+    if not isinstance(jobs, list) or not podium.count(helpers) or not all(
+            isinstance(job, dict) and (job.get("seconds") is None or podium.count(job["seconds"])) for job in jobs):
+        return None
+    return factorycheck.work_words([{"seconds": job.get("seconds"), "what": text_of(job, "what")} for job in jobs], helpers)
+
+
 def under_it(live, verb, now):
     """What runs under a session, as the question before a Shut down or a Restart says it (Request 104), from what conduct said
-    (`live.working`) and nothing worked out: the jobs, helper agents and declared end, or that nothing does, or that it is mid-turn, or that
-    it is not known."""
-    found = live.get("working")
+    (`live.working`) and nothing worked out: the jobs, helper agents and declared end, or that it is mid-turn, or that it is not known; that nothing
+    does only where conduct has looked and found nothing, not even a job that was never seen to move."""
+    not_known, found = "What is running under it is not known.", live.get("working")
     if not isinstance(found, dict):
-        return "What is running under it is not known."
+        return not_known
+    ends = f"{STRIP_VERBS[verb][1]} ends them."
     if found.get("background") is True:
-        return "Running under it: " + "; ".join([background_said(found, now)] + work_small(found, now)) + f". {STRIP_VERBS[verb][1]} ends them."
-    return "It is in the middle of a turn." if live.get("status") == "busy" else "Nothing is running under it."
+        return "Running under it: " + "; ".join([background_said(found, now)] + work_small(found, now)) + f". {ends}"
+    words, busy = runs_words(found), live.get("status") == "busy"
+    said = not_known if words is None else f"It has {words}. {ends}" if words else "" if busy else "Nothing is running under it."
+    return " ".join(["It is in the middle of a turn."] * busy + [said] * bool(said))
 
 
 ASK_CUT = 240       # characters of a status line or a job the question gives; the whole is on the card and on the Projects page

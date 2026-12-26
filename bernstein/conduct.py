@@ -3825,17 +3825,21 @@ def dream(a, s, env, now, out, err, sleep):
     bells.finish()
 
 
-def working_of(row, jobs, said, s, now, store):
+def working_of(row, jobs, said, s, now, store, processes):
     """`live.working` of a row with a live session (Request 100, slice 2): what `working.verdict` says of its jobs (with how they move: said,
     one for each of jobs), the helper agents writing, a declared end, and its waits on the server. The session's transcript, in store, is read only for a
-    job that counts, for that job's description."""
+    job that counts, for that job's description. Beside it `runs`: every command and helper agent that ending the session may end too, whether seen to
+    move or not, as conduct stop counts them; None where that is not known. processes: what serverwaits.read printed, or None."""
     ident = row["live"].get("id")
     seen = [dict(one, seconds=job["seconds"]) for job, one in zip(jobs, said)]
     whats = {one["pid"]: working.description_of(store, ident, job["command"])
              for job, one in zip(jobs, seen) if one["moving"] is not False or one["still_minutes"] is not None}
     helpers, flows = working.helpers_writing(store, ident, now, int(s["HELPER_MINUTES"]), apart=True)
-    return working.verdict(seen, whats, helpers, working.declared(row["reported"], now), row["server_waits"] or [],
-                           row.get("card_places") or [], workflow_helpers=flows)
+    found = working.verdict(seen, whats, helpers, working.declared(row["reported"], now), row["server_waits"] or [],
+                            row.get("card_places") or [], workflow_helpers=flows)
+    known = processes is not None and row["live"].get("pid") in serverwaits.table(processes)
+    return {**found, "runs": {"jobs": [{"seconds": job["seconds"], "what": whats.get(job["pid"])} for job in jobs if not ownjobs.keep_warm(job)],
+                              "helpers": working.helpers_unfinished(store, ident)} if known else None}
 
 
 def unopened(row, s, env, now, err):
@@ -4008,7 +4012,8 @@ def status(a, s, env, now, out, err, sleep):
         for row in rows:        # Request 100, slice 2: whether a session that uses no tokens is working in the background
             if row["live"] is not None:
                 store = sight.store_of(row["live"].get("id"))
-                row["live"]["working"] = working_of(row, jobs_of.get(row["mailbox"], []), said_of.get(row["mailbox"], []), s, now, store)
+                row["live"]["working"] = working_of(row, jobs_of.get(row["mailbox"], []), said_of.get(row["mailbox"], []), s, now, store,
+                                                    processes)
                 # Request 111: what a session at work is working on, for one that is busy (the transcript is read from its end, one turn)
                 row["live"]["doing"] = (doing.of(store, row["live"].get("id"), row.get("reported"), now)
                                         if row["live"].get("status") == "busy" else None)

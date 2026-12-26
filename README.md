@@ -2877,6 +2877,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's reading): **podium's question before Shut down and Restart says "Nothing is running under it." only where `conduct` has looked and found nothing.** A
+  command that was never seen to move, or a helper agent that has long been silent, is named, also in the middle of a turn; where it cannot be told, it says that it is not known.
+  `conduct status --json` has a new key for it, `live.working.runs`: `{"jobs": [{"seconds", "what"}], "helpers"}`, without the session's `keep-warm` and mail watch, or null where that
+  is not known. **podium needs a restart for this.**
 - 26 December 2026 (gardener's reading, and bernstein's trials): **a session in the background no longer counts as busy for good** where its turn was interrupted by hand, where
   `/compact` or another command of `claude`'s own was the last thing done, or where a helper's end left a notice that `claude` never answers: it is `idle`, so `conduct stop` ends it
   after its handover and `conduct check` rings it when it has fallen asleep. Where its transcript cannot tell, `conduct stop` says so in place of "it is busy": `claude lists it as

@@ -54,7 +54,10 @@ line under **Just now** at the foot is a card of its own, with an edge and tint 
 - **Nothing is sent at one press.** A press opens a small question inside the entry (Escape or Cancel closes it; the focus starts on
   Cancel): what will be done to which project, **what is running under the session** as `conduct status` says it (`live.working`: the job
   and its own description, helper agents writing, a declared end, "Nothing is running under it.", "It is in the middle of a turn.", or
-  "What is running under it is not known."), then **Shut down**/**Restart** and **Cancel**. The words are text, never markup. The page
+  "What is running under it is not known."), then **Shut down**/**Restart** and **Cancel**. **That nothing runs is said only where `conduct`
+  has looked and found nothing** (since 26 December 2026; `live.working.runs`): a command that was never seen to move, or a helper agent that has
+  long been silent, is named ("It has a command of its own running ("a server", for 12 minutes). Shutting down ends them."), also in the middle of a
+  turn, and where the processes could not be read, or do not show the session, it says that it is not known. The words are text, never markup. The page
   makes the question again at every refresh and keeps only which project and verb is open, so the refresh neither closes it nor moves it to
   another entry, and the focus stays on the same button. If the session has gone by then, a line at the top says "NAME: its session has
   gone: nothing was sent." Nothing is refused because something is running: it is your choice.

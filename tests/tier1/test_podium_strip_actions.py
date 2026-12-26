@@ -250,7 +250,6 @@ def test_the_question_says_what_runs_under_the_session_from_what_conduct_said_an
     assert ask_text(html, "soups", "stop").endswith("Shut down Cancel") and "hidden" in html   # asked first, then sent
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("what, row, said", [
     ("a job that was never seen to move", bg("soups", runs([{"seconds": 720, "what": "a server"}])),
      'It has a command of its own running ("a server", for 12 minutes). Shutting down ends them.'),

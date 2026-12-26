@@ -68,7 +68,6 @@ def row(world, name="soups-tools"):
 
 # --- a session alive, and none ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("status", ["idle", "busy"])
 def test_status_names_the_session_alive_in_a_project_s_folder_and_says_busy_or_idle(world, status):
     folder = claw(world, "fresh")
@@ -131,11 +130,11 @@ def test_the_field_comes_after_the_pace_and_before_what_the_session_reports(worl
         '  pace normal  alive ("soups-tools · 18 October", idle)  reporting "dormant"\n')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_two_sessions_in_one_folder_are_said_with_each_name(world):
     folder = claw(world, "fresh")
     world.live([listed(folder, name="second", started=1792051260000, status="busy", pid=2),
                 listed(folder, name="first", pid=1)])
+    world.processes(" 1 0 05:00:00 claude\n 2 0 05:00:00 claude\n")
     assert after_pace(world.conduct("status")[1]) == (
         '2 sessions alive in its folder ("first", idle; "second", busy)')
     assert row(world)["live"] == dict({"name": "second", "status": "busy", "kind": "interactive",

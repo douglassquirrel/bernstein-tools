@@ -64,13 +64,11 @@ def test_a_moving_job_makes_the_session_working_and_its_description_is_the_words
 
 # --- live.working.runs: what ending the session would end with it ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_job_is_among_what_runs_with_its_description_while_it_moves(world):
     moving_job(world)
     assert runs(world) == {"jobs": [{"seconds": 11204, "what": "tonight's seven items"}], "helpers": 0}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_job_that_was_never_seen_to_move_is_among_what_runs_though_it_does_not_make_the_session_working(world):
     alive(world)
     kept(world, cpu=5.0)
@@ -78,7 +76,6 @@ def test_a_job_that_was_never_seen_to_move_is_among_what_runs_though_it_does_not
     assert working(world) == OFF and runs(world) == {"jobs": [{"seconds": 11204, "what": None}], "helpers": 0}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("processes", [WARM, WATCH], ids=["keep-warm", "the mail watch"])
 def test_a_keep_warm_and_a_mail_watch_are_not(world, processes):
     alive(world)
@@ -86,7 +83,6 @@ def test_a_keep_warm_and_a_mail_watch_are_not(world, processes):
     assert runs(world) == {"jobs": [], "helpers": 0}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_helper_agent_is_until_its_transcript_ends_however_long_it_is_silent(world):
     alive(world)
     agent(world, ASKED, minutes_ago=90)
@@ -95,7 +91,6 @@ def test_a_helper_agent_is_until_its_transcript_ends_however_long_it_is_silent(w
     assert runs(world)["helpers"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_runs_is_not_known_where_the_process_listing_cannot_be_read_or_does_not_show_the_session(world):
     alive(world)
     world.processes("  300     1 05:00:00 something else\n")
