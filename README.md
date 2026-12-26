@@ -1211,7 +1211,9 @@ until you next talk to it.
   `titled` is `true`; with none so titled, the newest, `titled` is `false`, and the text form ends the project's line with `its session: the newest
   in its folder, since none there is titled "NAME · ..."`: it may be a chat of your own. `newer` is the newest of the sessions with
   another title where that was active later than the one titled so (`{"id", "link", "last_activity"}`), else `null`: a session that has just begun has not
-  its name yet. The text form says `a newer session in its folder has another title`, and podium's Projects page has a second link, "Open the newer one". The link opens that session in the app. `app` says
+  its name yet. The text form says `a newer session in its folder has another title`, and podium's Projects page has a second link, "Open the newer one". The link opens that session in the app. `transcript`
+  (since 26 December 2026, a `code` session's only) is the id by which `claude agents` lists it, or `null`: where it is not `live`'s `id`, the app's session is
+  not the one that is alive, as when that one runs in the background. `app` says
   which kind it is:
   - `code`: a Claude Code session whose folder is the project's, the newest that is not archived
     (`claude://claude.ai/epitaxy/<id>`), with when it was last active. Read from the app's session files
@@ -2851,6 +2853,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (Request 155, first piece): **podium opens a session that runs in the background,** on every page: its button says "Open on claude.ai" and opens a page beside podium's. Before, the Projects page had no such link, and wherever the app still kept an earlier session of the project podium opened that one, and took its unread reply or question for the background session's. Where the link is not known podium says so. `conduct status --json`: `session` has `transcript` besides. Needs one restart of podium.
 - 26 December 2026 (Request 153): **`conduct restart` takes a feeler, and podium offers Restart on its entry,** as for any other project: the same checks, dry run, `--brief` and `--no-form`. Refused, and not offered, while a Finish stands: where bernstein's newest Start or Finish to it is a Finish. `conduct finish` is as it was. Needs one restart of podium.
 - 26 December 2026 (Squirrel's yes): **podium's Fuel page shows the forecast as a table:** the verdict on top, then a row for each bar with the per cent used, at the target, when the per cent is reached and the cost a point, the bar nearer its limit first. It takes the place of the long sentence, and of the sentence on the Fable bar. Nothing is left out. Needs one restart of podium.
 - 26 December 2026 (gardener's review of Request 152): **podium's Fuel page is right in every state of a target:** a bar at or over the target's per cent is "already used"; once the target's time has passed the time is that of the full bar; with the Fable bar named the main bar's figures follow; an assumed figure is called so. `conduct watch` that cannot print says how many events wait. Needs the same restart of podium.

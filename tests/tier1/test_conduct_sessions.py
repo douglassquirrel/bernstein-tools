@@ -30,9 +30,9 @@ def test_the_newest_session_that_is_not_archived_is_found_for_each_folder(tmp_pa
     session(store, D, other, 1794300000000, account="acct2/org2")
     assert conduct.app_sessions(store) == {
         os.path.realpath(tools): {"id": B, "link": "claude://claude.ai/epitaxy/" + B, "app": "code",
-                                  "last_activity": "2026-11-11T12:58:12Z", "focused": None, "summary": None},
+                                  "last_activity": "2026-11-11T12:58:12Z", "focused": None, "summary": None, "transcript": None},
         os.path.realpath(other): {"id": D, "link": "claude://claude.ai/epitaxy/" + D, "app": "code",
-                                  "last_activity": "2026-11-10T08:40:00Z", "focused": None, "summary": None}}
+                                  "last_activity": "2026-11-10T08:40:00Z", "focused": None, "summary": None, "transcript": None}}
 
 
 def test_a_folder_reached_through_a_link_is_the_same_folder(tmp_path):

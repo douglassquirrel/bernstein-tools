@@ -83,5 +83,5 @@ def test_the_words_are_one_line_and_not_longer_than_a_sentence_or_two(tmp_path):
 def test_the_other_things_in_the_record_are_still_not_passed_on(tmp_path):
     record = found(tmp_path, postTurnSummary=GOOD, postTurnSummaryFor="u-2", lastAssistantUuid="u-2", title="a private title",
                    lastTurnReport="private", gitAnchors=["x"])
-    assert set(record) == {"id", "link", "app", "last_activity", "focused", "summary"}
+    assert set(record) == {"id", "link", "app", "last_activity", "focused", "summary", "transcript"}
     assert "private" not in repr(record).replace("private words", "")

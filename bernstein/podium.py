@@ -22,7 +22,7 @@ import subprocess
 import threading
 import urllib.parse
 
-from bernstein import apart, fuel, growth, loadword, tokenbudget, watches
+from bernstein import apart, background, fuel, growth, loadword, tokenbudget, watches
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
 from bernstein.prints import NOT_ALL_PRINTED
@@ -265,13 +265,46 @@ OPEN_LINK = re.compile(r"claude://claude\.ai/(epitaxy/local_[0-9a-f]{8}-[0-9a-f]
                        r"|cowork/session_[A-Za-z0-9]{8,64})")
 
 
+def in_background(row):
+    """The session alive in the row's folder when it is a background one, or None."""
+    live = row.get("live")
+    return live if isinstance(live, dict) and live.get("kind") == "background" else None
+
+
+def app_record(row):
+    """What the desktop app keeps of the row's session ({} where nothing is kept). Beside a background session that is alive it is nearly always an
+    earlier session's: it is then given only where it is of the very session that is alive (Request 155)."""
+    found, live = row.get("session"), in_background(row)
+    if not isinstance(found, dict) or (live and (live.get("id") is None or found.get("transcript") != live["id"])):
+        return {}
+    return found
+
+
+BESIDE = ' target="_blank" rel="noopener noreferrer"'       # a page of the web opens beside podium's, never in its place
+IN_BACKGROUND = "A session in the background, which the Claude app does not show: opens it on claude.ai/code"
+
+
+def way_to(row):
+    """(the address of the row's session, or None; what else its link says in the tag): the app's own link, and for a background session that the app
+    has not, the claude.ai/code one conduct kept. Only a link of those two shapes is ever put on a page, whatever the listing says."""
+    link = app_record(row).get("link")
+    if isinstance(link, str) and OPEN_LINK.fullmatch(link):
+        return link, ""
+    kept = (in_background(row) or {}).get("link")
+    if isinstance(kept, str) and background.LINK.fullmatch(kept):
+        return kept, f'{BESIDE} title="{e(IN_BACKGROUND)}"'
+    return None, ""
+
+
 def open_link(row, now):
-    """A link that opens the project's newest session in the desktop app, when conduct found one. Only the
-    app's own kind of link is ever put on the page, whatever the listing says."""
-    found = row.get("session")
-    link = found.get("link") if isinstance(found, dict) else None
-    if not isinstance(link, str) or not OPEN_LINK.fullmatch(link):
-        return ""
+    """The button that opens the project's session: its newest in the desktop app, when conduct found one, or the background one that is alive,
+    where words say so when its link is not known."""
+    link, web = way_to(row)
+    if web:
+        return f'<a class="open" href="{e(link)}"{web}>Open on claude.ai</a>'
+    if link is None:
+        return '<span class="nolink">link not known</span>' if in_background(row) else ""
+    found = app_record(row)
     when = stamp(found.get("last_activity"))
     title = "Open its newest session in the Claude app" + (f" (last active {clock(when, now)})" if when else "")
     return f'<a class="open" href="{e(link)}" title="{e(title)}">Open</a>' + newer_link(found.get("newer"), now)

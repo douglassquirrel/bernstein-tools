@@ -1137,7 +1137,8 @@ def app_summary(data):
 
 def app_sessions(store, transcripts=None, names=None):
     """The newest Claude Code session that is not archived, for each folder one was opened in, from the
-    desktop app's own store: {real folder: {id, link, app, last_activity, focused, summary}}. A run that a scheduled task started is
+    desktop app's own store: {real folder: {id, link, app, last_activity, focused, summary, transcript}}; transcript is the id by which
+    `claude agents` lists that session, or None. A run that a scheduled task started is
     never one (Request 151). With names, {real folder: the project's name}, the newest titled as conduct start titles the project's own is
     taken before any other in its folder, and `titled` says whether it is; `newer` is then the newest of the others where that was active later (one
     that has just begun has not its name yet), as {id, link, last_activity}, else None. The store is the app's, not ours:
@@ -1165,6 +1166,7 @@ def app_sessions(store, transcripts=None, names=None):
             newest[folder] = ((titled, last), {"id": sid, "link": "claude://claude.ai/epitaxy/" + sid, "app": "code",
                                      "last_activity": f"{when:%Y-%m-%dT%H:%M:%SZ}",
                                      "focused": app_stamp(data.get("lastFocusedAt")), "summary": app_summary(data),
+                                     "transcript": data["cliSessionId"] if isinstance(data.get("cliSessionId"), str) and data["cliSessionId"] else None,
                                      **({} if name is None else {"titled": titled, "newer": None})},
                               data.get("cliSessionId"))
         if name is not None and not titled and last > strangers.get(folder, (0,))[0]:

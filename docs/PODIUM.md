@@ -122,7 +122,10 @@ sessions alive on the Mac, each once, in four groups with their counts (an empty
 - **Idle:** how long since its last real reply, and, when it runs a job of its own (a download, a build: not its mail watch), that
   and for how long.
 
-Each session has **Open** (the app's own link). A session that waits for a project is **one sentence**: `waiting for stews-tools: the new
+Each session has **Open** (the app's own link). **A session that runs in the background** (Request 155), which the Claude app does not show, has **Open on
+claude.ai** instead: the link that `conduct start --background` kept, in a page beside podium's, on Now, the strip and Projects. The app's record of an earlier
+session of the project is never taken for it: neither its link nor its unopened reply or question. Where the link was not kept (a session started by hand),
+the entry says "link not known". A session that waits for a project is **one sentence**: `waiting for stews-tools: the new
 spoon · 40 min` (under Needs you: `which spoon · also waiting for stews-tools · 40 min · said at 09:00Z`), each project's name a small link: it opens that
 project's session where one is alive, is a Start (the same dialog as on Projects) where none is, and is plain text where the project has no
 mailbox, cannot be started or has no link to open. A project waited for is never a line of its own. A timer's "Keep-warm check" turns are looked past: they neither hide a question nor make a

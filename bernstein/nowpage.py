@@ -9,7 +9,7 @@ import re
 import urllib.parse
 
 from bernstein import awake as awake_page
-from bernstein import background, fuel, loadword, podium, succession
+from bernstein import fuel, loadword, podium, succession
 from bernstein.podium import as_of, e, old_line, span, stamp
 
 GROUPS = (("needs", "Needs you"), ("new", "New for you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
@@ -99,7 +99,7 @@ def session_of(row, now):
     words = text_of(reported, "status") if waiting else None
     last, status = text_of(live, "last_reply"), live.get("status")
     said_since = text_of(row, "waiting_since")
-    record = row.get("session") if isinstance(row.get("session"), dict) else {}
+    record = podium.app_record(row)
     app = record.get("summary") if (isinstance(record.get("summary"), dict) and record["summary"].get("newest") is True
                                     and record["summary"].get("passed_over") is not True) else {}      # Request 107: not about a keep-warm turn
     wanted = text_of(app, "needs_action") or ""
@@ -227,18 +227,6 @@ def work_small(found, now):
     return small
 
 
-def open_for(row, live, now):
-    """The way to a session: the app's own link when the app has it, for a background session the claude.ai/code link conduct
-    kept, and where that is not known, the words that say so in place of a button. Only a link of those two shapes is ever used."""
-    link = podium.open_link(row, now)
-    if link or live.get("kind") != "background":
-        return link
-    found = live.get("link")
-    if isinstance(found, str) and background.LINK.fullmatch(found):
-        return f'<a class="open" href="{e(found)}" title="Open it on claude.ai/code">Open</a>'
-    return '<span class="nolink">link not known</span>'
-
-
 def own_jobs_said(live):
     jobs = live.get("own_jobs")
     if not isinstance(jobs, dict) or not isinstance(jobs.get("count"), int) or jobs["count"] < 1:
@@ -258,8 +246,9 @@ def project_link(name, by_name, now):
     if row is None:
         return plain
     if isinstance(row.get("live"), dict):
-        link = link_of(row, row["live"])
-        return f'<a class="to" href="{e(link)}" title="Open its newest session in the Claude app">{e(name)}</a>' if link else plain
+        link, web = podium.way_to(row)
+        says = web or ' title="Open its newest session in the Claude app"'
+        return f'<a class="to" href="{e(link)}"{says}>{e(name)}</a>' if link else plain
     if row.get("kind") is not None and not row.get("refused"):
         note = podium.noted(podium.button_note(row, "start")) or f' title="Start {e(name)}"'
         return f'<button type="button" class="act to" data-verb="start" data-project="{e(name)}"{note}>{e(name)}</button>'
@@ -314,7 +303,7 @@ def session_html(found, by_name, now):
     if isinstance(count, int) and not isinstance(count, bool) and count > 1:
         extra.append(f"{count} sessions in this folder")
     more = "".join(f'<span class="small">{e(x)}</span>' for x in extra)
-    link = open_for(row, live, now)
+    link = podium.open_link(row, now)
     bar = thermometer(row)
     marks = (" bg" if group == "working" and found["background"] else "") + (" therm-on" if bar else "")
     return (f'<li class="sess g-{group}{marks}" data-project="{e(row["mailbox"])}"><div class="head">'
@@ -490,17 +479,6 @@ def awake_parts(told, now, strip=False):
     return (html, "") if trouble else ("", html)
 
 
-def link_of(row, live):
-    """The address an entry of the strip goes to, or None: the app's own link for the session, and for a background session
-    the claude.ai/code one conduct kept. Only a link of those two shapes is ever used."""
-    found = row.get("session")
-    link = found.get("link") if isinstance(found, dict) else None
-    if isinstance(link, str) and podium.OPEN_LINK.fullmatch(link):
-        return link
-    kept = live.get("link") if live.get("kind") == "background" else None
-    return kept if isinstance(kept, str) and background.LINK.fullmatch(kept) else None
-
-
 def strip_words(found, now):
     """What an entry of the strip says after the name: a few words, and apart from them how long (the style cuts the words to one
     line and never the time). Whom a session waits for is named in the words."""
@@ -613,18 +591,18 @@ def says_html(said, now):
 
 def strip_entry(found, now, says=None):
     """One session as one entry of the strip: the whole entry is the link, the words wrap onto as many lines as they need and nothing is
-    cut, so there is no hover text but "link not known" where the app's link is not known. Its group's class gives it its colour.
+    cut, so there is no hover text but "link not known" where its link is not known, and what a background session's opens. Its group's class gives it its colour.
     Beside the link, not inside it, are the symbols for Shut down and Restart where conduct would accept them and no action is under
     way, each with its question; and what an action says (Request 104)."""
     row, name = found["row"], found["row"]["mailbox"]
-    link = link_of(row, found["live"])
+    link, web = podium.way_to(row)
     words, when = strip_words(found, now)
     bar = thermometer(row)
     hover = (f'class="words doing" title="{e(doing_title(found["doing"]))}"' if found["doing"] and found["group"] == "working"
              and not found["background"] else 'class="words"')           # Request 111: the rest of what it is working on, on the hover
     inside = (f'<span class="name">{e(name)}</span><span class="line"><span {hover}>{e(words)}</span>'
               + (f'<span class="when">{e(when)}</span>' if when else "") + "</span>")
-    entry = (f'<a class="slink" href="{e(link)}">{inside}</a>' if link
+    entry = (f'<a class="slink" href="{e(link)}"{web}>{inside}</a>' if link
              else f'<span class="slink" title="link not known">{inside}</span>') + bar      # the bar is the card's bottom edge, not the link's
     said = (says or {}).get(name)
     if only_him(found):

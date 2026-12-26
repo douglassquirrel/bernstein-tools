@@ -1,7 +1,6 @@
 import json
 import os
 
-import pytest
 from conftest import tree
 
 
@@ -175,7 +174,6 @@ def app_store(world, sessions):
     return store
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_gives_each_project_the_link_to_its_newest_session_in_the_desktop_app(world):
     _nc, tools, video = a_pair(world)
     store = app_store(world, [(SID, tools, 1794401892175, False), (OLD, tools, 1794300000000, False),
@@ -193,7 +191,6 @@ def test_status_gives_each_project_the_link_to_its_newest_session_in_the_desktop
     assert tree(store) == before                            # the app's store is only read
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_json_carries_when_he_last_opened_the_session_and_the_apps_account_of_its_last_turn(world):
     """Request 102: invented record; only the few facts podium needs, and the other things in the record are not passed on."""
     _nc, tools, _video = a_pair(world)
