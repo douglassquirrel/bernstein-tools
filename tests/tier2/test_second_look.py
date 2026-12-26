@@ -57,7 +57,6 @@ def in_a_turn(world, **how):
     return lambda: world.live([listed(folder, name=NAME)])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", VERBS)
 def test_it_is_rung_once_its_turn_is_over_and_the_message_still_unread(world, verb):
     sleep = Steps(nothing, in_a_turn(world, verb=verb))
@@ -66,7 +65,6 @@ def test_it_is_rung_once_its_turn_is_over_and_the_message_still_unread(world, ve
     assert len(ran(world, "-p")) == 1 and sleep.waited == [10, 10]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", VERBS)
 def test_one_that_reads_it_in_its_turn_is_not_rung_and_not_waited_for(world, verb):
     in_a_turn(world, verb=verb)
@@ -75,7 +73,6 @@ def test_one_that_reads_it_in_its_turn_is_not_rung_and_not_waited_for(world, ver
     assert (code, err) == (0, "") and "Rang" not in out and ran(world, "-p") == [] and sleep.waited == [10, 10]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", VERBS)
 def test_one_still_in_its_turn_after_a_minute_is_named_and_the_run_is_not_done(world, verb):
     in_a_turn(world, verb=verb)
@@ -86,14 +83,12 @@ def test_one_still_in_its_turn_after_a_minute_is_named_and_the_run_is_not_done(w
                    "turn ends, if the session looks at its mail then; for one that does not: conduct ring NAME\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_at_a_question_is_named_too(world):
     folder = claw(world, "fresh", pace="relaxed", status="waiting")
     unread(world)
     assert world.conduct("stop", SOUPS)[0] == 6 and folder and ran(world, "-p") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_has_handed_over_meanwhile_is_never_rung(world):
     over = in_a_turn(world)
 
@@ -104,7 +99,6 @@ def test_one_that_has_handed_over_meanwhile_is_never_rung(world):
     assert (code, err) == (0, "") and ran(world, "-p") == [] and out.endswith(f"{SOUPS} has handed over by now: it was not rung.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ring_that_fails_then_is_a_failure_as_ever(world):
     over = in_a_turn(world)
     world.fail("claude:-p")
@@ -112,7 +106,6 @@ def test_a_ring_that_fails_then_is_a_failure_as_ever(world):
     assert code == 6 and "the Stop message was sent to soups-tools, but its session" in err and "was not rung" in err and "lies unread" not in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how, why", [
     ("gone", "no session is alive in its folder any more"),
     ("several", f'2 sessions are alive in its folder ("{NAME}", idle; "second", idle): which to ring is not clear'),
@@ -135,7 +128,6 @@ def test_without_the_bell_there_is_no_second_look(world):
     assert (code, err, sleep.waited) == (0, "", []) and ran(world, "-p") == [] and "ring" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_that_it_would_be_rung_later_and_waits_for_nothing(world):
     in_a_turn(world)
     sleep = Steps()
@@ -144,7 +136,6 @@ def test_the_dry_run_says_that_it_would_be_rung_later_and_waits_for_nothing(worl
     assert f'Would ring soups-tools\'s session ("{NAME}", busy) once its turn is over, if the message is still unread then.\n' in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_a_wait_it_is_looked_at_as_long_as_the_handover_is_waited_for(world):
     over = in_a_turn(world)
 
@@ -156,7 +147,6 @@ def test_with_a_wait_it_is_looked_at_as_long_as_the_handover_is_waited_for(world
     assert (code, err) == (0, "") and out.endswith(RANG + f"{SOUPS} has handed over.\n") and sleep.waited == [10] * 10
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_wait_that_runs_out_names_it_as_well(world):
     in_a_turn(world)
     code, _, err = world.conduct("stop", SOUPS, "--wait", "10")
@@ -175,7 +165,6 @@ def behind(world, lines, pace="relaxed"):
     return folder
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("pace", ["relaxed", "normal"])
 def test_one_in_the_background_whose_turn_is_over_is_rung_at_once_though_listed_busy(world, pace):
     """Its keep-warm runs, or another command of its own. At the normal pace no mail watch of its runs."""
@@ -193,7 +182,6 @@ def test_at_the_normal_pace_one_whose_watch_runs_is_not_rung(world):
     assert code == 0 and "Rang" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("lines", [AT_WORK, None])
 def test_one_in_the_background_in_a_turn_or_with_no_transcript_is_looked_at_again(world, lines):
     behind(world, lines)
@@ -201,7 +189,6 @@ def test_one_in_the_background_in_a_turn_or_with_no_transcript_is_looked_at_agai
     assert (code, err) == (0, "") and "the line was delivered.\n" in out and len(ran(world, "-p")) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_of_one_opened_in_the_app_the_listing_is_believed(world):
     folder = claw(world, "fresh", pace="relaxed")
     world.live([listed(folder, name=NAME, sid=A, status="busy")])
@@ -212,7 +199,6 @@ def test_of_one_opened_in_the_app_the_listing_is_believed(world):
 
 # --- everybody ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_all_each_is_rung_on_its_own_account_and_those_in_a_turn_are_named_last_with_their_number(world):
     (stews, soups), account = two(world)
     more = [world.project(name, "code", sister="") for name in ("jams-tools", "pies-tools")]
@@ -230,7 +216,6 @@ def test_with_all_each_is_rung_on_its_own_account_and_those_in_a_turn_are_named_
                    "ends, if the session looks at its mail then; for one that does not: conduct ring NAME\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_listing_of_each_account_is_read_at_each_look(world):
     folders = [world.project(name, "code", sister="") for name in ("jams-tools", "pies-tools")]
     world.listing([entry(name, "fresh", pace="relaxed") for name in ("jams-tools", "pies-tools")])

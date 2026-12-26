@@ -1269,9 +1269,16 @@ the line is always:
 
 - **Which sessions.** A project whose session is a Claude Code session on the Mac, with exactly one session alive in its
   folder (`claude agents --json`), when its duty is stale; when nobody is on duty and no handover waits; or when its duty is
-  fresh, its pace is relaxed, it has not reported itself dormant, and the listing calls it idle. In the first two cases the
+  fresh, its pace is relaxed, it has not reported itself dormant, and its turn is over. In the first two cases the
   message used to be refused. With `--all`, each such session is rung in turn. Any other session is sent to as before, and
   not rung. A conductor's own session never is.
+- **A second look at one in a turn** (since 26 December 2026). A session at the relaxed pace that is in a turn reads its mail when the turn ends, but it may have
+  looked already, and the message then lay unread. So after all the messages are sent, `stop`, `dormant`, `wake` and `dream` look at each such session again, every 10
+  seconds for at most a minute (with `stop --wait`, for as long as that waits): once its turn is over and the message still unread, it is rung. One that has read it is
+  waited for no longer, and one that has handed over is never rung, since it would check in and take its duty back. The exit code is 6 as long as any message lies
+  unread: `the Stop message lies unread in the mailbox of 2 projects whose session is still in a turn: NAME, NAME. ...` comes last. `--no-ring` looks at nobody again.
+- **Whether a turn is over** is what the listing says (idle) of a session opened in the app. One in the background is listed as busy for as long as any command of its
+  own runs, its mail watch and `keep-warm` too, so there the end of its transcript tells; where that cannot be read it counts as in a turn.
 - **Not rung, and nothing sent:** two or more sessions in the folder (with a fresh duty the message is sent, and none is
   rung); no session alive (`wake` still sends, as before). Where the listing cannot be read, what was sent before is still
   sent, nothing more is, nothing is rung, and the exit code is 6.
@@ -1318,7 +1325,7 @@ could not be written), `conduct` counts the message as sent: it says so on stand
 sends it again, and carries on (opening the session, or waiting for the handover).
 
 A session sees mail at its own pace: at once when eager, at the next pause when normal, only at
-the end of a turn when relaxed. An idle relaxed session is rung ("The doorbell"); with `--no-ring`, a Stop to it waits
+the end of a turn when relaxed. A relaxed session whose turn is over is rung ("The doorbell"); with `--no-ring`, a Stop to it waits
 until you next talk to it.
 
 | Code | Meaning |
@@ -2846,6 +2853,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (bernstein's trial of the second account): **a Stop, Dormant, Wake or Dream to a session at the relaxed pace no longer lies unread.** One that was in a turn is
+  looked at again, for a minute at most, and rung once the turn is over and the message still unread; a session in the background is no longer taken for busy because its
+  `keep-warm` runs. **So these verbs can take a minute longer, and end with 6 where a message is unread at the end,** with the projects named last. The dry run says `Would ring
+  NAME's session (...) once its turn is over, if the message is still unread then.` `--no-ring` is as it was. See "The doorbell".
 - 26 December 2026 (Request 155, part 2, small mends): **`conduct stop --all` names a project in Claude Cowork whose duty is stale, and ends with 6:** it is sent no Stop, since
   nothing on the Mac can see its session, and nothing said so. **For a session on a further Claude account the words no longer say "in the app",** which does not show it; and
   where its start fails with "Workspace not trusted", the line that trusts the folder on that account follows. For the first account no such words change.

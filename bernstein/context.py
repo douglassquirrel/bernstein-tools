@@ -212,6 +212,33 @@ def turn_of(transcripts, transcript_id, block=BLOCK):
     return {"passed_over": last is not None and real != last, "real": uuid if isinstance(uuid, str) else None}
 
 
+ENDS = ("end_turn", "stop_sequence")          # the stop reasons of a reply after which nothing more comes until somebody writes
+
+
+def turn_over(transcripts, transcript_id, block=BLOCK):
+    """Whether the turn of the session with that transcript is over: its last line of the talk itself, not a sub-agent's, is a reply that ends one. None where
+    that is not known: not one transcript of that name, none that can be read, or no such line."""
+    if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
+        return None
+    found = glob.glob(os.path.join(glob.escape(transcripts), "*", transcript_id + ".jsonl"))
+    if len(found) != 1:
+        return None
+    try:
+        for line in lines_from_the_end(found[0], block):
+            if b'"user"' not in line and b'"assistant"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:              # half written: something is going on
+                return False
+            if isinstance(row, dict) and row.get("type") in ("user", "assistant") and not row.get("isSidechain"):
+                message = row.get("message")
+                return row["type"] == "assistant" and isinstance(message, dict) and message.get("stop_reason") in ENDS
+    except OSError:
+        return None
+    return None
+
+
 NO_MODEL = "<synthetic>"        # what stands for the model in a reply that is claude's own, an error for the most part
 
 

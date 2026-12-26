@@ -23,7 +23,6 @@ def over(folder, lines, end="\n"):
     return context.turn_over(str(folder), ID, block=64)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("lines, said", [
     ([ASKED, ENDED], True), ([ASKED, CALLED, ANSWERED, ENDED, TOOK], True), ([ASKED, ENDED, TOOK, *OTHER], True), ([ASKED, CUT], True),
     ([ASKED, ENDED, dict(CALLED, isSidechain=True)], True),
@@ -34,20 +33,17 @@ def test_a_turn_is_over_where_the_last_line_of_the_talk_is_a_reply_that_ends_it(
     assert over(tmp_path, lines) is said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_line_that_is_being_written_is_a_turn_that_goes_on(tmp_path):
     assert over(tmp_path, [ASKED, ENDED, ASKED], end="") is False
     assert over(tmp_path, [ASKED, ENDED], end='\n{"type": "user", "mess') is False
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("ident", [None, "../x", "bbbbbbbb-0000-4000-8000-000000000000"])
 def test_it_is_not_known_without_the_one_transcript(tmp_path, ident):
     over(tmp_path, [ASKED, ENDED])
     assert context.turn_over(str(tmp_path), ident) is None
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_is_not_known_where_there_are_two_or_it_cannot_be_read(tmp_path):
     over(tmp_path, [ASKED, ENDED])
     path = tmp_path / "-invented" / f"{ID}.jsonl"
