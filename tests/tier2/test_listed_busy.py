@@ -100,6 +100,27 @@ def test_one_that_handed_over_with_its_keep_warm_running_is_ended(world):
     assert (code, err) == (0, "") and out.endswith(IS_ENDED) and stopped(world) == [["stop", ID]]
 
 
+INTERRUPTED = [*AT_WORK, {"type": "user", "message": {"content": [{"type": "text", "text": "[Request interrupted by user]"}]}}]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_whose_turn_was_interrupted_by_hand_is_ended_though_its_keep_warm_runs(world):
+    handed_over(world, INTERRUPTED)
+    world.processes(WARM)
+    code, out, err = world.conduct("stop", SOUPS)
+    assert (code, err) == (0, "") and out.endswith(IS_ENDED) and stopped(world) == [["stop", ID]]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_its_transcript_cannot_tell_that_is_what_is_said(world):
+    handed_over(world)
+    world.processes(WARM)
+    os.remove(os.path.join(world.home, ".claude", "projects", "-invented", f"{A}.jsonl"))
+    code, _, err = world.conduct("stop", SOUPS)
+    assert code == 5 and stopped(world) == []
+    assert "is still open: claude lists it as busy, and its transcript cannot tell whether its turn is over. To end it:\n" in err
+
+
 def test_one_with_a_job_running_is_left_open_and_the_job_is_named(world):
     """Else the line under it, claude stop, would end a render unsaid."""
     handed_over(world)

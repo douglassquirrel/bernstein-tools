@@ -2,6 +2,8 @@
 while a command of its own runs, long after its turn. The lines are invented, in the form that Claude Code writes."""
 
 import json
+import os
+import time
 
 import pytest
 
@@ -53,6 +55,58 @@ def test_a_turn_is_not_over_while_a_message_waits_in_the_queue(tmp_path, lines):
     [IN, IN, OUT, ASKED, ENDED, OUT, ASKED, ENDED], [ASKED, ENDED, queued("another")], [ASKED, ENDED, queued(None)]])
 def test_it_is_over_once_every_message_was_given_to_the_session(tmp_path, lines):
     assert over(tmp_path, lines) is True
+
+
+def by_hand(text, **more):
+    return {"type": "user", "message": {"role": "user", "content": text}, **more}
+
+
+CUT_OFF = {"type": "user", "message": {"content": [{"type": "text", "text": "[Request interrupted by user]"}]}}
+AT_TOOL = {"type": "user", "message": {"content": [{"type": "text", "text": "[Request interrupted by user for tool use]"}]}}
+COST = [by_hand("<local-command-caveat>x</local-command-caveat>", isMeta=True), by_hand("<command-name>/cost</command-name>"),
+        by_hand("<local-command-stdout>private words</local-command-stdout>")]
+COMPACT = [COST[0], by_hand("<command-name>/compact</command-name>"), COST[2]]
+SUMMARY = by_hand("private words", isCompactSummary=True)
+NOTICE = by_hand("<task-notification>x</task-notification>", origin={"kind": "task-notification"})
+REQUEST = {"type": "api-request", "words": "x"}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("lines", [
+    [ASKED, CUT_OFF], [ASKED, CALLED, ANSWERED, AT_TOOL], [ASKED, CUT_OFF, TOOK],                       # interrupted by hand: nothing more comes
+    [ASKED, ENDED, *COST], [ASKED, ENDED, *COST, *COST], [ASKED, CUT_OFF, *COST],                       # a command of claude's own is no turn
+    [ASKED, ENDED, SUMMARY, *COMPACT]])                                                                 # compacted by hand
+def test_a_turn_that_was_interrupted_and_what_a_command_of_claude_s_own_writes_leave_it_over(tmp_path, lines):
+    assert over(tmp_path, lines) is True
+
+
+@pytest.mark.parametrize("lines", [
+    [ASKED, CUT_OFF, ASKED], [ASKED, CUT_OFF, IN], [ASKED, *COST], [ASKED, CALLED, ANSWERED, *COST], [ASKED, ENDED, COST[1]], [ASKED, ENDED, *COST, ASKED],
+    [ASKED, ENDED, SUMMARY], [ASKED, ENDED, SUMMARY, *COST],                                            # compacted by itself, in a turn that goes on
+    [ASKED, ENDED, by_hand("words with [Request interrupted by user] in them")]])
+def test_but_not_where_a_turn_has_begun_or_goes_on(tmp_path, lines):
+    assert over(tmp_path, lines) is False
+
+
+def quiet(folder, seconds):
+    """The transcript was last written so many seconds ago."""
+    path = folder / "-invented" / f"{ID}.jsonl"
+    when = time.time() - seconds
+    os.utime(path, (when, when))
+    return context.turn_over(str(folder), ID, block=64)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_notice_that_claude_never_takes_up_begins_no_turn(tmp_path):
+    """After a helper's end a second entry may open that no request follows (seen on 26 December 2026)."""
+    over(tmp_path, [ASKED, ENDED, IN, OUT, TOOK, NOTICE])
+    assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (False, True)
+
+
+@pytest.mark.parametrize("lines", [[ASKED, ENDED, NOTICE, REQUEST], [ASKED, ENDED, ASKED], [ASKED, CALLED, NOTICE], [ASKED, ENDED, NOTICE, IN]])
+def test_one_that_it_has_taken_up_does_and_so_does_any_other_entry_however_long_ago(tmp_path, lines):
+    over(tmp_path, lines)
+    assert quiet(tmp_path, 9000) is False
 
 
 def test_the_queue_is_followed_back_only_so_far(tmp_path, monkeypatch):
