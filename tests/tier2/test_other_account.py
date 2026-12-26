@@ -82,6 +82,7 @@ def test_the_standing_check_says_that_it_cannot_see_it_where_its_account_was_nev
 
 # --- the line itself ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_set_conf_writes_the_line_and_takes_it_out_again(world):
     world.write_conf(SIGNED)
     folder = claw(world, STEWS)
@@ -90,7 +91,6 @@ def test_set_conf_writes_the_line_and_takes_it_out_again(world):
     assert (code, err) == (0, "") and "now: ACCOUNT=second (added as the last line)" in out
     code, out, err = setconf(world, STEWS, "ACCOUNT=")
     assert (code, err) == (0, "") and "now: ACCOUNT=\n" in out
-    world.account()
     assert world.conduct("start", STEWS, "--dry-run")[0] == 0
     assert tree(folder)["lobster.conf"].endswith(b"ACCOUNT=\n")
 

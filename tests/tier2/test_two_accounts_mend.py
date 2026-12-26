@@ -78,14 +78,15 @@ def test_set_conf_says_that_an_account_was_not_looked_at(world, conf, why):
 
 # --- 6: the way on for a background session there ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_set_conf_gives_the_line_that_ends_a_background_session_of_the_second_account(world):
     (stews, _soups), account = two(world, stews=None)
     world.live([alive(stews, kind="background", short="0a1b2c3d")], "second")
     code, _, err = setconf(world, STEWS, "ACCOUNT=")
-    assert code == 3 and f"end it first (CLAUDE_CONFIG_DIR={shlex.quote(account)} claude stop 0a1b2c3d), then run this again" in err
+    assert code == 3 and f"end it first (conduct stop {STEWS}), then run this again" in err and account
     world.live([alive(stews), alive(stews, B, "stews 2", kind="background", short="--all")], "second")
     err = setconf(world, STEWS, "ACCOUNT=")[2]
-    assert "end them first (archive them in the app, signed in to that account), then run this again" in err
+    assert f"end them first (close them where they were opened; conduct stop {STEWS} for one in the background), then run this again" in err
 
 
 # --- 7: a listing that fails alone ---
