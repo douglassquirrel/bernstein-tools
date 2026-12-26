@@ -138,6 +138,14 @@ def words_of(value):
     return " ".join(value.split()) if isinstance(value, str) and value.strip() else None
 
 
+def before_reset(text, usage):
+    """The words of a forecast's time, or None; "the reset" for a time at or after the reading's own reset, which never comes: the bar starts afresh
+    then, and podium says a time by its weekday alone."""
+    words, newest = words_of(text), usage.get("newest")
+    at, reset = minute_of(words), when_of(newest.get("resets")) if isinstance(newest, dict) else None
+    return "the reset" if at and reset and at >= reset else words
+
+
 def meant_of(usage):
     """The per cent a forecast's time is about (Request 129): with a target that applies, its per cent ("90%"), or "the target per cent"
     when the figures give none from 0 to 100; None with no target, when the time is that of a full bar (quartermaster-tools' README)."""
@@ -180,7 +188,7 @@ def fable_of(usage):
     part = part if isinstance(part, dict) else {}
     left = 100.0 - used
     return {"used": used, "left": left, "percent": "under 1%" if 0 < left < 1 else f"{whole(left)}%", "state": words_of(part.get("state")),
-            "reaches": words_of(part.get("reaches"))}
+            "reaches": before_reset(part.get("reaches"), usage)}
 
 
 def forecast_of(usage):
@@ -197,9 +205,9 @@ def forecast_of(usage):
     bar = words_of(given.get("bar"))
     if bar == "Fable":
         part = given.get("fable") if isinstance(given.get("fable"), dict) else {}
-        reaches, at_target, dollars = words_of(part.get("reaches")) or "not known", num(part.get("at_target")), num(part.get("per_point"))
+        reaches, at_target, dollars = before_reset(part.get("reaches"), usage) or "not known", num(part.get("at_target")), num(part.get("per_point"))
     else:
-        reaches, at_target, dollars = words_of(ahead.get("lasts_to")), num(ahead.get("at_target")), num(point.get("used"))
+        reaches, at_target, dollars = before_reset(ahead.get("lasts_to"), usage), num(ahead.get("at_target")), num(point.get("used"))
     pace = num(ahead.get("points_a_day"))
     return {"time": when_of(given.get("time")), "state": words_of(given.get("state")), "bar": bar,
             "applies": applies, "at_target": at_target if applies else None, "lasts_to": reaches,

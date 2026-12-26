@@ -376,11 +376,9 @@ def test_with_no_forecast_the_reason_is_said_as_before_and_once():
 
 # --- 9. a time at or after the reset never comes: the bar starts afresh then (gardener's M1, 26 December 2026) ---
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 RESET = minute(after(84))
 
 
-@waiting
 @pytest.mark.parametrize("late", [RESET, minute(after(84 + 83)), minute(after(84 + 17 * 24)), "2027-01-12T13:24Z"])
 def test_a_time_at_or_after_the_reset_is_said_as_the_reset_on_both_pages_and_the_hover(late):
     said = everything(NINETY, lasts_to=late, reaches=late)
@@ -390,7 +388,6 @@ def test_a_time_at_or_after_the_reset_is_said_as_the_reset_on_both_pages_and_the
     assert "its forecast: short, the bar lasts to the reset." in plain and "is reached" not in plain
 
 
-@waiting
 def test_so_is_the_fable_bar_s_when_it_is_the_bar_named():
     said = strip(found(allowance=allowance(bar="Fable", fable=fable_part("early", minute(after(84 + 83)))), target=NINETY))
     assert "90% of the Fable bar is not reached before the reset" in said and "is reached" not in said
