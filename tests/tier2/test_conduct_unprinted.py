@@ -228,13 +228,11 @@ def factory(world):
     return made
 
 
-@waiting
 def test_rods_in_whose_first_words_cannot_be_printed_sets_and_keeps_nothing(world, factory):
     assert run(world, Full(), "rods", "in") == (4, STOPPED + BEFORE)
     assert factory.did() == [] and not os.path.exists(os.path.join(world.home, ".bernstein", "rods.json"))
 
 
-@waiting
 def test_rods_out_whose_first_words_cannot_be_printed_sets_nothing_and_the_rods_stay_in(world, factory):
     assert run(world, io.StringIO(), "rods", "in") == (0, "")
     kept = factory.state("rods.json")
@@ -259,7 +257,6 @@ def rings(world):
     return [c for c in world.calls() if c["prog"] == "claude" and c["args"][:1] == ["-p"]]
 
 
-@waiting
 def test_a_ring_whose_first_words_cannot_be_printed_rings_nobody(world):
     waiting_for(world)
     assert run(world, Full(), "ring", "stews-tools", "soups-tools") == (4, STOPPED + BEFORE) and rings(world) == []

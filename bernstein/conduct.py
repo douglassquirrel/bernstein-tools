@@ -2303,8 +2303,8 @@ class Ringer:
     in a project's folder, busy, idle or waiting for an answer, at any pace, is rung once, unless it is a Cowork one or one
     of several. With waiting, only a project with something from bernstein unread in its mailbox."""
 
-    def __init__(self, s, env, waiting=True):
-        self.s, self.env, self.waiting = s, env, waiting
+    def __init__(self, s, env, waiting=True, err=None):
+        self.s, self.env, self.waiting, self.err = s, env, waiting, err
         self.alive, self.failures, self.signed_out = Alive(s, env), [], None
 
     def judge(self, name):
@@ -2335,8 +2335,11 @@ class Ringer:
     def ring(self, name, session, out):
         """Ring one session with the doorbell's line, and say how it went; a failure is kept for the end."""
         self.signed_out = login_state(self, out)
-        done, why = ("not", self.signed_out) if self.signed_out else bell.ring(
-            self.s["CLAUDE"], session, self.alive.every(), self.env)
+        if self.signed_out:
+            done, why = "not", self.signed_out
+        else:
+            prints.last_look(self.err)
+            done, why = bell.ring(self.s["CLAUDE"], session, self.alive.every(), self.env)
         shown = live.shown(session)
         if done == "rung":
             heard = {"idle": "was delivered", "busy": "is queued behind its turn",
@@ -2382,7 +2385,7 @@ def ring_verb(a, s, env, today, out, err, sleep):
     for name in names:
         if name not in boxes:
             raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}: nothing was rung")
-    ringer = Ringer(s, env)
+    ringer = Ringer(s, env, err=err)
     ringer.go(names, a.dry_run, out)
     if a.dry_run:
         out.write("Dry run: nothing was rung.\n")
@@ -4629,14 +4632,14 @@ def rods_verb(a, s, env, now, out, err, sleep):
     if why:
         raise Stop(4, f"{why}: nothing was set. Move the file away and the rods count as out")
     if a.way == "in":
-        rods_in(a, kept, s, env, now, out, sleep)
+        rods_in(a, kept, s, env, now, out, err, sleep)
     elif kept["in"]:
-        rods_out(a, kept, s, env, now, out, sleep)
+        rods_out(a, kept, s, env, now, out, err, sleep)
     else:
         out.write("The rods are not in: nothing was set.\n")
 
 
-def rods_in(a, kept, s, env, now, out, sleep):
+def rods_in(a, kept, s, env, now, out, err, sleep):
     records, why = atwork.load(s["AT_WORK"])
     if why:
         raise Stop(4, f"{why}: nothing was set")
@@ -4648,6 +4651,7 @@ def rods_in(a, kept, s, env, now, out, sleep):
     if a.dry_run:
         would_set(names, "relaxed", "in, so that conduct check leaves the relaxed pace alone", out)
         return
+    prints.last_look(err)
     try:                                # kept before the first pace is set, or a check that looks meanwhile would set it back
         after = rods.keep(s["RODS"], lambda held: rods.went_in(held, names, now))
     except rods.NotKept as refused:
@@ -4658,12 +4662,13 @@ def rods_in(a, kept, s, env, now, out, sleep):
         raise Stop(4, not_set(failed, "relaxed"))
 
 
-def rods_out(a, kept, s, env, now, out, sleep):
+def rods_out(a, kept, s, env, now, out, err, sleep):
     boxes = listing(s, env, sleep)
     names = [name for name in kept["set"] if to_be_set(name, boxes.get(name), a.way, kept, out)]
     if a.dry_run:
         would_set(names, "normal", "out", out)
         return
+    prints.last_look(err)
     failed = set_paces(names, "normal", s, env, out)
     wrong = [not_set(failed, "normal")] if failed else []
     try:                                # those that failed stay set, so that a second run takes them up and the check leaves them alone till then
@@ -5207,7 +5212,7 @@ NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")     # rest
 
 
 ONLY_READ = ("status", "waiting", "tokens", "startup", "growth", "usage", "-h", "--help")          # but usage record; watch marks an event as said before it says it
-LOOKS = ("start", "stop", "dormant", "finish", "restart", "reset")            # the verbs with a last_look, before the first thing they send or change
+LOOKS = ("start", "stop", "dormant", "finish", "restart", "reset", "rods", "ring")  # the verbs with a last_look, before the first thing they send or change
 
 
 def main(argv, env, today, out, err, sleep, clock=None):
