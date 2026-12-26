@@ -4328,12 +4328,56 @@ def no_workflows():
     return {"runs": 0, "helpers": 0, "replies": 0, "tokens": tokens.nothing(), "dollars": None, "unpriced": []}
 
 
+def tokens_accounts(name, folder, runs_in, s, env, only):
+    """The Claude accounts in whose folders a project's replies are, its own first, then each other one that the settings name and that holds
+    transcripts of its folder: a project that is moved to another account leaves behind what it did on the last. only: a session's id, or its beginning;
+    then those that hold it, or its own where none does."""
+    own = account_of(name, s)[0] or ""
+    if folder is None or runs_in == "cowork":
+        return [own]
+
+    def holds(account):
+        try:
+            sessions = tokens.transcripts_of(claude_accounts.store(s, env["HOME"], account), folder)[0]
+        except FileNotFoundError:
+            return False
+        except OSError:             # said by tokens_row, which cannot read it either
+            return True
+        return bool(sessions if only is None else tokens.sessions_named(only, sessions))
+    further = claude_accounts.folders(s, env["HOME"])
+    others = [account for account in ["", *further] if account != own and holds(account)] if further else []
+    return others if only is not None and others and not (own in ["", *further] and holds(own)) else [own, *others]
+
+
+def tokens_rows(place, s, env, start, end, prices, by_session, only):
+    """A row for each account that a project's replies are on, with `account` where that is a further one; `place` is its name and what tokens_place
+    gives."""
+    rows = []
+    for account in tokens_accounts(*place, s, env, only):
+        if not account:
+            rows.append(tokens_row(*place, s["APP_TRANSCRIPTS"], start, end, prices, by_session, only))
+            continue
+        unnamed = claude_accounts.unknown(account, s, env["HOME"], conf_path(env))
+        store = None if unnamed else claude_accounts.store(s, env["HOME"], account)
+        if unnamed or not os.path.isdir(store):         # a new account has no such folder yet
+            row = tokens_blank(*place[:2], f"{unnamed}: not counted." if unnamed else f"no transcripts for its folder in {store}.")
+        else:
+            row = tokens_row(*place, store, start, end, prices, by_session, only)
+        rows.append(dict(row, account=account))
+    return rows
+
+
+def tokens_blank(name, folder, note=None):
+    """A project's row before anything is counted, or with the note that says why nothing is."""
+    return {"project": name, "folder": folder, "counted": False, "note": note, "replies": 0, "sessions": 0, "helpers": 0,
+            "tokens": tokens.nothing(), "dollars": None, "unpriced": [], "by_model": {}, "earliest": None,
+            "unread_lines": 0, "odd_replies": 0, "workflows": dict(no_workflows(), by_model={})}
+
+
 def tokens_row(name, folder, runs_in, store, start, end, prices, by_session=False, only=None):
     """One project's figures, as --json gives them; with by_session its sessions' and helper agents' apart too, and with
     only (a session's id, or its beginning) that session's and its helpers' alone."""
-    row = {"project": name, "folder": folder, "counted": False, "note": None, "replies": 0, "sessions": 0, "helpers": 0,
-           "tokens": tokens.nothing(), "dollars": None, "unpriced": [], "by_model": {}, "earliest": None,
-           "unread_lines": 0, "odd_replies": 0, "workflows": dict(no_workflows(), by_model={})}
+    row = tokens_blank(name, folder)
     if folder is None:
         row["note"] = "no project folder for this mailbox: not counted."
         return row
@@ -4440,9 +4484,10 @@ def tokens_workflows(name, row):
     return [said]
 
 
-def tokens_lines(row):
-    """What the command says of one project: its line, and a second for what it could not count."""
-    name = row["project"]
+def tokens_lines(row, moved=False):
+    """What the command says of one project: its line, and a second for what it could not count. moved: whether it is, or has been, on a further Claude
+    account, so that each of its rows says which it is of, the first too."""
+    name = row["project"] + (f", on {claude_accounts.called(row.get('account', ''))}" if moved else "")
     if not row["counted"]:
         return [f"{name}: {row['note']}"]
     if "session" in row:
@@ -4498,11 +4543,37 @@ def tokens_report(a, s, env, now, out, err, sleep):
     file, prices = s["TOKEN_PRICES"], load_prices(s)
     names = list(listing(s, env, sleep)) if a.all else a.projects
     places = [(name,) + tokens_place(name, s, env, a.all) for name in names]
-    rows = [tokens_row(name, folder, runs_in, s["APP_TRANSCRIPTS"], start, end, prices, a.by_session or a.session is not None,
-                       a.session) for name, folder, runs_in in places]
+    rows = [row for place in places for row in tokens_rows(place, s, env, start, end, prices, a.by_session or a.session is not None, a.session)]
     counted = [row for row in rows if row["counted"]]
     if a.session is not None and not counted:
         raise Stop(3, f"{rows[0]['project']}: {rows[0]['note']}")
+    total = tokens_total(counted, prices)
+    accounts_counted = list(dict.fromkeys(["", *(row.get("account", "") for row in rows)]))
+    by_account = [(account, tokens_total([row for row in counted if row.get("account", "") == account], prices)) for account in accounts_counted]
+    if a.json:
+        apart = {"by_account": [dict(account=account or None, **one) for account, one in by_account]} if len(by_account) > 1 else {}
+        out.write(json.dumps({"from": iso(start), "to": iso(end), "now": iso(now),
+                              "prices": {"file": file, "date": prices.date if prices else None},
+                              "projects": rows, "total": total, **apart}, indent=1, ensure_ascii=False) + "\n")
+        return
+    period = (("from the first reply" if start is None else f"from {minute(start)}") + " "
+              + (f"up to now ({minute(now)})" if end is None else f"up to {minute(end)}"))
+    priced = (f"dollars estimated at the prices of {prices.date} in {file}:" if prices
+              else f"no dollars: there is no prices file {file} (TOKEN_PRICES).")
+    out.write(f"Tokens {period}; {priced}\n")
+    moved = {row["project"] for row in rows if row.get("account") or account_of(row["project"], s)[0]}
+    for row in rows:
+        out.write("".join(line + "\n" for line in tokens_lines(row, row["project"] in moved)))
+    if len(counted) > 1:
+        for account, one in by_account if len(by_account) > 1 else ():
+            if one["sessions"]:
+                who = f"all on {claude_accounts.called(account)}"
+                out.write("".join(line + "\n" for line in [f"{who}: {tokens_figures(one)}"] + tokens_workflows(who, one)))
+        out.write("".join(line + "\n" for line in [f"all: {tokens_figures(total)}"] + tokens_workflows("all", total)))
+
+
+def tokens_total(counted, prices):
+    """What the rows that were counted add up to, as --json gives it."""
     total = {"replies": sum(r["replies"] for r in counted), "sessions": sum(r["sessions"] for r in counted),
              "helpers": sum(r["helpers"] for r in counted), "tokens": tokens.nothing(),
              "dollars": None if prices is None else sum(r["dollars"] for r in counted),
@@ -4516,20 +4587,7 @@ def tokens_report(a, s, env, now, out, err, sleep):
         for kind in tokens.KINDS:
             total["tokens"][kind] += row["tokens"][kind]
             apart["tokens"][kind] += row["workflows"]["tokens"][kind]
-    if a.json:
-        out.write(json.dumps({"from": iso(start), "to": iso(end), "now": iso(now),
-                              "prices": {"file": file, "date": prices.date if prices else None},
-                              "projects": rows, "total": total}, indent=1, ensure_ascii=False) + "\n")
-        return
-    period = (("from the first reply" if start is None else f"from {minute(start)}") + " "
-              + (f"up to now ({minute(now)})" if end is None else f"up to {minute(end)}"))
-    priced = (f"dollars estimated at the prices of {prices.date} in {file}:" if prices
-              else f"no dollars: there is no prices file {file} (TOKEN_PRICES).")
-    out.write(f"Tokens {period}; {priced}\n")
-    for row in rows:
-        out.write("".join(line + "\n" for line in tokens_lines(row)))
-    if len(counted) > 1:
-        out.write("".join(line + "\n" for line in [f"all: {tokens_figures(total)}"] + tokens_workflows("all", total)))
+    return total
 
 
 def newest_transcript(store, folder, timed):
@@ -4542,15 +4600,22 @@ def newest_transcript(store, folder, timed):
     return max((path for path, when in began.items() if when is not None), key=lambda path: (began[path], path), default=None)
 
 
-def transcript_row(name, folder, runs_in, s, alive, timed, figure):
+def transcript_row(name, folder, runs_in, account, sight, timed, figure):
     """(a row {project, folder, session, alive, note}, the transcript) of the session that a look by hand at a project takes: the newest alive in its
-    folder, else the one that began last. The transcript is None where note says why there is no `figure`."""
+    folder, on whatever Claude account, else the one that began last on its own. The transcript is None where note says why there is no `figure`. A row
+    of a session on a further account has `account`."""
     row = {"project": name, "folder": folder, "session": None, "alive": None, "note": None}
     if runs_in == "cowork":
         return dict(row, note=f"runs in Claude Cowork, whose files hold no token figures: no {figure} figure."), None
-    store = s["APP_TRANSCRIPTS"]
-    here = None if alive is None else live.of(alive, folder)
-    row["alive"] = None if alive is None else here is not None
+    there, unread = sight.of(folder, account)
+    here = live.of(sight.own, folder) if there else None
+    account = here.get("account", "") if here else account
+    if account:
+        row["account"] = account
+        if account not in sight.folders:
+            return dict(row, note=f"NOT SEEN: {unread}."), None
+    store = sight.store(account)
+    row["alive"] = None if unread and here is None else here is not None
     if here is not None:
         row["session"] = here["id"]
         if here["id"] is None:
@@ -4561,7 +4626,7 @@ def transcript_row(name, folder, runs_in, s, alive, timed, figure):
         if len(found) > 1:
             return dict(row, note=f"NOT SEEN: its session {here['id'][:8]} has {len(found)} transcripts in {store}, and which is its own is not known."), None
         return row, found[0]
-    path = newest_transcript(store, folder, timed)
+    path = newest_transcript(store, folder, timed) if not account or os.path.isdir(store) else None      # a new account has no such folder yet
     if path is None:
         return dict(row, note=f"no transcripts for its folder in {store}."), None
     return dict(row, session=tokens.session_of(path)), path
@@ -4569,23 +4634,26 @@ def transcript_row(name, folder, runs_in, s, alive, timed, figure):
 
 def rows_by_hand(a, s, env, err, sleep, figure, read):
     """A row for each project named, or for each with a session at work: transcript_row's, with what read(path, name, folder) gives of its transcript."""
-    alive, why = own_sessions(s, env)
-    if alive is None and not a.projects:
-        raise Stop(4, f"the listing of live sessions could not be read ({why}): who is at work is not known; name a project to see its newest session")
-    if alive is None:
-        err.write(f"conduct {a.verb}: the listing of live sessions could not be read ({why}): the session is the one that began last\n")
     if a.projects:
         places = [(name, *tokens_place(name, s, env, False)) for name in a.projects]
     else:
-        places = [place for place in ((name, *tokens_place(name, s, env, True)) for name in listing(s, env, sleep))
-                  if place[1] is not None and live.there(alive, place[1])]
+        places = [place for place in ((name, *tokens_place(name, s, env, True)) for name in listing(s, env, sleep)) if place[1] is not None]
+    sight = Sight(s, env, accounts_in_use([place[0] for place in places], s))
+    why = sight.whys[""]
+    if why and not a.projects:
+        raise Stop(4, f"the listing of live sessions could not be read ({why}): who is at work is not known; name a project to see its newest session")
+    if why:
+        err.write(f"conduct {a.verb}: the listing of live sessions could not be read ({why}): the session is the one that began last\n")
+    if not a.projects:
+        places = [place for place in places if sight.of(place[1], account_of(place[0], s)[0] or "")[0]]
     timed, rows = live.timed(s["APP_SESSIONS"]), []
     for name, folder, runs_in in places:
-        row, path = transcript_row(name, folder, runs_in, s, alive, timed, figure)
+        row, path = transcript_row(name, folder, runs_in, account_of(name, s)[0] or "", sight, timed, figure)
         try:
             rows.append(row if path is None else dict(row, **read(path, name, folder)))
         except OSError as unread:
             rows.append(dict(row, note=f"NOT SEEN: the transcript of its session {row['session'][:8]} cannot be read ({unread.strerror or unread})."))
+    say_unseen(a.verb, sight, err)
     return rows
 
 

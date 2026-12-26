@@ -62,6 +62,11 @@ def called(name):
     return f"the Claude account {name}" if name else "the first Claude account"
 
 
+def headed(row):
+    """A project's name as the first words of its line, with the further account its figures are of, where they are of one."""
+    return f"{row['project']}, on {called(row['account'])}" if row.get("account") else row["project"]
+
+
 def unknown(name, s, home, conf):
     """Why a project cannot be put on the account called name, or None: the settings, in the file conf, name none such."""
     named = folders(s, home)

@@ -14,7 +14,6 @@ from test_conduct_tokens import named, prices, reply, store, transcript
 from test_other_account import SOUPS, STEWS
 from test_two_accounts import alive, asked, two
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 ON = f"{STEWS}, on the Claude account second"
 
 
@@ -47,7 +46,6 @@ def rows_of(world, *argv):
 
 # --- conduct tokens ---
 
-@waiting
 def test_each_project_is_counted_from_its_own_account_and_each_account_has_its_sum(world):
     spent(world)
     before = tree(world.home)
@@ -59,7 +57,6 @@ def test_each_project_is_counted_from_its_own_account_and_each_account_has_its_s
     assert tree(world.home) == before and asked(world) == []
 
 
-@waiting
 def test_the_text_says_the_account_and_the_sums_apart(world):
     spent(world)
     lines = world.conduct("tokens", "--all")[1].splitlines()[1:]
@@ -68,7 +65,6 @@ def test_the_text_says_the_account_and_the_sums_apart(world):
         "all on the Claude account second: 1 reply in 1 session", "all: 2 replies in 2 sessions"]
 
 
-@waiting
 def test_what_a_project_did_on_another_account_before_it_was_moved_is_a_row_of_its_own(world):
     stews, _soups, _account = spent(world)
     replied(world, stews, TWO, 300)
@@ -83,7 +79,6 @@ def test_what_a_project_did_on_another_account_before_it_was_moved_is_a_row_of_i
     assert world.conduct("tokens", STEWS, "--session", "99999999")[0] == 3
 
 
-@waiting
 def test_a_project_back_on_the_first_account_keeps_what_it_did_on_the_second(world):
     stews, _soups, _account = spent(world)
     conf = os.path.join(stews, "lobster.conf")
@@ -95,7 +90,6 @@ def test_a_project_back_on_the_first_account_keeps_what_it_did_on_the_second(wor
     assert [(r.get("account"), r["counted"]) for r in got["projects"]] == [(None, False), ("second", True)]
 
 
-@waiting
 def test_an_account_with_no_transcripts_yet_is_said(world):
     _folders, account = two(world)
     shutil.rmtree(os.path.join(account, "projects"))
@@ -104,7 +98,6 @@ def test_an_account_with_no_transcripts_yet_is_said(world):
     assert (row["account"], row["counted"], row["note"]) == ("second", False, f"no transcripts for its folder in {account}/projects.")
 
 
-@waiting
 def test_an_account_that_the_settings_do_not_name_is_said_and_not_taken_for_the_first(world):
     (stews, _soups), _account = two(world)
     replied(world, stews, ONE, 500)
@@ -144,7 +137,6 @@ def started(world):
     return stews, soups, account
 
 
-@waiting
 def test_startup_reads_the_session_alive_on_the_second_account(world):
     stews, soups, _account = started(world)
     world.live([alive(soups, TWO, "soups 1")])
@@ -154,7 +146,6 @@ def test_startup_reads_the_session_alive_on_the_second_account(world):
     assert f"\n{ON}: fixed load 70,000; start-up 110,000" in world.conduct("startup")[1]
 
 
-@waiting
 def test_startup_of_a_project_named_takes_the_newest_of_its_own_account_where_none_is_alive(world):
     stews, _soups, _account = started(world)
     session(stews, name=STEWS, size=99_000, began="2026-10-18T09:30:00.000Z").write(os.path.join(store(world), named(stews), TWO + ".jsonl"))
@@ -162,7 +153,6 @@ def test_startup_of_a_project_named_takes_the_newest_of_its_own_account_where_no
     assert (row["session"], row["alive"], row["fixed_load"]) == (ONE, False, 70_000)
 
 
-@waiting
 def test_startup_says_what_it_could_not_see_of_an_account(world):
     started(world)
     world.live("no JSON", "second")
@@ -172,7 +162,6 @@ def test_startup_says_what_it_could_not_see_of_an_account(world):
     assert "conduct startup: the listing of live sessions on the Claude account second could not be read (" in err
 
 
-@waiting
 def test_startup_of_a_project_whose_account_has_no_folder_or_no_transcripts(world):
     _folders, account = two(world)
     os.makedirs(store(world))
@@ -183,7 +172,6 @@ def test_startup_of_a_project_whose_account_has_no_folder_or_no_transcripts(worl
     assert row["note"].startswith("NOT SEEN: ACCOUNTS in ") and "names no account second" in row["note"]
 
 
-@waiting
 def test_growth_reads_the_session_alive_on_the_second_account(world):
     one = works(world, STEWS, ONE, 60, 1_000)
     (stews, _soups), account = two(world)
@@ -192,3 +180,24 @@ def test_growth_reads_the_session_alive_on_the_second_account(world):
     (row,) = rows_of(world, "growth")["projects"]
     assert (row["project"], row["account"], row["alive"], row["note"]) == (STEWS, "second", True, None)
     assert f"{ON}: " in world.conduct("growth")[1]
+
+
+def test_an_account_s_folder_that_cannot_be_read_is_an_error_not_a_nought(world):
+    _stews, _soups, account = spent(world)
+    os.chmod(os.path.join(account, "projects"), 0)
+    try:
+        said = [world.conduct("tokens", name) for name in (STEWS, SOUPS)]
+    finally:
+        os.chmod(os.path.join(account, "projects"), 0o755)
+    for code, out, err in said:         # soups-tools too: whether it left anything there is not known
+        assert (code, out) == (4, "") and err.startswith(f"conduct: the transcripts in {account}/projects cannot be read (Permission denied)")
+
+
+def test_an_account_with_nothing_counted_has_no_sum_in_the_text(world):
+    (_stews, soups), _account = two(world)
+    pies = world.project("pies-tools", "code", sister="")
+    prices(world)
+    for folder, ident in ((soups, ONE), (pies, TWO)):
+        replied(world, folder, ident, 10)
+    out = world.conduct("tokens", STEWS, SOUPS, "pies-tools")[1]
+    assert "all on the first Claude account: 2 replies" in out and "all on the Claude account second" not in out

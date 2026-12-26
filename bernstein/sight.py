@@ -32,6 +32,7 @@ class Sight:
 
     def __init__(self, s, env, accounts):
         self.s, self.env, self.accounts = s, env, sorted(accounts)
+        self.folders = claude_accounts.folders(s, env["HOME"])
         self.found, self.whys, self.homes, self.signed_out = {}, {}, {}, {}
         for name in ["", *self.accounts]:
             listed, self.whys[name] = self.listing_of(name)
@@ -51,8 +52,7 @@ class Sight:
     def listing_of(self, name):
         """live.read of one account; (None, why) for one whose folder is not named in the settings or is not set up, which is then not asked."""
         if name:
-            why = (claude_accounts.unknown(name, self.s, self.env["HOME"], conf_path(self.env))
-                   or never_set_up(claude_accounts.folders(self.s, self.env["HOME"])[name]))
+            why = claude_accounts.unknown(name, self.s, self.env["HOME"], conf_path(self.env)) or never_set_up(self.folders[name])
             if why:
                 return None, why
         return live.read(self.s["CLAUDE"], claude_accounts.environment(self.s, self.env, name))
@@ -77,8 +77,7 @@ class Sight:
         """Why no session listed says nothing of this account, or None where it is signed in; asked once."""
         if account not in self.signed_out:
             why = background.not_signed_in(self.s["CLAUDE"], claude_accounts.environment(self.s, self.env, account))
-            self.signed_out[account] = why and (f"no session is listed there, and {why}, {claude_accounts.VARIABLE} set to "
-                                                f"{claude_accounts.folders(self.s, self.env['HOME'])[account]}")
+            self.signed_out[account] = why and f"no session is listed there, and {why}, {claude_accounts.VARIABLE} set to {self.folders[account]}"
         return self.signed_out[account]
 
     def unseen(self):

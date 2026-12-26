@@ -13,6 +13,7 @@ import json
 import os
 import re
 
+from bernstein import claude_accounts
 from bernstein.context import TRANSCRIPT_ID, stamp
 from bernstein.doing import cut
 from bernstein.tokens import figures_of, lines_of
@@ -316,7 +317,7 @@ def read_said(things, size, lead):
 
 def lines(row):
     """A project's row in words, a line each."""
-    name = row["project"]
+    name = claude_accounts.headed(row)
     if row["note"] is not None:
         return [f"{name}: {row['note']}"]
     how = f"not known: {row['why']}" if row["why"] else f"{row['startup']:,}, at request {row['request']}, {RULES[row['rule']]}"

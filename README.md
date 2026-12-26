@@ -625,7 +625,13 @@ its own account's folder (`FOLDER/projects`).
   project is on that account.)
 - **`conduct check` rings nobody on a further account, and tells bernstein instead:** `it was not rung: it is on the Claude account second, where conduct check
   rings nobody yet`.
-- `conduct startup`, `growth` and `tokens` look at the first account alone as yet, and so does `usage`.
+- **`conduct tokens` counts each project from its own account's folder.** A project that has been moved leaves behind what it did on the last account, and gets
+  a row for each: `NAME, on the Claude account second: ...` and `NAME, on the first Claude account: ...`. In `--json` a row of a further account has `account`, and
+  `by_account` has the sum of each account besides `total`, the sum of all: each account has an allowance of its own. In the text the sums come last, `all on the
+  first Claude account`, `all on the Claude account second` and `all`. `--session` finds a session on whichever account it is.
+- **`conduct startup` and `growth`** take the session that is alive, on whichever account, else the newest on the project's own; a row of a further account has
+  `account`.
+- **`conduct usage` counts the first account alone,** as the allowance readings it goes by are of that one.
 
 **What acts does not work there yet.** `conduct start`, `stop`, `restart`, `finish`, `reset`, `dormant`, `wake`, `dream`, `cancel` and `ring` refuse such a
 project (exit 3, nothing done), as `rename-lobster` and `promote-lobster` do, since each would look for its session on the first account: `NAME is on the
@@ -2901,6 +2907,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (Request 155, fourth piece): **`conduct tokens`, `startup` and `growth` go by the Claude account that a project is on,** and `tokens` gives each account's sum apart (`by_account` in `--json`), with the sum of all as `total`, as before. `conduct usage` is of the first account alone. With every project on the first account nothing that is printed changes. See "A second Claude account".
 - 26 December 2026 (Request 155, third piece): **`conduct status`, `waiting`, `watch` and `check` see the sessions of a second Claude account,** for the projects whose `lobster.conf` names it; so does podium, which says the account beside the name. `conduct check` rings nobody there, and tells bernstein. `status --json` has new keys, only where a further account is in use: `accounts` at the top, `live_unread` in a row, `account` in `live` and `live_elsewhere`. With no `ACCOUNT` line anywhere nothing that is printed changes, and `claude` is asked what it was. See "A second Claude account". podium needs one restart.
 - 26 December 2026 (gardener's review of Request 155): **where a second Claude account is set up,** `conduct stop --all` ends with the projects it did not stop for their account; a project whose account cannot be read is refused, or passed over by `--all`, and not taken for one of the first; and `set-conf NAME ACCOUNT=...` refuses while a session of the first account is alive there. With no `ACCOUNTS` in the settings nothing changes.
 - 26 December 2026 (Request 155, second piece): **a project can be said to be on a second Claude account:** the setting `ACCOUNTS`, and `ACCOUNT` in its `lobster.conf`, which `set-conf` writes. As yet every verb that acts on its session refuses it, and `--all` passes it over and says so. With no such line nothing changes, in what is printed too. See "A second Claude account".

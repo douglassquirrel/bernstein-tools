@@ -8,7 +8,7 @@ are fewer replies there is no figure yet, and `why` says so. Only a file is read
 
 import json
 
-from bernstein import startups
+from bernstein import claude_accounts, startups
 from bernstein.atwork import when_of
 from bernstein.context import lines_from_the_end
 
@@ -107,7 +107,7 @@ def in_order(rows):
 
 def lines(row, budget):
     """A project's row in words, a line each."""
-    name = row["project"]
+    name = claude_accounts.headed(row)
     if row["note"] is not None:
         return [f"{name}: {row['note']}"]
     if row["rate"] is None:
