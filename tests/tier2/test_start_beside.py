@@ -9,6 +9,7 @@ from conftest import tree
 from test_conduct_live import CLI, listed
 from test_conduct_status import entry
 from test_start_live import leaving, ran, sent
+from test_stop_leaves_work import ASKED, REPORTED, helper
 
 NAME = "soups · é"
 SHELL = "/bin/zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-1.sh && eval "
@@ -128,11 +129,25 @@ def test_a_session_on_duty_is_refused_as_ever(world):
     assert refused_as_ever == world.conduct("start", "soups-tools") and refused_as_ever[0] == 3 and ran(world, "open") == []
 
 
-def test_helper_agents_still_writing_are_refused(world, monkeypatch):
-    from bernstein import working
+def test_a_helper_agent_at_work_is_refused_while_it_writes(world):
     left(world)
-    monkeypatch.setattr(working, "helpers_writing", lambda *a, **k: 2)
-    refused(world, "has 2 helper agents still at work")
+    helper(world, ASKED, minutes_ago=0)
+    refused(world, "has 1 helper agent still at work, whose end wakes it")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("minutes_ago", [4, 90])
+def test_and_however_long_it_has_written_nothing(world, minutes_ago):
+    left(world)
+    helper(world, ASKED, minutes_ago=minutes_ago)
+    refused(world, "has 1 helper agent still at work, whose end wakes it")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_has_handed_its_report_over_just_now_holds_nothing_up(world):
+    left(world)
+    helper(world, REPORTED, minutes_ago=0)
+    assert world.conduct("start", "soups-tools", "--beside")[0] == 0 and len(ran(world, "open")) == 1
 
 
 def test_two_sessions_alive_are_refused(world):

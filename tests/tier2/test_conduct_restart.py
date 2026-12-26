@@ -9,6 +9,7 @@ import pytest
 from conftest import write_tree
 from test_conduct import opened, sent
 from test_conduct_status import entry
+from test_stop_leaves_work import helper
 
 OLD = "00000000-0000-4000-8000-000000000000"
 NEW = "22222222-2222-4222-8222-222222222222"
@@ -507,6 +508,15 @@ def test_nothing_is_sent_or_opened_beside_an_old_session_still_at_work(world, ho
     assert err == (f'conduct: {UNOPENED}its old session, "soups-tools · 18 October", is still at work after 20 seconds ({why}){NOBODY}once the old one '
                    "has finished, run conduct restart soups-tools\n")
     assert "Step 3 of 3" not in out and "opening the link anyway" not in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_nor_beside_one_whose_helper_agent_has_long_been_silent(world):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=20\n")
+    helper(world, minutes_ago=30, sid=OLD)
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=staying(world, folder))
+    assert code == 5 and opened(world) == [] and "(it has 1 helper agent still at work, whose end wakes it)" in err
 
 
 def test_the_line_to_run_again_has_the_brief_and_opens_the_next_session_once_the_old_one_is_quiet(world, tmp_path):

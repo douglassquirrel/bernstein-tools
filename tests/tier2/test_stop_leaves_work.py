@@ -32,8 +32,8 @@ REPORTED = [*ASKED, {"type": "assistant", "message": {"stop_reason": "tool_use",
             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "x"}]}}]
 
 
-def helper(world, lines=ASKED, minutes_ago=1):
-    folder = os.path.join(world.home, ".claude", "projects", "-invented-folder", CLI, "subagents")
+def helper(world, lines=ASKED, minutes_ago=1, sid=CLI):
+    folder = os.path.join(world.home, ".claude", "projects", "-invented-folder", sid, "subagents")
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, "agent-a1.jsonl")
     with open(path, "w", encoding="utf-8") as f:
