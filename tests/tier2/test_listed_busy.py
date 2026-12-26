@@ -149,7 +149,6 @@ def restart_beside(world, status):
     return world.conduct("restart", SOUPS, sleep=staying(world, folder, kind="background", status=status))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nothing_is_opened_beside_one_with_nothing_found_that_explains_why_it_is_listed_busy(world):
     code, _out, err = restart_beside(world, "busy")
     assert code == 5 and opened(world) == []

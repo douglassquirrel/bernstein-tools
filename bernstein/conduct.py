@@ -1759,13 +1759,21 @@ def start_in_background(project, s, env, bg, model, mode, out, pause, now):
 
 def own_work(session, name, s, env):
     """What a live session runs of its own, for beside.refusal: {"jobs", "watching", "helpers"}, or None where it cannot be told, as where the process
-    listing does not show the session itself. A helper agent counts until its transcript has come to its end: one that is only silent wakes the session
-    all the same."""
+    listing does not show the session itself, or nothing explains why claude lists it as busy. A helper agent counts until its transcript has come to its
+    end: one that is only silent wakes the session all the same."""
     processes, _why = serverwaits.read(s["PS"], env)
     if processes is None or session["pid"] not in serverwaits.table(processes):
         return None
-    return {"jobs": ownjobs.of(processes, session["pid"])["count"], "watching": watches.own(processes, name, [session["pid"]]),
-            "helpers": working.helpers_unfinished(s["APP_TRANSCRIPTS"], session["id"])}
+    helpers = working.helpers_unfinished(s["APP_TRANSCRIPTS"], session["id"])
+    if unexplained(session, processes, helpers):
+        return None
+    return {"jobs": ownjobs.of(processes, session["pid"])["count"], "watching": watches.own(processes, name, [session["pid"]]), "helpers": helpers}
+
+
+def unexplained(session, processes, helpers):
+    """Whether claude lists a session as busy whose turn is over, and neither a helper agent nor any command of its own is found that would explain it: it
+    then runs something that we do not see."""
+    return session.get("listed") == "busy" and not helpers and not ownjobs.any_shell(processes, session["pid"])
 
 
 def card_of(session, s):
@@ -3004,9 +3012,10 @@ def still_runs(session, s, env):
         why = "the process listing does not show its process"
     if why:
         return f"whether it has commands of its own running is not known ({why})"
-    said = factorycheck.work_words(jobs_said(session, processes, s["APP_TRANSCRIPTS"]), working.helpers_unfinished(s["APP_TRANSCRIPTS"], session["id"]))
-    if not said and session.get("listed") == "busy" and not ownjobs.any_shell(processes, session["pid"]):
+    helpers = working.helpers_unfinished(s["APP_TRANSCRIPTS"], session["id"])
+    if unexplained(session, processes, helpers):
         return "what it still runs is not known (claude lists it as busy, and no command or helper agent of its own was found)"
+    said = factorycheck.work_words(jobs_said(session, processes, s["APP_TRANSCRIPTS"]), helpers)
     return f"it has {said}" if said else None
 
 

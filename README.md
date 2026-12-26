@@ -2881,6 +2881,9 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's reading): **`conduct restart` opens nothing beside an old session in the background that `claude` lists as busy though its turn is over, where no command
+  or helper agent of its own is found that would explain it:** `whether it has commands of its own running is not known`, exit code 5. `conduct stop` leaves such a one open already, so
+  this is met only where `stop` had to leave the session out, as with one that is listed with no id.
 - 26 December 2026 (gardener's reading): **`stop`, `dormant`, `wake` and `dream` with `--all` no longer ring a session at the normal pace that started its mail watch again, or began a
   turn, while others were rung.** It reads its mail by itself.
 - 26 December 2026 (gardener's reading): **podium's question before Shut down and Restart says "Nothing is running under it." only where `conduct` has looked and found nothing.** A
