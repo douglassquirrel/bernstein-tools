@@ -7,10 +7,13 @@ import os
 
 import pytest
 from conftest import write_tree
+from test_conduct_live_verbs import BEAT
 from test_conduct_status import entry
 from test_on_its_account import acts, away, lead
 from test_other_account import SOUPS, STEWS, claw
 from test_two_accounts import A, B, two
+
+from bernstein import conduct
 
 PIES = "pies-tools"
 SECOND = "on-.claude-second-"
@@ -113,23 +116,26 @@ def trouble(world, how, account):
         world.write_conf("")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how", ["signed out", "no JSON", "never set up", "not named", "no text", "no accounts"])
 def test_whatever_is_wrong_with_an_account_whoever_is_on_duty_gets_the_stop(world, how):
     account = both(world, duty="fresh")
     trouble(world, how, account)
     code, out, err = world.conduct("stop", "--all", "--keep")
-    assert code == 0 and sorted(told(world)) == [SOUPS, STEWS] and not [c for c in acts(world) if c[1]] and "Traceback" not in err
+    assert code == 6 and sorted(told(world)) == [SOUPS, STEWS] and not [c for c in acts(world) if c[1]]
+    assert "Traceback" not in err and "not known" in out
     assert "Passed over" not in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("how", ["never set up", "not named", "no text"])
 def test_a_project_whose_account_is_not_known_or_not_set_up_is_named_last(world, how, dry):
     account = both(world, duty="fresh")
     trouble(world, how, account)
     last = world.conduct("stop", "--all", *dry)[1].splitlines()[-1]
-    assert last == (f"{'WOULD NOT BE SEEN' if dry else 'NOT SEEN'}, on a Claude account that is not known or not set up: {STEWS}: a Stop "
-                    f"{'would go' if dry else 'went'} to it if it is on duty; look at it by hand.")
+    assert last == (f"{'WOULD NOT BE SEEN' if dry else 'NOT SEEN'}, on a Claude account that is not known, not set up or could not be listed: {STEWS} "
+                    f"({'would be sent' if dry else 'sent'} a Stop): look at it by hand.")
 
 
 def test_a_stale_duty_on_an_account_that_is_not_seen_is_a_failure_that_says_which_account(world):
@@ -161,11 +167,166 @@ def test_a_login_that_ends_soon_is_said_of_each_account_once(world):
     assert out.count("sign it in again from Terminal with ") == 2 and out.count(f"with {lead(account)}claude auth login") == 1
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_on_another_account_than_its_projects_is_told_whichever_the_two_are(world):
     account = both(world)
     world.live([away(os.path.join(world.code, STEWS), A, "stray")])
     world.live([], "second")
     code, out, _ = world.conduct("stop", "--all", "--keep")
-    assert code == 0 and STEWS in told(world) and acts(world) == [] and account
+    assert code == 6 and STEWS in told(world) and acts(world) == [] and account
     assert out.startswith("Beware: a session is alive in its folder") and "the project is on the Claude account second" in out
     assert out.splitlines()[-1] == f"NOT ENDED, a session on another Claude account than its project's: {STEWS}: see Beware above."
+
+
+# --- nobody is missed, and nobody goes unnamed ---
+
+def refusing(monkeypatch, *names):
+    """lobster-mail refuses what is sent to these."""
+    real = conduct.send
+
+    def send(s, env, to, *rest, **how):
+        if to in names:
+            raise conduct.Stop(4, f"lobster-mail send to {to} failed (exit 1)\n  its mailbox is damaged")
+        return real(s, env, to, *rest, **how)
+    monkeypatch.setattr(conduct, "send", send)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("accounts", [True, False])
+def test_a_send_that_fails_keeps_no_stop_from_the_others(world, monkeypatch, accounts):
+    account = both(world)
+    if not accounts:
+        world.write_conf("")
+        with open(os.path.join(world.code, STEWS, "lobster.conf"), "w", encoding="utf-8") as f:
+            f.write("KIND=code\nSELF=stews-tools\nMODEL=opus\nEFFORT=high\n")
+        world.live([away(os.path.join(world.code, STEWS), A, "one"), away(os.path.join(world.code, SOUPS), B, "two")])
+    pies = claw(world, PIES)
+    world.listing([entry(PIES, "fresh"), entry(STEWS, "stale"), entry(SOUPS, "stale")])
+    refusing(monkeypatch, PIES)
+    code, out, err = world.conduct("stop", "--all", "--keep")
+    assert code == 4 and sorted(told(world)) == [SOUPS, STEWS] and out.count("Rang ") == 2 and account and pies
+    assert f"conduct: {PIES} was sent no Stop: lobster-mail send to {PIES} failed (exit 1)" in err
+
+
+def test_a_stop_of_one_project_whose_mailbox_refuses_it_ends_as_it_did(world, monkeypatch):
+    both(world)
+    refusing(monkeypatch, SOUPS)
+    assert world.conduct("stop", SOUPS)[::2] == (4, f"conduct: lobster-mail send to {SOUPS} failed (exit 1)\n  its mailbox is damaged\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_lobster_mail_that_hangs_is_given_up_after_a_time(world, monkeypatch):
+    import subprocess
+    both(world)
+    real, limits = subprocess.run, []
+
+    def run(argv, **how):
+        if argv[1:2] == ["send"]:
+            limits.append(how.get("timeout"))
+            raise subprocess.TimeoutExpired(argv, how["timeout"])
+        return real(argv, **how)
+    monkeypatch.setattr(subprocess, "run", run)
+    code, _, err = world.conduct("stop", "--all", "--keep")
+    assert code == 4 and limits == [conduct.SEND_LIMIT] * 2
+    assert f"{SOUPS} was sent no Stop: lobster-mail send to {SOUPS} gave no answer in {conduct.SEND_LIMIT} seconds: whether it arrived is not known" in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("dry", [(), ("--dry-run",)])
+@pytest.mark.parametrize("verb", ["stop", "dormant", "wake", "dream", "ring"])
+def test_a_name_in_two_places_keeps_nothing_from_the_others(world, verb, dry):
+    both(world, duty="fresh")
+    world.project("stews", "non-code")
+    write_tree(os.path.join(world.code, "stews-code"), {"stews/x": "x", "lobster.conf": "KIND=code\nSELF=stews\n"})
+    world.project("stews", "code", sister="")
+    world.listing([entry("stews", "stale"), entry(SOUPS, "fresh")])
+    code, out, err = world.conduct(verb, "--all", *dry)
+    assert "Traceback" not in err and code in (0, 6) and told(world) == ([] if dry or verb == "ring" else [SOUPS] if verb != "wake" else ["stews", SOUPS])
+    if verb == "stop":
+        assert "stews" in out.splitlines()[-1] and ("sent none" in out.splitlines()[-1])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("missing", ["START-HERE.txt", None])
+def test_a_project_that_could_not_be_started_is_looked_for_all_the_same(world, missing):
+    account = both(world)
+    folder = os.path.join(world.code, STEWS)
+    if missing:
+        os.remove(os.path.join(folder, missing))
+    else:
+        with open(os.path.join(folder, "lobster.conf"), "w", encoding="utf-8") as f:
+            f.write("KIND=code\nSELF=stews-tools\nACCOUNT=second\n")
+    code, _, err = world.conduct("stop", "--all", "--keep")
+    assert (code, err) == (0, "") and sorted(told(world)) == [SOUPS, STEWS] and ("-p", account) in acts(world)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("dry", [(), ("--dry-run",)])
+def test_a_stale_duty_where_nobody_is_to_be_rung_is_named_with_why_no_stop_was_sent(world, dry):
+    """--no-ring, as podium's button for all has it."""
+    both(world)
+    world.live("Please sign in.", "second")
+    code, out, _ = world.conduct("stop", "--all", "--no-ring", "--keep", *dry)
+    assert code == (0 if dry else 6)
+    assert (f"{STEWS}'s duty is stale (last beat {BEAT}) and whether a session is alive in its folder is not known (claude agents --json did not print the "
+            "expected JSON): no Stop was sent.\n") in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_last_line_says_of_each_whether_it_was_sent_one(world, monkeypatch):
+    account = both(world)
+    trouble(world, "never set up", account)
+    claw(world, PIES, "second")
+    world.listing([entry(PIES, "fresh"), entry(STEWS, "stale"), entry(SOUPS, "stale")])
+    code, out, _ = world.conduct("stop", "--all", "--keep")
+    assert code == 6 and out.splitlines()[-1] == ("NOT SEEN, on a Claude account that is not known, not set up or could not be listed: pies-tools (sent a Stop), "
+                                                  "stews-tools (sent none): look at them by hand.")
+    monkeypatch.setattr(conduct, "listing", lambda *_: (_ for _ in ()).throw(conduct.Stop(4, "no listing")))
+    code, out, _ = world.conduct("stop", "--all")
+    assert code == 4 and out.splitlines()[-1].count("(sent none)") == 2
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_account_that_could_not_be_listed_leaves_the_stop_unfinished(world):
+    both(world, duty="fresh")
+    world.live("Please sign in.", "second")
+    code, out, _ = world.conduct("stop", "--all", "--keep")
+    assert code == 6 and out.splitlines()[-1].endswith(f"could not be listed: {STEWS} (sent a Stop): look at it by hand.")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_whoever_hands_over_before_its_ring_is_not_rung(world, monkeypatch):
+    both(world)
+    real = conduct.send
+
+    def send(s, env, to, *rest, **how):
+        real(s, env, to, *rest, **how)
+        world.listing([entry(STEWS, "stale"), entry(SOUPS, None, handover=True)])
+    monkeypatch.setattr(conduct, "send", send)
+    code, out, err = world.conduct("stop", "--all", "--keep")
+    assert (code, err) == (0, "") and f"Rang {STEWS}" in out and f"Rang {SOUPS}" not in out and f"{SOUPS} has handed over by now: it was not rung.\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("verb", ["stop", "dormant", "wake", "dream"])
+def test_a_folder_that_may_be_a_conductor_s_is_told_nothing_and_is_named(world, verb):
+    both(world, duty="fresh")
+    maestro = os.path.join(world.code, "maestro")
+    os.makedirs(maestro)
+    with open(os.path.join(maestro, "lobster.conf"), "wb") as f:
+        f.write(b"KIND=conductor\nX=\xff\n")
+    world.listing([entry("maestro", "fresh"), entry(SOUPS, "fresh")])
+    out = world.conduct(verb, "--all")[1]
+    assert told(world) == [SOUPS]
+    assert "Passed over: maestro: its lobster.conf cannot be read and it has no START-HERE.txt, so it may be a conductor.\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_no_listing_is_asked_for_one_that_has_handed_over_before_the_stops_are_sent(world):
+    both(world)
+    world.listing([entry(STEWS, None, handover=True), entry(SOUPS, "fresh")])
+    world.conduct("stop", "--all", "--keep")
+    first = [(c["prog"], c["args"][0]) for c in world.calls()]
+    world.conduct("stop", "--all")
+    again = [(c["prog"], c["args"][0]) for c in world.calls()][len(first):]
+    assert again.index(("lobster-mail", "send")) <= first.index(("lobster-mail", "send"))

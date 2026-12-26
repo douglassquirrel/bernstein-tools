@@ -203,12 +203,14 @@ def test_all_with_nobody_fresh_says_of_each_stale_duty_what_is_alive_and_then_th
     assert conduct(world, verb, "--all") == (0, gone_words(verb) + nothing, "")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", ["stop", "dormant"])
-def test_all_with_the_listing_unread_passes_a_stale_duty_over_as_before(world, verb):
+def test_all_with_the_listing_unread_passes_a_stale_duty_over_and_names_it(world, verb):
     claws(world, stews="fresh")
     world.fail("claude")
-    plain = conduct(world, verb, "--all")
-    assert plain[0] == 0 and "stale" not in plain[1] and sent(world) == ["stews-tools"]
+    code, out, _ = conduct(world, verb, "--all")
+    assert code == (6 if verb == "stop" else 0) and sent(world) == ["stews-tools"]
+    assert f"soups-tools's duty is stale (last beat {BEAT}) and whether a session is alive in its folder is not known (" in out
 
 
 def test_all_never_speaks_of_a_conductor_s_own_stale_duty(world):

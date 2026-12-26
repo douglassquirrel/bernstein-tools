@@ -11,7 +11,7 @@ from test_conduct_check import at
 from test_conduct_status import entry
 from test_feeler_on_the_mac import mac_feeler
 from test_notice import notice, waits_unread
-from test_on_its_account import acts, away, files, kept, lead, unread
+from test_on_its_account import acts, away, files, kept, lead, name_of, unread
 from test_other_account import SIGNED, SOUPS, STEWS
 from test_stop_every_account import both, told, trouble
 from test_two_accounts import C, alive, asked, factory, status, two
@@ -70,13 +70,19 @@ def test_a_finish_goes_to_a_session_on_another_account_with_a_stale_duty_too(wor
     assert world.conduct("finish", "agents")[1].endswith("Nobody is on duty for agents: nothing to finish.\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_that_may_wait_for_the_next_session_says_so_and_how_to_take_it_back(world):
     (_stews, soups), account = two(world, soups="stale")
     unread(world, "no JSON", account)
     kept(soups, "ACCOUNT=second\n")
-    out = world.conduct("stop", SOUPS, "--dry-run")[1]
-    assert out.splitlines()[0].endswith(f" If none is, the Stop waits for the project's next session: conduct cancel {SOUPS} takes it back.")
-    assert "takes it back" not in world.conduct("wake", SOUPS, "--dry-run")[1]
+    waits = (f"Whether anybody is there to read it is not known, as said above: if nobody is, it waits for the next session, and conduct cancel {SOUPS} takes "
+             "it back within the hour.\n")
+    assert world.conduct("stop", SOUPS)[1].endswith(f"Sent the Stop message to {SOUPS}.\n{waits}")
+    assert waits not in world.conduct("stop", SOUPS, "--dry-run")[1] and waits not in world.conduct("wake", SOUPS)[1]
+    world.live([alive(soups)])
+    assert waits not in world.conduct("stop", SOUPS, "--keep")[1]                 # its own session is there
+    world.listing([entry(SOUPS, None, handover=True)])
+    assert waits not in world.conduct("stop", SOUPS, "--keep")[1]
 
 
 def test_an_account_that_nobody_signed_in_to_comes_with_the_line_that_does(world):
@@ -84,6 +90,17 @@ def test_an_account_that_nobody_signed_in_to_comes_with_the_line_that_does(world
     os.remove(os.path.join(account, ".claude.json"))
     err = world.conduct("reset", STEWS)[2]
     assert err.endswith(f"(it has no .claude.json): nothing was done. To sign it in, from Terminal: {lead(account)}claude auth login\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("name", [STEWS, SOUPS])
+def test_a_notice_never_says_that_nobody_is_there_where_a_session_is_on_another_account(world, tmp_path, name):
+    folders, _account = two(world)
+    world.live([away(folders[name == SOUPS])], None if name == STEWS else "second")
+    (tmp_path / "body.md").write_text("News for {{PROJECT}}.\n", encoding="utf-8")
+    code, out, err = notice(world, "--subject", "Notice: news", "--body", str(tmp_path / "body.md"), "--ring", name)
+    assert (code, err) == (0, "") and "no session is alive" not in out and acts(world) == []
+    assert f"Passed over: {name}: its session is, or may be, on another Claude account, as said above" in out and "Beware: " in out
 
 
 # --- the rods ---
@@ -133,7 +150,45 @@ def test_check_sees_a_session_on_another_account_that_no_project_is_on(factory):
     assert factory.did() == [] and "GONE" not in out and code == 0
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("how", ["signed out", "no JSON"])
+def test_check_calls_nobody_gone_while_the_account_it_may_be_on_is_not_seen(factory, how):
+    """The first day: ACCOUNTS is set, a project at work there has no line yet, and that account signs out."""
+    factory.look(0)
+    folder = factory.pids[STEWS][1]
+    conf = os.path.join(folder, "lobster.conf")
+    with open(conf, encoding="utf-8") as f:
+        text = f.read()
+    with open(conf, "w", encoding="utf-8") as f:
+        f.write(text.replace("ACCOUNT=second\n", ""))
+    write_tree(os.path.join(factory.world.home, ".claude-second"), {f"projects/{name_of(folder)}/x.jsonl": "{}\n"})
+    lay = factory.lay
+
+    def out_of_sight():
+        lay()
+        factory.world.live([] if how == "signed out" else "Please sign in.", "second")
+        write_tree(factory.world.bin, {"on-.claude-second-auth-exit": "1" if how == "signed out" else "0"})
+    factory.lay = out_of_sight
+    for minutes in range(5, 40, 5):
+        _code, out, _ = factory.look(minutes)
+    assert "is gone" not in str(factory.did()) and "GONE" not in out and "a session of its may be alive on the Claude account second" in out
+    row = status(factory.world)[0][STEWS]
+    assert row["live_note"] is None and "a session of its may be alive on the Claude account second (" in row["live_unread"]
+
+
 # --- conduct status ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("how", ["never set up", "not named"])
+def test_status_offers_nothing_on_an_account_where_nothing_can_be_done(world, how):
+    _folders, account = two(world)
+    trouble(world, how, account)
+    row = status(world)[0][STEWS]
+    assert row["offers"]["stop"]["ok"] is row["offers"]["restart"]["ok"] is False and row["account_unusable"] == row["offers"]["stop"]["why"]
+    assert ("names no account second" if how == "not named" else "was ever signed in to") in row["account_unusable"]
+    assert "account_unusable" not in status(world)[0][SOUPS]
+
+
 
 def test_status_offers_a_stop_there_and_says_why_no_restart(world):
     (stews, _soups), _account = two(world)
@@ -143,12 +198,15 @@ def test_status_offers_a_stop_there_and_says_why_no_restart(world):
         "it is on the Claude account second, and a session opened in the app is on the first: conduct stop, and then conduct start --background, in Terminal")}}
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name", [STEWS, SOUPS])
 def test_status_offers_nothing_where_a_session_is_on_another_account_than_its_project(world, name):
     folders, _account = two(world)
     world.live([alive(folders[name == SOUPS], C, "stray")], None if name == STEWS else "second")
     no = {"ok": False, "why": "a session of its is on another Claude account than the project, where conduct can neither ring nor end it"}
-    assert status(world)[0][name]["offers"] == {"stop": no, "restart": no}
+    row = status(world)[0][name]
+    assert row["offers"] == {"stop": no, "restart": no} and row["astray"] is True
+    assert "astray" not in status(world)[0][STEWS if name == SOUPS else SOUPS]
 
 
 def test_status_asks_every_account_that_is_set_up_though_no_project_is_on_it(world):
