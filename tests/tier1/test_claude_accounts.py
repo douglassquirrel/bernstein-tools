@@ -19,6 +19,18 @@ def test_with_no_setting_there_is_the_first_account_alone():
     assert folders("") == {}
 
 
+@pytest.mark.parametrize("account, kinds, words", [
+    ("", [], "in the app"), ("", ["background"], "in the app"), ("second", ["background"], "on claude.ai (signed in to the Claude account second)"),
+    ("second", ["interactive"], "where it was opened"), ("second", [None], "where it was opened"),
+    ("second", [], "where it was opened, or on claude.ai (signed in to the Claude account second)"),
+    ("second", ["background", None], "where they were opened, or on claude.ai (signed in to the Claude account second)"),
+    (None, [], "where it was opened"), (None, ["background"], "where it was opened"),
+])
+def test_only_a_session_of_the_first_account_is_said_to_be_in_the_app(account, kinds, words):
+    from bernstein import claude_accounts
+    assert claude_accounts.where(account, [{"kind": kind} for kind in kinds]) == words
+
+
 def test_each_name_has_its_folder_with_home_filled_in():
     assert folders("second=~/.claude-second") == {"second": "/home/sq/.claude-second"}
     assert folders("second=~/.claude-second:third-one=/srv/my claude/") == {"second": "/home/sq/.claude-second", "third-one": "/srv/my claude"}

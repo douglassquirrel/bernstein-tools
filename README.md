@@ -651,6 +651,11 @@ run with that account's folder in `CLAUDE_CONFIG_DIR`, transcripts are read ther
   `--beside`) and `conduct restart NAME` are refused (exit 3) with what to run in their place: `conduct stop NAME --wait 600`, and when that ends well
   `conduct start NAME --background`.
 - `conduct ring` takes projects of one account at a time (exit 3 otherwise). `conduct ring --check` is of the first account.
+- **Where a session there is found:** the app shows the sessions of the first account alone, so in place of "Speak to that session in the app" (and "Look at", and `reset`'s
+  "stop it in the app") the words are `on claude.ai (signed in to the Claude account second)` for a session in the background, `where it was opened` for another, and
+  both where it is not known which. After a `reset` a background session there is ended with `conduct stop NAME`.
+- **A folder that nobody has trusted there** fails with `claude`'s own "Workspace not trusted. Run `claude` in ... once", which typed as it stands trusts the folder on the
+  first account: `conduct` adds the line for the account of the start, `cd FOLDER && CLAUDE_CONFIG_DIR=... claude`.
 
 **No session is started beside one on another account.** Where `ACCOUNTS` is set, `conduct start`, `restart` and `reset` look at every account it names, and at the
 first, for a project of any account. A session of the project alive on another account than its own holds each of them back (exit 3), a dry run too, with the
@@ -682,6 +687,9 @@ since mail needs no `claude`; then each is rung, and ended after its handover, o
   could not be listed: NAME (sent a Stop), NAME (sent none): look at them by hand.` The exit code is then 6, unless something worse has one, and so it is where a
   session is on another account than its project's (`NOT ENDED, ...`): a Stop for everybody that ends with 0 has reached everybody.
 - A stale duty is sent a Stop only where a session is seen to be alive; else it is said, with why, also with `--no-ring`.
+- **A stale duty of a project that runs in Claude Cowork** is sent none, since nothing on the Mac can see its session: `NAME's duty is stale (last beat ...) and whether a
+  session is alive in its folder is not known (it runs in Claude Cowork, which cannot be seen from the Mac): no Stop was sent.` The exit code is then 6 too, with one
+  account as well. (One that reports itself dormant is said as ever, and leaves the exit code as it is.)
 - A folder in the code folder whose `lobster.conf` cannot be read and which has no `START-HERE.txt` may be a conductor's: it is told nothing, and the first line says so.
 
 **So do `dormant`, `wake`, `dream` and `ring` with `--all`, `conduct rods`, the ring of a notice and that of `conduct check`.** The first three end with the line `NOT SEEN, ...`
@@ -1195,7 +1203,7 @@ order and with the same refusals (the global files, the mail hook, the script gu
   10 seconds; its `claude.ai/code` link, looked for in `claude logs` up to 20 seconds; and the `claude logs` and
   `claude stop` lines for the id. What cannot be found is said, and is not an error.
 - **If `claude --bg` fails** after the Start message has gone (in a folder nobody has trusted in Claude Code, for one: "Workspace
-  not trusted"), or for an id that it refuses at once, `conduct` says so, with the model it asked for, and exits 6; it does not try the word instead. The message waits in
+  not trusted"; on a further Claude account with the line that trusts it there), or for an id that it refuses at once, `conduct` says so, with the model it asked for, and exits 6; it does not try the word instead. The message waits in
   the mailbox, and `conduct start <project> --background --again` starts the session.
 
 ```
@@ -1525,7 +1533,7 @@ from the desktop app's, and that login has a fixed end date (about four weeks af
   (`claude auth login`), when it is not signed in; 2 if a project or `--all` is given with it.
 - A login that `claude auth status` says is not there (`loggedIn` false) now stops a ring even when the command exits 0, which it
   does for a lapsed login; the message is the same as for a command that fails, with that reason. A relaxed-pace session is then not
-  rung and will not see the message until it is spoken to: the failure still says "Speak to that session in the app".
+  rung and will not see the message until it is spoken to: the failure still says "Speak to that session in the app" (of a further Claude account: where it is found).
 - A login ending within **`LOGIN_WARN`** days (3; 1 to 60) is said once at the start of any run that rings (`stop`, `dormant`, `wake`,
   `dream`, `restart`, `ring`), with the fix. A dry run asks nothing and says nothing of it.
 
@@ -2837,6 +2845,10 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
+
+- 26 December 2026 (Request 155, part 2, small mends): **`conduct stop --all` names a project in Claude Cowork whose duty is stale, and ends with 6:** it is sent no Stop, since
+  nothing on the Mac can see its session, and nothing said so. **For a session on a further Claude account the words no longer say "in the app",** which does not show it; and
+  where its start fails with "Workspace not trusted", the line that trusts the folder on that account follows. For the first account no such words change.
 
 ## Contributing
 

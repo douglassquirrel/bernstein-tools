@@ -86,6 +86,19 @@ def called(name):
     return f"the Claude account {name}" if name else "the first Claude account"
 
 
+def where(account, there=()):
+    """Where a session on the account called so is found, to speak to it or look at it: the app shows those of the first alone. None: the account is not
+    known. there: the sessions meant, as claude lists them, where that is known."""
+    if account == "":
+        return "in the app"
+    kinds = {session["kind"] for session in there or ()}
+    opened = "where they were opened" if there and len(there) > 1 else "where it was opened"
+    if account is None or kinds and "background" not in kinds:
+        return opened
+    on = f"on claude.ai (signed in to {called(account)})"
+    return on if kinds == {"background"} else f"{opened}, or {on}"
+
+
 def headed(row):
     """A project's name as the first words of its line, with the further account its figures are of, where they are of one."""
     return f"{row['project']}, on {called(row['account'])}" if row.get("account") else row["project"]

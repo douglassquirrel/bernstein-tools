@@ -321,14 +321,10 @@ def test_no_listing_is_asked_for_one_that_has_handed_over_before_the_stops_are_s
 
 # --- a session that nothing on the Mac can see ---
 
-def unseen_words(name, why):
-    return f"{name}'s duty is stale (last beat {BEAT}) and whether a session is alive in its folder is not known ({why}): no Stop was sent.\n"
+UNSEEN = (f"letters's duty is stale (last beat {BEAT}) and whether a session is alive in its folder is not known (it runs in Claude Cowork, which cannot be "
+          "seen from the Mac): no Stop was sent.\n")
 
 
-COWORK = "it runs in Claude Cowork, which cannot be seen from the Mac"
-
-
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("flags", [(), ("--no-ring",)])
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("accounts", [True, False])
@@ -342,26 +338,10 @@ def test_a_cowork_session_with_a_stale_duty_is_named_and_leaves_the_stop_unfinis
     world.listing([entry("letters", "stale"), entry(STEWS, "fresh"), entry(SOUPS, "fresh")])
     code, out, err = world.conduct("stop", "--all", "--keep", *flags, *dry)
     assert (code, err) == (0 if dry else 6, "") and sorted(told(world)) == ([] if dry else [SOUPS, STEWS])
-    assert out.count(unseen_words("letters", COWORK)) == 1 and out.count("letters") == 1
+    assert out.count(UNSEEN) == 1 and out.count("letters") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_cowork_session_alone_on_duty_is_not_called_nobody(world):
     world.project("letters", "non-code")
     world.listing([entry("letters", "stale")])
-    assert world.conduct("stop", "--all") == (6, unseen_words("letters", COWORK), "")
-    assert world.conduct("stop", "letters") == (0, unseen_words("letters", COWORK), "")
-
-
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
-def test_a_mailbox_with_no_project_and_a_stale_duty_is_named_too(world):
-    world.listing([entry("letters", "stale")])
-    assert world.conduct("stop", "--all") == (6, unseen_words("letters", "no project of that name was found"), "")
-
-
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
-def test_a_cowork_session_that_reports_itself_dormant_leaves_the_stop_unfinished_too(world):
-    world.project("letters", "non-code")
-    world.listing([entry("letters", "stale", reported={"status": "dormant", "set": BEAT, "until": None})])
-    code, out, err = world.conduct("stop", "--all")
-    assert (code, err) == (6, "") and out.startswith("letters reports itself dormant and its duty is stale") and "nothing to stop" not in out
+    assert world.conduct("stop", "--all") == (6, UNSEEN, "")

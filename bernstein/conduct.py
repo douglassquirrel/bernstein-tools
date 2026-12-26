@@ -1678,6 +1678,16 @@ def say_model(project, s, env, asked, session, ident, looks, sleep, out):
     out.write(f"It runs on {model}{'' if asked in MODELS else ', as asked'}.\n")
 
 
+def trusted_there(why, folder, s, env):
+    """What follows claude's own "Workspace not trusted. Run `claude` in FOLDER once": on another account than the first, the line that does it there."""
+    lead = claude_accounts.lead(env)
+    if not lead or "not trusted" not in why:
+        return ""
+    account = claude_accounts.of_run(s)
+    return (f"\n  Typed as it stands, that trusts the folder on the first Claude account. For {claude_accounts.called(account) if account else 'the account of this start'}, "
+            f"from Terminal:\n    cd {shlex.quote(folder)} && {lead}{s['CLAUDE']}")
+
+
 def start_in_background(project, s, env, bg, model, mode, out, pause, now):
     """Start the session with `claude --bg` in its folder, once its Start message is sent, and say what can be seen of it:
     its id, whether the listing shows it there, its link, and the two commands that go with the id. Gives what says which model it runs on, for the
@@ -1690,7 +1700,7 @@ def start_in_background(project, s, env, bg, model, mode, out, pause, now):
         looks[0] -= 1
     said, why, surely = background.begin(bg, project.folder, env)
     if said is None:
-        why = f"{why}\n  It was asked for the model {asked}." if surely else why
+        why = f"{why}{trusted_there(why, project.folder, s, env)}\n  It was asked for the model {asked}." if surely else why
         known = "no session was started" if surely else "whether a session was started is not known"
         first = "Put that right, then" if surely else "Look with conduct status, and if there is none"
         raise Stop(NOT_STARTED, f"the Start message was sent to {project.name} and waits in its mailbox, but {known}: "
@@ -1730,7 +1740,7 @@ def start_in_background(project, s, env, bg, model, mode, out, pause, now):
     else:
         out.write("Its claude.ai/code link was not in claude logs after "
                   f"{background.WAIT * background.LINK_LOOKS} seconds: look again with the line below, or find the "
-                  "session by its name in the Claude app.\n")
+                  f"session by its name {claude_accounts.where(account, [{'kind': 'background'}]) if account else 'in the Claude app'}.\n")
     out.write(f"To see what it shows:\n  {claude_accounts.typed(env, [s['CLAUDE'], 'logs', ident])}\n"
               f"To end it:\n  {claude_accounts.typed(env, [s['CLAUDE'], 'stop', ident])}\n")
     return which_model
@@ -2206,6 +2216,12 @@ class Accounts:
                                   else claude_accounts.working_on(self.s, self.env, account))
         return self.made[account]
 
+    def where(self, name, there=()):
+        """Where the session of a project is found, by its account (claude_accounts.where)."""
+        s = self.of(name)[0]
+        account = claude_accounts.of_run(s)
+        return claude_accounts.where(None if s.get("UNSEEN") and not account else account, there)
+
 
 def unusable(account, s, env):
     """(why nothing can be asked of a further account: the settings do not name it, or its folder is not set up; else None, whether that is known for
@@ -2306,6 +2322,17 @@ def folder_on_the_mac(name, s):
     return None if in_cowork else found[0]
 
 
+IN_COWORK = "it runs in Claude Cowork, which cannot be seen from the Mac"
+
+
+def runs_in_cowork(name, s):
+    """Whether a mailbox is that of a project whose session is a Cowork one."""
+    try:
+        return bool(find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"])) and folder_on_the_mac(name, s) is None
+    except ProjectRefused:
+        return False
+
+
 def say_elsewhere(names, verb, s, env, out, only_alive=False):
     """Before a verb that sends these projects a message, which reaches any session: that one on another account is neither rung nor ended by it, or that
     this is not known where the project may have worked before. {project: whether a session is known to be there} of those. only_alive: leave out what is
@@ -2354,13 +2381,13 @@ def last_words(a, s, env, out):
     return bool(unseen or a.beyond or a.untold)
 
 
-def not_watching(name, entry):
+def not_watching(name, entry, where):
     """What stop says of a session that reports itself dormant and whose duty is stale: a Cowork session, one
     made dormant on the old words, or one whose quiet watch has ended. A Stop left waiting for it would be
-    carried out whenever Squirrel next typed to it, so none is sent."""
+    carried out whenever Squirrel next typed to it, so none is sent. where: Accounts.where of it."""
     return (f"{name} reports itself dormant and its duty is stale (last beat {entry['duty'].get('last_beat')}): it "
             "is not watching mail, so a Stop would wait until Squirrel next types to it, and none was sent. Speak "
-            "to that session in the app first, then stop it.\n")
+            f"to that session {where} first, then stop it.\n")
 
 
 class Alive:
@@ -2407,17 +2434,16 @@ def stale(entry):
     return entry.get("duty") is not None and not fresh(entry)
 
 
-def stale_words(name, entry, there, message, then):
+def stale_words(name, entry, there, message, then, where):
     """What stop and dormant say of a stale duty once the sessions alive in the project's folder are known:
     nothing is sent, and the words say why and what to do. message is the message's name, then what to do
-    after speaking to the session."""
+    after speaking to the session, where: Accounts.where of those alive."""
     lead = (f"{name} reports itself dormant and its duty is stale" if state_of(entry) == "dormant"
             else f"{name}'s duty is stale") + f" (last beat {entry['duty'].get('last_beat')})"
     if not there:
         return (f"{lead} and no session is alive in its folder: it ended without a handover, and no {message} was "
                 f"sent. conduct reset {name} clears it.\n")
-    speak = f"Speak to that session in the app first, then {then}." if len(there) == 1 else (
-        "Speak to them in the app first.")
+    speak = f"Speak to that session {where} first, then {then}." if len(there) == 1 else f"Speak to them {where} first."
     return (f"{lead} and {sessions_alive(there)}: it is not watching mail, so a {message} would wait until "
             f"Squirrel next types to it, and none was sent. {speak}\n")
 
@@ -2615,10 +2641,11 @@ class Bells:
             return None
         if what != SEVERAL or fresh(entry):
             return None
+        where = self.alive.on.where(name, there)
         if stale(entry):
-            return stale_words(name, entry, there, self.kind, then)
+            return stale_words(name, entry, there, self.kind, then, where)
         return (f"Nobody is on duty for {name} and {sessions_alive(there)}: which to ring is not clear, and no "
-                f"{self.kind} was sent. Speak to them in the app first.\n")
+                f"{self.kind} was sent. Speak to them {where} first.\n")
 
     def refused_of_all(self, a, boxes, found, then):
         """The same, of every mailbox that is not sent to."""
@@ -2641,7 +2668,7 @@ class Bells:
         if what == UNREAD:
             self.failed.append(f"{sent} whether its session should be rung is not known (the listing of live sessions "
                                  f"could not be read: {self.alive.why(name)}), so nothing was rung. Speak to that session "
-                                 "in the app.")
+                                 f"{self.alive.on.where(name)}.")
         elif what == SEVERAL:
             out.write(f"{name}'s pace is relaxed and {sessions_alive(there)}: which to ring is not clear, so none was "
                       "rung.\n")
@@ -2657,9 +2684,9 @@ class Bells:
             out.write(f"Rang {name}'s session ({shown}): the line {'was' if heard != 'queued behind its turn' else 'is'} "
                       f"{heard}.\n")
         elif done == "wrongly":
-            self.failed.append(f"{sent} its session ({shown}) was rung wrongly: {why}. Look at that session in the app.")
+            self.failed.append(f"{sent} its session ({shown}) was rung wrongly: {why}. Look at that session {self.alive.on.where(name, there)}.")
         else:
-            self.failed.append(f"{sent} its session ({shown}) was not rung: {why}. Speak to that session in the app.")
+            self.failed.append(f"{sent} its session ({shown}) was not rung: {why}. Speak to that session {self.alive.on.where(name, there)}.")
 
     def finish(self):
         """Stop with the failures, if there were any: the messages were sent all the same."""
@@ -2711,15 +2738,15 @@ class Ringer:
         else:
             prints.last_look(self.err)
             done, why = bell.ring(self.s["CLAUDE"], session, self.alive.every(name), self.alive.on.of(name)[1])
-        shown = live.shown(session)
+        shown, where = live.shown(session), self.alive.on.where(name, [session])
         if done == "rung":
             heard = {"idle": "was delivered", "busy": "is queued behind its turn",
                      "waiting": "waits until its question is answered"}.get(session["status"], "was accepted")
             out.write(f"Rang {name}'s session ({shown}): the line {heard}.\n")
         elif done == "wrongly":
-            self.failures.append(f"{name}'s session ({shown}) was rung wrongly: {why}. Look at that session in the app.")
+            self.failures.append(f"{name}'s session ({shown}) was rung wrongly: {why}. Look at that session {where}.")
         else:
-            self.failures.append(f"{name}'s session ({shown}) was not rung: {why}. Speak to that session in the app.")
+            self.failures.append(f"{name}'s session ({shown}) was not rung: {why}. Speak to that session {where}.")
 
     def go(self, names, dry_run, out):
         """Judge and ring (or, in a dry run, say whom it would ring) each project in turn."""
@@ -2831,7 +2858,7 @@ class Endings:
                       "it was left open.\n")
         elif there and any(session["kind"] == "background" for session in there):
             if len(there) > 1:
-                out.write(f"{name}'s background session was left open: {sessions_alive(there)}. Look at them in the app.\n")
+                out.write(f"{name}'s background session was left open: {sessions_alive(there)}. Look at them {self.on.where(name, there)}.\n")
             elif not background.usable(there[0]["short"]):
                 out.write(f"{name}'s background session ({live.shown(there[0])}) was left open: the listing gives no id for "
                           f"it. {claude_accounts.lead(self.on.of(name)[1])}claude agents shows it.\n")
@@ -2875,7 +2902,7 @@ class Endings:
             del self.open[name]
             return
         if len(there) > 1 or there[0]["kind"] != "background" or there[0]["short"] != ident:
-            out.write(f"{name}'s background session was left open: {sessions_alive(there)}. Look at them in the app.\n")
+            out.write(f"{name}'s background session was left open: {sessions_alive(there)}. Look at them {self.on.where(name, there)}.\n")
             del self.open[name]
             return
         self.why[name] = why_not_idle(there[0], entry)
@@ -3018,13 +3045,18 @@ def stop(a, s, env, today, out, err, sleep):
         said = bells.refused(name, entry, "stop it")
         if said or not stale(entry):
             return said
-        there = bells.alive.there(name)
+        there, unread, on = bells.alive.there(name), bells.alive.unread, bells.alive.on
         if there is not None:
-            return stale_words(name, entry, there, "Stop", "stop it")
-        if a.all and a.no_ring and bells.alive.unread:
+            return stale_words(name, entry, there, "Stop", "stop it", on.where(name, there))
+        if a.all and a.no_ring and unread:
             a.untold.append(name)
-            return not_known_words(name, entry, bells.alive.unread, "Stop")
-        return not_watching(name, entry) if asleep(entry) else None
+            return not_known_words(name, entry, unread, "Stop")
+        if asleep(entry):
+            return not_watching(name, entry, on.where(name))
+        if a.all and runs_in_cowork(name, s):
+            a.untold.append(name)
+            return not_known_words(name, entry, IN_COWORK, "Stop")
+        return None
 
     over = []
     a.boxes, a.alive = boxes, bells.alive
@@ -3036,7 +3068,7 @@ def stop(a, s, env, today, out, err, sleep):
             for name in over:
                 ends.choose(name, out)
         if not targets and not ends.open:
-            out.write(passed + ("" if bells.unseen else "Nobody is on duty anywhere but bernstein: nothing to stop.\n"))
+            out.write(passed + ("" if bells.unseen or a.untold else "Nobody is on duty anywhere but bernstein: nothing to stop.\n"))
             finish()
             return
     else:
@@ -3271,10 +3303,11 @@ def reset(a, s, env, today, out, err, sleep):
                       "again, before you reset it.")
         if there:
             one, words = len(there) == 1, sessions_alive(there)
+            where = claude_accounts.where(claude_accounts.of_run(s), there)
+            there_too = f", or stop {'it' if one else 'them'} there," if where == "in the app" else ""
             out.write(f" {words[0].upper()}{words[1:]}, not "
                       "watching mail. Reset is for a session that is gone: speak to "
-                      f"{'that session' if one else 'them'} in the app, or stop {'it' if one else 'them'} there, "
-                      "before you reset it.")
+                      f"{'that session' if one else 'them'} {where}{there_too} before you reset it.")
         elif there is not None:
             out.write(" No session is alive in its folder: it ended without a handover, which is what reset is "
                       "for.")
@@ -3334,7 +3367,11 @@ def reset(a, s, env, today, out, err, sleep):
     out.write(left + ".\n")
     if there:
         still, it = ("that session is", "it") if len(there) == 1 else ("those sessions are", "them")
-        out.write(f"{a.project} is reset. conduct start {a.project} is refused while {still} alive: stop {it} in the app first.\n")
+        where = claude_accounts.where(claude_accounts.of_run(s), there)
+        ends = len(there) == 1 and otheraccounts.in_the_background(there[0])         # what conduct stop can end
+        first = (f"stop {it} in the app first" if where == "in the app" else f"end it first, with conduct stop {a.project}" if ends else
+                 f"close {it} {where} first")
+        out.write(f"{a.project} is reset. conduct start {a.project} is refused while {still} alive: {first}.\n")
     else:
         out.write(f"{a.project} is reset: conduct start {a.project} will start it afresh.\n")
 
@@ -3449,7 +3486,8 @@ def dormant(a, s, env, today, out, err, sleep):
         there = bells.alive.there(name) if said is None and stale(boxes[name]) else None
         if said is None and stale(boxes[name]) and there is None and a.all and a.no_ring and bells.alive.unread:
             return not_known_words(name, boxes[name], bells.alive.unread, "Dormant")
-        return said or ("" if there is None else stale_words(name, boxes[name], there, "Dormant", "make it dormant"))
+        return said or ("" if there is None else
+                        stale_words(name, boxes[name], there, "Dormant", "make it dormant", bells.alive.on.where(name, there)))
 
     if a.all:
         passed = "".join(passed_over(n) for n in boxes if not own(n, s) and n not in (found or ()))
@@ -4279,7 +4317,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         except Stop as stopped:
             if not handed_over(listing(s, env, napping).get(a.project)):
                 raise Stop(stopped.code, f"{stopped.message}\nconduct: the Stop was sent and the handover has not come: nothing was started")
-            found, unread = read_live(s, env) if on_the_mac else (None, "it runs in Claude Cowork, which cannot be seen from the Mac")
+            found, unread = read_live(s, env) if on_the_mac else (None, IN_COWORK)
             left, known = old_session(None if found is None else live.there(found, project.folder), unread, old if old_known else None)
             if not left and stopped.code != NOT_RUNG:         # a ring only brings the handover sooner: once that is here, a failed one holds nothing back
                 raise left_unopened(a.project, known, None if found is None else "once the old one has ended", lines, stopped.code, f"{stopped.message}\nconduct: ")
