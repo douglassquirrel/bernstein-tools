@@ -2023,35 +2023,69 @@ def start(a, s, env, today, out, err, sleep):
 def own(mailbox, s):
     """Whether a mailbox is one that --all passes over: bernstein's, or any conductor's. A conductor is the
     session that runs conduct, so no message to every session is meant for it. And, as yet, that of a project on another
-    Claude account than the first, whose session conduct cannot see (Request 155)."""
-    return mailbox == "bernstein" or conductor_folder(mailbox, s["CODE_DIR"]) is not None or account_of(mailbox, s) != ""
+    Claude account than the first, whose session conduct cannot see (Request 155), or whose account is not known."""
+    return mailbox == "bernstein" or conductor_folder(mailbox, s["CODE_DIR"]) is not None or account_of(mailbox, s) != ("", None)
 
 
 def account_of(name, s):
-    """The Claude account a project's lobster.conf names, or "" for the first; "" too for a mailbox with no project that can be read."""
+    """(the Claude account a project's lobster.conf names, or "" for the first, None), or (None, why that is not known). A mailbox with no project is
+    on the first; so is every project where the settings name no further account, whatever its file is like."""
+    conf = None
     try:
         found = find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"])
-        return read_conf_file(os.path.join(found[0], "lobster.conf")).get("ACCOUNT", "") if found else ""
-    except (ProjectRefused, UnicodeDecodeError, OSError):
-        return ""
+        if not found:
+            return "", None
+        conf = os.path.join(found[0], "lobster.conf")
+        return read_conf_file(conf).get("ACCOUNT", ""), None
+    except FileNotFoundError:
+        return "", None
+    except ProjectRefused as why:
+        unread = str(why)
+    except UnicodeDecodeError:
+        unread = f"{conf} is not plain UTF-8 text"
+    except OSError as why:
+        unread = f"{conf} cannot be read ({why.strerror})"
+    return (None, unread) if s["ACCOUNTS"] else ("", None)
+
+
+def passed_for_its_account(name, s, verb):
+    """Why a verb that works on the first account alone passes this project over, or None where it is on that one."""
+    account, unread = account_of(name, s)
+    if unread:
+        return claude_accounts.not_known("it", unread)
+    return claude_accounts.not_yet(account, verb) if account else None
 
 
 ON_THE_FIRST_ALONE = ("start", "stop", "restart", "finish", "reset", "dormant", "wake", "dream", "cancel", "ring")
 
 
 def leave_other_accounts(a, s, out):
-    """Before a verb that acts on sessions: a project named that is on another account than the first is refused, and those that --all (and
-    conduct rods) passes over are said."""
+    """Before a verb that acts on sessions: a project named that is on another account than the first, or on one that is not known, is refused, and
+    those that --all (and conduct rods) passes over are said."""
     for name in [getattr(a, "project", None), *getattr(a, "projects", ())] if a.verb in ON_THE_FIRST_ALONE else ():
-        account = account_of(name, s) if name else ""
+        account, unread = account_of(name, s) if name else ("", None)
+        if unread:
+            raise Stop(3, f"{claude_accounts.not_known(name, unread)}, and conduct {a.verb} works on the first account alone: nothing was done. Put "
+                          "that right first")
         if account:
             raise Stop(3, f"{claude_accounts.refusal(name, account, f'conduct {a.verb}')}: nothing was done. Speak to its session by hand, or put the "
                           f"project back on the first account with set-conf {name} ACCOUNT=")
     if a.verb == "rods" or (a.verb in ON_THE_FIRST_ALONE and getattr(a, "all", False)):
         for name in sorted(discovered(s)):
-            account = account_of(name, s)
-            if account:
-                out.write(f"Passed over: {name}: {claude_accounts.not_yet(account, f'conduct {a.verb}')}.\n")
+            why = passed_for_its_account(name, s, f"conduct {a.verb}")
+            if why:
+                out.write(f"Passed over: {name}: {why}.\n")
+
+
+def not_stopped(a, s, out):
+    """The last words of stop --all: the projects it passed over for their account, whose sessions may be at work still. A SCRAM is over only when
+    they are stopped too, and the lines at the top are far above by then."""
+    passed = {name: account_of(name, s) for name in sorted(discovered(s))}
+    for where, names in (("another Claude account", [name for name, (account, _unread) in passed.items() if account]),
+                         ("a Claude account that is not known", [name for name, (_account, unread) in passed.items() if unread])):
+        if names:
+            out.write(f"{'WOULD NOT BE STOPPED' if a.dry_run else 'NOT STOPPED'}, on {where}: {', '.join(names)}: stop "
+                      f"{'it' if len(names) == 1 else 'them'} by hand.\n")
 
 
 def not_watching(name, entry):
@@ -2359,9 +2393,9 @@ class Ringer:
 
     def judge(self, name):
         """(the session to ring, None), (None, why it is passed over), or (None, None) for a failure, said at the end."""
-        account = account_of(name, self.s)
-        if account:
-            return None, claude_accounts.not_yet(account, "conduct ring")
+        why = passed_for_its_account(name, self.s, "conduct ring")
+        if why:
+            return None, why
         if own(name, self.s):
             return None, ("bernstein's own mailbox is never rung" if name == "bernstein"
                           else "a conductor's mailbox is never rung")
@@ -5371,7 +5405,11 @@ def carry_out(argv, env, today, out, err, sleep, clock):
                 if conductor_folder(a.project, s["CODE_DIR"]):
                     return restart_conductor(a, s, env, today, out, err, sleep, clock)
                 return restart(a, s, env, today, out, err, sleep, clock)
-        verbs[a.verb](a, s, env, today, out, err, sleep)
+        try:
+            verbs[a.verb](a, s, env, today, out, err, sleep)
+        finally:
+            if a.verb == "stop" and a.all:
+                not_stopped(a, s, out)
     except Stop as stopped:
         err.write(f"conduct: {stopped.message}\n")
         return stopped.code

@@ -610,8 +610,14 @@ signed in. Two lines tell these commands of it (since 26 December 2026, Request 
 **What works as yet: nothing that acts.** `conduct start`, `stop`, `restart`, `finish`, `reset`, `dormant`, `wake`, `dream`, `cancel` and `ring` refuse such a
 project (exit 3, nothing done), as `rename-lobster` and `promote-lobster` do, since each would look for its session on the first account: `NAME is on the
 Claude account second (ACCOUNT in its lobster.conf), where conduct start does not work yet: nothing was done.` With `--all`, and in `conduct rods`, it is
-passed over with a line that says so. `conduct check` says that it does not look at it. `conduct status --json` has `account` in its row (a project
+passed over with a line that says so; `conduct stop --all` says it again as its last line, whatever else went wrong: `NOT STOPPED, on another Claude
+account: NAME: stop it by hand.` (its exit code does not say it). `conduct check` says that it does not look at it, and so ends with 4 at every look while the
+project is on the list of who is expected at work: take it off with `conduct check --out NAME`. `conduct status --json` has `account` in its row (a project
 on the first account has no such key), and `offers` neither a Stop nor a Restart; it does not see that project's session yet, and says that none is alive.
+
+**An account that cannot be read is not taken for the first** (where `ACCOUNTS` is set): with a `lobster.conf` that is no text or cannot be opened, or a name
+in two places, each of these verbs refuses the project (exit 3), and `--all` passes it over and says why. **`set-conf NAME ACCOUNT=second` refuses while a session
+is alive in the project's folder** (exit 3), on duty or not, since `conduct` could not end that one afterwards; and where the listing cannot be read (exit 4).
 
 Nothing here signs in, makes an account's folder or asks `claude` anything of it.
 
@@ -2873,6 +2879,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's review of Request 155): **where a second Claude account is set up,** `conduct stop --all` ends with the projects it did not stop for their account; a project whose account cannot be read is refused, or passed over by `--all`, and not taken for one of the first; and `set-conf NAME ACCOUNT=...` refuses while a session of the first account is alive there. With no `ACCOUNTS` in the settings nothing changes.
 - 26 December 2026 (Request 155, second piece): **a project can be said to be on a second Claude account:** the setting `ACCOUNTS`, and `ACCOUNT` in its `lobster.conf`, which `set-conf` writes. As yet every verb that acts on its session refuses it, and `--all` passes it over and says so. With no such line nothing changes, in what is printed too. See "A second Claude account".
 - 26 December 2026 (Request 155, first piece): **podium opens a session that runs in the background,** on every page: its button says "Open on claude.ai" and opens a page beside podium's. Before, the Projects page had no such link, and wherever the app still kept an earlier session of the project podium opened that one, and took its unread reply or question for the background session's. Where the link is not known podium says so. `conduct status --json`: `session` has `transcript` besides. Needs one restart of podium.
 - 26 December 2026 (Request 153): **`conduct restart` takes a feeler, and podium offers Restart on its entry,** as for any other project: the same checks, dry run, `--brief` and `--no-form`. Refused, and not offered, while a Finish stands: where bernstein's newest Start or Finish to it is a Finish. `conduct finish` is as it was. Needs one restart of podium.

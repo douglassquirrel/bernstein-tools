@@ -50,6 +50,11 @@ def not_yet(name, verb):
     return f"it is on the Claude account {name}, where {verb} does not work yet"
 
 
+def not_known(project, why):
+    """What is said of a project (or "it") whose account cannot be read: it is never taken for one of the first."""
+    return f"which Claude account {project} is on is not known ({why})"
+
+
 def refusal(project, name, verb):
     """The refusal of such a verb for one project; the caller adds how things are left."""
     return f"{project} is on the Claude account {name} (ACCOUNT in its lobster.conf), where {verb} does not work yet"

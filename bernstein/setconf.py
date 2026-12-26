@@ -8,7 +8,7 @@ import os
 import re
 from collections import namedtuple
 
-from bernstein import claude_accounts, conduct, facts, replacing
+from bernstein import claude_accounts, conduct, facts, live, replacing
 from bernstein.settings import (
     Parser,
     SettingsRefused,
@@ -126,6 +126,21 @@ def counted(numbers):
     return ", ".join(str(n) for n in numbers[:-1]) + f" and {numbers[-1]}"
 
 
+def refuse_left_behind(name, folder, s, env):
+    """Stops where a session of the first account is alive in the folder, with nobody on duty: once the project is on another account conduct looks for
+    its session there, and could not end this one. Where that is not known it stops too."""
+    alive, unread = conduct.own_sessions(s, env)
+    if alive is None:
+        raise Stop(4, f"whether a session of the first Claude account is alive in its folder is not known ({unread}), and conduct could not end one once "
+                      f"{name} is on another: run this again; {NOTHING}")
+    there = live.there(alive, folder)
+    if there:
+        one = len(there) == 1
+        raise Stop(3, f"{conduct.sessions_alive(there)}, on the first Claude account, where conduct could not end {'it' if one else 'them'} once {name} is "
+                      f"on another: end {'it' if one else 'them'} first (archive {'it' if one else 'them'} in the app; conduct stop {name} for one in the "
+                      f"background), then run this again; {NOTHING}")
+
+
 def run(a, s, env, today, out, sleep, owed=True):
     """Change the file as set-conf does. With owed False the closing lines that say a notice is owed are left to the
     caller, which sends one (set-model); a Done is returned for a change made or, in a dry run, planned, else None."""
@@ -188,6 +203,8 @@ def run(a, s, env, today, out, sleep, owed=True):
         raise Stop(3, f"{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): a project's files "
                       "are not changed under a session. Stop it with conduct stop, or conduct reset if it is gone; "
                       f"{NOTHING}")
+    if key == "ACCOUNT" and value and not conduct.conf_settings(line for line, _end in lines_of(text)).get("ACCOUNT"):
+        refuse_left_behind(name, folder, s, env)
     temp = conf + ".set-conf-new"
     if os.path.lexists(temp):
         raise Stop(3, f"{temp} is in the way: set-conf writes the new file there first, and never writes over "
