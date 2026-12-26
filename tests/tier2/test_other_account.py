@@ -7,7 +7,6 @@ import os
 
 import pytest
 from conftest import tree
-from test_conduct import opened, sent
 from test_conduct_restart import session
 from test_conduct_status import entry
 from test_feeler_on_the_mac import mac_feeler
@@ -41,32 +40,10 @@ def acted(world):
     return [c for c in world.calls() if c["prog"] in ("claude", "open") or (c["prog"] == "lobster-mail" and c["args"][:2] != ["duty", "status"])]
 
 
-@pytest.mark.parametrize("argv", [("dormant", "--all"), ("dream", "--all"), ("ring", "--all")])         # stop --all is in test_stop_every_account.py
-def test_all_passes_it_over_and_says_so(world, argv):
-    both(world)
-    code, out, _ = world.conduct(*argv, "--dry-run")
-    assert code == 0
-    assert out.startswith(f"Passed over: {STEWS}: it is on the Claude account second, where conduct {argv[0]} --all does not work yet: conduct {argv[0]} "
-                          f"{STEWS} does.\n")
-    assert out.count(STEWS) == 2
-    code, out, _ = world.conduct(*argv)
-    assert all(STEWS not in c["args"] for c in sent(world)) and opened(world) == []
-
-
-def test_wake_all_passes_it_over(world):
-    both(world)
-    asleep = {"status": "dormant", "set": "2026-10-18T09:00:00Z", "until": None}
-    world.listing([entry(STEWS, "fresh", reported=asleep), entry(SOUPS, "fresh", reported=asleep)])
-    code, out, _ = world.conduct("wake", "--all")
-    assert code == 0 and f"Passed over: {STEWS}: it is on the Claude account second" in out
-    assert [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == [SOUPS]
-
-
-def test_status_offers_neither_verb_and_names_its_account(world):
+def test_status_names_the_account_of_a_project_on_a_further_one_alone(world):
     both(world)
     rows = {r["mailbox"]: r for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]}
-    no = {"ok": False, "why": "it is on the Claude account second, where neither is offered yet"}
-    assert rows[STEWS]["offers"] == {"stop": no, "restart": no} and rows[STEWS]["account"] == "second"
+    assert rows[STEWS]["account"] == "second"
     assert rows[SOUPS]["offers"]["stop"]["ok"] is True and "account" not in rows[SOUPS]      # on the first account a row is what it was
 
 
@@ -152,13 +129,6 @@ def test_promote_refuses_a_feeler_on_another_account(world):
     assert "agents is on the Claude account second (ACCOUNT in its lobster.conf), where promote-lobster does not work yet" in err
 
 
-def test_a_notice_reaches_it_by_mail_and_its_session_is_not_rung(world):
-    from bernstein import conduct
-    both(world)
-    ringer = conduct.Ringer(conduct.settings_of(world.env()), world.env(), waiting=False)
-    assert ringer.judge(STEWS) == (None, f"it is on the Claude account second, where the ring of a notice does not work yet: conduct ring {STEWS} does")
-
-
 def test_the_standing_check_says_nothing_of_it_where_nobody_put_it_on_the_list(world):
     both(world)
     with open(world.conf, "a", encoding="utf-8") as f:
@@ -183,13 +153,6 @@ def unreadable(world, conf=SIGNED, duty="stale"):
     return folders
 
 
-def test_all_passes_over_one_whose_account_cannot_be_read_and_says_so(world):
-    folder = unreadable(world, duty="fresh")[0]
-    code, out, _ = world.conduct("dormant", "--all")
-    assert code == 0 and [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == [SOUPS]
-    assert out.startswith(f"Passed over: {STEWS}: which Claude account it is on is not known ({folder}/lobster.conf is not plain UTF-8 text).\n")
-
-
 def test_a_project_in_two_places_has_no_account_that_is_known(world):
     folder = unreadable(world, duty="fresh")[0]
     other = world.project("stews", "non-code"), world.project("stews", "code", sister="")
@@ -202,8 +165,9 @@ def test_a_project_in_two_places_has_no_account_that_is_known(world):
 def test_a_notice_does_not_ring_one_whose_account_cannot_be_read(world):
     from bernstein import conduct
     folder = unreadable(world)[0]
-    ringer = conduct.Ringer(conduct.settings_of(world.env()), world.env(), waiting=False)
-    assert ringer.judge(STEWS) == (None, f"which Claude account it is on is not known ({folder}/lobster.conf is not plain UTF-8 text)")
+    ringer = conduct.Ringer(dict(conduct.settings_of(world.env()), EVERY_ACCOUNT=True), world.env(), waiting=False)
+    session_of, why = ringer.judge(STEWS)
+    assert session_of is None and f"{folder}/lobster.conf is not plain UTF-8 text" in why
 
 
 def test_with_one_account_a_file_that_cannot_be_read_stops_reset_no_more_than_before(world):

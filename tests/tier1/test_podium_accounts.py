@@ -1,6 +1,8 @@
 """podium and a project on a further Claude account (Request 155, piece 3): the account is beside the name, its session opens at claude.ai only for one who
 is signed in to that account there, and what could not be read of one account is said of its own projects alone. Rows are invented."""
 
+import re
+
 import pytest
 from test_podium_background_link import WEB, bg
 from test_podium_now import alive, one, text, view
@@ -80,9 +82,19 @@ def test_a_project_on_the_second_account_whose_session_is_seen_is_known_though_t
     assert projects([second(alive("a")), second(gone("b")), dict(gone("c"), live_unread="x")], top).count("live state not known") == 1
 
 
-def test_no_action_is_offered_that_conduct_would_refuse():
-    for made in (second(alive("a")), second(gone("a")), second(dict(row("a"), runs_in="code", live=None, live_note=None, session=None))):
-        assert "data-verb=" not in projects([made])
+def verbs(html):
+    return sorted(set(re.findall(r'data-verb="([a-z-]+)" data-project="a"', html)))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_verbs_that_conduct_carries_out_there_are_offered_and_a_start_in_the_app_is_not():
+    assert verbs(projects([second(alive("a"))])) == ["dormant", "dream", "stop"]
+    assert verbs(projects([second(dict(alive("a"), state="dormant"))])) == ["wake"]
+    assert verbs(projects([second(dict(row("a"), runs_in="code", live=None, live_note=None, session=None))])) == []
+    assert 'data-verb="stop" data-all="1"' in projects([second(alive("a"))]) and 'data-all="1"' not in projects([astray(alive("a"))])
+
+
+def test_no_start_is_offered_there_beside_the_name_of_one_waited_for():
     html = view([alive("b", waiting_for=["a"], waiting_since="2026-10-18T09:00:00Z", reported={"status": "waiting for a: x"}), second(gone("a"))], READ)
     assert 'data-verb="start"' not in one(html, "b")
 
@@ -137,8 +149,18 @@ def test_a_session_of_the_second_account_is_not_taken_for_a_start_that_went_wron
     assert check["state"] == "waiting"
 
 
-def test_the_badge_of_a_project_on_the_second_account_advises_no_verb_that_refuses():
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_badge_of_a_project_on_the_second_account_advises_what_works_there():
     made = second(gone("a"), live_note="no session alive: it ended without a handover")
     html = projects([made])
-    assert "ended without a handover" in html and "conduct reset" not in html
-    assert "It is on the Claude account second, where podium offers no verb yet: look at it by hand." in html
+    assert "ended without a handover" in html
+    assert "No session is alive in its folder: conduct reset a clears its duty, and conduct start a --background then starts it afresh." in html
+    made = second(alive("a"), live_note="alive, not watching mail")
+    assert "it reads mail only at its next turn, so speak to it by its link." in projects([dict(made, state="stale")])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_badge_of_a_session_on_another_account_than_its_project_advises_no_verb():
+    made = astray(dict(alive("a"), state="stale", live_note="alive, not watching mail"))
+    assert "Its session is on another Claude account than the project, where podium offers no verb: conduct stop a, in Terminal, says how to go on." in (
+        projects([made]))

@@ -60,15 +60,6 @@ def test_status_sees_the_session_of_a_project_on_the_second_account(world):
     assert "  on the Claude account second  alive (\"stews 1\", idle, on the Claude account second)" in line
 
 
-def test_an_account_that_no_project_is_on_is_not_asked(world):
-    two(world)
-    world.write_conf(SIGNED)
-    with open(os.path.join(world.code, STEWS, "lobster.conf"), "w", encoding="utf-8") as f:
-        f.write("KIND=code\nSELF=stews-tools\nMODEL=opus\nEFFORT=high\nACCOUNT=\n")
-    rows, top, _ = status(world)
-    assert asked(world) == [None] and "accounts" not in top and rows[STEWS]["refused"] is None
-
-
 @pytest.mark.parametrize("signed, given", [(SIGNED, None), ("", "/elsewhere/.claude-second")])
 def test_the_first_account_is_asked_without_the_variable_where_further_ones_are_set_up(world, monkeypatch, signed, given):
     """With none set up the variable a run was given stands: bernstein's trial by hand goes by it."""
@@ -271,16 +262,7 @@ def test_check_sees_a_project_on_the_second_account_awake_and_puts_it_on_the_lis
     assert factory.state()["projects"][STEWS]["on"] is True
 
 
-def test_check_tells_bernstein_of_a_session_asleep_on_the_second_account_and_never_rings_it(factory):
-    factory.look(0)
-    factory.has(STEWS, "idle", watch=False)
-    for minutes in range(5, 40, 5):
-        factory.look(minutes)
-    (told,) = factory.did()
-    assert told[:4] == ("send", "podium", "bernstein", f"Factory check: {STEWS} is asleep")
-    assert "it was not rung: it is on the Claude account second, where conduct check rings nobody yet" in told[4]
-
-
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_check_does_not_ring_a_session_that_is_on_another_account_than_its_project(factory):
     factory.look(0)
     factory.has(SOUPS, watch=False)
@@ -293,7 +275,7 @@ def test_check_does_not_ring_a_session_that_is_on_another_account_than_its_proje
     factory.lay = astray
     for minutes in range(5, 40, 5):
         factory.look(minutes)
-    assert [one[0] for one in factory.did()] == ["send"] and "on the Claude account second, where conduct check rings nobody yet" in factory.did()[0][4]
+    assert [one[0] for one in factory.did()] == ["send"] and "its session is on another Claude account than the project" in factory.did()[0][4]
 
 
 def test_check_tells_bernstein_that_a_session_on_the_second_account_has_gone(factory):
