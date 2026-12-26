@@ -19,7 +19,6 @@ from bernstein import bell
 assert factory          # a fixture
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("second", [False, True])
 def test_status_calls_it_idle_on_every_account(world, second):
     says(world, second, ENDED, "idle")
@@ -58,7 +57,6 @@ def behind(factory, name, lines):
     talk(factory.world, lines, sid=factory.ident(name), root=os.path.join(factory.world.home, ".claude-second") if name == STEWS else None)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name", [STEWS, SOUPS])
 def test_check_rings_one_that_has_fallen_asleep_with_a_command_running(factory, name):
     factory.look(0)
@@ -86,7 +84,6 @@ def handed_over(world, lines=ENDED):
     gone(world)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_handed_over_with_its_keep_warm_running_is_ended(world):
     handed_over(world)
     world.processes(WARM)
@@ -94,7 +91,6 @@ def test_one_that_handed_over_with_its_keep_warm_running_is_ended(world):
     assert (code, err) == (0, "") and out.endswith(IS_ENDED) and stopped(world) == [["stop", ID]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_with_a_job_running_is_left_open_and_the_job_is_named(world):
     """Else the line under it, claude stop, would end a render unsaid."""
     handed_over(world)
@@ -112,7 +108,6 @@ def test_one_still_in_its_turn_is_not_ended(world):
 
 # --- the first round of rings, for everybody ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb, meanwhile", [
     *((verb, "begins a turn") for verb in ("stop", "dormant", "wake", "dream")), *((verb, "hands over") for verb in ("dormant", "wake", "dream"))])
 def test_what_changes_while_the_first_is_rung_is_seen_before_the_second_is(world, monkeypatch, verb, meanwhile):

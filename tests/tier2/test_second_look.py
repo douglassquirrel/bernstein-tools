@@ -246,7 +246,6 @@ def behind(world, lines, pace="relaxed"):
     return folder
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("pace", ["relaxed", "normal"])
 def test_one_in_the_background_whose_turn_is_over_is_rung_at_once_though_listed_busy(world, pace):
     """Its keep-warm runs, or another command of its own. At the normal pace no mail watch of its runs."""

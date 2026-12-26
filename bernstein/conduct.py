@@ -2594,6 +2594,7 @@ class Bells:
     def __init__(self, s, env, kind, off, conductor=False, beyond=(), again=False):
         self.s, self.env, self.kind, self.off, self.again = s, env, kind, off, again
         self.later = {}                     # those to look at again: {project: why it was not rung at the last look}
+        self.rang = False                   # whether a ring was made, which takes up to a minute and a half: what was read before it may have changed
         self.beyond = beyond                # the projects whose session may be one that this run does not see (on_its_account)
         self.conductor = conductor          # the one verb that rings a conductor's session: ask-restart
         self.alive, self.looked, self.failed, self.signed_out = Alive(s, env), {}, [], {}
@@ -2640,8 +2641,9 @@ class Bells:
             self.looked[name] = self._look(name, entry)
         return self.looked[name]
 
-    def _look(self, name, entry):
-        what, there = look_for(entry, own(name, self.s) and not self.conductor, self.off, lambda: (self.alive.there(name), self.alive.unread),
+    def _look(self, name, entry, alive=None):
+        alive = alive or self.alive
+        what, there = look_for(entry, own(name, self.s) and not self.conductor, self.off, lambda: (alive.there(name), alive.unread),
                                lambda: self.waits(name), lambda session: self.at_rest(name, session))
         return (PLAIN if what == LATER and not self.again else what), there
 
@@ -2650,8 +2652,8 @@ class Bells:
         return self.turn_over(name, session) is True
 
     def turn_over(self, name, session):
-        """Whether a session's turn is over, or None where that is not known. claude lists one in the background as busy for as long as a command of its own
-        runs, its mail watch and its keep-warm too: of such a one its transcript tells."""
+        """Whether a session's turn is over, or None where that is not known: of one in the background that is listed busy (sight.listing_of) its transcript
+        says whether it is in a turn, or cannot say."""
         if session["kind"] == "background" and session["status"] == "busy":
             return turn_over(self.alive.on.of(name)[0]["APP_TRANSCRIPTS"], session["id"])
         return {"idle": True, "busy": False, "waiting": False}.get(session["status"])
@@ -2732,19 +2734,35 @@ class Bells:
         elif what == RING:
             self.ring_one(name, there, self.alive, out)
 
-    def ring_after_others(self, name, entry, sleep, out):
-        """ring, where others were rung since the duty listing was read: one that has handed over since then is not, and one of which that is not known is
-        looked at again."""
-        handed = handed_over_now(name, self.s, self.env, sleep) if self.look(name, entry)[0] == RING else False
-        if handed:
-            out.write(f"{name} has handed over by now: it was not rung.\n")
-        elif handed is None:
-            self.later[name] = NOT_KNOWN_HANDED
+    def ring_among(self, everybody, name, entry, sleep, out):
+        """Ring the session of a mailbox whose message has been sent, in a run for everybody or for this one alone."""
+        if everybody:
+            self.ring_after_others(name, entry, sleep, out)
         else:
             self.ring(name, entry, out)
 
+    def ring_after_others(self, name, entry, sleep, out):
+        """ring, where others may have been rung since the listings were read: once one was, the sessions are read again. One that has handed over since then
+        is not rung, and one that is not to be rung now, or of which that is not known, is looked at again."""
+        what, there = self.look(name, entry)
+        if what != RING:
+            self.ring(name, entry, out)
+            return
+        alive = self.alive
+        if self.rang:
+            alive = Alive(self.s, self.env)
+            what, there = self._look(name, entry, alive)
+        handed = handed_over_now(name, self.s, self.env, sleep)
+        if handed:
+            out.write(f"{name} has handed over by now: it was not rung.\n")
+        elif what != RING or handed is None:
+            self.later[name] = NOT_KNOWN_HANDED if handed is None else self.kept(name, None if what == UNREAD else there, alive.unread) or IN_A_TURN
+        else:
+            self.ring_one(name, there, alive, out)
+
     def ring_one(self, name, there, alive, out):
         """Ring the one session there, which `alive` has seen."""
+        self.rang = True
         sent, session = f"the {self.kind} message was sent to {name}, but", there[0]
         signed_out, rests = login_state(self.signed_out, *self.alive.on.of(name), out), self.at_rest(name, session)
         done, why = ("not", signed_out) if signed_out else bell.ring(
@@ -3238,10 +3256,7 @@ def stop(a, s, env, today, out, err, sleep):
             list_change(s, name, "its Stop was sent", today, err)
         out.write(f"Sent the Stop message to {name}.\n")
     for name in a.told:                # a ring takes up to a minute and a half: nobody's Stop waits for another's
-        if a.all:
-            bells.ring_after_others(name, boxes[name], sleep, out)
-        else:
-            bells.ring(name, boxes[name], out)
+        bells.ring_among(a.all, name, boxes[name], sleep, out)
         if getattr(a, "beyond", {}).get(name, False) is None:
             out.write("Whether anybody is there to read it is not known, as said above: if nobody is, it waits for the next session, and conduct cancel "
                       f"{name} takes it back within the hour.\n")
@@ -3650,7 +3665,7 @@ def dormant(a, s, env, today, out, err, sleep):
         else:
             pace(s, env, name, "relaxed")
             out.write(f"Sent the Dormant message to {name} and set its pace to relaxed.{other_session(boxes[name])}\n")
-        bells.ring(name, boxes[name], out)
+        bells.ring_among(a.all, name, boxes[name], sleep, out)
     out.write(passed)
     bells.settle(sleep, out)
     bells.finish()
@@ -3704,7 +3719,7 @@ def wake(a, s, env, today, out, err, sleep):
             out.write(f"Set the pace of {name} to normal and sent the Wake message.{waits}\n")
         else:
             out.write(f"Sent the Wake message to {name}; its pace was left at {now}.{waits}\n")
-        bells.ring(name, boxes[name], out)
+        bells.ring_among(a.all, name, boxes[name], sleep, out)
     out.write(bells.refused_of_all(a, boxes, found, "wake it"))
     bells.settle(sleep, out)
     bells.finish()
@@ -3753,7 +3768,7 @@ def dream(a, s, env, now, out, err, sleep):
         if a.then != "work":
             list_change(s, name, "its Dream was sent", now, err)
         out.write(f"Sent the Dream message to {name}: until {until(now, a.minutes)}, {after}.\n")
-        bells.ring(name, boxes[name], out)
+        bells.ring_among(a.all, name, boxes[name], sleep, out)
         later(name)
     out.write(bells.refused_of_all(a, boxes, found, "dream"))
     bells.settle(sleep, out)

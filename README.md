@@ -1281,7 +1281,11 @@ the line is always:
   session lies unread, each with why (it waits for an answer, no session is alive in its folder, two are, something could not be read), and those still in a turn last,
   with their number: `the Stop message lies unread in the mailbox of 2 projects whose session is still in a turn: ...`. `--no-ring` looks at nobody again.
 - **Whether a turn is over** is what the listing says (idle) of a session opened in the app. One in the background is listed as busy for as long as any command of its
-  own runs, its mail watch and `keep-warm` too, so there the end of its transcript tells; where that cannot be read it counts as in a turn.
+  own runs, its mail watch and `keep-warm` too, so there the end of its transcript tells; where that cannot be read it counts as in a turn. **Every command goes by this**
+  (since 26 December 2026): such a session is `idle` in `conduct status` (and `live.status` of its `--json`), on podium and for `conduct check`, which rings it when it has
+  fallen asleep; and `conduct stop` ends it after its handover though its `keep-warm` runs, but not while a job or a helper agent of its own does, which it names.
+- **In a run for everybody the sessions and the duty are read again before each ring but the first,** since a ring takes up to a minute and a half: who has handed over
+  meanwhile is not rung, and who has begun a turn is looked at again as above.
 - **Not rung, and nothing sent:** two or more sessions in the folder (with a fresh duty the message is sent, and none is
   rung); no session alive (`wake` still sends, as before). Where the listing cannot be read, what was sent before is still
   sent, nothing more is, nothing is rung, and the exit code is 6.
@@ -2857,6 +2861,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (the same fault in the other commands): **a session in the background whose turn is over is `idle` to every command, though a command of its own runs.** `claude`
+  lists it as busy. So `conduct check` now rings one that has fallen asleep with mail unread, podium shows it as idle and no longer as working, `live.status` of `conduct status --json` is
+  `idle` for it, and `conduct stop` ends it after its handover, or names the job that it still runs in place of "it is busy". With `--all`, `stop`, `dormant`, `wake` and `dream` read the
+  sessions again before each ring but the first. podium asks `conduct` each time, so it needs no restart for this.
 - 26 December 2026 (bernstein's trial of the second account): **a Stop, Dormant, Wake or Dream to a session at the relaxed pace no longer lies unread.** One that was in a turn is
   looked at again, for a minute at most, and rung once the turn is over and the message still unread; a session in the background is no longer taken for busy because its
   `keep-warm` runs. **So these verbs can take a minute longer, and the rings of that minute, and end with 6 where a message is unread at the end,** each project named with why;

@@ -12,6 +12,7 @@ import os
 from collections import namedtuple
 
 from bernstein import background, claude_accounts, live
+from bernstein.context import turn_over
 from bernstein.keptfigures import stat_of
 from bernstein.settings import conf_path
 
@@ -40,7 +41,13 @@ def listing_of(s, env, name):
         why = claude_accounts.unknown(name, s, env["HOME"], conf_path(env)) or not_set_up(folders[name])[0]
         if why:
             return None, why
-    return live.read(s["CLAUDE"], claude_accounts.environment(s, env, name))
+    found, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env, name))
+    store = claude_accounts.store(s, env["HOME"], name)
+    for session in (session for there in (found or {}).values() for session in there):
+        # claude lists one in the background as busy for as long as a command of its own runs, its mail watch and keep-warm too: its transcript tells
+        if session["kind"] == "background" and session["status"] == "busy" and turn_over(store, session["id"]):
+            session["status"] = "idle"
+    return found, why
 
 
 def signed_out(s, env, name):

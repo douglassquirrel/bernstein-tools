@@ -139,7 +139,7 @@ def test_all_rings_each_session_not_watching_and_sends_to_the_rest_as_before(wor
     assert sent(world) == [("pies-tools", "Stop"), ("soups-tools", "Stop"), ("stews-tools", "Stop")]
     assert [json.loads(next(line for line in c["stdin"].splitlines() if line.startswith("{")))["to"]
             for c in ran(world, "-p")] == ["s1", "s2"]
-    assert len(ran(world, "agents")) == len(ran(world, "auth")) == 1
+    assert (len(ran(world, "agents")), len(ran(world, "auth"))) == (2, 1)               # the sessions are read again after the first ring
     assert out.endswith(gone_words("stop").replace("soups-tools", "jams-tools"))
 
 
