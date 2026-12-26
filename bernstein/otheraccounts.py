@@ -13,17 +13,18 @@ from bernstein import background, claude_accounts, live, lobsterconf, sight, tok
 
 class Elsewhere:
     """One look at a project's folder on the accounts that this run does not work on. alive: the sessions there, oldest first; unread: [(an account, why it
-    is not known whether one is alive there)]. seen: a Sight of every account, where there is one already."""
+    is not known whether one is alive there)]; own_unread: the same of the run's own account, or None. seen: a Sight of every account, where there is one
+    already."""
 
     def __init__(self, name, folder, s, env, seen=None):
         self.name, self.folder, self.s, self.env = name, folder, s, env
         self.mine = claude_accounts.of_run(s)
-        self.alive, self.every, self.unread = [], [], []
+        self.alive, self.every, self.unread, self.own_unread = [], [], [], None
         further = claude_accounts.folders(s, env["HOME"])
         if not further:
             return
         seen = seen or sight.Sight(s, env, further)
-        self.every = seen.of(folder, self.mine)[0]
+        self.every, self.own_unread = seen.of(folder, self.mine)
         self.alive = [session for session in self.every if session.get("account", "") != self.mine]
         looks = [(account, seen.of(folder, account)[1]) for account in ["", *sorted(further)] if account != self.mine]
         self.unread = [(account, why) for account, why in looks if why]
@@ -32,26 +33,46 @@ class Elsewhere:
         """Which sessions are alive in the folder, and that one is not on the project's account; for where one is."""
         return f"{live.sessions_alive(self.every)}: {live.astray(self.every, self.mine)}"
 
-    def by_hand(self):
-        """How those of the other accounts are ended."""
-        return "; ".join(by_hand([session for session in self.alive if session.get("account", "") == account], account, self.s, self.env)
+    def it(self):
+        return "it" if len(self.alive) == 1 else "them"
+
+    def ending(self):
+        """How those of the other accounts are ended once they have handed over, and what ends them at once, said to be without a handover: a line that
+        ends a session is never given bare, for it may be at work."""
+        return "; ".join(self.ending_on(account, [session for session in self.alive if session.get("account", "") == account])
                          for account in sorted({session.get("account", "") for session in self.alive}))
 
+    def ending_on(self, account, there):
+        it = "it" if len(there) == 1 else "them"
+        if not all(in_the_background(session) for session in there):
+            return f"close {it} where {'it was' if len(there) == 1 else 'they were'} opened" if account else f"archive {it} in the app"
+        on = claude_accounts.environment(self.s, self.env, account)
+        lines = "; ".join(claude_accounts.typed(on, [self.s["CLAUDE"], "stop", session["short"]]) for session in there)
+        return (f"set-conf {self.name} ACCOUNT={account} and then conduct stop {self.name} end {it}, or at once and without a handover: {lines}")
+
     def worked_on(self, account):
-        """Whether the project had a session on that account before, so that one may be alive there still: its folder of transcripts is there, or a
-        lobster.conf that set-conf kept has the account's line. An account's folder that cannot be looked into leaves the second to tell; the first
-        account is the one that every project begins on, so of that one it is then taken to be so."""
+        """What says that the project may have had a session on that account, so that one may be alive there still, in words: a folder of its transcripts, or
+        a lobster.conf that set-conf kept with the account's line. "" where nothing does, and None where that is not known. An account that nobody ever
+        signed in to has no session, whatever was kept. The first is the one that every project begins on: where its folder cannot be looked into it is
+        taken to be so."""
+        unknown = False
         store = claude_accounts.store(self.s, self.env["HOME"], account)
         for folder in {self.folder, os.path.realpath(self.folder)}:
             try:
                 os.stat(os.path.join(store, tokens.folder_name(folder)))
-                return True
+                return "it has a folder of transcripts there"
             except (FileNotFoundError, NotADirectoryError):
                 pass
-            except OSError:
+            except OSError as why:
                 if not account:
-                    return True
-        return any(kept in (account, None) for kept in kept_accounts(self.folder))
+                    return f"{store} cannot be looked into ({why.strerror})"
+                unknown = True
+        if account and sight.not_set_up(claude_accounts.folders(self.s, self.env["HOME"])[account])[1]:
+            return ""
+        kept = set(kept_accounts(self.folder))
+        if account in kept:
+            return f"a lobster.conf kept in its _to_delete/ names {'it' if account else 'no other'}"
+        return "a lobster.conf kept in its _to_delete/ cannot be read" if None in kept else None if unknown else ""
 
 
 def kept_accounts(folder):
@@ -63,9 +84,6 @@ def kept_accounts(folder):
             yield None
 
 
-def by_hand(there, account, s, env):
-    """How sessions alive on an account are ended without conduct: the line to type for each background one, else in the app."""
-    if all(session["kind"] == "background" and background.usable(session["short"] or "") for session in there):
-        on = claude_accounts.environment(s, env, account)
-        return "; ".join(claude_accounts.typed(on, [s["CLAUDE"], "stop", session["short"]]) for session in there)
-    return f"archive {'it' if len(there) == 1 else 'them'} in the app" + (", signed in to that account" if account else "")
+def in_the_background(session):
+    """Whether a session is one that claude stop, and so conduct stop, can end."""
+    return session["kind"] == "background" and background.usable(session["short"] or "")

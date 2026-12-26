@@ -78,7 +78,6 @@ def test_set_conf_says_that_an_account_was_not_looked_at(world, conf, why):
 
 # --- 6: the way on for a background session there ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_set_conf_gives_the_line_that_ends_a_background_session_of_the_second_account(world):
     (stews, _soups), account = two(world, stews=None)
     world.live([alive(stews, kind="background", short="0a1b2c3d")], "second")

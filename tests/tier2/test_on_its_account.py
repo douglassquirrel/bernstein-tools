@@ -16,6 +16,7 @@ from test_conduct_status import entry
 from test_feeler_on_the_mac import mac_feeler
 from test_notice import waits_unread
 from test_other_account import SOUPS, STEWS, claw
+from test_promote_lobster import a_feeler
 from test_set_conf import setconf
 from test_two_accounts import A, B, alive, asked, two
 
@@ -66,7 +67,6 @@ LEFT = {"start": "nothing was sent or opened", "start --background": "nothing wa
         "restart": "nothing was sent", "reset": "nothing was closed, given up or sent"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("argv", STARTS_OF_THE_FIRST)
 def test_a_session_on_the_second_account_holds_back_a_project_of_the_first(world, argv, dry):
@@ -82,7 +82,6 @@ def test_a_session_on_the_second_account_holds_back_a_project_of_the_first(world
                    f"conduct stop {SOUPS} end it, or at once and without a handover: {lead(account)}claude stop {ID}); {LEFT[' '.join(argv)]}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("argv", [("start", "--background"), ("reset",)])
 def test_a_session_on_the_first_account_holds_back_a_project_of_the_second(world, argv, dry):
@@ -97,7 +96,6 @@ def test_a_session_on_the_first_account_holds_back_a_project_of_the_second(world
                    f"it, or at once and without a handover: claude stop {ID}); {LEFT[' '.join(argv)]}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_sessions_on_both_accounts_are_named_and_the_one_to_end_by_hand_is_the_other_account_s(world):
     (stews, _soups), _account = two(world, stews=None)
     world.live([alive(stews, B, "app 1")])
@@ -158,12 +156,11 @@ def test_whatever_rings_rings_on_the_projects_own_account(world, verb):
 
 # --- the verbs, there ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_there_says_what_it_did_with_lines_that_can_be_typed(world):
     (stews, _soups), account = two(world, stews=None)
     ready(world, stews, account)
     out = world.conduct("start", STEWS, "--background", "--dry-run")[1]
-    assert f"Would run, in {stews}:\n  {lead(account)}claude --bg --name=" in out
+    assert f"Would run, in {stews}:\n  {lead(account)}claude --bg '--name=" in out
     code, out, err = world.conduct("start", STEWS, "--background")
     assert (code, err) == (0, "") and [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == [STEWS]
     assert f"Started a background session for {STEWS}, {ID}, in {stews}, on the Claude account second: " in out
@@ -173,7 +170,6 @@ def test_a_start_there_says_what_it_did_with_lines_that_can_be_typed(world):
         assert json.load(f)[ID]["link"] == LINK
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_there_with_no_id_says_where_to_look(world):
     (stews, _soups), account = two(world, stews=None)
     ready(world, stews, account)
@@ -181,7 +177,6 @@ def test_a_start_there_with_no_id_says_where_to_look(world):
     assert f"{lead(account)}claude agents lists it.\n" in world.conduct("start", STEWS, "--background")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_there_with_no_id_is_left_open_and_says_where_to_look(world):
     (stews, _soups), account = two(world, stews=None)
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS)])
@@ -225,7 +220,6 @@ def test_a_reset_there_goes_by_that_accounts_listing(world):
     assert (code, err) == (0, "") and "no session is alive in its folder and no mail watch is running for it on this Mac" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_there_keeps_the_brief_it_was_given(world):
     two(world)
     err = world.conduct("restart", STEWS, "--brief", "/x/the brief.md")[2]
@@ -327,7 +321,6 @@ def test_a_project_whose_account_cannot_be_worked_on_is_refused(world, how, argv
     }[how]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("duty", ["fresh", "stale"])
 @pytest.mark.parametrize("verb", ["stop", "dormant", "wake", "dream"])
 @pytest.mark.parametrize("how", ["signed out", "closed"])
@@ -348,7 +341,6 @@ def test_a_message_is_sent_though_the_account_is_signed_out_or_cannot_be_looked_
     assert "no session is alive" not in out + err and code == (0 if duty == "fresh" else 6)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_cancel_goes_on_though_the_account_is_signed_out(world):
     two(world, signed_in=False)
     write_tree(world.bin, {f"list-done-{STEWS}.json": json.dumps([{
@@ -356,7 +348,6 @@ def test_a_cancel_goes_on_though_the_account_is_signed_out(world):
     assert "Sent the withdrawal of the Stop of 09:30Z (m1)" in world.conduct("cancel", STEWS)[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ring_says_that_the_account_is_signed_out(world):
     two(world, signed_in=False)
     waits_unread(world, STEWS, "m1", "Read this.")
@@ -416,7 +407,6 @@ def test_a_restart_goes_on_too_and_says_it_once(world):
     assert (code, err) == (0, "") and out.count("Not looked at: whether a session of the Claude account second is alive in its folder (") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("worked", ["transcripts", "line"])
 @pytest.mark.parametrize("argv, left", [(("start", "--background"), "nothing was sent or started"), (("start",), "nothing was sent or opened"),
@@ -461,7 +451,6 @@ def test_a_project_of_the_second_account_goes_by_whether_it_worked_on_the_first(
         assert code == 4 and nothing_done(world) and "whether a session of the first Claude account is alive in the folder of" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv", [("start",), ("start", "--background"), ("reset",)])
 def test_a_kept_line_says_nothing_of_an_account_that_nobody_ever_signed_in_to(world, argv):
     (_stews, soups), account = two(world, soups="stale" if argv[0] == "reset" else None)
@@ -487,7 +476,6 @@ def test_a_line_that_was_kept_and_cannot_be_read_counts_as_one(world):
     assert world.conduct("start", SOUPS, "--background", "--dry-run")[0] == 4
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_folder_that_cannot_be_looked_into_does_not_hold_back_one_with_no_such_line(world):
     (_stews, soups), account = two(world, soups=None)
     kept(soups, "MODEL=opus\n")
@@ -500,7 +488,6 @@ def test_a_folder_that_cannot_be_looked_into_does_not_hold_back_one_with_no_such
     assert "(Permission denied)). Whether the project ever worked there is not known either.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name, how", [(STEWS, "no JSON"), (SOUPS, "no JSON"), (SOUPS, "signed out")])
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 def test_a_reset_is_refused_where_the_projects_own_account_is_not_known(world, name, how, dry):
@@ -508,14 +495,13 @@ def test_a_reset_is_refused_where_the_projects_own_account_is_not_known(world, n
     if how == "no JSON":
         world.live("Please sign in.", "second" if name == STEWS else None)
     else:
-        world.fail("claude:auth:1")
+        write_tree(world.bin, {"auth-exit": "1"})
     before = files(world)
     code, out, err = world.conduct("reset", name, *dry)
     assert (code, out) == (4, "") and nothing_done(world) and files(world) == before and folders
     assert "one may be at work there" in err and err.endswith("; nothing was closed, given up or sent\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 def test_a_reset_looks_too_where_the_project_would_not_start(world, dry):
     """Its folder is all that is needed to see who is alive in it."""
@@ -526,14 +512,13 @@ def test_a_reset_looks_too_where_the_project_would_not_start(world, dry):
     assert (code, out) == (3, "") and nothing_done(world) and "a session is alive in its folder" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_cowork_project_and_a_mailbox_with_no_project_are_not_looked_for(world):
     two(world)
     world.project("recipes", "non-code")
     world.listing([entry("recipes", "stale"), entry("gone", "stale")])
     for name in ("recipes", "gone"):
         assert world.conduct("reset", name, "--dry-run")[0] == 0
-    assert asked(world) == [None]                      # reset's own look, for the one that may have a session on the Mac
+    assert asked(world) == []
 
 
 # --- a restart that has sent its Stop ---
@@ -551,7 +536,6 @@ def failing(monkeypatch, times):
     return left
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_look_that_fails_ends_no_restart(world, monkeypatch):
     (_stews, soups), account = two(world, soups=None)
     write_tree(account, {f"projects/{name_of(soups)}/x.jsonl": "{}\n"})
@@ -559,7 +543,6 @@ def test_one_look_that_fails_ends_no_restart(world, monkeypatch):
     assert world.conduct("start", SOUPS)[0] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_that_cannot_look_after_its_stop_says_how_things_stand(world, monkeypatch):
     (_stews, soups), account = two(world)
     world.live([alive(soups, B, "soups 1")])
@@ -578,27 +561,25 @@ def test_a_restart_that_cannot_look_after_its_stop_says_how_things_stand(world, 
 
 # --- what moves a project ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how", ["alive", "not known"])
 @pytest.mark.parametrize("command", ["rename", "promote"])
 def test_what_moves_a_project_looks_at_every_account(world, command, how):
     (_stews, soups), account = two(world, soups=None)
-    folder = soups if command == "rename" else mac_feeler(world)[0]
-    world.listing([entry(SOUPS), entry("agents")])
+    os.makedirs(os.path.join(world.mail, SOUPS))
+    folder = soups if command == "rename" else a_feeler(world)
     if how == "alive":
         world.live([away(folder)], "second")
     else:
         unread(world, "no JSON", account)
         write_tree(account, {f"projects/{name_of(folder)}/x.jsonl": "{}\n"})
     before = files(world)
-    code, _, err = world.rename(SOUPS, "broths-tools") if command == "rename" else world.promote("agents", "lentils")
+    code, _, err = world.rename(SOUPS, "broths-tools") if command == "rename" else world.promote("trial", "lentils")
     assert code == (3 if how == "alive" else 4) and files(world) == before
     assert "on the Claude account second" in err or "a session of the Claude account second" in err
 
 
 # --- the verbs that only send say what they cannot reach ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", ["stop", "dormant", "wake", "dream", "ring"])
 def test_a_verb_says_that_a_session_on_another_account_is_beyond_it(world, verb):
     (_stews, soups), account = two(world, soups="stale")
@@ -612,7 +593,6 @@ def test_a_verb_says_that_a_session_on_another_account_is_beyond_it(world, verb)
     assert "no session is alive" not in rest
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb, duty", [("stop", "stale"), ("stop", "no duty"), ("dormant", "stale"), ("dormant", "no duty"), ("wake", "no duty"),
                                         ("dream", "stale"), ("dream", "no duty")])            # a Wake went to a stale duty before
 @pytest.mark.parametrize("how", ["alive", "not known"])
@@ -629,7 +609,6 @@ def test_the_message_is_sent_where_a_session_is_or_may_be_on_another_account(wor
     assert [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == [SOUPS]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ring_never_says_that_nobody_is_there(world):
     (_stews, soups), _account = two(world, soups="stale")
     world.live([away(soups)], "second")
@@ -639,7 +618,6 @@ def test_a_ring_never_says_that_nobody_is_there(world):
                                                  "mail when it next takes a turn.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 def test_stop_all_reaches_a_session_on_another_account_by_mail_and_names_it_at_the_end(world, dry):
     (_stews, soups), _account = two(world, soups="stale")

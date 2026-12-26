@@ -142,6 +142,7 @@ def plan(a, s, env, today):
     if duty is not None:
         raise Stop(3, f"{would}{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with "
                       f"conduct stop first; {NOTHING}")
+    rename.look_at_other_accounts(old, folder, s, env)
     alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
     if alive is None:
         raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its "

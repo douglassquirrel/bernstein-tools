@@ -82,7 +82,6 @@ def test_the_standing_check_says_that_it_cannot_see_it_where_its_account_was_nev
 
 # --- the line itself ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_set_conf_writes_the_line_and_takes_it_out_again(world):
     world.write_conf(SIGNED)
     folder = claw(world, STEWS)

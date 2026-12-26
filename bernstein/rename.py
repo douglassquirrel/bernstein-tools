@@ -95,6 +95,14 @@ def line_changes(text, values):
     return text, said
 
 
+def look_at_other_accounts(name, folder, s, env):
+    """Stops where a session of the project is, or may be, alive on another Claude account than the first."""
+    try:
+        conduct.refuse_elsewhere(name, folder, s, env, NOTHING)
+    except conduct.Stop as stopped:
+        raise Stop(stopped.code, stopped.message)
+
+
 def lines_naming(conf_text, old, new, old_folder, new_folder, home):
     """{key: new value} for the lines of another project's lobster.conf that name old."""
     values = lobsterconf.conf_settings(line for line, _end in setconf.lines_of(conf_text))
@@ -235,6 +243,7 @@ def plan(a, s, env):
         raise Stop(3, f"{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with conduct stop "
                       f"first; {NOTHING}")
     if project.session == "code":
+        look_at_other_accounts(old, folder, s, env)
         alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
         if alive is None:
             raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its "

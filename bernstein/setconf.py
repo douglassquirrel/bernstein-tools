@@ -126,11 +126,12 @@ def counted(numbers):
     return ", ".join(str(n) for n in numbers[:-1]) + f" and {numbers[-1]}"
 
 
-def ways_to_end(name, there, account, s, env):
-    """How the sessions that are in the way can be ended: the app does not show a background one."""
-    if not account:
-        return f"archive {'it' if len(there) == 1 else 'them'} in the app; conduct stop {name} for one in the background"
-    return otheraccounts.by_hand(there, account, s, env)
+def ways_to_end(name, there, account):
+    """How the sessions that are in the way can be ended: the app does not show a background one, and none of a further account."""
+    if account and all(otheraccounts.in_the_background(session) for session in there):
+        return f"conduct stop {name}"
+    it, was = ("it", "it was") if len(there) == 1 else ("them", "they were")
+    return f"{f'close {it} where {was} opened' if account else f'archive {it} in the app'}; conduct stop {name} for one in the background"
 
 
 def refuse_left_behind(name, folder, account, s, env):
@@ -151,7 +152,7 @@ def refuse_left_behind(name, folder, account, s, env):
     if there:
         it = "it" if len(there) == 1 else "them"
         raise Stop(3, f"{conduct.sessions_alive(there)}, and conduct could not end {it} once {name} is on another account: end {it} first "
-                      f"({ways_to_end(name, there, account, s, env)}), then run this again; {NOTHING}")
+                      f"({ways_to_end(name, there, account)}), then run this again; {NOTHING}")
     return ""
 
 
