@@ -86,6 +86,14 @@ def test_check_leaves_one_at_work_alone(factory):
     assert acts(factory.world) == [] and f"{SOUPS}: awake (busy)" in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_check_says_where_it_cannot_tell_whether_one_is_at_work(factory):
+    factory.look(0)
+    behind(factory, SOUPS, [])
+    _code, out, _ = factory.look(5)
+    assert f"\n{SOUPS}: claude lists it as busy, and its transcript cannot tell whether its turn is over\n" in out and acts(factory.world) == []
+
+
 # --- the end of a Stop ---
 
 def handed_over(world, lines=ENDED):
@@ -128,6 +136,45 @@ def test_one_with_a_job_running_is_left_open_and_the_job_is_named(world):
     world.processes(ONE_JOB)
     code, _, err = world.conduct("stop", SOUPS)
     assert code == 5 and stopped(world) == [] and err == "conduct: after 120 seconds, " + OPEN.format(JOB)
+
+
+CANNOT_TELL = "claude lists it as busy, and its transcript cannot tell whether its turn is over"
+
+
+def in_doubt(world):
+    """soups-tools has handed over; its session in the background is listed busy, and has no transcript that could tell more."""
+    handed_over(world)
+    os.remove(os.path.join(world.home, ".claude", "projects", "-invented", f"{A}.jsonl"))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_job_is_named_above_the_line_that_would_end_it_also_where_the_turn_is_not_over_or_that_cannot_be_told(world):
+    in_doubt(world)
+    world.processes(ONE_JOB)
+    assert world.conduct("stop", SOUPS)[2] == "conduct: after 120 seconds, " + OPEN.format(f"{CANNOT_TELL}; {JOB}")
+    talk(world, AT_WORK)
+    assert world.conduct("stop", SOUPS)[2] == "conduct: after 120 seconds, " + OPEN.format(f"it is busy; {JOB}")
+    assert stopped(world) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_that_its_commands_cannot_be_read_is_said_there_too(world):
+    handed_over(world, AT_WORK)
+    world.processes("  300     1 05:00:00 something else\n")
+    assert "is still open: it is busy; whether it has commands of its own running is not known (the process listing does not show its process)" in (
+        world.conduct("stop", SOUPS)[2])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_says_what_it_would_wait_for(world):
+    would = f"Would end {SOUPS}'s background session {ID} once "
+    in_doubt(world)
+    world.processes(WARM)
+    assert f"{would}its turn is seen to be over ({CANNOT_TELL}).\n" in world.conduct("stop", SOUPS, "--dry-run")[1]
+    world.processes(ONE_JOB)
+    assert f"{would}its turn is seen to be over ({CANNOT_TELL}), and only once this is over: {JOB}.\n" in world.conduct("stop", SOUPS, "--dry-run")[1]
+    talk(world, AT_WORK)
+    assert f"{would}it is idle, and only once this is over: {JOB}.\n" in world.conduct("stop", SOUPS, "--dry-run")[1]
 
 
 def test_one_still_in_its_turn_is_not_ended(world):

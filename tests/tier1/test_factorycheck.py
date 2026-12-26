@@ -81,6 +81,33 @@ def test_whether_a_watch_runs_not_being_known_is_not_taken_for_none():
     assert "asleep" in faults(project("idle", watching=None, unread=[mail(6)]))
 
 
+CANNOT_TELL = "claude lists it as busy, and its transcript cannot tell whether its turn is over"
+
+
+def unsure(*others, **how):
+    """A project whose first session is listed as busy, and whose transcript cannot tell."""
+    one = project("busy", *others, **how)
+    one["sessions"][0]["unsure"] = True
+    return one
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_its_transcript_cannot_tell_it_is_not_said_to_be_busy_nor_counted_as_awake():
+    assert fc.well(unsure(), NOW) == CANNOT_TELL and fc.awake(unsure(), False) is None
+    assert faults(unsure(unread=[mail(21)])) == {"held": CANNOT_TELL + ', with 1 message unread, for 21 minutes ("Pies" from stews)'}
+    assert faults(unsure(watching=False, unread=[mail(19)])) == {}
+
+
+@pytest.mark.parametrize("other, said", [
+    ("busy", "busy"), pytest.param("waiting", "at a question to Squirrel", marks=pytest.mark.xfail(strict=True, reason="waiting for the code"))])
+def test_what_is_known_of_another_session_of_its_own_is_said_first(other, said):
+    assert fc.well(unsure(other), NOW) == said and fc.awake(unsure(other), False) is True
+
+
+def test_two_that_cannot_tell_do_not_make_the_check_blind():
+    assert fc.all_unknown([unsure(), unsure()]) is None
+
+
 def test_mail_unread_over_twenty_minutes_behind_a_turn_or_a_question_is_held_up():
     assert faults(project("busy", unread=[mail(21)])) == {"held": 'busy, with 1 message unread, for 21 minutes ("Pies" from stews)'}
     assert faults(project("waiting", unread=[mail(21)])) == {
