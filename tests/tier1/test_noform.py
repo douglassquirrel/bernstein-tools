@@ -87,8 +87,6 @@ def test_the_usual_mode_is_that_of_the_newest_session_titled_as_the_project_s(st
     past(store, folder, "auto", LATE + 2000, title=None, name="untitled")
     past(store, folder, "auto", LATE + 3000, scheduledTaskId="stir", name="timer")
     past(store, "/x/elsewhere", "auto", LATE + 4000, name="elsewhere")
-    past(store, folder, "auto", None, name="undated")
-    past(store, folder, "auto", True, name="misdated")
     past(store, None, "auto", LATE + 5000, name="nowhere")
     assert asked(store, folder)[0]["permission_mode"] == "default"
 
@@ -175,6 +173,31 @@ def test_no_session_that_tells_the_usual_mode(store, folder):
     past(store, folder, title="A chat about soup")
     assert why(store, folder) == ('its usual permission mode is not known: the app has no record of a session titled "soups-tools · ..." in its '
                                   "folder")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("undated", [None, True, "late", 1.5])
+def test_where_which_session_was_the_last_cannot_be_told_the_usual_mode_is_not_known(store, folder, undated):
+    me(store)
+    past(store, folder)
+    past(store, folder, "default", undated, name="undated")
+    assert why(store, folder) == ("its usual permission mode is not known: one of the app's records of its sessions does not say when it was last "
+                                  "active, so which was the last is not known")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_project_s_only_session_is_its_last_whenever_it_was(store, folder):
+    me(store)
+    past(store, folder, "default", None)
+    assert asked(store, folder)[0]["permission_mode"] == "default"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_of_two_records_of_the_caller_with_one_undated_neither_is_gone_by(store, folder):
+    me(store)
+    me(store, model="claude-haiku-5-5", last=None, name="undated")
+    past(store, folder)
+    assert why(store, folder) == "the app has more than one record of the session that runs this, and which is the newest is not known"
 
 
 @pytest.mark.parametrize("mode, shown", [(None, "null"), ("dontAsk", '"dontAsk"'), (3, "3"), ("é", '"é"')])
