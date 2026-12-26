@@ -18,7 +18,7 @@ def found(tmp_path, lines, transcripts=True, **more):
     session(store, A, tools, 1794401892175, cliSessionId=CLI, postTurnSummary=GOOD, postTurnSummaryFor="u-2", lastAssistantUuid="u-2",
             **more)
     root = folder(tmp_path, *lines)
-    return conduct.app_sessions(store, root if transcripts else None)[os.path.realpath(tools)]["summary"]
+    return conduct.app_sessions(store, (lambda _ident: root) if transcripts else None)[os.path.realpath(tools)]["summary"]
 
 
 def test_a_summary_about_a_keep_warm_turn_says_so_and_names_the_real_reply_before_it(tmp_path):
@@ -43,9 +43,10 @@ def test_where_the_transcript_is_not_found_or_the_record_names_none_the_summary_
     os.makedirs(tools, exist_ok=True)
     root = str(tmp_path / "nowhere")
     session(store, A, tools, 1794401892175, cliSessionId=CLI, postTurnSummary=GOOD, postTurnSummaryFor="u-2", lastAssistantUuid="u-2")
-    assert "passed_over" not in conduct.app_sessions(store, root)[os.path.realpath(tools)]["summary"]
+    assert "passed_over" not in conduct.app_sessions(store, lambda _ident: root)[os.path.realpath(tools)]["summary"]
     session(store, A, tools, 1794401892175, postTurnSummary=GOOD, postTurnSummaryFor="u-2", lastAssistantUuid="u-2")
-    assert "passed_over" not in conduct.app_sessions(store, folder(tmp_path, prompt(), reply("u-2")))[os.path.realpath(tools)]["summary"]
+    made = folder(tmp_path, prompt(), reply("u-2"))
+    assert "passed_over" not in conduct.app_sessions(store, lambda _ident: made)[os.path.realpath(tools)]["summary"]
 
 
 def test_a_session_with_no_summary_stays_none(tmp_path):

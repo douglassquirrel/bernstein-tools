@@ -607,19 +607,40 @@ signed in. Two lines tell these commands of it (since 26 December 2026, Request 
 - in the `lobster.conf` of a project that is to be on it, `ACCOUNT=second`, which `set-conf NAME ACCOUNT=second` writes (`ACCOUNT=` puts the project back).
   Only a project whose session is a Claude Code one on the Mac may have it, and no conductor.
 
-**What works as yet: nothing that acts.** `conduct start`, `stop`, `restart`, `finish`, `reset`, `dormant`, `wake`, `dream`, `cancel` and `ring` refuse such a
+**What only looks sees every account** (since 26 December 2026). `conduct status`, `waiting`, `watch` and `check` ask `claude agents` for the first account as
+ever, and for each further one that some project's `lobster.conf` names, with `CLAUDE_CONFIG_DIR` set for that one call; where `ACCOUNTS` is set the first is
+asked without that variable, whatever session you run the command from. A session's last reply, its question, its helpers and its context figure are read from
+its own account's folder (`FOLDER/projects`).
+
+- **An account is asked only when its folder is set up:** it is there and holds the `.claude.json` that Claude Code leaves when you sign in. (`claude agents` makes
+  the folder it is pointed at, and writes `.claude.json` and `backups/` in it: seen with Claude Code 2.1.332.) To set one up:
+  `CLAUDE_CONFIG_DIR=~/.claude-second claude auth login`.
+- **"No session alive" is believed only of an account that is signed in,** since a signed-out one lists nobody either; `claude auth status` is asked when a
+  project of that account has no session listed.
+- **What cannot be read of one account is not known of its own projects, and says nothing of the others'.** `status` says why on standard error; in its JSON
+  the project's row has `live_unread` (why), and `accounts` lists each further account, `read` and `why`. `watch` says it once and goes on. `check` says it of
+  each such project that is expected at work, and ends with 4.
+- In `status --json` a session on a further account has `account`, in `live` and in `live_elsewhere`. **A session on another account than its project's** is said in
+  `live_note`: `its session is on the first Claude account, and the project is on the Claude account second`. (One of the second account is seen only while some
+  project is on that account.)
+- **`conduct check` rings nobody on a further account, and tells bernstein instead:** `it was not rung: it is on the Claude account second, where conduct check
+  rings nobody yet`.
+- `conduct startup`, `growth` and `tokens` look at the first account alone as yet, and so does `usage`.
+
+**What acts does not work there yet.** `conduct start`, `stop`, `restart`, `finish`, `reset`, `dormant`, `wake`, `dream`, `cancel` and `ring` refuse such a
 project (exit 3, nothing done), as `rename-lobster` and `promote-lobster` do, since each would look for its session on the first account: `NAME is on the
 Claude account second (ACCOUNT in its lobster.conf), where conduct start does not work yet: nothing was done.` With `--all`, and in `conduct rods`, it is
 passed over with a line that says so; `conduct stop --all` says it again as its last line, whatever else went wrong: `NOT STOPPED, on another Claude
-account: NAME: stop it by hand.` (its exit code does not say it). `conduct check` says that it does not look at it, and so ends with 4 at every look while the
-project is on the list of who is expected at work: take it off with `conduct check --out NAME`. `conduct status --json` has `account` in its row (a project
-on the first account has no such key), and `offers` neither a Stop nor a Restart; it does not see that project's session yet, and says that none is alive.
+account: NAME: stop it by hand.` (its exit code does not say it). `conduct status --json` has `account` in its row (a project on the first account has no such
+key), and `offers` neither a Stop nor a Restart.
 
 **An account that cannot be read is not taken for the first** (where `ACCOUNTS` is set): with a `lobster.conf` that is no text or cannot be opened, or a name
-in two places, each of these verbs refuses the project (exit 3), and `--all` passes it over and says why. **`set-conf NAME ACCOUNT=second` refuses while a session
-is alive in the project's folder** (exit 3), on duty or not, since `conduct` could not end that one afterwards; and where the listing cannot be read (exit 4).
+in two places, each of these verbs refuses the project (exit 3), and `--all` passes it over and says why. **`set-conf NAME ACCOUNT=...` refuses while a session of
+the account that the project leaves is alive in its folder** (exit 3), on duty or not, since `conduct` could not end that one afterwards; and where that
+account's listing cannot be read (exit 4).
 
-Nothing here signs in, makes an account's folder or asks `claude` anything of it.
+Nothing here signs in or makes an account's folder. What is run on a further account is `claude agents --json`, `claude auth status` and lobster-tools'
+`session-check context`, and nothing else.
 
 ## The script guard: lobster-tools' script-guard in every tools project and ganglion on the Mac
 
@@ -2879,6 +2900,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (Request 155, third piece): **`conduct status`, `waiting`, `watch` and `check` see the sessions of a second Claude account,** for the projects whose `lobster.conf` names it; so does podium, which says the account beside the name. `conduct check` rings nobody there, and tells bernstein. `status --json` has new keys, only where a further account is in use: `accounts` at the top, `live_unread` in a row, `account` in `live` and `live_elsewhere`. With no `ACCOUNT` line anywhere nothing that is printed changes, and `claude` is asked what it was. See "A second Claude account". podium needs one restart.
 - 26 December 2026 (gardener's review of Request 155): **where a second Claude account is set up,** `conduct stop --all` ends with the projects it did not stop for their account; a project whose account cannot be read is refused, or passed over by `--all`, and not taken for one of the first; and `set-conf NAME ACCOUNT=...` refuses while a session of the first account is alive there. With no `ACCOUNTS` in the settings nothing changes.
 - 26 December 2026 (Request 155, second piece): **a project can be said to be on a second Claude account:** the setting `ACCOUNTS`, and `ACCOUNT` in its `lobster.conf`, which `set-conf` writes. As yet every verb that acts on its session refuses it, and `--all` passes it over and says so. With no such line nothing changes, in what is printed too. See "A second Claude account".
 - 26 December 2026 (Request 155, first piece): **podium opens a session that runs in the background,** on every page: its button says "Open on claude.ai" and opens a page beside podium's. Before, the Projects page had no such link, and wherever the app still kept an earlier session of the project podium opened that one, and took its unread reply or question for the background session's. Where the link is not known podium says so. `conduct status --json`: `session` has `transcript` besides. Needs one restart of podium.

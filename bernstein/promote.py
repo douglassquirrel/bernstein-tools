@@ -15,7 +15,17 @@ import os
 import subprocess
 from types import SimpleNamespace
 
-from bernstein import conduct, conform, facts, globalfiles, live, newlobster, rename, setconf
+from bernstein import (
+    claude_accounts,
+    conduct,
+    conform,
+    facts,
+    globalfiles,
+    live,
+    newlobster,
+    rename,
+    setconf,
+)
 from bernstein.names import NameRefused, check_name
 from bernstein.render import TemplateRefused, render_half, values_for
 from bernstein.settings import Parser, SettingsRefused, options_for_new_lobster, settings_of
@@ -132,7 +142,7 @@ def plan(a, s, env, today):
     if duty is not None:
         raise Stop(3, f"{would}{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with "
                       f"conduct stop first; {NOTHING}")
-    alive, why = live.read(s["CLAUDE"], env)
+    alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
     if alive is None:
         raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its "
                       f"folder is not known; {NOTHING}")

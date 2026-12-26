@@ -8,7 +8,7 @@ import os
 import re
 from collections import namedtuple
 
-from bernstein import claude_accounts, conduct, facts, live, replacing
+from bernstein import claude_accounts, conduct, facts, replacing, sight
 from bernstein.settings import (
     Parser,
     SettingsRefused,
@@ -126,19 +126,22 @@ def counted(numbers):
     return ", ".join(str(n) for n in numbers[:-1]) + f" and {numbers[-1]}"
 
 
-def refuse_left_behind(name, folder, s, env):
-    """Stops where a session of the first account is alive in the folder, with nobody on duty: once the project is on another account conduct looks for
-    its session there, and could not end this one. Where that is not known it stops too."""
-    alive, unread = conduct.own_sessions(s, env)
-    if alive is None:
-        raise Stop(4, f"whether a session of the first Claude account is alive in its folder is not known ({unread}), and conduct could not end one once "
-                      f"{name} is on another: run this again; {NOTHING}")
-    there = live.there(alive, folder)
+def refuse_left_behind(name, folder, account, s, env):
+    """Stops where a session of the account that the project leaves is alive in its folder, with nobody on duty: once the project is on another conduct
+    looks for its session there, and could not end this one. Where that is not known it stops too. An account never signed in to has none, and of one
+    that the settings do not name nothing can be asked: the line that names it can be mended."""
+    named = claude_accounts.folders(s, env["HOME"])
+    if account and (account not in named or sight.never_set_up(named[account])):
+        return
+    there, unread = sight.Sight(s, env, {account} - {""}).of(folder, account)
+    there = [session for session in there if session.get("account", "") == account]
+    if unread:
+        raise Stop(4, f"whether a session of {claude_accounts.called(account)} is alive in its folder is not known ({unread}), and conduct could not end "
+                      f"one once {name} is on another account: put that right and run this again; {NOTHING}")
     if there:
-        one = len(there) == 1
-        raise Stop(3, f"{conduct.sessions_alive(there)}, on the first Claude account, where conduct could not end {'it' if one else 'them'} once {name} is "
-                      f"on another: end {'it' if one else 'them'} first (archive {'it' if one else 'them'} in the app; conduct stop {name} for one in the "
-                      f"background), then run this again; {NOTHING}")
+        it = "it" if len(there) == 1 else "them"
+        raise Stop(3, f"{conduct.sessions_alive(there)}, and conduct could not end {it} once {name} is on another account: end {it} first (archive {it} "
+                      f"in the app{'' if account else f'; conduct stop {name} for one in the background'}), then run this again; {NOTHING}")
 
 
 def run(a, s, env, today, out, sleep, owed=True):
@@ -203,8 +206,8 @@ def run(a, s, env, today, out, sleep, owed=True):
         raise Stop(3, f"{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): a project's files "
                       "are not changed under a session. Stop it with conduct stop, or conduct reset if it is gone; "
                       f"{NOTHING}")
-    if key == "ACCOUNT" and value and not conduct.conf_settings(line for line, _end in lines_of(text)).get("ACCOUNT"):
-        refuse_left_behind(name, folder, s, env)
+    if key == "ACCOUNT":
+        refuse_left_behind(name, folder, conduct.conf_settings(line for line, _end in lines_of(text)).get("ACCOUNT", ""), s, env)
     temp = conf + ".set-conf-new"
     if os.path.lexists(temp):
         raise Stop(3, f"{temp} is in the way: set-conf writes the new file there first, and never writes over "

@@ -8,7 +8,7 @@ import hashlib
 import json
 import os
 
-from bernstein import conduct, facts
+from bernstein import claude_accounts, conduct, facts
 from bernstein.render import PLACEHOLDER
 from bernstein.settings import Parser, SettingsRefused, settings_of
 
@@ -234,6 +234,7 @@ def main(argv, env, today, out, err, sleep):
     try:
         try:
             s = settings_of(env)
+            env = claude_accounts.environment(s, env)
         except SettingsRefused as why:
             raise Stop(2, str(why))
         try:

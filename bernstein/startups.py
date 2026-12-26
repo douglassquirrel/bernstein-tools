@@ -267,8 +267,9 @@ RULES = {"answered": "which answered its Start", "closed": "which closed its Sta
 class Starts:
     """The start-ups of sessions by their transcripts' ids; one that is over is read once, since it does not change afterwards."""
 
-    def __init__(self, transcripts, home):
-        self.transcripts, self.home, self.known = transcripts, home, {}
+    def __init__(self, store_of, home):
+        """store_of(id) gives the folder of transcripts that the session with that id has its own in."""
+        self.store_of, self.home, self.known = store_of, home, {}
 
     def of(self, ident, name, folder):
         """The row of the session of project `name` in `folder` whose transcript has this id, or None where there is not one transcript that can be read."""
@@ -276,7 +277,7 @@ class Starts:
             return self.known[ident]
         if not isinstance(ident, str) or not TRANSCRIPT_ID.fullmatch(ident):
             return None
-        found = glob.glob(os.path.join(glob.escape(self.transcripts), "*", ident + ".jsonl"))
+        found = glob.glob(os.path.join(glob.escape(self.store_of(ident)), "*", ident + ".jsonl"))
         try:
             row = read(found[0], name, folder, self.home) if len(found) == 1 else None
         except OSError:

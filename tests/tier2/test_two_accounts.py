@@ -16,7 +16,6 @@ from test_conduct_watch import transcript as asks
 from test_other_account import SIGNED, SOUPS, STEWS, claw
 from test_set_conf import setconf
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 A, B, C = (f"{n}{n}{n}{n}{n}{n}{n}{n}-0000-4000-8000-000000000000" for n in "abc")
 
 
@@ -48,7 +47,6 @@ def asked(world, verb="agents"):
 
 # --- conduct status ---
 
-@waiting
 def test_status_sees_the_session_of_a_project_on_the_second_account(world):
     (stews, soups), account = two(world)
     world.live([alive(soups, B, "soups 1")])
@@ -71,7 +69,7 @@ def test_an_account_that_no_project_is_on_is_not_asked(world):
     assert asked(world) == [None] and "accounts" not in top and rows[STEWS]["refused"] is None
 
 
-@pytest.mark.parametrize("signed, given", [pytest.param(SIGNED, None, marks=waiting), ("", "/elsewhere/.claude-second")])
+@pytest.mark.parametrize("signed, given", [(SIGNED, None), ("", "/elsewhere/.claude-second")])
 def test_the_first_account_is_asked_without_the_variable_where_further_ones_are_set_up(world, monkeypatch, signed, given):
     """With none set up the variable a run was given stands: bernstein's trial by hand goes by it."""
     two(world)
@@ -88,7 +86,6 @@ def test_the_first_account_is_asked_without_the_variable_where_further_ones_are_
 
 
 @pytest.mark.parametrize("made", ["no folder", "no file"])
-@waiting
 def test_a_folder_that_is_not_set_up_is_never_asked_and_never_made(world, made):
     (_stews, soups), account = two(world)
     os.remove(os.path.join(account, ".claude.json"))
@@ -108,7 +105,6 @@ def test_a_folder_that_is_not_set_up_is_never_asked_and_never_made(world, made):
                    "sessions are alive.\n")
 
 
-@waiting
 def test_no_session_is_believed_only_of_an_account_that_is_signed_in(world):
     _folders, account = two(world, stews="stale")
     rows, _top, err = status(world)
@@ -123,7 +119,6 @@ def test_no_session_is_believed_only_of_an_account_that_is_signed_in(world):
     assert top["accounts"][0]["read"] is True and "on the Claude account second" in err
 
 
-@waiting
 def test_a_session_that_is_alive_is_believed_though_nobody_asks_whether_the_account_is_signed_in(world):
     (stews, _soups), _account = two(world, signed_in=False)
     world.live([alive(stews)], "second")
@@ -131,7 +126,6 @@ def test_a_session_that_is_alive_is_believed_though_nobody_asks_whether_the_acco
     assert rows[STEWS]["live"]["name"] == "stews 1" and err == "" and asked(world, "auth") == []
 
 
-@waiting
 def test_what_cannot_be_read_of_one_account_blinds_its_own_projects_alone(world):
     (stews, soups), _account = two(world)
     world.live([alive(soups, B, "soups 1")])
@@ -147,7 +141,6 @@ def test_what_cannot_be_read_of_one_account_blinds_its_own_projects_alone(world)
     assert top["live_listing"]["read"] is False and "conduct status: the listing of live sessions could not be read (" in err
 
 
-@waiting
 def test_an_account_that_the_settings_do_not_name_is_not_known(world):
     two(world)
     world.write_conf("")
@@ -162,7 +155,6 @@ def test_an_account_that_the_settings_do_not_name_is_not_known(world):
      "2 sessions alive in its folder; one of its sessions is on the first Claude account, and the project is on the Claude account second"),
     ([], [alive("STEWS"), alive("SOUPS", B, "soups 1")], "its session is on the Claude account second, and the project is on the first Claude account"),
 ])
-@waiting
 def test_a_session_on_the_wrong_account_is_seen_and_said(world, on_first, on_second, note):
     (stews, soups), _account = two(world)
     place = {"STEWS": stews, "SOUPS": soups}
@@ -174,7 +166,6 @@ def test_a_session_on_the_wrong_account_is_seen_and_said(world, on_first, on_sec
     assert row["offers"]["stop"]["ok"] is False and "Claude account second" in row["offers"]["restart"]["why"]
 
 
-@waiting
 def test_a_session_of_the_second_account_in_no_project_s_folder_is_listed_with_its_account(world, tmp_path):
     two(world)
     world.live([alive(str(tmp_path))], "second")
@@ -182,7 +173,6 @@ def test_a_session_of_the_second_account_in_no_project_s_folder_is_listed_with_i
     assert (one["name"], one["account"]) == ("stews 1", "second")
 
 
-@waiting
 def test_the_reply_and_the_context_come_from_the_account_s_own_folder(world):
     (stews, soups), account = two(world)
     world.live([alive(soups, B, "soups 1")])
@@ -199,7 +189,6 @@ def test_the_reply_and_the_context_come_from_the_account_s_own_folder(world):
     assert len([c for c in world.calls() if c["prog"] == "session-check"]) == 2
 
 
-@waiting
 def test_a_session_that_has_gone_is_looked_up_in_the_account_that_holds_its_transcript(world):
     (stews, _soups), account = two(world, stews=None)
     transcript(world, A, root=os.path.join(account, "projects"))
@@ -215,7 +204,6 @@ def test_a_session_that_has_gone_is_looked_up_in_the_account_that_holds_its_tran
 
 # --- conduct waiting and conduct watch ---
 
-@waiting
 def test_waiting_lists_a_session_of_the_second_account_that_is_over_its_budget(world):
     (stews, _soups), _account = two(world)
     with open(world.conf, "a", encoding="utf-8") as f:
@@ -230,7 +218,6 @@ def test_waiting_lists_a_session_of_the_second_account_that_is_over_its_budget(w
     assert "conduct waiting: the listing of live sessions on the Claude account second could not be read (" in err and err.count("\n") == 1
 
 
-@waiting
 def test_watch_says_the_question_of_a_session_on_the_second_account(world):
     (stews, _soups), account = two(world)
     world.new_mail(STEWS, [])
@@ -243,7 +230,6 @@ def test_watch_says_the_question_of_a_session_on_the_second_account(world):
     assert (code, err) == (0, "") and out.startswith(f'{STEWS}: its session "stews 1" is waiting for Squirrel at a question')
 
 
-@waiting
 def test_watch_says_once_that_an_account_cannot_be_read_and_forgets_nothing_it_said(world):
     (stews, _soups), _account = two(world)
     for name in (STEWS, SOUPS):
@@ -276,7 +262,6 @@ def factory(world):
     return made
 
 
-@waiting
 def test_check_sees_a_project_on_the_second_account_awake_and_puts_it_on_the_list(factory):
     code, out, err = factory.look(0)
     assert (code, err, factory.did()) == (0, "", [])
@@ -284,7 +269,6 @@ def test_check_sees_a_project_on_the_second_account_awake_and_puts_it_on_the_lis
     assert factory.state()["projects"][STEWS]["on"] is True
 
 
-@waiting
 def test_check_tells_bernstein_of_a_session_asleep_on_the_second_account_and_never_rings_it(factory):
     factory.look(0)
     factory.has(STEWS, "idle", watch=False)
@@ -295,7 +279,6 @@ def test_check_tells_bernstein_of_a_session_asleep_on_the_second_account_and_nev
     assert "it was not rung: it is on the Claude account second, where conduct check rings nobody yet" in told[4]
 
 
-@waiting
 def test_check_does_not_ring_a_session_that_is_on_another_account_than_its_project(factory):
     factory.look(0)
     factory.has(SOUPS, watch=False)
@@ -311,7 +294,6 @@ def test_check_does_not_ring_a_session_that_is_on_another_account_than_its_proje
     assert [one[0] for one in factory.did()] == ["send"] and "on the Claude account second, where conduct check rings nobody yet" in factory.did()[0][4]
 
 
-@waiting
 def test_check_tells_bernstein_that_a_session_on_the_second_account_has_gone(factory):
     factory.look(0)
     factory.has(STEWS)
@@ -321,7 +303,6 @@ def test_check_tells_bernstein_that_a_session_on_the_second_account_has_gone(fac
     assert told[3] == f"Factory check: {STEWS} is gone"
 
 
-@waiting
 def test_check_that_cannot_see_the_second_account_says_so_of_its_projects_alone(factory):
     factory.look(0)
     lay = factory.lay
@@ -339,7 +320,6 @@ def test_check_that_cannot_see_the_second_account_says_so_of_its_projects_alone(
 # --- set-conf, on the way back ---
 
 @pytest.mark.parametrize("to", ["", "third"])
-@waiting
 def test_set_conf_does_not_take_a_project_from_the_second_account_under_its_session(world, to):
     (stews, _soups), _account = two(world, stews=None)
     world.write_conf("ACCOUNTS=second=~/.claude-second:third=~/.claude-third\n")
@@ -351,7 +331,6 @@ def test_set_conf_does_not_take_a_project_from_the_second_account_under_its_sess
                           f"{STEWS} is on another account: end it first (")
 
 
-@waiting
 def test_set_conf_does_not_take_the_second_account_for_empty_where_it_cannot_be_read(world):
     (stews, _soups), _account = two(world, stews=None, signed_in=False)
     before = tree(stews)
@@ -363,3 +342,30 @@ def test_set_conf_puts_a_project_back_from_an_account_that_was_never_signed_in_t
     (_stews, _soups), account = two(world, stews=None)
     os.remove(os.path.join(account, ".claude.json"))
     assert setconf(world, STEWS, "ACCOUNT=")[0] == 0 and asked(world) == []
+
+
+@pytest.mark.parametrize("dry", [(), ("--dry-run",)])
+def test_set_conf_puts_a_project_back_to_the_account_that_its_session_is_on(world, dry):
+    (stews, _soups), _account = two(world, stews=None)
+    world.live([alive(stews)])
+    code, out, err = setconf(world, STEWS, "ACCOUNT=", *dry)
+    assert (code, err) == (0, "") and "ACCOUNT=\n" in out
+
+
+@pytest.mark.parametrize("written", ["third", "Second"])
+def test_set_conf_mends_a_line_that_names_no_account(world, written):
+    (stews, _soups), _account = two(world, stews=None)
+    conf = os.path.join(stews, "lobster.conf")
+    with open(conf, encoding="utf-8") as f:
+        text = f.read()
+    with open(conf, "w", encoding="utf-8") as f:
+        f.write(text.replace("ACCOUNT=second", f"ACCOUNT={written}"))
+    assert setconf(world, STEWS, "ACCOUNT=")[0] == 0
+
+
+def test_a_session_with_no_id_is_taken_for_nobody_s_transcript(world):
+    (stews, soups), _account = two(world)
+    world.live([dict(alive(soups, B, "soups 1"), sessionId=None)])
+    world.live([dict(alive(stews), sessionId=None)], "second")
+    rows, _top, err = status(world)
+    assert (rows[STEWS]["live"]["id"], rows[STEWS]["live"]["account"], rows[SOUPS]["live"]["name"], err) == (None, "second", "soups 1", "")

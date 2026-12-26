@@ -45,21 +45,23 @@ def stat_of(transcripts, ident):
 class KeptFigures:
     """The figures of one run of conduct status: `figures` (context.Figures) is asked only for those the file at `path` does not hold."""
 
-    def __init__(self, figures, transcripts, path):
-        self.figures, self.transcripts, self.path = figures, transcripts, path
+    def __init__(self, figures, place, path):
+        """place(id) gives the sight.Place of the session with that id: where its transcript is, and the environment session-check finds it in."""
+        self.figures, self.place, self.path = figures, place, path
         self.before, self.now = load(path), {}
 
     def of(self, ident, pid):
         """The figure of the session whose transcript has this id, or None when it cannot be told. pid: the process number of the session, None
         where none is alive, UNKNOWN where that is not known, which is no change."""
-        seen = stat_of(self.transcripts, ident)         # before session-check reads it: what is added meanwhile is then seen next time
+        store, env = self.place(ident)
+        seen = stat_of(store, ident)         # before session-check reads it: what is added meanwhile is then seen next time
         if seen is None:
-            return self.figures.of(ident)
+            return self.figures.of(ident, env)
         old = self.before.get(ident)
         if pid == UNKNOWN and old is not None:
             pid = old["mark"].get("pid")
         mark = {"size": seen["size"], "time": seen["time"], "pid": pid, "window": self.figures.window, "warn": self.figures.warn}
-        figure = old["figure"] if old is not None and old["mark"] == mark else self.figures.of(ident)
+        figure = old["figure"] if old is not None and old["mark"] == mark else self.figures.of(ident, env)
         if figure is not None:
             self.now[ident] = {"mark": mark, "figure": figure}
         return figure

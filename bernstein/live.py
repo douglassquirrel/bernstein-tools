@@ -16,6 +16,8 @@ import json
 import os
 import subprocess
 
+from bernstein import claude_accounts
+
 LIMIT = 5           # seconds: the listing comes at once, so one that has not come by then is not coming
 
 
@@ -144,7 +146,12 @@ def of(found, folder, links=None):
     said["id"] = newest["id"]
     if newest["kind"] == "background":
         said["link"] = (links or {}).get(newest["short"])
-    return said
+    return {**said, **account_of(newest)}
+
+
+def account_of(session):
+    """{"account": the further Claude account it is on}, or {} for the first, whose sessions say nothing of accounts."""
+    return {"account": session["account"]} if session.get("account") else {}
 
 
 def elsewhere(found, folders):
@@ -153,7 +160,7 @@ def elsewhere(found, folders):
     can be seen."""
     taken = {os.path.realpath(folder) for folder in folders}
     away = [{"folder": folder, "name": session["name"], "status": session["status"], "kind": session["kind"],
-             "started": session["started"], "pid": session["pid"]}
+             "started": session["started"], "pid": session["pid"], **account_of(session)}
             for folder, sessions_there in found.items() if folder not in taken for session in sessions_there]
     return sorted(away, key=lambda session: (session["started"] or "", session["folder"]))
 
@@ -176,6 +183,15 @@ def note(state, duty, handover_waiting, count):
     return said
 
 
+def astray(there, account):
+    """The sentence where a session alive in a project's folder is on another Claude account than the project, or None."""
+    wrong = sorted({session.get("account", "") for session in there} - {account})
+    if not wrong:
+        return None
+    return (f"{'its session' if len(there) == 1 else 'one of its sessions'} is on {' and on '.join(claude_accounts.called(name) for name in wrong)}, "
+            f"and the project is on {claude_accounts.called(account)}")
+
+
 def shown(session):
     """One session in brackets: its name as JSON, its status, and its kind when it is not interactive."""
     name = ("a session with no name" if session["name"] is None
@@ -183,6 +199,8 @@ def shown(session):
     parts = [name, session["status"] if session["status"] is not None else "status not known"]
     if session["kind"] not in (None, "interactive"):
         parts.append(session["kind"])
+    if session.get("account"):
+        parts.append(f"on {claude_accounts.called(session['account'])}")
     return ", ".join(parts)
 
 

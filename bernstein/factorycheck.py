@@ -218,6 +218,8 @@ def unringable(one):
     there = present(one)
     if len(there) > 1:
         return f"{len(there)} sessions are alive in its folder"
+    if one.get("account"):
+        return f"it is on the Claude account {one['account']}, where conduct check rings nobody yet"
     return "it waits for Squirrel's answer" if one["asks"] else None
 
 

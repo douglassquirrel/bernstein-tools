@@ -194,7 +194,7 @@ def test_the_transcript_is_looked_at_before_session_check_is_run_so_that_what_is
     from bernstein import context
     real = context.Figures.of
 
-    def grows(self, ident):
+    def grows(self, ident, env=None):
         found = real(self, ident)
         transcript(one, LIVE, "{}\n" * (len(checks(one)) + 1))
         return found

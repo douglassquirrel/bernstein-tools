@@ -99,14 +99,14 @@ class Figures:
         self.command, self.env, self.window, self.warn, self.run = command, env, window, warn, run
         self.why = None
 
-    def of(self, transcript_id):
-        """The figure of the session whose transcript has this id, or None when it cannot be told."""
+    def of(self, transcript_id, env=None):
+        """The figure of the session whose transcript has this id, or None when it cannot be told. env: that of its Claude account."""
         if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
             return None             # a name that is not an id is never given to a program
         argv = [self.command, "context", "--json", "--measures", "--transcript", transcript_id, "--window", str(self.window),
                 "--warn", str(self.warn)]
         try:
-            done = self.run(argv, env=self.env, capture_output=True, text=True, check=False, timeout=LIMIT,
+            done = self.run(argv, env=env or self.env, capture_output=True, text=True, check=False, timeout=LIMIT,
                             stdin=subprocess.DEVNULL)
         except FileNotFoundError:
             reason = f"{self.command} was not found"

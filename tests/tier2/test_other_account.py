@@ -88,13 +88,13 @@ def test_status_offers_neither_verb_and_names_its_account(world):
     assert rows[SOUPS]["offers"]["stop"]["ok"] is True and "account" not in rows[SOUPS]      # on the first account a row is what it was
 
 
-def test_the_standing_check_leaves_it_alone_and_says_that_it_does(world):
+def test_the_standing_check_says_that_it_cannot_see_it_where_its_account_was_never_signed_in_to(world):
     both(world)
     with open(world.conf, "a", encoding="utf-8") as f:
         f.write("".join(f"{key}={world.home}/{key.lower()}\n" for key in ("AT_WORK", "CHECK_STATE", "CHECK_LOG")))
     world.conduct("check", "--in", STEWS)
     code, out, _ = world.conduct("check", "--dry-run")
-    assert code == 4 and "it is on the Claude account second, where conduct check does not work yet" in out
+    assert code == 4 and "whether a session of its is alive is not known (" in out and "is not the folder of an account that was ever signed in to" in out
     assert not [c for c in world.calls() if c["prog"] == "claude" and "agents" not in c["args"]]
 
 
@@ -286,9 +286,9 @@ def test_set_conf_does_not_move_a_project_away_from_under_a_session_of_the_first
     before = tree(folder)
     code, out, err = setconf(world, STEWS, "ACCOUNT=second", *dry)
     assert (code, out) == (3, "") and tree(folder) == before
-    assert err == ('set-conf: a session is alive in its folder ("stews-tools · 18 October", idle), on the first Claude account, where conduct could not '
-                   f"end it once {STEWS} is on another: end it first (archive it in the app; conduct stop {STEWS} for one in the background), then run "
-                   "this again; nothing was changed\n")
+    assert err == (f'set-conf: a session is alive in its folder ("stews-tools · 18 October", idle), and conduct could not end it once {STEWS} is on '
+                   f"another account: end it first (archive it in the app; conduct stop {STEWS} for one in the background), then run this again; nothing "
+                   "was changed\n")
 
 
 def test_set_conf_does_not_take_a_listing_it_cannot_read_for_nobody(world):

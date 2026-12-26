@@ -73,6 +73,7 @@ from bernstein.settings import (
     settings_of,
     time_of,
 )
+from bernstein.sight import Sight
 from bernstein.usage import span
 
 PACES = ("eager", "normal", "relaxed")
@@ -1049,7 +1050,7 @@ def young_message(s, env, project, now, wanted):
 def everyone(s, env):
     """(every session alive on the Mac by folder, the ids of those that the app's scheduled tasks started, None), or (None, no ids, why). Only for
     what wants them all: who is alive for a project is own_sessions' to say (Request 146)."""
-    found, why = live.read(s["CLAUDE"], env)
+    found, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
     return found, set() if found is None else live.timed(s["APP_SESSIONS"]), why
 
 
@@ -1142,7 +1143,7 @@ def app_summary(data):
             "asks_user": found.get("asks_user") is True, "newest": isinstance(about, str) and about != "" and about == newest}
 
 
-def app_sessions(store, transcripts=None, names=None):
+def app_sessions(store, store_of=None, names=None):
     """The newest Claude Code session that is not archived, for each folder one was opened in, from the
     desktop app's own store: {real folder: {id, link, app, last_activity, focused, summary, transcript}}; transcript is the id by which
     `claude agents` lists that session, or None. A run that a scheduled task started is
@@ -1150,7 +1151,7 @@ def app_sessions(store, transcripts=None, names=None):
     taken before any other in its folder, and `titled` says whether it is; `newer` is then the newest of the others where that was active later (one
     that has just begun has not its name yet), as {id, link, last_activity}, else None. The store is the app's, not ours:
     it is only read, anything in it that is not a session as expected is passed over, and a store that
-    is missing or unreadable gives nothing rather than an error. With the folder of transcripts, a summary also says whether its
+    is missing or unreadable gives nothing rather than an error. With store_of, which gives the folder of transcripts for a session's id, a summary also says whether its
     newest reply answers a keep-warm prompt (`passed_over`) and which reply is the newest real one (`real`, a uuid or None), as
     `context.turn_of` tells; where the transcript cannot be read the summary is as it was (Request 107)."""
     newest, strangers = {}, {}
@@ -1182,9 +1183,9 @@ def app_sessions(store, transcripts=None, names=None):
         (titled, chosen), found, _cli = newest[folder]
         if titled and last > chosen:
             found["newer"] = stranger
-    if transcripts is not None:         # only the newest session of each folder: a transcript can be many megabytes
+    if store_of is not None:         # only the newest session of each folder: a transcript can be many megabytes
         for _, found, cli in newest.values():
-            turn = turn_of(transcripts, cli) if found["summary"] is not None else None
+            turn = turn_of(store_of(cli), cli) if found["summary"] is not None else None
             if turn is not None:
                 found["summary"].update(turn)
     return {folder: found for folder, (_, found, _cli) in newest.items()}
@@ -1266,7 +1267,7 @@ def waiting_for(reported):
 
 
 def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, context=None, alive=None,
-                looked=None, reply=None, links=None, finished=None):
+                looked=None, reply=None, links=None, finished=None, seen=None):
     """One row per mailbox in the duty listing, joined with what lookup(name) says of its project.
     lookup gives what find_project gives, or raises ProjectRefused as conduct start would; folder_of
     then gives the folder alone, if there is one. sessions is what app_sessions found, by folder, and
@@ -1280,7 +1281,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
     when a dict is given. reply(id) gives the model, effort and time of a live session's newest reply.
     runs_in says which kind of session a project that could be read runs in: code (Claude Code on the Mac)
     or cowork. finished(name) gives why the feeler of that name is not to be restarted because of a Finish to it, or None; without it
-    that is not known, and a feeler is offered no Restart."""
+    that is not known, and a feeler is offered no Restart. seen is Sight.of where further Claude accounts were looked at: alive then holds what was
+    read of any of them, and a row of whose account that is not all has `live_unread`, why."""
     rows = []
     for name, entry in boxes.items():
         if name == askrestart.SENDER and entry.get("send_only"):
@@ -1310,18 +1312,27 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             real = os.path.realpath(row["folder"])
             first, second = (cowork, sessions) if in_cowork else (sessions, cowork)
             row["session"] = (first or {}).get(real) or (second or {}).get(real)
-        if read and not in_cowork:      # what a Stop and a Restart would do (Request 105); alive None: the listing was not read
-            row["offers"] = offers_for(entry, name, row["kind"], None if alive is None else live.there(alive, row["folder"]), alive is None,
-                                       finished)
-            if row.get("account"):
-                no = {"ok": False, "why": claude_accounts.not_yet(row["account"], "conduct")}
+        account = row.get("account", "")
+        there, unread = [], alive is None
+        if read and not in_cowork:
+            if seen:
+                there, unread = seen(row["folder"], account)
+                if unread:
+                    row["live_unread"] = unread
+            elif not unread:
+                there = live.there(alive, row["folder"])
+            # what a Stop and a Restart would do (Request 105)
+            row["offers"] = offers_for(entry, name, row["kind"], None if unread else there, bool(unread), finished)
+            further = account or next((session["account"] for session in there if session.get("account")), "")
+            if further:
+                no = {"ok": False, "why": claude_accounts.not_yet(further, "conduct")}
                 row["offers"] = {"stop": no, "restart": dict(no)}
-        if alive is not None and read and not in_cowork:
-            there = live.there(alive, row["folder"])
+        if read and not in_cowork and (there or not unread):
             row["live"] = live.of(alive, row["folder"], links)
             if row["live"] is not None:
                 row["live"].update(reply(row["live"]["id"]) if reply else NO_REPLY)
-            row["live_note"] = live.note(row["state"], row["duty"], row["handover_waiting"], len(there))
+            row["live_note"] = "; ".join(filter(None, (live.note(row["state"], row["duty"], row["handover_waiting"], len(there)),
+                                                       live.astray(there, account)))) or None
             if looked is not None:
                 looked[name] = there
         if context and (row["session"] or row["live"]):
@@ -1355,6 +1366,10 @@ def status_text(rows, now, looked=None):
             f"on duty {duty.get('holder')}, last beat {duty.get('last_beat')} ({duty.get('minutes')} minutes ago)")
         line = (f"{r['mailbox'].ljust(wide)}  {r['state'].ljust(states)}  {(r['kind'] or '-').ljust(kinds)}  {who}"
                 f"  new {r['new']}  open {r['open']}  pace {r['pace']}")
+        if r.get("account"):
+            line += f"  on {claude_accounts.called(r['account'])}"
+        if r.get("live_unread") and r["live"] is None:
+            line += "  whether a session of its is alive is not known"
         if looked is not None and r["mailbox"] in looked:
             line += "  " + live.text(r["live"], r["live_note"], looked[r["mailbox"]])
         if (r.get("session") or {}).get("titled") is False:
@@ -2059,6 +2074,18 @@ def passed_for_its_account(name, s, verb):
 ON_THE_FIRST_ALONE = ("start", "stop", "restart", "finish", "reset", "dormant", "wake", "dream", "cancel", "ring")
 
 
+def accounts_in_use(names, s):
+    """The further Claude accounts that the projects of these names are on, by their lobster.conf."""
+    return {account for account, _unread in (account_of(name, s) for name in names) if account}
+
+
+def say_unseen(verb, sight, err):
+    """What a look could not see of a further account, a line for each."""
+    for name, why in sight.unseen():
+        err.write(f"conduct {verb}: the listing of live sessions on {claude_accounts.called(name)} could not be read ({why}): nothing is said of which "
+                  "of its sessions are alive.\n")
+
+
 def leave_other_accounts(a, s, out):
     """Before a verb that acts on sessions: a project named that is on another account than the first, or on one that is not known, is refused, and
     those that --all (and conduct rods) passes over are said."""
@@ -2498,13 +2525,14 @@ def why_not_idle(session, entry):
     return "it is busy" if session["status"] == "busy" else "it is not idle"
 
 
-def work_of(there, processes, s, now):
+def work_of(there, processes, s, now, store_of=None):
     """What these sessions run of their own, as factorycheck has it: {"jobs": [{"seconds", "what"}], "helpers"}. processes: what serverwaits.read
-    printed. A keep-warm is left out, since it always runs, and so is a mail watch."""
-    transcripts = s["APP_TRANSCRIPTS"]
-    return {"jobs": [{"seconds": job["seconds"], "what": working.description_of(transcripts, session["id"], job["command"])}
+    printed. A keep-warm is left out, since it always runs, and so is a mail watch. store_of: where a session's transcript is, by its id, where that may
+    be the folder of a further Claude account."""
+    store_of = store_of or (lambda _ident: s["APP_TRANSCRIPTS"])
+    return {"jobs": [{"seconds": job["seconds"], "what": working.description_of(store_of(session["id"]), session["id"], job["command"])}
                      for session in there for job in ownjobs.jobs_of(processes, session["pid"]) if not ownjobs.keep_warm(job)],
-            "helpers": sum(working.helpers_writing(transcripts, session["id"], now, int(s["HELPER_MINUTES"])) for session in there)}
+            "helpers": sum(working.helpers_writing(store_of(session["id"]), session["id"], now, int(s["HELPER_MINUTES"])) for session in there)}
 
 
 def still_runs(session, s, env, now):
@@ -3257,15 +3285,15 @@ def dream(a, s, env, now, out, err, sleep):
     bells.finish()
 
 
-def working_of(row, jobs, said, s, now):
+def working_of(row, jobs, said, s, now, store):
     """`live.working` of a row with a live session (Request 100, slice 2): what `working.verdict` says of its jobs (with how they move: said,
-    one for each of jobs), the helper agents writing, a declared end, and its waits on the server. The session's transcript is read only for a
+    one for each of jobs), the helper agents writing, a declared end, and its waits on the server. The session's transcript, in store, is read only for a
     job that counts, for that job's description."""
     ident = row["live"].get("id")
     seen = [dict(one, seconds=job["seconds"]) for job, one in zip(jobs, said)]
-    whats = {one["pid"]: working.description_of(s["APP_TRANSCRIPTS"], ident, job["command"])
+    whats = {one["pid"]: working.description_of(store, ident, job["command"])
              for job, one in zip(jobs, seen) if one["moving"] is not False or one["still_minutes"] is not None}
-    helpers, flows = working.helpers_writing(s["APP_TRANSCRIPTS"], ident, now, int(s["HELPER_MINUTES"]), apart=True)
+    helpers, flows = working.helpers_writing(store, ident, now, int(s["HELPER_MINUTES"]), apart=True)
     return working.verdict(seen, whats, helpers, working.declared(row["reported"], now), row["server_waits"] or [],
                            row.get("card_places") or [], workflow_helpers=flows)
 
@@ -3274,7 +3302,7 @@ def unopened(row, s, env, now, err):
     """`start_waiting` of a row (Request 140): {"sent", "link"} of the newest Start from bernstein still unread in the mailbox of a project whose
     session runs in Claude Code and has none alive, so that its form still waits for Squirrel; or None, as while that Start may be start_session's. A mailbox that cannot be read is said."""
     name = row["mailbox"]
-    if row["runs_in"] != "code" or row["live"] is not None or not row["new"]:
+    if row["runs_in"] != "code" or row["live"] is not None or row.get("live_unread") or not row["new"]:
         return None
     try:
         mail = json.loads(run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}"))
@@ -3325,9 +3353,10 @@ def status(a, s, env, now, out, err, sleep):
         raise Stop(2, "--server goes with --json (conduct status --json --server)")
     skipped = []
     boxes = listing(s, env, sleep, skipped)
-    found, timed, why = everyone(s, env)
-    alive = None if found is None else live.without(found, timed)
+    sight = Sight(s, env, accounts_in_use(boxes, s))
+    why, alive = sight.whys[""], sight.own if sight.any_read() else None
     looked = {}
+
     def folder_of(name):
         """The folder of a mailbox whose project start would refuse, if it has one."""
         try:
@@ -3337,7 +3366,7 @@ def status(a, s, env, now, out, err, sleep):
         return found[0] if found else None
 
     figures = Figures(s["SESSION_CHECK"], env, int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]))      # Settled 210
-    kept = KeptFigures(figures, s["APP_TRANSCRIPTS"], s["FIGURES"])                       # asked only for a transcript that has changed (Request 144)
+    kept = KeptFigures(figures, sight.place, s["FIGURES"])                       # asked only for a transcript that has changed (Request 144)
 
     def ident_of(session, live_row):
         """The id of the transcript of a row's session: that of the session alive in its folder (a desktop one or a background
@@ -3360,15 +3389,15 @@ def status(a, s, env, now, out, err, sleep):
         return asked and f"it was {asked}"
     names = {os.path.realpath(folder): name for name in boxes for folder in [folder_of(name)] if folder}
     rows = status_rows(boxes, lambda name: find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"]),
-                       sessions=app_sessions(s["APP_SESSIONS"], s["APP_TRANSCRIPTS"], names), folder_of=folder_of,
+                       sessions=app_sessions(s["APP_SESSIONS"], sight.store_of, names), folder_of=folder_of, seen=sight.of if sight.accounts else None,
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
                        context=context_of,
                        alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]),
                        finished=finished_of if a.json else None,            # the text shows no offers, so no mail is read for it
                        reply=lambda ident: dict(
-                           reply_of(s["APP_TRANSCRIPTS"], ident),
-                           **stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], ident))))
-    starts = startups.Starts(s["APP_TRANSCRIPTS"], env["HOME"])
+                           reply_of(sight.store_of(ident), ident),
+                           **stuck.asked_of(stuck.reply_end(sight.store_of(ident), ident))))
+    starts = startups.Starts(sight.store_of, env["HOME"])
     fast = fast_now(s)
     for row in rows:
         if row["context"]:
@@ -3376,7 +3405,7 @@ def status(a, s, env, now, out, err, sleep):
             row["context"] = standing(s, starts, row["context"], ident, row["mailbox"], row["folder"])
             if "start" in row["context"]:           # a figure of its own, not the one that is kept
                 row["context"]["growing"] = growing_now(fast, ident, row["live"])
-    unkept = kept.keep(all_asked=alive is not None)
+    unkept = kept.keep(all_asked=sight.whole())
     if unkept:
         err.write(f"conduct status: {unkept}\n")
     if figures.why:
@@ -3384,6 +3413,7 @@ def status(a, s, env, now, out, err, sleep):
     if why is not None:
         err.write(f"conduct status: the listing of live sessions could not be read ({why}): nothing is said of "
                   "which sessions are alive.\n")
+    say_unseen("status", sight, err)
     if a.json:
         processes, unread = serverwaits.read(s["PS"], env)          # Settled 191: --json only
         waits = {} if processes is None else serverwaits.find(
@@ -3423,8 +3453,11 @@ def status(a, s, env, now, out, err, sleep):
                "live_listing": {"read": why is None, "why": why},
                "live_elsewhere": None if alive is None else live.elsewhere(
                    alive, [r["folder"] for r in rows if r["folder"]]),
-               "timed_runs": None if found is None else live.elsewhere(live.only(found, timed), []),
+               "timed_runs": None if alive is None else live.elsewhere(live.only(sight.found, sight.timed), []),
                "server_waits_listing": {"read": processes is not None, "why": unread}}
+        if sight.accounts:
+            unseen = dict(sight.unseen())
+            top["accounts"] = [{"account": name, "read": sight.whys[name] is None, "why": unseen.get(name)} for name in sight.accounts]
         if getattr(a, "server", False):                                   # Settled 194
             top["server"] = server.look(s, env, now)
             places = server.places(top["server"]["queue"], [r["mailbox"] for r in rows])
@@ -3432,9 +3465,10 @@ def status(a, s, env, now, out, err, sleep):
                 row["card_places"] = places[row["mailbox"]]
         for row in rows:        # Request 100, slice 2: whether a session that uses no tokens is working in the background
             if row["live"] is not None:
-                row["live"]["working"] = working_of(row, jobs_of.get(row["mailbox"], []), said_of.get(row["mailbox"], []), s, now)
+                store = sight.store_of(row["live"].get("id"))
+                row["live"]["working"] = working_of(row, jobs_of.get(row["mailbox"], []), said_of.get(row["mailbox"], []), s, now, store)
                 # Request 111: what a session at work is working on, for one that is busy (the transcript is read from its end, one turn)
-                row["live"]["doing"] = (doing.of(s["APP_TRANSCRIPTS"], row["live"].get("id"), row.get("reported"), now)
+                row["live"]["doing"] = (doing.of(store, row["live"].get("id"), row.get("reported"), now)
                                         if row["live"].get("status") == "busy" else None)
         out.write(json.dumps(top, indent=1) + "\n")
     elif not rows:
@@ -3479,17 +3513,17 @@ def sessions_over_budget(s, env, found, err):
     """The sessions alive in the projects' folders that are over a token budget (Request 90, D; 148), by
     project name, each with its marks: [{project, session, fixed_load, startup, latest, marks}]. A listing that cannot be read, or a
     session whose figures are not known, is said (once) and leaves nobody listed."""
-    alive, why = own_sessions(s, env)
-    if alive is None:
-        err.write(f"conduct waiting: the listing of live sessions could not be read ({why}): which sessions are over "
+    sight = Sight(s, env, accounts_in_use(found, s))
+    if sight.whys[""]:
+        err.write(f"conduct waiting: the listing of live sessions could not be read ({sight.whys['']}): which sessions are over "
                   "their token budgets is not known\n")
-        return []
+    say_unseen("waiting", sight, err)
     figures = Figures(s["SESSION_CHECK"], env, int(s["CONTEXT_WINDOW"]), int(s["CONTEXT_WARN"]))
-    over, starts = [], startups.Starts(s["APP_TRANSCRIPTS"], env["HOME"])
+    over, starts = [], startups.Starts(sight.store_of, env["HOME"])
     for name in sorted(found):
         for folder, _placed in found[name]:
-            for session in live.there(alive, folder):
-                figure = standing(s, starts, figures.of(session.get("id")), session.get("id"), name, folder)
+            for session in live.there(sight.own, folder):
+                figure = standing(s, starts, figures.of(session.get("id"), sight.place(session.get("id")).env), session.get("id"), name, folder)
                 said = tokenbudget.marks(figure, (figure or {}).get("budget"))
                 if said:
                     over.append({"project": name, "session": session.get("name"), "fixed_load": figure["fixed_load"], "startup": figure["startup"],
@@ -3606,8 +3640,9 @@ def new_mail_of(s, env, mailbox):
 
 
 def source_name(key):
-    """What a source of conduct watch is called: one of SOURCES, or a watched project's own new mail."""
-    return SOURCES.get(key) or f"{key.split(':', 1)[1]}'s new mail"
+    """What a source of conduct watch is called: one of SOURCES, the listing of a further Claude account, or a watched project's own new mail."""
+    kind, _, name = key.partition(":")
+    return SOURCES.get(key) or (f"{SOURCES['live']} on {claude_accounts.called(name)}" if kind == "live" else f"{name}'s new mail")
 
 
 def card_short_line(env):
@@ -3678,13 +3713,18 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
     question_wait = int(s["QUESTION_WAIT"])
     figures, figures_said = Figures(s["SESSION_CHECK"], env, window, warn), False      # Settled 210
 
-    starts = startups.Starts(s["APP_TRANSCRIPTS"], env["HOME"])
+    accounts = {project.account for project in projects.values() if project.account}
+    sight = None                        # who is alive, read afresh at each look
+    starts = startups.Starts(lambda sid: sight.store_of(sid), env["HOME"])
     looks = {}                          # one run of session-check for a session in one look, whoever asks
 
     def measures_of(sid):
         if sid not in looks:
-            looks[sid] = figures.of(sid)
+            looks[sid] = figures.of(sid, sight.place(sid).env)
         return looks[sid]
+
+    def end_of(sid):
+        return stuck.reply_end(sight.store_of(sid), sid)
 
     def figure_of(sid):
         figure = measures_of(sid)
@@ -3700,9 +3740,9 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             boxes = listing(s, env, sleep)
         except Stop as stopped:
             boxes, unread["duty"] = {}, first_line(stopped)
-        alive, why = own_sessions(s, env)
-        if alive is None:
-            unread["live"] = why
+        sight = Sight(s, env, accounts)
+        if sight.whys[""]:
+            unread["live"] = sight.whys[""]
         messages, why = bernstein_mail(s, env)
         if why is None:
             try:
@@ -3721,15 +3761,16 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
             if why is not None:
                 unread[f"mailbox:{name}"] = why
         for name, project in projects.items():
-            if project.session == "cowork" or alive is None:
+            if project.session == "cowork":
                 continue
-            there = live.there(alive, project.folder)
-            found, missing = stuck.session_events(
-                name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now)
+            there, why = sight.of(project.folder, project.account)
+            source = f"live:{project.account}" if project.account else "live"
+            if why:
+                unread[source] = why
+            found, missing = stuck.session_events(name, there, end_of, now)
             if a.problems:
-                found = stuck.question_events(
-                    name, there, lambda sid: stuck.reply_end(s["APP_TRANSCRIPTS"], sid), now, question_wait)
-            events += found + stuck.context_events(name, there, figure_of, warn) + stuck.budget_events(
+                found = stuck.question_events(name, there, end_of, now, question_wait)
+            found += stuck.context_events(name, there, figure_of, warn) + stuck.budget_events(
                 name, there, lambda sid, name=name, folder=project.folder: standing(s, starts, measures_of(sid), sid, name, folder),
                 int(s["STARTUP_BUDGET"]), int(s["REQUEST_BUDGET"]), int(s["FIXED_LOAD_BUDGET"]))
             if figures.why and not figures_said:
@@ -3742,7 +3783,9 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
                               "it asked a question is not known\n")
             entry = boxes.get(name)
             if entry is not None and there and state_of(entry) == "stale":
-                events.append(stuck.stale_event(name, entry["duty"].get("last_beat")))
+                found.append(stuck.stale_event(name, entry["duty"].get("last_beat")))
+            # what it says of a session stands while the listing of its project's own account cannot be read
+            events += [{**one, "needs": [source if need == "live" else need for need in one["needs"]]} for one in found]
         if a.card and (card_looked is None or now - card_looked >= card_every):
             card_looked = now
             queue, why = card_queue(s, env)
@@ -4865,6 +4908,7 @@ class FactoryLook:
         self.code, self.signed_out = 0, None
         self.blind, self.records, self.folders = [], None, {}
         self.rods = rods.OUT                      # whether the rods are in, as conduct rods keeps it; None where that cannot be read
+        self.sight, self.there, self.accounts = None, {}, {}         # who is alive, on every account; and by project: its sessions, and its account
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
         self.done, self.steps, self.spells, self.last = [], [], {}, None
         self.alive = set()                        # the ids of every session alive
@@ -4886,7 +4930,8 @@ class FactoryLook:
     def see(self):
         """Read the duties, the live sessions, the processes and each project's own mail, and bring the list up to date with them."""
         boxes = self.source("the duty listing", lambda: (listing(self.s, self.env, self.sleep), None))
-        alive = self.source("the listing of live sessions", lambda: own_sessions(self.s, self.env))
+        self.sight = Sight(self.s, self.env, accounts_in_use(boxes or (), self.s))
+        self.source("the listing of live sessions", lambda: (None if self.sight.whys[""] else self.sight, self.sight.whys[""]))
         processes = self.source("the process list", lambda: serverwaits.read(self.s["PS"], self.env))
         self.rods, why = rods.load(self.s["RODS"])
         if why:
@@ -4894,14 +4939,14 @@ class FactoryLook:
         self.records, why = atwork.load(self.s["AT_WORK"])
         if why:
             self.blind.append(why)
-        self.alive = {session["id"] for there in (alive or {}).values() for session in there}
-        if boxes is None or alive is None or self.records is None:
+        self.alive = {session["id"] for there in self.sight.own.values() for session in there}
+        if boxes is None or not self.sight.any_read() or self.records is None:
             self.refused = dict.fromkeys(self.expected(), None)
             return
         seen = {}
         for name, entry in boxes.items():
             if not (name == askrestart.SENDER and entry.get("send_only")):
-                seen.update(self.look_at(name, entry, alive))
+                seen.update(self.look_at(name, entry))
         try:
             self.records = atwork.settle(self.records, seen, self.now) if self.dry else atwork.keep(
                 self.s["AT_WORK"], lambda records: atwork.settle(records, seen, self.now))
@@ -4911,13 +4956,13 @@ class FactoryLook:
             if name not in boxes:
                 self.refused[name] = "there is no mailbox of its name"
             if name not in self.refused:
-                self.facts[name] = self.facts_of(name, boxes[name], alive, processes)
+                self.facts[name] = self.facts_of(name, boxes[name], processes)
         self.facts = {name: one for name, one in self.facts.items() if one is not None}
 
     def expected(self):
         return [name for name, record in sorted((self.records or {}).items()) if record["on"]]
 
-    def look_at(self, name, entry, alive):
+    def look_at(self, name, entry):
         """{name: what atwork.settle asks of a project}; {} for a mailbox that is no project, or one that cannot be read."""
         on = self.records.get(name, {}).get("on", False)
         try:
@@ -4926,11 +4971,12 @@ class FactoryLook:
             if on:
                 self.refused[name] = f"its project cannot be read ({refused})"
             return {}
-        if project.account:
-            if on:
-                self.refused[name] = claude_accounts.not_yet(project.account, "conduct check")
+        there, why = self.sight.of(project.folder, project.account)
+        if why:
+            if on:              # that the first account cannot be read is said once, for the look itself
+                self.refused[name] = f"whether a session of its is alive is not known ({why})" if project.account else None
             return {}
-        self.folders[name] = project.folder
+        self.folders[name], self.there[name], self.accounts[name] = project.folder, there, project.account
         handover = None
         if on and handed_over(entry):
             handover, why = self.handover_of(name)
@@ -4942,7 +4988,6 @@ class FactoryLook:
             since = atwork.when_of(duty["since"]) if duty else None
         except (KeyError, TypeError, ValueError):
             since = None
-        there = live.there(alive, project.folder)
         starts = [began for began in map(succession.started_at, there) if began is not None]
         return {name: {"alive": len(there), "since": since, "started": max(starts, default=None), "dormant": state_of(entry) == "dormant",
                        "cowork": project.session == "cowork", "handover": handover}}
@@ -4976,9 +5021,9 @@ class FactoryLook:
             return None, NOT_JSON_MAIL
         return (None, "a message's date cannot be read") if any(m["sent"] is None for m in found) else (found, None)
 
-    def facts_of(self, name, entry, alive, processes):
+    def facts_of(self, name, entry, processes):
         """The facts factorycheck judges a project by, or None when its mail cannot be read."""
-        there = live.there(alive, self.folders[name])
+        there = self.there[name]
         waiting_mail, why = self.mail_of(name) if entry.get("new") or entry.get("handover_waiting") else ([], None)
         if why:
             self.refused[name] = f"its new mail cannot be read ({why})"
@@ -4992,7 +5037,9 @@ class FactoryLook:
         return {"sessions": there, "gathering": gathering, "pace": entry.get("pace") or "normal", "handover": handover, "start": max(starts) if starts else None,
                 "unread": [m for m in waiting_mail if m["from"] != name],
                 "watching": None if processes is None else watches.own(processes, name, [x["pid"] for x in there]),
-                "asks": any(why_not_idle(x, entry) == WAITS for x in there), "work": work_of(there, processes or "", self.s, self.now)}
+                "asks": any(why_not_idle(x, entry) == WAITS for x in there),
+                "account": self.accounts[name] or next((x["account"] for x in there if x.get("account")), ""),
+                "work": work_of(there, processes or "", self.s, self.now, self.sight.store_of)}
 
     # --- the look ---
 
@@ -5049,7 +5096,7 @@ class FactoryLook:
         budgets = int(self.s["FIXED_LOAD_BUDGET"]), int(self.s["STARTUP_BUDGET"])
         if not any(budgets) or not self.facts:
             return
-        starts = startups.Starts(self.s["APP_TRANSCRIPTS"], self.env["HOME"])
+        starts = startups.Starts(self.sight.store_of, self.env["HOME"])
         self.judged = overstarts.still_kept(judged, self.alive, self.now)
         for name, one in sorted(self.facts.items()):
             for session in factorycheck.present(one):
@@ -5075,7 +5122,7 @@ class FactoryLook:
         for name, one in sorted(self.facts.items()):
             for session in factorycheck.present(one):
                 before = self.growth.get(session["id"]) or {"size": None, "fast": None}
-                there = stat_of(self.s["APP_TRANSCRIPTS"], session["id"])
+                there = stat_of(self.sight.store_of(session["id"]), session["id"])
                 if there is None:
                     self.unseen.append(f"{name}: its growth")
                 elif there["size"] != before["size"]:
@@ -5379,6 +5426,7 @@ def carry_out(argv, env, today, out, err, sleep, clock):
             a = parser().parse_args(argv)
         except SettingsRefused as why:
             raise Stop(2, f"{why} (conduct --help shows the form)")
+        env = claude_accounts.environment(s, env)           # every claude it runs is the first account's, but where a Sight looks at another
         if a.verb is None:
             raise Stop(2, "say start, stop, finish, reset, dormant, wake, dream, status or waiting (conduct --help shows "
                           "the form)")

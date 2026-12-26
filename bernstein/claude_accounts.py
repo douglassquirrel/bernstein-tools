@@ -1,7 +1,7 @@
 """The Claude accounts that projects are on (Request 155): Claude Code keeps each account in a folder of its own, which CLAUDE_CONFIG_DIR names.
 
 The first account is the one of ~/.claude, and it has no name here. The setting ACCOUNTS says which folder each further one has, and a project says
-by ACCOUNT in its lobster.conf which account it is on. Everything here is words and paths: nothing is read, run or made.
+by ACCOUNT in its lobster.conf which account it is on. Everything here is words and paths: nothing is read, run or made (sight.py looks).
 """
 
 import os
@@ -37,6 +37,29 @@ def parsed(value, home):
 def folders(s, home):
     """{name: folder} of the further accounts, from settings that have been read (and so are well formed)."""
     return parsed(s["ACCOUNTS"], home)
+
+
+VARIABLE = "CLAUDE_CONFIG_DIR"
+
+
+def environment(s, env, name=""):
+    """The environment in which claude, and lobster-tools' session-check, work on the account of that name ("" for the first). Where further accounts
+    are set up the first is asked without the variable, since a run from a session on another would take that one for the first; with none set up the
+    environment is left as it was given."""
+    if not s["ACCOUNTS"]:
+        return env
+    first = {key: value for key, value in env.items() if key != VARIABLE}
+    return {**first, VARIABLE: folders(s, env["HOME"])[name]} if name else first
+
+
+def store(s, home, name=""):
+    """The folder of the transcripts of an account's sessions."""
+    return os.path.join(folders(s, home)[name], "projects") if name else s["APP_TRANSCRIPTS"]
+
+
+def called(name):
+    """An account in a sentence."""
+    return f"the Claude account {name}" if name else "the first Claude account"
 
 
 def unknown(name, s, home, conf):

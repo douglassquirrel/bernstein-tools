@@ -226,7 +226,7 @@ def plan(a, s, env):
         raise Stop(3, f"{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with conduct stop "
                       f"first; {NOTHING}")
     if project.session == "code":
-        alive, why = live.read(s["CLAUDE"], env)
+        alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
         if alive is None:
             raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its "
                           f"folder is not known; {NOTHING}")
