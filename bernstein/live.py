@@ -164,6 +164,8 @@ def app_record(row):
     """What the desktop app keeps of the row's session ({} where nothing is kept). Beside a background session that is alive it is nearly always an
     earlier session's: it is then given only where it is of the very session that is alive (Request 155)."""
     found, live = row.get("session"), in_background(row)
+    if live is None and isinstance(row.get("live"), dict) and row["live"].get("account"):
+        live = row["live"]          # the app keeps none of a further account's: its newest record of the folder is of another session
     if not isinstance(found, dict) or (live and (live.get("id") is None or found.get("transcript") != live["id"])):
         return {}
     return found

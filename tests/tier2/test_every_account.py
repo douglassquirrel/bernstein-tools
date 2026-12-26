@@ -70,7 +70,6 @@ def test_a_finish_goes_to_a_session_on_another_account_with_a_stale_duty_too(wor
     assert world.conduct("finish", "agents")[1].endswith("Nobody is on duty for agents: nothing to finish.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_that_may_wait_for_the_next_session_says_so_and_how_to_take_it_back(world):
     (_stews, soups), account = two(world, soups="stale")
     unread(world, "no JSON", account)
@@ -92,7 +91,6 @@ def test_an_account_that_nobody_signed_in_to_comes_with_the_line_that_does(world
     assert err.endswith(f"(it has no .claude.json): nothing was done. To sign it in, from Terminal: {lead(account)}claude auth login\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name", [STEWS, SOUPS])
 def test_a_notice_never_says_that_nobody_is_there_where_a_session_is_on_another_account(world, tmp_path, name):
     folders, _account = two(world)
@@ -150,7 +148,6 @@ def test_check_sees_a_session_on_another_account_that_no_project_is_on(factory):
     assert factory.did() == [] and "GONE" not in out and code == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how", ["signed out", "no JSON"])
 def test_check_calls_nobody_gone_while_the_account_it_may_be_on_is_not_seen(factory, how):
     """The first day: ACCOUNTS is set, a project at work there has no line yet, and that account signs out."""
@@ -178,7 +175,6 @@ def test_check_calls_nobody_gone_while_the_account_it_may_be_on_is_not_seen(fact
 
 # --- conduct status ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how", ["never set up", "not named"])
 def test_status_offers_nothing_on_an_account_where_nothing_can_be_done(world, how):
     _folders, account = two(world)
@@ -198,7 +194,6 @@ def test_status_offers_a_stop_there_and_says_why_no_restart(world):
         "it is on the Claude account second, and a session opened in the app is on the first: conduct stop, and then conduct start --background, in Terminal")}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name", [STEWS, SOUPS])
 def test_status_offers_nothing_where_a_session_is_on_another_account_than_its_project(world, name):
     folders, _account = two(world)

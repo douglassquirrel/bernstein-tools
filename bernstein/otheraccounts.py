@@ -51,28 +51,47 @@ class Elsewhere:
         return (f"set-conf {self.name} ACCOUNT={account} and then conduct stop {self.name} end {it}, or at once and without a handover: {lines}")
 
     def worked_on(self, account):
-        """What says that the project may have had a session on that account, so that one may be alive there still, in words: a folder of its transcripts, or
-        a lobster.conf that set-conf kept with the account's line. "" where nothing does, and None where that is not known. An account that nobody ever
-        signed in to has no session, whatever was kept. The first is the one that every project begins on: where its folder cannot be looked into it is
-        taken to be so."""
-        unknown = False
-        store = claude_accounts.store(self.s, self.env["HOME"], account)
-        for folder in {self.folder, os.path.realpath(self.folder)}:
-            try:
-                os.stat(os.path.join(store, tokens.folder_name(folder)))
-                return "it has a folder of transcripts there"
-            except (FileNotFoundError, NotADirectoryError):
-                pass
-            except OSError as why:
-                if not account:
-                    return f"{store} cannot be looked into ({why.strerror})"
-                unknown = True
-        if account and sight.not_set_up(claude_accounts.folders(self.s, self.env["HOME"])[account])[1]:
-            return ""
-        kept = set(kept_accounts(self.folder))
-        if account in kept:
-            return f"a lobster.conf kept in its _to_delete/ names {'it' if account else 'no other'}"
-        return "a lobster.conf kept in its _to_delete/ cannot be read" if None in kept else None if unknown else ""
+        return worked_on(self.folder, account, self.s, self.env["HOME"])
+
+
+def worked_on(project, account, s, home):
+    """What says that the project in this folder may have had a session on that account, so that one may be alive there still, in words: a folder of its
+    transcripts, or a lobster.conf that set-conf kept with the account's line. "" where nothing does, and None where that is not known. An account that
+    nobody ever signed in to has no session, whatever was kept. The first is the one that every project begins on: where its folder cannot be looked into
+    it is taken to be so."""
+    unknown = False
+    named = claude_accounts.folders(s, home)
+    if account and account not in named:
+        return ""
+    store = claude_accounts.store(s, home, account)
+    for folder in {project, os.path.realpath(project)}:
+        try:
+            os.stat(os.path.join(store, tokens.folder_name(folder)))
+            return "it has a folder of transcripts there"
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError as why:
+            if not account:
+                return f"{store} cannot be looked into ({why.strerror})"
+            unknown = True
+    if account and sight.not_set_up(named[account])[1]:
+        return ""
+    kept = set(kept_accounts(project))
+    if account in kept:
+        return f"a lobster.conf kept in its _to_delete/ names {'it' if account else 'no other'}"
+    return "a lobster.conf kept in its _to_delete/ cannot be read" if None in kept else None if unknown else ""
+
+
+def seen_in(seen, folder, account):
+    """What the Sight `seen` says of the folder of a project on this account (Sight.of); but where nobody is seen there, and another account that was
+    asked could not be seen while the project may have worked on it, that is not known either: nobody then calls the project's session gone."""
+    there, why = seen.of(folder, account)
+    if why is None and not there:
+        for other in ["", *seen.accounts]:
+            unsure = seen.of(folder, other)[1] if other != account else None
+            if unsure and worked_on(folder, other, seen.s, seen.env["HOME"]):
+                return there, f"a session of its may be alive on {claude_accounts.called(other)} ({unsure})"
+    return there, why
 
 
 def kept_accounts(folder):

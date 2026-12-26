@@ -49,6 +49,7 @@ def test_open_on_claude_ai_says_which_account_must_be_signed_in_there():
 
 def test_open_in_the_app_says_so_too():
     made = second(alive("a"))
+    made["session"], made["live"] = dict(made["session"], transcript="t-1"), dict(made["live"], id="t-1")
     for html in (one(view([made], READ), "a"), projects([made])):
         assert "Open its newest session in the Claude app, signed in to the Claude account second" in html
 
@@ -148,7 +149,6 @@ def test_a_session_of_the_second_account_is_not_taken_for_a_start_that_went_wron
     assert check["state"] == "waiting"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_badge_of_a_project_on_the_second_account_advises_what_works_there():
     made = second(gone("a"), live_note="no session alive: it ended without a handover")
     html = projects([made])
@@ -161,7 +161,6 @@ def test_the_badge_of_a_project_on_the_second_account_advises_what_works_there()
     assert "so speak to it by its link." in projects([dict(made, state="stale")])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_app_s_own_link_is_given_there_only_for_the_very_session_that_is_alive():
     made = second(alive("a"))
     assert ">Open</a>" in projects([dict(made, session=dict(made["session"], transcript="t-1"), live=dict(made["live"], id="t-1"))])
@@ -169,14 +168,12 @@ def test_the_app_s_own_link_is_given_there_only_for_the_very_session_that_is_ali
     assert ">Open</a>" in projects([alive("a")])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("more", [{"astray": True}, {"account_unusable": "ACCOUNTS names no account second"}])
 def test_no_verb_is_offered_where_conduct_says_that_none_works(more):
     html = projects([dict(second(alive("a")), **more)])
     assert "data-verb=" not in html
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_badge_of_a_session_on_another_account_than_its_project_advises_no_verb():
     made = astray(dict(alive("a"), state="stale", live_note="alive, not watching mail"))
     assert "Its session is on another Claude account than the project, where podium offers no verb: conduct stop a --dry-run, in Terminal, says how to go on." in (

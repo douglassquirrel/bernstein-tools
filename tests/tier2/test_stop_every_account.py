@@ -116,7 +116,6 @@ def trouble(world, how, account):
         world.write_conf("")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how", ["signed out", "no JSON", "never set up", "not named", "no text", "no accounts"])
 def test_whatever_is_wrong_with_an_account_whoever_is_on_duty_gets_the_stop(world, how):
     account = both(world, duty="fresh")
@@ -127,7 +126,6 @@ def test_whatever_is_wrong_with_an_account_whoever_is_on_duty_gets_the_stop(worl
     assert "Passed over" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("how", ["never set up", "not named", "no text"])
 def test_a_project_whose_account_is_not_known_or_not_set_up_is_named_last(world, how, dry):
@@ -167,7 +165,6 @@ def test_a_login_that_ends_soon_is_said_of_each_account_once(world):
     assert out.count("sign it in again from Terminal with ") == 2 and out.count(f"with {lead(account)}claude auth login") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_on_another_account_than_its_projects_is_told_whichever_the_two_are(world):
     account = both(world)
     world.live([away(os.path.join(world.code, STEWS), A, "stray")])
@@ -191,7 +188,6 @@ def refusing(monkeypatch, *names):
     monkeypatch.setattr(conduct, "send", send)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("accounts", [True, False])
 def test_a_send_that_fails_keeps_no_stop_from_the_others(world, monkeypatch, accounts):
     account = both(world)
@@ -214,7 +210,6 @@ def test_a_stop_of_one_project_whose_mailbox_refuses_it_ends_as_it_did(world, mo
     assert world.conduct("stop", SOUPS)[::2] == (4, f"conduct: lobster-mail send to {SOUPS} failed (exit 1)\n  its mailbox is damaged\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_lobster_mail_that_hangs_is_given_up_after_a_time(world, monkeypatch):
     import subprocess
     both(world)
@@ -231,7 +226,6 @@ def test_a_lobster_mail_that_hangs_is_given_up_after_a_time(world, monkeypatch):
     assert f"{SOUPS} was sent no Stop: lobster-mail send to {SOUPS} gave no answer in {conduct.SEND_LIMIT} seconds: whether it arrived is not known" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 @pytest.mark.parametrize("verb", ["stop", "dormant", "wake", "dream", "ring"])
 def test_a_name_in_two_places_keeps_nothing_from_the_others(world, verb, dry):
@@ -240,13 +234,12 @@ def test_a_name_in_two_places_keeps_nothing_from_the_others(world, verb, dry):
     write_tree(os.path.join(world.code, "stews-code"), {"stews/x": "x", "lobster.conf": "KIND=code\nSELF=stews\n"})
     world.project("stews", "code", sister="")
     world.listing([entry("stews", "stale"), entry(SOUPS, "fresh")])
-    code, out, err = world.conduct(verb, "--all", *dry)
+    code, out, err = world.conduct(verb, "--all", *dry, *(["--keep"] if verb == "stop" else []))
     assert "Traceback" not in err and code in (0, 6) and told(world) == ([] if dry or verb == "ring" else [SOUPS] if verb != "wake" else ["stews", SOUPS])
     if verb == "stop":
         assert "stews" in out.splitlines()[-1] and ("sent none" in out.splitlines()[-1])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("missing", ["START-HERE.txt", None])
 def test_a_project_that_could_not_be_started_is_looked_for_all_the_same(world, missing):
     account = both(world)
@@ -260,7 +253,6 @@ def test_a_project_that_could_not_be_started_is_looked_for_all_the_same(world, m
     assert (code, err) == (0, "") and sorted(told(world)) == [SOUPS, STEWS] and ("-p", account) in acts(world)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 def test_a_stale_duty_where_nobody_is_to_be_rung_is_named_with_why_no_stop_was_sent(world, dry):
     """--no-ring, as podium's button for all has it."""
@@ -272,7 +264,6 @@ def test_a_stale_duty_where_nobody_is_to_be_rung_is_named_with_why_no_stop_was_s
             "expected JSON): no Stop was sent.\n") in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_last_line_says_of_each_whether_it_was_sent_one(world, monkeypatch):
     account = both(world)
     trouble(world, "never set up", account)
@@ -286,7 +277,6 @@ def test_the_last_line_says_of_each_whether_it_was_sent_one(world, monkeypatch):
     assert code == 4 and out.splitlines()[-1].count("(sent none)") == 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_account_that_could_not_be_listed_leaves_the_stop_unfinished(world):
     both(world, duty="fresh")
     world.live("Please sign in.", "second")
@@ -294,7 +284,6 @@ def test_an_account_that_could_not_be_listed_leaves_the_stop_unfinished(world):
     assert code == 6 and out.splitlines()[-1].endswith(f"could not be listed: {STEWS} (sent a Stop): look at it by hand.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_whoever_hands_over_before_its_ring_is_not_rung(world, monkeypatch):
     both(world)
     real = conduct.send
@@ -307,7 +296,6 @@ def test_whoever_hands_over_before_its_ring_is_not_rung(world, monkeypatch):
     assert (code, err) == (0, "") and f"Rang {STEWS}" in out and f"Rang {SOUPS}" not in out and f"{SOUPS} has handed over by now: it was not rung.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", ["stop", "dormant", "wake", "dream"])
 def test_a_folder_that_may_be_a_conductor_s_is_told_nothing_and_is_named(world, verb):
     both(world, duty="fresh")
@@ -321,7 +309,6 @@ def test_a_folder_that_may_be_a_conductor_s_is_told_nothing_and_is_named(world, 
     assert "Passed over: maestro: its lobster.conf cannot be read and it has no START-HERE.txt, so it may be a conductor.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_no_listing_is_asked_for_one_that_has_handed_over_before_the_stops_are_sent(world):
     both(world)
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS, "fresh")])

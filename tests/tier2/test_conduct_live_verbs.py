@@ -203,7 +203,6 @@ def test_all_with_nobody_fresh_says_of_each_stale_duty_what_is_alive_and_then_th
     assert conduct(world, verb, "--all") == (0, gone_words(verb) + nothing, "")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", ["stop", "dormant"])
 def test_all_with_the_listing_unread_passes_a_stale_duty_over_and_names_it(world, verb):
     claws(world, stews="fresh")

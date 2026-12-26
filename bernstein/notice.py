@@ -165,6 +165,8 @@ def run(a, s, env, today, out, err, sleep):
             out.write(line + "\n")
     had = sum(1 for name in waiting if waiting[name])
     ringer = conduct.Ringer({**s, "EVERY_ACCOUNT": True}, env, waiting=False) if a.ring else None      # Settled 195: the notice is what waits
+    if ringer and s["ACCOUNTS"]:
+        ringer.beyond = conduct.say_elsewhere([name for name, _text in notices if not waiting[name]], "ring", ringer.s, env, out)
     if a.dry_run:
         if ringer:
             ringer.go([name for name, _text in notices if not waiting[name]], True, out)

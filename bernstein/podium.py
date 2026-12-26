@@ -99,21 +99,23 @@ def live_badge(row):
                 if sentence == "alive, not watching mail" and row.get("state") == "dormant":
                     words = "dormant, not watching mail"
                 if astray(row):
-                    hint = ("Its session is on another Claude account than the project, where podium offers no verb: conduct stop {name}, in Terminal, "
-                            "says how to go on.")
+                    hint = ("Its session is on another Claude account than the project, where podium offers no verb: conduct stop {name} --dry-run, in "
+                            "Terminal, says how to go on.")
                 return words, tone, said_there(row, hint).replace("{name}", str(row["mailbox"]))
     return None
 
 
 THERE = (("Start then starts it afresh", "conduct start {name} --background then starts it afresh"),
-         ("it reads mail only when you next type to it, so speak to it in the app", "it reads mail only at its next turn, so speak to it by its link"),
-         ("archive it in the app", "a Stop ends one in the background"), ("speak to it in the app", "speak to it by its link"))
+         ("it reads mail only when you next type to it, so speak to it in the app", "it reads mail only at its next turn, so speak to it {how}"),
+         ("archive it in the app", "a Stop ends one in the background"), ("speak to it in the app", "speak to it {how}"))
 
 
 def said_there(row, hint):
     """A hint in the words that are true of a project on a further Claude account, whose sessions the app does not show or open."""
-    for here, there in THERE if account_of(row) else ():
-        hint = hint.replace(here, there)
+    if account_of(row):
+        for here, there in THERE:
+            hint = hint.replace(here, there)
+        hint = hint.replace("{how}", "by its link" if way_to(row)[0] else "where it was opened")
     return hint
 
 
@@ -209,8 +211,8 @@ ASLEEP = ("dormant", "quiet", "stale")
 
 def buttons(row):
     """The verbs a row offers, from its state. conduct still decides when one is pressed."""
-    if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor" or astray(row):
-        return []           # conduct has nothing to do to the session that runs it, and neither rings nor ends one on another account than its project's
+    if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor" or beyond(row):
+        return []           # conduct has nothing to do to the session that runs it, and refuses, or neither rings nor ends, one that is beyond it
     state = row["state"]
     if state == "running":
         return ["stop", "dormant", "dream"]
@@ -271,7 +273,7 @@ def noted(note):
 def buttons_for_all(rows):
     """The verbs offered for every session at once: bernstein's own and a conductor's are never among them, nor one on another Claude account than its
     project's."""
-    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor" and not astray(r)]
+    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor" and not beyond(r)]
     states = {r["state"] for r in own}
     over = any(ends_only(r) for r in own)
     return (["stop", "dormant", "dream"] if "running" in states else ["stop"] if over else []) + (
@@ -289,8 +291,14 @@ def account_of(found):
 
 
 def astray(row):
-    """Whether the project's live session is on another Claude account than the project, where conduct can neither ring nor end it."""
-    return isinstance(row.get("live"), dict) and account_of(row["live"]) != account_of(row)
+    """Whether a session of the project is on another Claude account than the project, where conduct can neither ring nor end it: as conduct says, and
+    where it does not, as the one session it gives shows."""
+    return row.get("astray") is True or (isinstance(row.get("live"), dict) and account_of(row["live"]) != account_of(row))
+
+
+def beyond(row):
+    """Whether no verb of conduct's works on the project's session: it is astray, or nothing can be done on the project's account."""
+    return astray(row) or bool(row.get("account_unusable"))
 
 
 def account_html(row):

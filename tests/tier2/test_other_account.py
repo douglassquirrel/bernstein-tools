@@ -1,6 +1,6 @@
-"""A project on another Claude account than the first (ACCOUNT in its lobster.conf; Request 155, piece 2): what works on the first account alone (--all, conduct
-rods, a notice, what moves a project) passes it over or refuses it and says why. All is invented; no account's folder is made or asked. What a verb does with one
-such project named is in test_on_its_account.py."""
+"""A project on another Claude account than the first (ACCOUNT in its lobster.conf; Request 155, piece 2), where that account's folder is never set up: what is
+refused, and what is said. All is invented; no account's folder is made or asked. What a verb does with one such project named is in test_on_its_account.py,
+and with --all in test_stop_every_account.py and test_every_account.py."""
 
 import json
 import os
@@ -182,7 +182,6 @@ def not_seen(names):
             "hand.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(world):
     folders = both(world)
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS)])
@@ -195,7 +194,6 @@ def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(worl
     assert code == 5 and out.splitlines()[-1] == not_seen(f"{STEWS} (sent a Stop)")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_names_several_and_those_not_known_together(world):
     unreadable(world, duty="fresh")
     for name in ("broths-tools", "pies-tools"):
