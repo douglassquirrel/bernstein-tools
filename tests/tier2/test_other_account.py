@@ -1,5 +1,6 @@
-"""A project on another Claude account than the first (ACCOUNT in its lobster.conf; Request 155, piece 2): until conduct can work on that account,
-whatever would start, stop, restart, ring or move it refuses, says why and does nothing. All is invented; no account's folder is made or asked."""
+"""A project on another Claude account than the first (ACCOUNT in its lobster.conf; Request 155, piece 2): what works on the first account alone (--all, conduct
+rods, a notice, what moves a project) passes it over or refuses it and says why. All is invented; no account's folder is made or asked. What a verb does with one
+such project named is in test_on_its_account.py."""
 
 import json
 import os
@@ -33,9 +34,7 @@ def both(world, duty="fresh"):
     return folders
 
 
-def refusal(verb):
-    return (f"conduct: {STEWS} is on the Claude account second (ACCOUNT in its lobster.conf), where conduct {verb} does not work yet: nothing was "
-            f"done. Speak to its session by hand, or put the project back on the first account with set-conf {STEWS} ACCOUNT=\n")
+waiting_for_the_code = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def acted(world):
@@ -43,29 +42,14 @@ def acted(world):
     return [c for c in world.calls() if c["prog"] in ("claude", "open") or (c["prog"] == "lobster-mail" and c["args"][:2] != ["duty", "status"])]
 
 
-@pytest.mark.parametrize("dry", [(), ("--dry-run",)])
-@pytest.mark.parametrize("argv", [("start",), ("start", "--background"), ("start", "--no-form"), ("start", "--beside"), ("stop",), ("restart",),
-                                  ("finish",), ("dormant",), ("wake",), ("dream",), ("reset",), ("cancel",), ("ring",)])
-def test_every_verb_that_acts_on_a_session_refuses_it(world, argv, dry):
-    folders = both(world)
-    before = [tree(folder) for folder in folders]
-    code, out, err = world.conduct(argv[0], STEWS, *argv[1:], *dry)
-    assert (code, out, err) == (3, "", refusal(argv[0]))
-    assert acted(world) == [] and [tree(folder) for folder in folders] == before
-
-
-def test_ring_names_the_one_it_refuses_among_others_and_rings_nobody(world):
-    both(world)
-    code, out, err = world.conduct("ring", SOUPS, STEWS)
-    assert (code, out, err) == (3, "", refusal("ring")) and acted(world) == []
-
-
+@waiting_for_the_code
 @pytest.mark.parametrize("argv", [("stop", "--all"), ("dormant", "--all"), ("dream", "--all"), ("ring", "--all")])
 def test_all_passes_it_over_and_says_so(world, argv):
     both(world)
     code, out, _ = world.conduct(*argv, "--dry-run")
     assert code == 0
-    assert out.startswith(f"Passed over: {STEWS}: it is on the Claude account second, where conduct {argv[0]} does not work yet.\n")
+    assert out.startswith(f"Passed over: {STEWS}: it is on the Claude account second, where conduct {argv[0]} --all does not work yet: conduct {argv[0]} "
+                          f"{STEWS} does.\n")
     assert out.count(STEWS) == (2 if argv[0] == "stop" else 1)          # stop says it again at its end
     code, out, _ = world.conduct(*argv)
     assert all(STEWS not in c["args"] for c in sent(world)) and opened(world) == []
@@ -80,10 +64,11 @@ def test_wake_all_passes_it_over(world):
     assert [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == [SOUPS]
 
 
+@waiting_for_the_code
 def test_status_offers_neither_verb_and_names_its_account(world):
     both(world)
     rows = {r["mailbox"]: r for r in json.loads(world.conduct("status", "--json")[1])["mailboxes"]}
-    no = {"ok": False, "why": "it is on the Claude account second, where conduct does not work yet"}
+    no = {"ok": False, "why": "it is on the Claude account second, where neither is offered yet"}
     assert rows[STEWS]["offers"] == {"stop": no, "restart": no} and rows[STEWS]["account"] == "second"
     assert rows[SOUPS]["offers"]["stop"]["ok"] is True and "account" not in rows[SOUPS]      # on the first account a row is what it was
 
@@ -108,6 +93,7 @@ def test_set_conf_writes_the_line_and_takes_it_out_again(world):
     assert (code, err) == (0, "") and "now: ACCOUNT=second (added as the last line)" in out
     code, out, err = setconf(world, STEWS, "ACCOUNT=")
     assert (code, err) == (0, "") and "now: ACCOUNT=\n" in out
+    world.account()
     assert world.conduct("start", STEWS, "--dry-run")[0] == 0
     assert tree(folder)["lobster.conf"].endswith(b"ACCOUNT=\n")
 
@@ -170,11 +156,12 @@ def test_promote_refuses_a_feeler_on_another_account(world):
     assert "agents is on the Claude account second (ACCOUNT in its lobster.conf), where promote-lobster does not work yet" in err
 
 
+@waiting_for_the_code
 def test_a_notice_reaches_it_by_mail_and_its_session_is_not_rung(world):
     from bernstein import conduct
     both(world)
     ringer = conduct.Ringer(conduct.settings_of(world.env()), world.env(), waiting=False)
-    assert ringer.judge(STEWS) == (None, "it is on the Claude account second, where conduct ring does not work yet")
+    assert ringer.judge(STEWS) == (None, f"it is on the Claude account second, where the ring of a notice does not work yet: conduct ring {STEWS} does")
 
 
 def test_the_standing_check_says_nothing_of_it_where_nobody_put_it_on_the_list(world):
@@ -199,17 +186,6 @@ def unreadable(world, conf=SIGNED, duty="stale"):
     world.listing([entry(STEWS, duty), entry(SOUPS, "fresh")])
     world.live([session(folders[1])])
     return folders
-
-
-@pytest.mark.parametrize("dry", [(), ("--dry-run",)])
-@pytest.mark.parametrize("verb", ["reset", "stop", "cancel", "ring"])
-def test_an_account_that_cannot_be_read_is_not_taken_for_the_first(world, verb, dry):
-    folders = unreadable(world)
-    before = [tree(folder) for folder in folders]
-    code, out, err = world.conduct(verb, STEWS, *dry)
-    assert (code, out) == (3, "") and acted(world) == [] and [tree(folder) for folder in folders] == before
-    assert err == (f"conduct: which Claude account {STEWS} is on is not known ({folders[0]}/lobster.conf is not plain UTF-8 text), and conduct {verb} "
-                   "works on the first account alone: nothing was done. Put that right first\n")
 
 
 def test_all_passes_over_one_whose_account_cannot_be_read_and_says_so(world):
@@ -241,34 +217,44 @@ def test_with_one_account_a_file_that_cannot_be_read_stops_reset_no_more_than_be
     assert (code, err) == (0, "") and "Would give up the duty of" in out and "account" not in out
 
 
+@waiting_for_the_code
 @pytest.mark.parametrize("dry, head", [((), "NOT STOPPED"), (("--dry-run",), "WOULD NOT BE STOPPED")])
 def test_stop_all_ends_with_whom_it_did_not_stop(world, dry, head):
     folders = both(world)
     world.live([session(folder, name=os.path.basename(folder)) for folder in folders])     # each with a name of its own: a name two have is not rung
     code, out, _ = world.conduct("stop", "--all", *dry)
-    assert code == 0 and out.splitlines()[-1] == f"{head}, on another Claude account: {STEWS}: stop it by hand."
+    assert code == 0 and out.splitlines()[-1] == f"{head}, on another Claude account: {STEWS}: stop it by its name (conduct stop {STEWS})."
 
 
+@waiting_for_the_code
 def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(world):
     folders = both(world)
     world.listing([entry(STEWS, "fresh"), entry(SOUPS)])
     world.live([])
     code, out, _ = world.conduct("stop", "--all")
     assert code == 0 and out.splitlines()[-2:] == ["Nobody is on duty anywhere but bernstein: nothing to stop.",
-                                                   f"NOT STOPPED, on another Claude account: {STEWS}: stop it by hand."]
+                                                   f"NOT STOPPED, on another Claude account: {STEWS}: stop it by its name (conduct stop {STEWS})."]
     world.listing([entry(STEWS, "fresh"), entry(SOUPS, "fresh")])
     world.live([session(folder) for folder in folders])
     code, out, _ = world.conduct("stop", "--all", "--wait", "10")
-    assert code == 5 and out.splitlines()[-1] == f"NOT STOPPED, on another Claude account: {STEWS}: stop it by hand."
+    assert code == 5 and out.splitlines()[-1] == f"NOT STOPPED, on another Claude account: {STEWS}: stop it by its name (conduct stop {STEWS})."
 
 
+@waiting_for_the_code
 def test_stop_all_names_several_and_those_not_known_apart(world):
     unreadable(world, duty="fresh")
     for name in ("broths-tools", "pies-tools"):
         claw(world, name, "second")
     assert world.conduct("stop", "--all")[1].splitlines()[-2:] == [
-        "NOT STOPPED, on another Claude account: broths-tools, pies-tools: stop them by hand.",
+        "NOT STOPPED, on another Claude account: broths-tools, pies-tools: stop each by its name (conduct stop broths-tools).",
         f"NOT STOPPED, on a Claude account that is not known: {STEWS}: stop it by hand."]
+
+
+def test_a_stop_of_a_project_of_the_first_account_works_there_and_says_what_it_said(world):
+    from test_on_its_account import a_stop
+    from test_two_accounts import two
+    (_stews, soups), _account = two(world, soups="stale")
+    assert a_stop(world, SOUPS, soups) == [("-p", None), ("stop", None)]
 
 
 def test_no_other_all_says_so_at_its_end(world):

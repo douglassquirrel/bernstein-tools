@@ -137,8 +137,9 @@ def test_a_session_of_the_second_account_is_not_taken_for_a_start_that_went_wron
     assert check["state"] == "waiting"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_badge_of_a_project_on_the_second_account_advises_no_verb_that_refuses():
     made = second(gone("a"), live_note="no session alive: it ended without a handover")
     html = projects([made])
     assert "ended without a handover" in html and "conduct reset" not in html
-    assert "It is on the Claude account second, where conduct does not act yet: look at it by hand." in html
+    assert "It is on the Claude account second, where podium offers no verb yet: look at it by hand." in html
