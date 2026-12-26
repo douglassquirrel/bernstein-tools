@@ -1372,9 +1372,9 @@ def status_text(rows, now, looked=None):
             line += "  whether a session of its is alive is not known"
         if looked is not None and r["mailbox"] in looked:
             line += "  " + live.text(r["live"], r["live_note"], looked[r["mailbox"]])
-        if (r.get("session") or {}).get("titled") is False:
+        if live.app_record(r).get("titled") is False:
             line += f'  its session: the newest in its folder, since none there is titled "{title_begins(r["mailbox"])}..."'
-        newer = (r.get("session") or {}).get("newer")
+        newer = live.app_record(r).get("newer")
         if newer:
             line += f"  a newer session in its folder has another title (last active {newer['last_activity']})"
         found = r.get("context")

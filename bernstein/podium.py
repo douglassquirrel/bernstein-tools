@@ -25,6 +25,7 @@ import urllib.parse
 from bernstein import apart, background, fuel, growth, loadword, tokenbudget, watches
 from bernstein.conduct import day
 from bernstein.conduct import session_name as started_name
+from bernstein.live import app_record, in_background
 from bernstein.prints import NOT_ALL_PRINTED
 from bernstein.ranks import MODELS, lower, rank
 from bernstein.settings import Parser, SettingsRefused, check_port, settings_of
@@ -288,21 +289,6 @@ def accounts_said(top):
 def row_unread(row, top):
     """Whether it is not known if a session of this row's project is alive: its own account's listing was not read."""
     return bool(row.get("live_unread")) or (unread_said(top) is not None and not account_of(row))
-
-
-def in_background(row):
-    """The session alive in the row's folder when it is a background one, or None."""
-    live = row.get("live")
-    return live if isinstance(live, dict) and live.get("kind") == "background" else None
-
-
-def app_record(row):
-    """What the desktop app keeps of the row's session ({} where nothing is kept). Beside a background session that is alive it is nearly always an
-    earlier session's: it is then given only where it is of the very session that is alive (Request 155)."""
-    found, live = row.get("session"), in_background(row)
-    if not isinstance(found, dict) or (live and (live.get("id") is None or found.get("transcript") != live["id"])):
-        return {}
-    return found
 
 
 BESIDE = ' target="_blank" rel="noopener noreferrer"'       # a page of the web opens beside podium's, never in its place

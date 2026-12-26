@@ -130,7 +130,6 @@ def test_the_session_says_which_transcript_is_its_own_so_that_a_reader_can_tell_
     assert chosen(world)["transcript"] == given
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("title", ["an old chat", "soups-tools · 17 October"])
 def test_beside_a_background_session_the_text_says_nothing_of_an_earlier_one_in_the_app(world, title):
     """The app's record is then of another session than the one alive, and its line read as if it were of that one (gardener, 26 December 2026)."""

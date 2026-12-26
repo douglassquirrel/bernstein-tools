@@ -1257,7 +1257,8 @@ until you next talk to it.
   `titled` is `true`; with none so titled, the newest, `titled` is `false`, and the text form ends the project's line with `its session: the newest
   in its folder, since none there is titled "NAME · ..."`: it may be a chat of your own. `newer` is the newest of the sessions with
   another title where that was active later than the one titled so (`{"id", "link", "last_activity"}`), else `null`: a session that has just begun has not
-  its name yet. The text form says `a newer session in its folder has another title`, and podium's Projects page has a second link, "Open the newer one". The link opens that session in the app. `transcript`
+  its name yet. The text form says `a newer session in its folder has another title` (neither beside a background session that is alive, unless the record is of
+  that very session: since 26 December 2026), and podium's Projects page has a second link, "Open the newer one". The link opens that session in the app. `transcript`
   (since 26 December 2026, a `code` session's only) is the id by which `claude agents` lists it, or `null`: where it is not `live`'s `id`, the app's session is
   not the one that is alive, as when that one runs in the background. `app` says
   which kind it is:

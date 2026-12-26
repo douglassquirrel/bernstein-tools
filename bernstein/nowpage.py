@@ -10,6 +10,7 @@ import urllib.parse
 
 from bernstein import awake as awake_page
 from bernstein import fuel, loadword, podium, succession
+from bernstein.live import app_record
 from bernstein.podium import as_of, e, old_line, span, stamp
 
 GROUPS = (("needs", "Needs you"), ("new", "New for you"), ("project", "Waiting on a project"), ("working", "Working"), ("idle", "Idle"))
@@ -99,7 +100,7 @@ def session_of(row, now):
     words = text_of(reported, "status") if waiting else None
     last, status = text_of(live, "last_reply"), live.get("status")
     said_since = text_of(row, "waiting_since")
-    record = podium.app_record(row)
+    record = app_record(row)
     app = record.get("summary") if (isinstance(record.get("summary"), dict) and record["summary"].get("newest") is True
                                     and record["summary"].get("passed_over") is not True) else {}      # Request 107: not about a keep-warm turn
     wanted = text_of(app, "needs_action") or ""

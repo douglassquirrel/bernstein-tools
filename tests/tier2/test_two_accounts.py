@@ -369,3 +369,18 @@ def test_a_session_with_no_id_is_taken_for_nobody_s_transcript(world):
     world.live([dict(alive(stews), sessionId=None)], "second")
     rows, _top, err = status(world)
     assert (rows[STEWS]["live"]["id"], rows[STEWS]["live"]["account"], rows[SOUPS]["live"]["name"], err) == (None, "second", "soups 1", "")
+
+
+def test_the_text_of_status_says_where_it_is_not_known_whether_a_session_is_alive(world):
+    two(world)
+    world.live("no JSON", "second")
+    line = next(line for line in world.conduct("status")[1].splitlines() if line.startswith(STEWS))
+    assert "  on the Claude account second  whether a session of its is alive is not known" in line and "no session alive" not in line
+
+
+def test_whether_an_account_is_signed_in_is_asked_once_for_all_its_projects(world):
+    _folders, account = two(world, signed_in=False)
+    claw(world, "pies-tools", "second")
+    world.listing([entry(name, "fresh") for name in (STEWS, SOUPS, "pies-tools")])
+    rows, _top, err = status(world)
+    assert rows[STEWS]["live_unread"] == rows["pies-tools"]["live_unread"] != "" and asked(world, "auth") == [account] and err.count("\n") == 1

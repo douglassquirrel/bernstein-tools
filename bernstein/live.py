@@ -154,6 +154,21 @@ def account_of(session):
     return {"account": session["account"]} if session.get("account") else {}
 
 
+def in_background(row):
+    """The session alive in the folder of a row of conduct status when it is a background one, or None."""
+    live = row.get("live")
+    return live if isinstance(live, dict) and live.get("kind") == "background" else None
+
+
+def app_record(row):
+    """What the desktop app keeps of the row's session ({} where nothing is kept). Beside a background session that is alive it is nearly always an
+    earlier session's: it is then given only where it is of the very session that is alive (Request 155)."""
+    found, live = row.get("session"), in_background(row)
+    if not isinstance(found, dict) or (live and (live.get("id") is None or found.get("transcript") != live["id"])):
+        return {}
+    return found
+
+
 def elsewhere(found, folders):
     """The sessions alive in none of these folders, oldest first, each with the folder it was opened in:
     what conduct status --json lists beside the mailboxes, so that a session opened in the wrong folder
