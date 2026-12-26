@@ -12,7 +12,7 @@ import os
 from collections import namedtuple
 
 from bernstein import background, claude_accounts, live
-from bernstein.context import turn_over
+from bernstein.context import last_turn
 from bernstein.keptfigures import stat_of
 from bernstein.settings import conf_path
 
@@ -36,7 +36,7 @@ def not_set_up(folder):
 def listing_of(s, env, name):
     """live.read of the account called name ("" for the first); (None, why) for a further one whose folder is not named in the settings or is not set up,
     which is then not asked. A session called idle here though claude lists it as busy keeps claude's word as "listed"; one whose transcript cannot tell
-    stays busy, and is "unsure"."""
+    stays busy, and is "unsure". "silent" and "waits" are last_turn's words of one called idle."""
     if name:
         folders = claude_accounts.folders(s, env["HOME"])
         why = claude_accounts.unknown(name, s, env["HOME"], conf_path(env)) or not_set_up(folders[name])[0]
@@ -47,8 +47,8 @@ def listing_of(s, env, name):
     for session in (session for there in (found or {}).values() for session in there):
         # claude lists one in the background as busy for as long as a command of its own runs, its mail watch and keep-warm too: its transcript tells
         if session["kind"] == "background" and session["status"] == "busy":
-            over = turn_over(store, session["id"])
-            session.update({"status": "idle", "listed": "busy"} if over else {"unsure": over is None})
+            look = last_turn(store, session["id"])
+            session.update({"status": "idle", "listed": "busy", "silent": look.silent, "waits": look.waits} if look.over else {"unsure": look.over is None})
     return found, why
 
 

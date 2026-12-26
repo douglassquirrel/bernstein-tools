@@ -123,7 +123,6 @@ def ticking(world, *steps, by=10):
     return wait
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_notice_let_lie_ends_nothing_until_stop_itself_has_seen_a_minute_of_silence(silent):
     silent.lay(NOTICE)
     sleep = ticking(silent)
@@ -131,7 +130,6 @@ def test_a_notice_let_lie_ends_nothing_until_stop_itself_has_seen_a_minute_of_si
     assert sleep.waits == [10] * 6
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_each_line_that_is_written_begins_the_minute_again(silent):
     silent.lay(NOTICE)
     sleep = ticking(silent, lambda: None, lambda: silent.lay(NOTICE, NOTICE))
@@ -139,7 +137,6 @@ def test_each_line_that_is_written_begins_the_minute_again(silent):
     assert sleep.waits == [10] * 8
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_clock_stands_still_as_on_a_mac_that_sleeps_it_is_left_open_and_why_is_said(silent):
     silent.lay(NOTICE)
     code, _out, err = silent.conduct("stop", SOUPS, sleep=ticking(silent, by=0))
@@ -148,14 +145,12 @@ def test_where_the_clock_stands_still_as_on_a_mac_that_sleeps_it_is_left_open_an
             "seen for 60 seconds to write nothing. To end it:\n") in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_that_it_would_wait_for_that(silent):
     silent.lay(NOTICE)
     assert (f"Would end {SOUPS}'s background session {ID} once it has been seen for 60 seconds to write nothing: a message or a notice lies there that "
             "claude has not taken up.\n") in silent.conduct("stop", SOUPS, "--dry-run")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("n, said", [(1, "1 message still lay"), (2, "2 messages still lay")])
 def test_a_message_that_was_never_given_out_is_told_of(silent, n, said):
     silent.lay(*[QUEUED] * n)

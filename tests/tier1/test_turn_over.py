@@ -98,26 +98,18 @@ ORDERS = {
 }
 
 
-AS_YET = {"a timer's prompt, its request, a notice", "a timer's prompt, a notice", "two reminders, a notice", "a notice, its request, a second notice",
-          "the very words of an interruption, taken up", "a prompt that begins with them", "such a command that makes a request",
-          "a prompt that begins as its output does"}
-
-
-@pytest.mark.parametrize("lines, soon, later", [pytest.param(*row, id=name, marks=[pytest.mark.xfail(strict=True, reason="waiting for the code")]
-                                                             if name in AS_YET else []) for name, row in ORDERS.items()])
+@pytest.mark.parametrize("lines, soon, later", ORDERS.values(), ids=ORDERS)
 def test_the_orders_of_the_last_lines(tmp_path, lines, soon, later):
     over(tmp_path, [*BEFORE, *lines])
     assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (soon, later)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_notice_with_no_request_after_it_says_nothing_where_the_transcript_has_no_such_lines_at_all(tmp_path):
     """A version of claude that does not write them would have each turn that a notice begins taken for over."""
     over(tmp_path, [ASKED, ENDED, REMINDER, NOTICE])
     assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (False, None)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("lines, silent, waits", [([], False, 0), ([IN], True, 1), ([IN, IN], True, 2), ([NOTICE], True, 0), ([IN, OUT, NOTICE, IN], True, 1)])
 def test_it_is_told_whether_only_the_silence_says_so_and_how_many_messages_wait(tmp_path, lines, silent, waits):
     over(tmp_path, [*BEFORE, *lines])

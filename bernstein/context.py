@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import time
+from collections import namedtuple
 
 BLOCK = 1 << 20     # a transcript can be many megabytes, and the newest reply is near its end
 LIMIT = 10          # seconds: session-check answers at once, so one that has not by then is not going to
@@ -217,9 +218,12 @@ ENDS = ("end_turn", "stop_sequence")          # the stop reasons of a reply afte
 
 
 QUEUE_BACK = 1 << 22        # bytes from the end of a transcript in which a message that waits in the session's queue is looked for
-CUT_SHORT = "[Request interrupted by user"      # how the line begins that is written last of a turn that was stopped by hand; of a helper, by its session
-NEVER_TAKEN_UP = 60         # seconds with nothing written after which a message still in the queue, or a notice that no request follows, begins no turn: claude
-                            # takes either up within a second, or never
+# the whole of the line that is written last of a turn that was stopped by hand; of a helper, by its session
+CUT_SHORT = ("[Request interrupted by user]", "[Request interrupted by user for tool use]")
+COMMAND_OUTPUT = re.compile(r"<local-command-(stdout|stderr)>.*</local-command-\1>", re.DOTALL)
+NEVER_TAKEN_UP = 60         # seconds with nothing written after which a message still in the queue, or a notice that no request follows, is taken for let lie:
+                            # claude took either up within a second in every transcript of 26 December 2026, or never. An act that cannot be taken back asks more:
+                            # LastLook.silent
 
 
 def reply_ends(row):
@@ -236,75 +240,102 @@ def first_text(row):
     return next((text for text in texts if isinstance(text, str)), "").lstrip()
 
 
+# whether the last turn of a session is over (None: not known); whether only the silence says so, since a message or a notice lies there that claude has not
+# taken up: conduct stop then watches the silence itself; and how many messages wait in the queue
+LastLook = namedtuple("LastLook", "over silent waits")
+
+
 class LastTurn:
     """Whether the last turn of a session is over, from its lines given one by one from the end: over is None until a line says so."""
 
     def __init__(self, quiet):
         self.quiet = quiet              # whether nothing has been written for NEVER_TAKEN_UP seconds, as a function
-        self.over, self.seen, self.requested, self.own_command, self.compacted, self.lies = None, False, False, False, False, False
+        self.over = None
+        self.seen = False               # whether a line of the talk has been given at all
+        self.requested = False          # whether claude made a request after the line that comes next
+        self.own_command = False        # whether what a command of claude's own printed was passed over last, and
+        self.compacted = False          # whether that was /compact
+        self.passed = 0                 # how many notices were passed over
+        self.reminder = False           # whether the line that comes next stands directly before a notice that was
+        self.shown = False              # whether, before those, the transcript has a line of a request: without one a missing request says nothing
 
     def request(self):
         """A line of a request that claude made."""
-        self.requested = True
+        if self.over:
+            self.shown = True
+        else:
+            self.requested = True
 
     def talk(self, row):
         """A line of the talk. What a command of claude's own writes (/cost, say: its name, then what it printed) is no turn, and is passed over; so is a
-        notice that claude has let lie, with the reminder written before it."""
-        text, self.seen = first_text(row) if row["type"] == "user" else "", True
-        if text.startswith("<local-command-std"):
+        notice that claude has let lie, with the one reminder written directly before it. What somebody wrote is no end where a request followed it."""
+        text, self.seen = first_text(row).rstrip() if row["type"] == "user" else "", True
+        before_notice, self.reminder = self.reminder, False
+        if row["type"] == "user" and self.requested:
+            self.over = False
+        elif COMMAND_OUTPUT.fullmatch(text):
             self.own_command = True
         elif self.own_command and text.startswith(("<command-name>", "<local-command-caveat>")):
             self.compacted = self.compacted or text.startswith("<command-name>/compact<")
-        elif self.never_taken_up(row) or (self.lies and row["type"] == "user" and row.get("isMeta")):
-            self.lies = True
-        else:
-            self.over = bool(reply_ends(row) or text.startswith(CUT_SHORT) or (self.compacted and row.get("isCompactSummary")))
+        elif self.never_taken_up(row):
+            self.passed, self.reminder = self.passed + 1, True
+        elif not (before_notice and row.get("isMeta") and text.startswith("<system-reminder>")):
+            self.over = bool(reply_ends(row) or text in CUT_SHORT or (self.compacted and row.get("isCompactSummary")))
 
     def never_taken_up(self, row):
         """Whether a line is the notice that a task has ended, and claude has let it lie: after a helper's end a second one may open that it never answers."""
         origin = row.get("origin")
-        return isinstance(origin, dict) and origin.get("kind") == "task-notification" and not self.requested and self.quiet()
+        return isinstance(origin, dict) and origin.get("kind") == "task-notification" and self.quiet()
 
 
 def turn_over(transcripts, transcript_id, block=BLOCK):
-    """Whether the turn of the session with that transcript is over: its last line of the talk itself, not a sub-agent's, says so (LastTurn), and no
+    """last_turn's first word: whether the turn is over, by the Mac's clock where only the silence says so. None where that is not known."""
+    return last_turn(transcripts, transcript_id, block).over
+
+
+def last_turn(transcripts, transcript_id, block=BLOCK):
+    """The LastLook at the session with that transcript. Its turn is over where its last line of the talk itself, not a sub-agent's, says so (LastTurn), and no
     message waits in its queue, which would begin the next at once: an `enqueue` line is written for each that comes, and a `dequeue` or a `remove` when it
-    is given to the session, whose own line follows a `dequeue`. None where that is not known: not one transcript of that name, none that can be read, or
-    no such line."""
+    is given to the session, whose own line follows a `dequeue`. One that has waited for NEVER_TAKEN_UP seconds with nothing written begins none. Not known:
+    not one transcript of that name, none that can be read, no such line, or a notice let lie in a transcript that shows no request at all."""
+    unknown, goes_on = LastLook(None, False, 0), LastLook(False, False, 0)
     if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
-        return None
+        return unknown
     found = glob.glob(os.path.join(glob.escape(transcripts), "*", transcript_id + ".jsonl"))
     if len(found) != 1:
-        return None
-    turn, last, waiting, back = LastTurn(lambda: time.time() - os.path.getmtime(found[0]) > NEVER_TAKEN_UP), True, 0, 0
+        return unknown
+    turn, last, waiting, most, back = LastTurn(lambda: time.time() - os.path.getmtime(found[0]) > NEVER_TAKEN_UP), True, 0, 0, 0
     try:
         for line in lines_from_the_end(found[0], block):
             back += len(line) + 1
             if turn.over and back > QUEUE_BACK:
                 break
-            queue = b'"queue-operation"' in line
-            if not line.strip() or not (last or queue or not turn.over and any(kind in line for kind in (b'"user"', b'"assistant"', b'"api-request"'))):
+            wanted = (b'"queue-operation"', b'"api-request"', *((b'"user"', b'"assistant"') if not turn.over else ()))
+            if not line.strip() or not (last or any(kind in line for kind in wanted)):
                 continue
             last = False
             try:
                 row = json.loads(line)
             except ValueError:              # half written: something is going on
-                return False
+                return goes_on
             kind = row.get("type") if isinstance(row, dict) else None
             if kind == "queue-operation":
                 what = row.get("operation")
                 waiting += {"enqueue": 1, "dequeue": -1, "remove": -1}.get(what, 0)
+                most = max(most, waiting)
                 if waiting > 0 and not turn.quiet() or what == "dequeue" and not turn.seen:         # given out, and its own line is yet to come
-                    return False
-            elif kind == "api-request" and not turn.over:
+                    return goes_on
+            elif kind == "api-request":
                 turn.request()
             elif kind in ("user", "assistant") and not turn.over and not row.get("isSidechain"):
                 turn.talk(row)
                 if turn.over is False:
-                    return False
+                    return goes_on
     except OSError:
-        return None
-    return turn.over
+        return unknown
+    if turn.over is None or turn.passed and not turn.shown:
+        return unknown
+    return LastLook(True, bool(turn.passed or most), most)
 
 
 NO_MODEL = "<synthetic>"        # what stands for the model in a reply that is claude's own, an error for the most part

@@ -21,6 +21,7 @@ import re
 import shlex
 import subprocess
 import urllib.parse
+from time import monotonic
 from types import SimpleNamespace
 
 from bernstein import (
@@ -62,6 +63,7 @@ from bernstein import (
     working,
 )
 from bernstein.context import (
+    NEVER_TAKEN_UP,
     NO_MODEL,
     TRANSCRIPT_ID,
     Figures,
@@ -2962,6 +2964,7 @@ def handed_over(entry):
     return entry is not None and entry.get("duty") is None and bool(entry.get("handover_waiting"))
 
 
+LIES = "a message or a notice lies there that claude has not taken up"
 WAITS = "it is waiting for an answer"       # Squirrel, 29 November 2026: a session waiting for an answer is not idle
 
 
@@ -3016,6 +3019,7 @@ class Endings:
         self.s, self.env, self.sleep, self.keep = s, env, sleep, keep
         self.on = Accounts(s, env)
         self.at_work = set()                                 # those left open for what they run of their own
+        self.watched = {}                                    # {project: (its transcript as it was, since when it has been seen to be so)}
         self.open, self.why, self.failures = {}, {}, []      # open: {project: its session's short id}
 
     def there(self, name):
@@ -3056,7 +3060,8 @@ class Endings:
         if not handed_over(entry):
             when = " once it has handed over" + (f", and only once this is over: {work}" if work else "")
         elif len(there) == 1 and why_not_idle(there[0], entry) is None:
-            when = f" only once this is over: {work}" if work else ""
+            watch = f" once it has been seen for {NEVER_TAKEN_UP} seconds to write nothing: {LIES}" if there[0].get("silent") else ""
+            when = f" only once this is over: {work}" if work else watch
         else:
             when = " once it is idle"
         out.write(f"Would end {name}'s background session {ident}{when}.\n")
@@ -3093,6 +3098,7 @@ class Endings:
             return
         store = self.on.of(name)[0]["APP_TRANSCRIPTS"]
         before = stat_of(store, session["id"])
+        seen_for = self.silence(name, before)
         self.why[name] = still_runs(session, *self.on.of(name))
         self.at_work = self.at_work | {name} if self.why[name] else self.at_work - {name}
         if self.why[name]:
@@ -3101,10 +3107,14 @@ class Endings:
         if not handed_over(again):            # taken up again since it was read
             self.why[name] = "it has not handed over"
             return
-        if self.idle_one(name, again, out) is None:
+        session = self.idle_one(name, again, out)
+        if session is None:
             return
         if stat_of(store, session["id"]) != before:
             self.why[name] = "its transcript grew while it was looked at"
+            return
+        if session.get("silent") and seen_for < NEVER_TAKEN_UP:
+            self.why[name] = f"{LIES}, and it has not yet been seen for {NEVER_TAKEN_UP} seconds to write nothing"
             return
         del self.open[name]
         why = background.end(self.s["CLAUDE"], ident, self.on.of(name)[1])
@@ -3118,9 +3128,20 @@ class Endings:
 
         if background.looked_for(gone, self.sleep, background.LISTED_LOOKS):
             out.write(f"Ended {name}'s background session {ident}: the conversation is kept.\n")
+            if session.get("waits"):
+                out.write(f"{factorycheck.plural(session['waits'], 'message')} still lay in its queue, which claude had not taken up: read it in {before['path']}\n")
         else:
             self.failures.append(f"{name}'s background session {ident} was still listed, or the listing could not be read, "
                                  f"{background.WAIT * background.LISTED_LOOKS} seconds after claude stop: look with conduct status")
+
+    def silence(self, name, transcript):
+        """For how many seconds this run has itself seen a session's transcript to be as it is now, by a clock that stands still while the Mac sleeps: that
+        nothing was written for a long time by the Mac's own clock does not say that claude had the time to act."""
+        seen, since = self.watched.get(name, (None, None))
+        if seen != transcript or since is None:
+            since = monotonic()
+            self.watched[name] = transcript, since
+        return monotonic() - since
 
     def by_hand(self, name, ident):
         return claude_accounts.typed(self.on.of(name)[1], [self.s["CLAUDE"], "stop", ident])

@@ -165,7 +165,7 @@ def helper_over(path):
                 continue
             if called:
                 return False
-            if not answered and any(str(part.get("text")).startswith(CUT_SHORT) for part in parts):
+            if not answered and any(str(part.get("text")).strip() in CUT_SHORT for part in parts):
                 return True
             taken = {part.get("tool_use_id") for part in parts if part.get("type") == "tool_result" and not part.get("is_error")}
             if not taken:
