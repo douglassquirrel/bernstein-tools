@@ -317,3 +317,19 @@ def test_a_file_that_cannot_be_opened_leaves_the_account_not_known_and_no_file_i
     assert f"is not known ({conf} cannot be read (Permission denied))" in world.conduct("reset", STEWS)[2]
     os.remove(conf)
     assert world.conduct("reset", STEWS, "--dry-run")[0] == 0
+
+
+@pytest.mark.parametrize("conf, given", [("", "/elsewhere/.claude-second"), (SIGNED, None)])
+def test_which_account_a_start_goes_to_when_it_is_run_with_the_variable_and_the_project_has_no_line(world, monkeypatch, conf, given):
+    """How bernstein starts a project there by hand until conduct can: only while ACCOUNTS is not set does every claude of the start get the variable."""
+    from test_start_background import claw as ready
+    ready(world)
+    world.write_conf(conf)
+    env = dict(world.env(), CLAUDE_CONFIG_DIR="/elsewhere/.claude-second")
+    monkeypatch.setattr(world, "env", lambda: env)
+    if given:           # the stand-in answers for the account by the folder's name
+        for name in ("live-after.json",):
+            os.rename(os.path.join(world.bin, name), os.path.join(world.bin, "on-.claude-second-" + name))
+    world.conduct("start", SOUPS, "--background")
+    calls = [c for c in world.calls() if c["prog"] == "claude"]
+    assert {c["args"][0] for c in calls} >= {"agents", "auth", "--bg"} and {c.get("config") for c in calls} == {given}
