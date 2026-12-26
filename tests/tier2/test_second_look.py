@@ -7,7 +7,7 @@ import os
 
 import pytest
 from conftest import write_tree
-from test_conduct_live import NAME, listed
+from test_conduct_live import DORMANT, NAME, listed
 from test_conduct_ring import RANG, VERBS, WORD, claw, ran, sent, watching
 from test_conduct_status import entry
 from test_notice import waits_unread
@@ -190,6 +190,30 @@ def test_one_that_begins_a_new_turn_while_another_is_rung_is_not_rung_in_it(worl
     rung, over = two_whose_turns_end_together(world, monkeypatch, lambda pies: world.live([listed(pies, name="p", status="busy")]))
     code, _, err = world.conduct("stop", "--all", "--keep", sleep=Steps(over, nothing, lambda: is_read(world, "pies-tools")))
     assert (code, err, rung) == (0, "", ["j"])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("meanwhile", ["starts its watch again", "begins a turn", "is made dormant"])
+def test_at_the_normal_pace_too_one_that_needs_no_ring_any_more_gets_none_in_the_first_round(world, monkeypatch, meanwhile):
+    jams, pies = (world.project(name, "code", sister="") for name in ("jams-tools", "pies-tools"))
+    world.listing([entry(name, "fresh") for name in ("jams-tools", "pies-tools")])
+    world.live([listed(jams, name="j"), listed(pies, name="p")])
+    unread(world, name="pies-tools")
+    rung = []
+
+    def ring(_claude, session, _every, _env):
+        rung.append(session["name"])
+        if meanwhile == "starts its watch again":
+            world.processes(watching("pies-tools"))
+        elif meanwhile == "begins a turn":
+            world.live([listed(jams, name="j"), listed(pies, name="p", status="busy")])
+        else:
+            world.listing([entry("jams-tools", "fresh"), entry("pies-tools", "fresh", reported=DORMANT)])
+        return "rung", None
+    monkeypatch.setattr(bell, "ring", ring)
+    sleep = Steps()
+    code, _out, err = world.conduct("stop", "--all", "--keep", sleep=sleep)
+    assert (code, err, rung, sleep.waited) == (0, "", ["j"], [])
 
 
 def test_in_the_first_round_too_nobody_is_rung_of_whom_it_is_not_known_whether_it_has_handed_over(world, monkeypatch):
