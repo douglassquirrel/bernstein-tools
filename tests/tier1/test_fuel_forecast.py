@@ -412,7 +412,7 @@ def test_with_a_reading_that_does_not_say_its_reset_the_time_is_said_as_it_is_gi
 
 # --- 10. every state on figures the source really gives (gardener's M2, M3 and I1 to I5, 26 December 2026) ---
 # source_cases.json: what `allowance-figures --json` of quartermaster-tools printed for invented readings and transcripts, a target of 90% at 07:30Z
-# on Friday 25 December, its deadline at 07:59Z, and the reset on Saturday the 26th, 02:00Z.
+# on Friday 25 December, its deadline at 07:59Z, and the reset on Saturday the 26th, 02:00Z. When that command prints something new, they are made again from it.
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "source_cases.json"), encoding="utf-8") as f:
     CASES = json.load(f)
