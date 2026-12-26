@@ -1178,7 +1178,7 @@ do.
 A project made before the lobster template needs these before `conduct` can start it.
 
 **Where what it prints cannot be written** (its output goes to a file on a full disk, or whoever read it has gone), a verb that only reads, and a dry run,
-stops with exit 4: `conduct: what it prints cannot be written (No space left on device): it stopped`. `start`, `stop`, `dormant`, `finish`, `restart` and `reset`
+stops with exit 4: `conduct: what it prints cannot be written (No space left on device): it stopped`. `start`, `stop`, `dormant`, `finish`, `restart`, `reset`, `rods` and `ring`
 look once more just before the first thing they send or change: where a line could not be printed by then, they stop there in the same way, with `before
 anything was sent or changed`. After that, and in every other verb, no line that cannot be printed ends the run, so a `restart` is never broken off
 after its Stop: that is said once, at once, on standard error (`…: the run goes on, and keeps what it could not print until it can`), and the lines are
@@ -2184,7 +2184,7 @@ a plan or an approval, or idle on a question, for more than `QUESTION_WAIT` minu
 job still running more than a minute past its limit, which card should have ended itself. Left out: younger questions,
 mail to bernstein, and the lines about Cowork projects. Without it nothing changes.
 
-Each event is said once. What has been said is kept in `WATCH_STATE` (default `~/.bernstein/watch-state.json`), the one
+Each event is said once, and marked as said only once it is printed: one that could not be printed is said by the next watch. What has been said is kept in `WATCH_STATE` (default `~/.bernstein/watch-state.json`), the one
 file it writes, so a watch run again after an event says only what is new, and a state that goes and comes back (a
 question answered, then another asked) is said again. A state already true when a watch starts is said at once, unless an
 earlier watch said it. `--json` prints `{"events": [{"project", "kind", "what", "since"}], "unread": [{"source", "why"}],
@@ -2976,6 +2976,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's review): **`conduct watch` marks an event as said only once it is printed.** With nowhere to print it (a full disk) it now stops with exit 4 and the next watch says the event; before, it was marked first, and could be lost. **`conduct rods` and `conduct ring` change and ring nothing** where what they say first cannot be printed: exit 4, as `start` and `stop` do. Nothing else changes.
 - 26 December 2026 (Request 149): **`conduct start` and `conduct restart` take `--no-form`: they open no form, and print what your session is to pass to the app's own `start_session`,** so that nobody need press Send. Where the project's own model, effort or usual permission mode is not known, or is above your session's own, the form is opened as ever and a line says why. Never use both the tool and the form's link. Without the flag nothing changes. **Before you use it on a real project:** (1) wait for the note here that the app's record of a session follows a change of its permission mode, which is still to be tried; the dry run may be used meanwhile. (2) It takes away a press that is Squirrel's: since 26 December 2026, 02:09Z, he lets bernstein start so a project that has handed over with "Carry on now: yes", and nothing else; where the app refuses or shows a card, the press is his. **Seen of the tool that day:** it starts on a turn that a mail began; it refuses, for that turn, while Squirrel works over Remote Control (`a session in another folder … can't be started that way yet`), and then he can start the session from his phone.
 
 

@@ -22,7 +22,6 @@ from bernstein import conduct
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WHY = "No space left on device"
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 STOPPED = f"conduct: what it prints cannot be written ({WHY}): it stopped"
 BEFORE = " before anything was sent or changed\n"
 GOES_ON = f"conduct: what it prints cannot be written ({WHY}): the run goes on, and keeps what it could not print until it can\n"
@@ -120,7 +119,6 @@ def test_a_reading_that_is_recorded_is_not_said_to_have_stopped(world):
     assert code == 0 and "Recorded a reading" in err and "it stopped" not in err and read(readings_path(world)).count("\n") == 1
 
 
-@waiting
 @pytest.mark.parametrize("flags", [(), ("--json",)])
 @pytest.mark.parametrize("err", [io.StringIO, Full])
 def test_an_event_that_watch_could_not_print_is_not_marked_as_said_and_the_next_watch_says_it(world, flags, err):
@@ -131,7 +129,6 @@ def test_an_event_that_watch_could_not_print_is_not_marked_as_said_and_the_next_
     assert run(world, out, "watch", "soups-tools") == (0, "") and out.getvalue() == QUESTION_LINE
 
 
-@waiting
 def test_watch_prints_an_event_before_it_marks_it_as_said(world):
     at_question(world)
     marked = []

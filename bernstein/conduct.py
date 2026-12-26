@@ -3636,15 +3636,6 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
                 err.write(f"conduct watch: {source_name(source)} cannot be read ({why}): going on with the rest\n")
         unread_before = unread
         new, after = stuck.merge(said, events, named, set(unread) | carried)
-        if after != said:
-            try:
-                stuck.save(path, after)
-            except OSError as why:
-                if not unwritable:
-                    err.write(f"conduct watch: {path} cannot be written ({why.strerror}): what was said may be said "
-                              "again\n")
-                unwritable = True
-            said = after
         elapsed = (now - started).total_seconds()
         timed_out = not new and a.timeout and elapsed >= a.timeout
         if new or timed_out:
@@ -3657,6 +3648,16 @@ def watch(a, s, env, today, out, err, sleep, clock=None):
                 out.write("".join(stuck.line(e) + "\n" for e in new))
                 if timed_out:
                     err.write(f"conduct watch: nothing needed attention in {a.timeout} seconds ({', '.join(names)})\n")
+        if after != said:               # only once it is printed: at worst an event is then said twice, and never lost
+            try:
+                stuck.save(path, after)
+            except OSError as why:
+                if not unwritable:
+                    err.write(f"conduct watch: {path} cannot be written ({why.strerror}): what was said may be said "
+                              "again\n")
+                unwritable = True
+            said = after
+        if new or timed_out:
             return 5 if timed_out else 0
         step = every if not a.timeout else max(0, min(every, a.timeout - elapsed))
         sleep(step)
@@ -5211,7 +5212,7 @@ class FactoryLook:
 NOT_FOR_A_CONDUCTOR = ("start", "finish", "dormant", "wake", "dream")     # restart: restart_conductor, its own session's
 
 
-ONLY_READ = ("status", "waiting", "tokens", "startup", "growth", "usage", "-h", "--help")          # but usage record; watch marks an event as said before it says it
+ONLY_READ = ("status", "waiting", "watch", "tokens", "startup", "growth", "usage", "-h", "--help")       # but usage record; watch marks what it said last
 LOOKS = ("start", "stop", "dormant", "finish", "restart", "reset", "rods", "ring")  # the verbs with a last_look, before the first thing they send or change
 
 
