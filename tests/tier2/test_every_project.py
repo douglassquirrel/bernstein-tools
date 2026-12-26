@@ -40,8 +40,9 @@ COWORK, NO_FOLDER = "a stale duty in Claude Cowork", "a stale duty in a mailbox 
 GONE = "a stale duty, its session gone"
 QUIET = {GONE: NOBODY, NO_FOLDER: NO_PROJECT, COWORK: NOT_A_SCRAM}
 NOT_SEEN_AT_WORK = "check and the rods go by the list of who is expected at work, which a project is put on once it is seen at work with nothing in the way"
-OFF_THE_LIST = dict.fromkeys([*UNREADABLE, GONE, COWORK, NO_FOLDER, "dormant", "dormant, its duty stale", "its account signed out", "its account not known"],
+OFF_THE_LIST = dict.fromkeys([GONE, COWORK, NO_FOLDER, "dormant", "dormant, its duty stale", "its account signed out", "its account not known"],
                              NOT_SEEN_AT_WORK)
+NOT_PLACED = dict.fromkeys(UNREADABLE, "rods out goes by those that rods in set, and rods in said that it could not set this one")
 TABLE = {
     "stop": Row(("stop", "--all", "--keep"), zero={GONE: NOBODY, NO_FOLDER: NO_PROJECT}),
     "ring": Row(("ring", "--all"), served=lambda factory, _said: factory.rung(),
@@ -56,7 +57,7 @@ TABLE = {
     "rods in": Row(("check",), ("rods", "in"), served=lambda factory, _said: factory.paced(), mail=False, unsaid=OFF_THE_LIST,
                    zero={"at the relaxed pace, in a turn that does not end": "it is at that pace already, and that is said"}),
     "rods out": Row(("check",), ("rods", "in"), ("rods", "out"), served=named, mail=False, unsaid={
-        **OFF_THE_LIST, "at the relaxed pace, in a turn that does not end": "rods in left it as it was, and said that rods out would"}),
+        **OFF_THE_LIST, **NOT_PLACED, "at the relaxed pace, in a turn that does not end": "rods in left it as it was, and said that rods out would"}),
     "notice": Row(("--subject", "Notice: x", "--body", "BODY"), mail=False, stops=dict.fromkeys(REFUSED, "a notice ends at the first mailbox that fails and "
                   "names who is left; the same line run again passes over those that have it")),
 }
@@ -64,7 +65,10 @@ TABLE = {
 
 def cases():
     """Each command with each trouble."""
-    return [(command, what) for command in TABLE for what in KINDS]
+    return [pytest.param(command, what, marks=[WAITING] if command in ("check", "rods in") and what in UNREADABLE else []) for command in TABLE for what in KINDS]
+
+
+WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def run(world, factory, argv):
@@ -108,7 +112,7 @@ def test_one_in_trouble_before_them_with_each_healthy_one_on_an_account_of_its_o
     assert judged(world, Factory(world, monkeypatch, [what], first=True, accounts=True), command) == []
 
 
-@pytest.mark.parametrize("command", TABLE)
+@pytest.mark.parametrize("command", [pytest.param(command, marks=[WAITING] if command in ("check", "rods in") else []) for command in TABLE])
 def test_all_troubles_at_once(world, monkeypatch, command):
     assert judged(world, Factory(world, monkeypatch, list(KINDS), accounts=True), command) == []
 

@@ -605,6 +605,50 @@ def test_podium_s_own_outbox_and_a_duty_with_no_time_put_nobody_on_the_list(fact
     assert factory.look(0)[1] == "2026-10-18T09:40Z: nobody is expected at work.\n"
 
 
+def unplaced(factory, name=STEWS, **how):
+    """A project on duty whose lobster.conf is no text, so that conduct cannot say what it is; the path of that file."""
+    factory.has(name, "idle", **how)
+    path = os.path.join(factory.pids[name][1], "lobster.conf")
+    with open(path, "wb") as f:
+        f.write(b"KIND=code\nMODEL=\xff\n")
+    return path
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_project_on_duty_that_cannot_be_read_is_out_of_sight_though_it_was_never_on_the_list(factory):
+    path = unplaced(factory.has(SOUPS, "idle"))
+    code, out, _err = factory.look(0)
+    why = f"its project cannot be read ({path} is not plain UTF-8 text: save it again as UTF-8)"
+    assert code == 4 and out.startswith("2026-10-18T09:40Z: 2 expected at work, 1 awake.\n")
+    assert f"stews-tools: out of sight for 0 minutes, looked at again: {why}\n" in out and factory.did() == []
+    outs = [factory.look(minutes) for minutes in range(1, 9)]
+    ((_send, _me, to, subject, body),) = factory.did()                      # once, however long it stays so
+    assert (to, subject) == ("bernstein", "Factory check: stews-tools is out of sight") and why in body
+    assert outs[-1][0] == 4 and f"stews-tools: OUT OF SIGHT since 09:40Z: {why}\n" in outs[-1][1]
+    assert list(factory.state()["projects"]) == [SOUPS]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_json_says_that_it_is_on_no_list(factory):
+    unplaced(factory)
+    (row,) = json.loads(factory.look(0, "--json")[1])["projects"]
+    assert (row["project"], row["awake"], row["on_since"], row["faults"][0]["kind"]) == (STEWS, None, None, "blind")
+
+
+def test_once_it_can_be_read_it_is_expected_like_any_other(factory):
+    path = unplaced(factory)
+    factory.look(0)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("KIND=code\nMODEL=opus\nEFFORT=high\n")
+    assert factory.look(1)[:2] == (0, "2026-10-18T09:41Z: 1 expected at work, 1 awake.\nstews-tools: awake (idle, its mail watch running)\n")
+
+
+@pytest.mark.parametrize("duty", ["stale", None])
+def test_one_that_cannot_be_read_and_is_not_on_duty_is_nobody_s_business(factory, duty):
+    unplaced(factory, duty=duty)
+    assert factory.look(0) == (0, "2026-10-18T09:40Z: nobody is expected at work.\n", "")
+
+
 @pytest.mark.parametrize(("messages", "why"), [
     ("not JSON", "lobster-mail check --json did not print the expected JSON"), ([], "it is not in its new mail"),
     ('[{"id": "a"}]', "lobster-mail check --json did not print the expected JSON"),

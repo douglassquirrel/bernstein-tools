@@ -6,7 +6,8 @@ import os
 
 import pytest
 from conftest import tree
-from test_conduct_check import SOUPS, STEWS, Factory, at, iso
+from test_conduct_check import SOUPS, STEWS, Factory, at, iso, unplaced
+from test_conduct_status import entry
 
 from bernstein import bell
 from bernstein import rods as rods_kept
@@ -87,6 +88,47 @@ def test_a_pace_that_cannot_be_set_is_said_and_the_others_are_set(three):
     code, out, err = rods(three, "in")
     assert code == 4 and "Set the pace" not in out and "The rods are in since 09:41Z." in out
     assert err.startswith("conduct: the pace of 2 projects could not be set to relaxed: soups-tools (") and "stews-tools (" in err
+
+
+NOT_IN = ("conduct: the pace of 1 project on duty was not set, since it cannot be read: jams-tools ({}). It goes on at its own pace: "
+          "put that right, then run conduct rods in again\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_project_on_duty_that_cannot_be_read_is_named_last_and_the_others_are_set(three):
+    path = unplaced(three, "jams-tools")
+    code, out, err = rods(three, "in")
+    assert code == 4 and err == NOT_IN.format(f"{path} is not plain UTF-8 text: save it again as UTF-8")
+    assert three.did() == [("pace", SOUPS, "relaxed"), ("pace", STEWS, "relaxed")] and "The rods are in since 09:41Z." in out
+    assert three.state("rods.json")["set"] == [SOUPS, STEWS]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_names_it_too(three):
+    unplaced(three, "jams-tools")
+    code, out, err = rods(three, "in", "--dry-run")
+    assert (code, err) == (0, "") and "Would not set the pace of jams-tools, which is on duty, since it cannot be read (" in out
+
+
+def test_one_at_the_relaxed_pace_already_or_not_on_duty_or_with_no_project_is_not_named(three):
+    unplaced(three, "jams-tools", pace="relaxed")
+    unplaced(three, "teas-tools", duty="stale")
+    three.boxes["nobody"] = entry("nobody", "fresh")
+    code, out, err = rods(three, "in")
+    assert (code, err) == (0, "") and not any(name in out for name in ("jams-tools", "teas-tools", "nobody"))
+
+
+def test_one_on_the_list_is_set_though_it_can_no_longer_be_read(three):
+    unplaced(three, SOUPS)
+    assert rods(three, "in")[::2] == (0, "") and ("pace", SOUPS, "relaxed") in three.did()
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_cannot_be_read_and_one_whose_pace_cannot_be_set_are_both_said(three):
+    unplaced(three, "jams-tools")
+    three.world.fail("lobster-mail:pace")
+    code, _out, err = rods(three, "in")
+    assert code == 4 and "the pace of 2 projects could not be set to relaxed" in err and "the pace of 1 project on duty was not set" in err
 
 
 def test_a_project_on_the_list_with_no_mailbox_is_passed_over_and_said(three):
