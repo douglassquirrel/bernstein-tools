@@ -5401,6 +5401,19 @@ def expected_project(name, s, env):
     return find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"], lacking=USUAL)
 
 
+def unplaced(name, entry, s, env):
+    """Why a project on duty cannot be read; None where it can, nobody is on duty (or a stale duty is all there is), or no folder has its name: a mailbox
+    with no project is nobody's session."""
+    if not entry.get("duty") or entry["duty"].get("stale"):
+        return None
+    try:
+        if find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"]):
+            expected_project(name, s, env)
+    except ProjectRefused as why:
+        return str(why)
+    return None
+
+
 def check(a, s, env, today, out, err, sleep, clock=None):
     """conduct check (PLAN.md, "The standing check", Settled 253; Request 137): one look at every project expected at work, mending what it can and
     telling bernstein the rest; or, with --in or --out, a change to the list by hand. A second look while one is under way is refused."""
@@ -5474,10 +5487,14 @@ def rods_in(a, kept, s, env, now, out, err, sleep):
         raise Stop(4, f"{why}: nothing was set")
     boxes = listing(s, env, sleep)
     names = [name for name, record in sorted(records.items()) if record["on"] and not own(name, s)]
+    unread = {name: unplaced(name, entry, s, env) for name, entry in sorted(boxes.items())
+              if name not in names and not own(name, s) and entry.get("pace") != "relaxed"}
+    unread = {name: why for name, why in unread.items() if why}
     if not names:
         out.write("Nobody is on the list of who is expected at work: nobody's pace was set.\n")
     names = [name for name in names if to_be_set(name, boxes.get(name), a.way, kept, out)]
     if a.dry_run:
+        out.write("".join(f"Would not set the pace of {name}, which is on duty, since it cannot be read ({why}).\n" for name, why in unread.items()))
         would_set(names, "relaxed", "in, so that conduct check leaves the relaxed pace alone", out)
         return
     prints.last_look(err)
@@ -5487,8 +5504,13 @@ def rods_in(a, kept, s, env, now, out, err, sleep):
         raise Stop(4, f"{refused}: nothing was set")
     failed = set_paces(names, "relaxed", s, env, out)
     out.write(f"The rods are in since {succession.said(after['since'], now)}. conduct check leaves the relaxed pace alone until: conduct rods out\n")
-    if failed:
-        raise Stop(4, not_set(failed, "relaxed"))
+    wrong = [not_set(failed, "relaxed")] if failed else []
+    if unread:
+        each = "It goes on at its own pace" if len(unread) == 1 else "Each goes on at its own pace"
+        wrong.append(f"the pace of {factorycheck.plural(len(unread), 'project')} on duty was not set, since {'it' if len(unread) == 1 else 'they'} cannot be "
+                     f"read: {'; '.join(f'{name} ({why})' for name, why in unread.items())}. {each}: put that right, then run conduct rods in again")
+    if wrong:
+        raise Stop(4, "\nconduct: ".join(wrong))
 
 
 def rods_out(a, kept, s, env, now, out, err, sleep):
@@ -5567,6 +5589,7 @@ class FactoryLook:
         self.sight, self.there, self.accounts = None, {}, {}         # who is alive, on every account; and by project: its sessions, and its account
         self.on = Accounts({**s, "EVERY_ACCOUNT": True}, env)        # what each project's session is rung with
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
+        self.off_list = set()                     # those on duty that cannot be read, and so were never put on the list
         self.done, self.steps, self.spells, self.last = [], [], {}, None
         self.alive = set()                        # the ids of every session alive
         self.over, self.unseen, self.judged = [], [], {}         # the sessions that started over budget, what of whom cannot be seen, and the judged
@@ -5617,7 +5640,8 @@ class FactoryLook:
         self.facts = {name: one for name, one in self.facts.items() if one is not None}
 
     def expected(self):
-        return [name for name, record in sorted((self.records or {}).items()) if record["on"]]
+        """Who is expected at work: those on the list, and those on duty that could not be put on it."""
+        return sorted({name for name, record in (self.records or {}).items() if record["on"]} | self.off_list)
 
     def look_at(self, name, entry):
         """{name: what atwork.settle asks of a project}; {} for a mailbox that is no project, or one that cannot be read."""
@@ -5625,7 +5649,9 @@ class FactoryLook:
         try:
             project = expected_project(name, self.s, self.env)
         except ProjectRefused as refused:
-            if on:
+            if not on and unplaced(name, entry, self.s, self.env):
+                self.off_list.add(name)
+            if on or name in self.off_list:
                 self.refused[name] = f"its project cannot be read ({refused})"
             return {}
         there, why = otheraccounts.seen_in(self.sight, project.folder, project.account)
@@ -5993,7 +6019,8 @@ class FactoryLook:
             known = one is not None
             rows.append({"project": name, "awake": factorycheck.awake(one, lasting is not None) if known else None,
                          "says": lasting["what"] if lasting else factorycheck.well(one, self.now) if known else "not known at this look",
-                         "since": lasting["since"] if lasting else None, "on_since": self.records[name]["since"], "faults": faults})
+                         "since": lasting["since"] if lasting else None, "on_since": None if name in self.off_list else self.records[name]["since"],
+                         "faults": faults})
         return sorted(rows, key=lambda row: row["awake"] is True)
 
     def result(self):

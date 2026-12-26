@@ -65,10 +65,7 @@ TABLE = {
 
 def cases():
     """Each command with each trouble."""
-    return [pytest.param(command, what, marks=[WAITING] if command in ("check", "rods in") and what in UNREADABLE else []) for command in TABLE for what in KINDS]
-
-
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
+    return [(command, what) for command in TABLE for what in KINDS]
 
 
 def run(world, factory, argv):
@@ -112,7 +109,7 @@ def test_one_in_trouble_before_them_with_each_healthy_one_on_an_account_of_its_o
     assert judged(world, Factory(world, monkeypatch, [what], first=True, accounts=True), command) == []
 
 
-@pytest.mark.parametrize("command", [pytest.param(command, marks=[WAITING] if command in ("check", "rods in") else []) for command in TABLE])
+@pytest.mark.parametrize("command", TABLE)
 def test_all_troubles_at_once(world, monkeypatch, command):
     assert judged(world, Factory(world, monkeypatch, list(KINDS), accounts=True), command) == []
 

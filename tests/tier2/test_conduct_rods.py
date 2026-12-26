@@ -94,7 +94,6 @@ NOT_IN = ("conduct: the pace of 1 project on duty was not set, since it cannot b
           "put that right, then run conduct rods in again\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_on_duty_that_cannot_be_read_is_named_last_and_the_others_are_set(three):
     path = unplaced(three, "jams-tools")
     code, out, err = rods(three, "in")
@@ -103,7 +102,6 @@ def test_a_project_on_duty_that_cannot_be_read_is_named_last_and_the_others_are_
     assert three.state("rods.json")["set"] == [SOUPS, STEWS]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_names_it_too(three):
     unplaced(three, "jams-tools")
     code, out, err = rods(three, "in", "--dry-run")
@@ -123,7 +121,6 @@ def test_one_on_the_list_is_set_though_it_can_no_longer_be_read(three):
     assert rods(three, "in")[::2] == (0, "") and ("pace", SOUPS, "relaxed") in three.did()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_cannot_be_read_and_one_whose_pace_cannot_be_set_are_both_said(three):
     unplaced(three, "jams-tools")
     three.world.fail("lobster-mail:pace")

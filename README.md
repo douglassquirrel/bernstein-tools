@@ -1607,7 +1607,7 @@ it, since its session cannot be seen from the Mac.
 | `ASLEEP` | idle, with nothing of its own running that will wake it, and no `lobster-mail wait` of its own, or mail unread for over 5 minutes | rings it once; still asleep 5 minutes later: tells bernstein |
 | `GONE` | no session is alive in its folder, or the one there has handed over | tells bernstein; not while a Start less than 10 minutes old waits unread |
 | `HELD UP` | mail unread for over 20 minutes behind one turn, behind a question to Squirrel, or while something of its own runs | tells bernstein |
-| `OUT OF SIGHT` | its project, its mail or its handover cannot be read | tells bernstein |
+| `OUT OF SIGHT` | its project, its mail or its handover cannot be read; also a project on duty that was never on the list because it cannot be read | tells bernstein |
 | (no word) `in a state that is not known (the app says "…")` | the app gives its session a state that this command has no name for, or none | nothing; it is **not counted as awake** and is listed by itself |
 
 - **Where no session of two projects or more is in a state that is known,** the app's listing has changed: the check says `NOT SEEN: no session is in a state that is known
@@ -1647,7 +1647,8 @@ it, since its session cannot be seen from the Mac.
   single look by hand mends nothing: it takes a second one 2 to 5 minutes later.
 - **`--dry-run`** says how everything is and what would be done, now or at what time, and writes, sets, rings and sends nothing. Its looks are not
   remembered.
-- **`--json`** gives `looked`, `last_look`, `expected`, `awake`, `projects` (each with `project`, `awake`, `says`, `since`, `on_since` and `faults`), `not_expected`, `blind`,
+- **`--json`** gives `looked`, `last_look`, `expected`, `awake`, `projects` (each with `project`, `awake`, `says`, `since`, `on_since` (null for one on duty that
+  could not be read, and so is not on the list) and `faults`), `not_expected`, `blind`,
   `done` and `dry_run`. The last look is kept in `CHECK_STATE` under `look`; what was done goes in `CHECK_LOG`, a line each.
 
 **podium runs it for you, and shows it.** Set `CHECK_EVERY=1` in `~/.bernstein.conf` and restart podium: it then runs `conduct check` at once and a
@@ -1671,7 +1672,8 @@ Cowork project, a dormant one); 4 when something could not be read, set or sent;
 `conduct rods in [--dry-run]` and `conduct rods out [--dry-run]` (Settled 265) put the rods in, to save the allowance, and take them out again.
 
 - **`in`** sets every project on the check's list (who is expected at work) to the relaxed mail pace, but no conductor, and keeps in the file `RODS` that the
-  rods are in, since when, and whom it set. One that is relaxed already is left so and said. Run a second time it sets whoever has come since.
+  rods are in, since when, and whom it set. One that is relaxed already is left so and said. Run a second time it sets whoever has come since. **A project on duty that
+  cannot be read** (its `lobster.conf` is no text, its name is in two places, it has no `START-HERE.txt`) is on no list, so its pace is not set: it is named last, with why, exit 4.
 - **`out`** sets those that `in` set to normal again and leaves the rest: one whose pace was changed meanwhile, one that is dormant. One that was at the eager
   pace is made normal, and `in` says so. Where a pace cannot be set, or the file not written, the message says which, the rods go on counting as in, and
   `conduct rods out` again takes up those that are left.
@@ -1688,7 +1690,8 @@ said (`NOT SEEN: …`, exit 4), a relaxed project is left alone, and `conduct ro
 **After `rods out`** the check goes back to its usual rules at its next looks: a relaxed project is set to normal, one that was relaxed before the rods went in
 too, and an idle session with no mail watch is rung, which is what wakes the factory.
 
-Exit 0; 2 for bad usage; 4 when the list, `RODS` or the duty listing cannot be read or its first words cannot be printed (nothing is set), or a pace could not be set (the others are).
+Exit 0; 2 for bad usage; 4 when the list, `RODS` or the duty listing cannot be read or its first words cannot be printed (nothing is set), or a pace could not be set (the others are),
+that of a project on duty that cannot be read among them.
 
 ### conduct restart: a fresh session that carries on
 
@@ -2871,6 +2874,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's Request 96): **`conduct check` and `conduct rods in` name a project on duty that they cannot read** (its `lobster.conf` is no text, its name is in two
+  places, it has no `START-HERE.txt`). Nothing was said of it before, and with the rods in it went on at full pace. `check` counts it among those expected and says `OUT OF SIGHT`,
+  with why, tells `bernstein` once, and ends with 4 as long as it is so; in `--json` its `on_since` is null. `rods in` sets the others, names it last and ends with 4, where it ended
+  with 0; the dry run says `Would not set the pace of NAME, which is on duty, since it cannot be read (...)`. podium needs no restart for this.
 - 26 December 2026 (gardener's reading of the change below): **`conduct start --beside` and `conduct restart` open no session beside an old one whose helper agent is still at work,
   though it has written nothing for more than 3 minutes:** its end would wake the old session, and two would be at work in one folder. One that has given its report no longer holds
   the next session up for those 3 minutes. The words and the exit codes are as they were (3 and 5).

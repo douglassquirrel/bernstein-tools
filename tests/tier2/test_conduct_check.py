@@ -614,7 +614,6 @@ def unplaced(factory, name=STEWS, **how):
     return path
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_on_duty_that_cannot_be_read_is_out_of_sight_though_it_was_never_on_the_list(factory):
     path = unplaced(factory.has(SOUPS, "idle"))
     code, out, _err = factory.look(0)
@@ -628,7 +627,6 @@ def test_a_project_on_duty_that_cannot_be_read_is_out_of_sight_though_it_was_nev
     assert list(factory.state()["projects"]) == [SOUPS]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_json_says_that_it_is_on_no_list(factory):
     unplaced(factory)
     (row,) = json.loads(factory.look(0, "--json")[1])["projects"]
