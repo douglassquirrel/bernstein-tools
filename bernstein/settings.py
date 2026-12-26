@@ -38,6 +38,7 @@ DEFAULTS = {
     "IDLE_WARN": "60",
     "BACKGROUND_MODE": "auto",
     "BACKGROUND_ISOLATION": "none",
+    "MODEL_IDS": "",
     "PS": "/bin/ps",
     "SERVER_TOOLS": "",
     "SERVER_SETTINGS": "",
@@ -139,6 +140,22 @@ def check_model(model, where):
         raise SettingsRefused(f"{where} must be one word, such as opus or sonnet")
 
 
+def model_ids(value, where="MODEL_IDS"):
+    """{word: id} of the setting MODEL_IDS: the full id that each word for a model stands for where a session is started without the app (Request 156).
+    An id is one that names its own word, so that a slip cannot start a session on another family."""
+    found = {}
+    for part in value.split():
+        word, _, ident = part.partition("=")
+        if not word or not ident:
+            raise SettingsRefused(f'{where} must be WORD=ID, several separated by spaces, as in opus=claude-opus-5-6: "{part}" is not WORD=ID')
+        if not re.fullmatch(r"[a-z]+", word) or not re.fullmatch(rf"claude-{word}-[a-z0-9.-]+(\[1m\])?", ident):
+            raise SettingsRefused(f"{where}: {ident} is no {word}: the id has the word in it, as claude-opus-5-6 has opus")
+        if word in found:
+            raise SettingsRefused(f"{where}: {word} is named twice")
+        found[word] = ident
+    return found
+
+
 def check_mode(mode, where):
     """A permission mode for a background session: never one that does not ask."""
     if mode in NEVER_ASKING:
@@ -221,6 +238,8 @@ def read_settings(text, home):
             check_model(value, f"line {number}: MODEL")
         if key == "PODIUM_PORT":
             check_port(value, f"line {number}: PODIUM_PORT")
+        if key == "MODEL_IDS":
+            model_ids(value, f"line {number}: MODEL_IDS")
         if key == "BACKGROUND_MODE":
             check_mode(value, f"line {number}: BACKGROUND_MODE")
         if key == "BACKGROUND_ISOLATION":

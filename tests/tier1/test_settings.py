@@ -26,6 +26,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "IDLE_WARN": "60",
         "BACKGROUND_MODE": "auto",
         "BACKGROUND_ISOLATION": "none",
+        "MODEL_IDS": "",
         "PS": "/bin/ps",
         "SERVER_TOOLS": "",
         "SERVER_SETTINGS": "",

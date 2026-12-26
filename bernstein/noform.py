@@ -138,8 +138,8 @@ def lines(project, title, prompt, passed, link):
     return ("Only if start_session refuses, open the form in its place with this link, for Squirrel to send, never both; a card it shows is his to "
             f"press:\n  {link}\nFor start_session, each value as it stands:\n"
             + "".join(f"  {name}: {value}\n" for name, value in values.items())
-            + "The model is the word in its lobster.conf: pass the full id of the newest model of that name. The permission mode is that of its last "
-              "session. initiation says who asked for this start, which is not known here. Then detach_session with the id it gives.\n")
+            + ("The model is the word in its lobster.conf: pass the full id of the newest model of that name. " if passed["model"] in MODELS else "")
+            + "The permission mode is that of its last session. initiation says who asked for this start, which is not known here. Then detach_session with the id it gives.\n")
 
 
 def note_of(starts, name):

@@ -264,6 +264,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `SERVER_EVERY` | `15` (minutes between podium's looks at the server; 1 to 1440) | |
 | `SERVER_IDLE_WARN` | `60` (minutes the card may be idle while the server is up before podium marks it) | |
 | `IDLE_WARN` | `60` (minutes; podium marks a session idle for that long or longer) | |
+| `MODEL_IDS` | empty (the full id for each word for a model, `opus=claude-opus-5-6 sonnet=claude-sonnet-5-6`: "Starting a session in the background" below) | |
 | `BACKGROUND_MODE` | `auto` (`acceptEdits`, `auto`, `manual` or `plan`; the permission mode of `conduct start --background`) | `--permission-mode` |
 | `BACKGROUND_ISOLATION` | `none` (or `worktree`; whether a background session may edit its folder directly) | `--isolation` |
 | `OPUS_ONLY` | empty (project names separated by spaces, or `none`: the projects `set-model` never lowers from opus; empty means `set-model` refuses every run) | |
@@ -804,7 +805,8 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   **`--no-form`** (Request 149; `restart` too) is for a run by a Claude session in the app, which can start another with the app's own tool
   `start_session`, so that nobody need press Send. All is done as ever, the Start message sent, but no form is opened. After `No form was opened
   (--no-form).` come the form's link, for the case that the tool refuses, then `cwd`, `use_worktree`, `title`, `prompt`, `background`, `model`, `effort`
-  and `permission_mode`, one to a line, each to be passed as it stands (but the model, which is the word of the `lobster.conf`: pass the full id), and as
+  and `permission_mode`, one to a line, each to be passed as it stands (the model is the id that `MODEL_IDS` has for the word of the `lobster.conf`; with none
+  there it is the word, and a line says to pass the full id), and as
   the last line `NOT STARTED YET: call start_session now with the values above.` The tool also asks for `initiation`, which only its caller can say.
   Never use both the tool and the link: that is two sessions in one folder.
   **What is passed is the project's own, never the caller's:** `MODEL` and `EFFORT` of its `lobster.conf`, each exactly one of the known words, and the
@@ -1114,6 +1116,15 @@ order and with the same refusals (the global files, the mail hook, the script gu
   and `--remote-control`, so it can be opened from a phone), the model and effort in the project's `lobster.conf`,
   the permission mode, and as its first line the same words the app's link carries. `claude` is the setting
   `CLAUDE`. No shell is used.
+- **The model is asked for by its full id** (since 26 December 2026, Request 156): the one that the setting `MODEL_IDS` has for the word in the `lobster.conf`, as in
+  `MODEL_IDS=opus=claude-opus-5-6 sonnet=claude-sonnet-5-6`. The `claude` command takes `opus` and `sonnet` for older models than the app does (seen in
+  December 2026), so a word with no id there is passed as it is, and the start and its dry run say so. The dry run names what would be passed. **Change
+  `MODEL_IDS` when a newer model comes:** nothing here notices that there is one.
+- **The last line says which model the session runs on,** from the first reply in its transcript: `It runs on claude-opus-5-6, as asked.` Another version, another
+  model or a lower one than was asked for ends the start with exit 10, and so does an error of `claude`'s own in place of the first reply, as an id that it does
+  not know may bring: the session is then up, has its Start and is to be looked at or stopped. A word without an id is held only to its family. A start
+  waits for this no longer than its looks at the listing and for the link may take, 30 seconds in all; with no reply by then the line says that it is not
+  known, and the exit code is 0.
 - **The permission mode** is the setting `BACKGROUND_MODE` (`auto` unless set), or `--permission-mode MODE` for one
   start: `acceptEdits`, `auto`, `manual` or `plan`. `bypassPermissions` and `dontAsk` are refused by name.
 - **Worktree isolation.** In a git repository Claude Code refuses a background session's Edit and Write on the shared checkout
@@ -1131,14 +1142,15 @@ order and with the same refusals (the global files, the mail hook, the script gu
   10 seconds; its `claude.ai/code` link, looked for in `claude logs` up to 20 seconds; and the `claude logs` and
   `claude stop` lines for the id. What cannot be found is said, and is not an error.
 - **If `claude --bg` fails** after the Start message has gone (in a folder nobody has trusted in Claude Code, for one: "Workspace
-  not trusted"), `conduct` says so and exits 6. The message waits in
+  not trusted"), or for an id that it refuses at once, `conduct` says so, with the model it asked for, and exits 6; it does not try the word instead. The message waits in
   the mailbox, and `conduct start <project> --background --again` starts the session.
 
 ```
 $ ./conduct start soups-tools --background
 Sent the Start message to soups-tools.
 The session is to be named: soups-tools · 18 October
-Started a background session for soups-tools, 0a1b2c3d, in /Users/you/projects/code/soups-tools: opus at high, permission mode auto.
+Started a background session for soups-tools, 0a1b2c3d, in /Users/you/projects/code/soups-tools: claude-opus-5-6 at high, permission mode auto.
+Asked for the model claude-opus-5-6 (opus in MODEL_IDS).
 The listing shows it alive in its folder ("soups-tools · 18 October", busy, background).
 Open it on any device: https://claude.ai/code/session_01ExampleOnly
 Its link is kept for conduct status in /Users/you/.bernstein/background-links.json.
@@ -1146,6 +1158,8 @@ To see what it shows:
   claude logs 0a1b2c3d
 To end it:
   claude stop 0a1b2c3d
+This background session may edit its folder directly (worktree isolation off): do not open another session there while it runs, for nothing then keeps the two from editing the same files.
+It runs on claude-opus-5-6, as asked.
 ```
 
 A background session has not the desktop app's own tools: it cannot archive itself, and the app's list does not
@@ -1256,6 +1270,7 @@ until you next talk to it.
 | 6 | For `start --background`: the Start was sent, and `claude --bg` then failed. For `stop`, `dormant`, `wake` and `dream`: a session was not rung as it should have been, or whether to ring it could not be told (with nobody on duty too, where the listing of live sessions could not be read). The message says what was sent, and what to do |
 | 7 | For `stop`: a background session was not ended (`claude stop` failed, or it was still listed). The message gives the line to run |
 | 9 | It did all it was asked, and not all it said could be printed anywhere (below) |
+| 10 | `start --background`: the session is up, and runs on another model than was asked for (Request 156) |
 
   `session` is the project's newest session in the Claude desktop app: `{"id", "link", "app",
   "last_activity"}`, or `null` when there is none. A run that one of the app's scheduled tasks started is never it. Of the
@@ -2907,6 +2922,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (Request 156): **`conduct start --background` asks for the model by its full id,** which the new setting `MODEL_IDS` gives for each word (`opus=claude-opus-5-6 sonnet=claude-sonnet-5-6`), since the `claude` command takes `opus` and `sonnet` for older models than the app does. Until it is set the word is passed as before, and a line says so. The last line now says which model the session came up on, and **exit code 10 is new: the session is up on another model than was asked for.** A start may take up to 30 seconds as before, and now does so where the session has not replied sooner. `--no-form` prints the id.
 - 26 December 2026 (Request 155, fourth piece): **`conduct tokens`, `startup` and `growth` go by the Claude account that a project is on,** and `tokens` gives each account's sum apart (`by_account` in `--json`), with the sum of all as `total`, as before. `conduct usage` is of the first account alone. With every project on the first account nothing that is printed changes. See "A second Claude account".
 - 26 December 2026 (Request 155, third piece): **`conduct status`, `waiting`, `watch` and `check` see the sessions of a second Claude account,** for the projects whose `lobster.conf` names it; so does podium, which says the account beside the name. `conduct check` rings nobody there, and tells bernstein. `status --json` has new keys, only where a further account is in use: `accounts` at the top, `live_unread` in a row, `account` in `live` and `live_elsewhere`. With no `ACCOUNT` line anywhere nothing that is printed changes, and `claude` is asked what it was. See "A second Claude account". podium needs one restart.
 - 26 December 2026 (gardener's review of Request 155): **where a second Claude account is set up,** `conduct stop --all` ends with the projects it did not stop for their account; a project whose account cannot be read is refused, or passed over by `--all`, and not taken for one of the first; and `set-conf NAME ACCOUNT=...` refuses while a session of the first account is alive there. With no `ACCOUNTS` in the settings nothing changes.

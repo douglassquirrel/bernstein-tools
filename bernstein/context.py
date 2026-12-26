@@ -212,6 +212,9 @@ def turn_of(transcripts, transcript_id, block=BLOCK):
     return {"passed_over": last is not None and real != last, "real": uuid if isinstance(uuid, str) else None}
 
 
+NO_MODEL = "<synthetic>"        # what stands for the model in a reply that is claude's own, an error for the most part
+
+
 def stamp(when):
     """A transcript's time as lobster-mail's UTC stamp, to the second, or None when it is not one."""
     if not isinstance(when, str):

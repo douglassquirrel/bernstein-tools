@@ -1,6 +1,8 @@
 """Models and efforts in their order, lowest first, and whether a session runs on less than its project asks for: one rule for podium's
 "lower than asked" and for `conduct restart` of a conductor (PLAN.md, "`conduct restart` for a conductor names the model and effort")."""
 
+import re
+
 from bernstein.settings import EFFORTS
 
 MODELS = ("haiku", "sonnet", "opus", "fable")       # lowest first, by the word in the model's id
@@ -18,6 +20,21 @@ def lower(model, effort, asked_model, asked_effort):
     ranks = [(rank(used, order), rank(asked, order))
              for used, asked, order in ((model, asked_model, MODELS), (effort, asked_effort, EFFORTS)) if used]
     return any(None not in pair and pair[0] < pair[1] for pair in ranks)
+
+
+def same(used, asked):
+    """Whether the model a session runs on is the one that was asked for: an id's date and its window ([1m]) are no difference."""
+    return re.sub(r"-\d{8}$", "", used) == re.sub(r"\[.*\]$|-\d{8}$", "", asked)
+
+
+def difference(used, asked):
+    """How the model in use differs from the id that was asked for, in words before the id; None where it does not. A word (opus) asks for its family
+    alone, so that only a lower one differs."""
+    if lower(used, None, asked, None):
+        return "lower than"
+    if same(used, asked) or asked in MODELS:
+        return None
+    return "another version than" if rank(used, MODELS) == rank(asked, MODELS) else "another model than"
 
 
 def shown(word):

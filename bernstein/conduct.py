@@ -59,9 +59,9 @@ from bernstein import (
     watches,
     working,
 )
-from bernstein.context import TRANSCRIPT_ID, Figures, cli_id_of, reply_of, turn_of
+from bernstein.context import NO_MODEL, TRANSCRIPT_ID, Figures, cli_id_of, reply_of, turn_of
 from bernstein.keptfigures import UNKNOWN, KeptFigures, stat_of
-from bernstein.ranks import MODELS, shown
+from bernstein.ranks import MODELS, difference, shown
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import (
     EFFORTS,
@@ -70,6 +70,7 @@ from bernstein.settings import (
     check_isolation,
     check_mode,
     conf_path,
+    model_ids,
     settings_of,
     time_of,
 )
@@ -1595,13 +1596,55 @@ NOT_STARTED = 6     # the Start message was sent, and claude --bg then failed
 NOT_ENDED = 7       # a background session was to be ended, and was not
 END_WAIT = 120      # seconds stop waits for the handover of a background session when it is given no --wait
 NOT_RUNG = 6        # the message was sent (or could not be), and its session was not rung as it should have been
+ANOTHER_MODEL = 10   # a background session was started, and runs on another model than was asked for
 
 
-def start_in_background(project, s, env, bg, mode, out, sleep, now):
+def model_asked(project, s):
+    """(the model to ask for by a flag: the full id that MODEL_IDS has for the word of the project's lobster.conf, or what stands there, as it is; what is
+    said of that, after "Asked" or "Would ask")."""
+    word = project.model
+    ident = model_ids(s["MODEL_IDS"]).get(word)
+    if ident:
+        return ident, f" for the model {ident} ({word} in MODEL_IDS).\n"
+    return word, "" if word not in MODELS else (f" for the model by the word {word}: MODEL_IDS in the settings has no id for it, and claude may take it "
+                                                "for an older one than the app does.\n")
+
+
+def say_model(project, s, asked, session, ident, looks, sleep, out):
+    """The last line of a background start: which model the session's transcript shows, looked for up to `looks` times more; Stop where it is not the one
+    that was asked for."""
+    later = "conduct status --json says it, as model in live, once it has replied.\n"
+    if session is None:
+        out.write(f"Which model it runs on is not known: the listing does not show it. {later}")
+        return
+    model = background.looked_for(lambda: reply_of(s["APP_TRANSCRIPTS"], session["id"])["model"], sleep, looks)
+    if model is None:
+        out.write(f"Which model it runs on is not known yet: it has not replied. {later}")
+        return
+    up = f"the background session of {project.name} is up, but"
+    if model == NO_MODEL:
+        raise Stop(ANOTHER_MODEL, f"{up} claude answered its first line with an error of its own and no model did: it may not know {asked}, which was "
+                                  f"asked for. What it shows: {shlex.join([s['CLAUDE'], 'logs', ident or session['short'] or session['id']])}")
+    how = difference(model, asked)
+    if how:
+        raise Stop(ANOTHER_MODEL, f"{up} it runs on {model}, {how} {asked}, which was asked for. It has its Start message and is at work: to end it, "
+                                  f"conduct stop {project.name}")
+    out.write(f"It runs on {model}{'' if asked in MODELS else ', as asked'}.\n")
+
+
+def start_in_background(project, s, env, bg, model, mode, out, pause, now):
     """Start the session with `claude --bg` in its folder, once its Start message is sent, and say what can be seen of it:
-    its id, whether the listing shows it there, its link, and the two commands that go with the id."""
+    its id, whether the listing shows it there, its link, and the two commands that go with the id. Gives what says which model it runs on, for the
+    last line; all of it is waited for no longer than the looks at the listing and for the link take at most."""
+    asked, of_the_model = model
+    looks = [background.LISTED_LOOKS + background.LINK_LOOKS]
+
+    def sleep(seconds):
+        pause(seconds)
+        looks[0] -= 1
     said, why, surely = background.begin(bg, project.folder, env)
     if said is None:
+        why = f"{why}\n  It was asked for the model {asked}." if surely else why
         known = "no session was started" if surely else "whether a session was started is not known"
         first = "Put that right, then" if surely else "Look with conduct status, and if there is none"
         raise Stop(NOT_STARTED, f"the Start message was sent to {project.name} and waits in its mailbox, but {known}: "
@@ -1613,8 +1656,9 @@ def start_in_background(project, s, env, bg, mode, out, sleep, now):
         out.write(f"Started a background session for {project.name}, but no id was in what claude printed ({shown}): "
                   "claude agents lists it.\n")
     else:
-        out.write(f"Started a background session for {project.name}, {ident}, in {project.folder}: {project.model} at "
+        out.write(f"Started a background session for {project.name}, {ident}, in {project.folder}: {asked} at "
                   f"{project.effort}, permission mode {mode}.\n")
+    out.write(of_the_model and f"Asked{of_the_model}")
 
     def listed():
         return live.there(own_sessions(s, env)[0] or {}, project.folder)
@@ -1625,8 +1669,11 @@ def start_in_background(project, s, env, bg, mode, out, sleep, now):
     else:
         out.write("The listing did not show a session alive in its folder within "
                   f"{background.WAIT * background.LISTED_LOOKS} seconds: look with conduct status.\n")
+
+    def which_model():
+        say_model(project, s, asked, there[-1] if there else None, ident, looks[0], sleep, out)
     if ident is None:
-        return
+        return which_model
     link = background.looked_for(lambda: background.link(s["CLAUDE"], ident, env), sleep, background.LINK_LOOKS)
     if link:
         out.write(f"Open it on any device: {link}\n")
@@ -1639,6 +1686,7 @@ def start_in_background(project, s, env, bg, mode, out, sleep, now):
                   "session by its name in the Claude app.\n")
     out.write(f"To see what it shows:\n  {shlex.join([s['CLAUDE'], 'logs', ident])}\n"
               f"To end it:\n  {shlex.join([s['CLAUDE'], 'stop', ident])}\n")
+    return which_model
 
 
 def own_work(session, name, s, env, now):
@@ -1828,6 +1876,7 @@ def start(a, s, env, today, out, err, sleep):
     link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), name)
     passed, why_form = (noform.to_pass(project, s["APP_SESSIONS"], env.get("CLAUDE_CODE_SESSION_ID"), title_begins(a.project),
                                        tuple(restarting or ()) + ((old["id"],) if old else ())) if a.no_form else (None, None))
+    passed = passed and dict(passed, model=model_asked(project, s)[0])
     on_the_mac = project.kind in ("non-code", "feeler") and project.session == "code"
     hook_found, hook_text, hook_kept = mail_hook(project, s, env, today) if on_the_mac else ("right", None, None)
     hook_path = os.path.join(project.folder, hook.REL)
@@ -1843,7 +1892,8 @@ def start(a, s, env, today, out, err, sleep):
         background_ready(project, s, env, out)
         mode = a.permission_mode or s["BACKGROUND_MODE"]
         isolation = a.isolation or s["BACKGROUND_ISOLATION"]
-        bg = background.command(s["CLAUDE"], name, project.model, project.effort, mode, code_line(project, name), isolation)
+        model = model_asked(project, s)
+        bg = background.command(s["CLAUDE"], name, model[0], project.effort, mode, code_line(project, name), isolation)
     elif project.session == "code":
         allowed = set(restarting or ())
         entry = boxes[a.project]
@@ -1899,7 +1949,7 @@ def start(a, s, env, today, out, err, sleep):
         elif compact_found == "none":
             out.write(f"The template's {half}/{hook.REL} has no compaction hook: none would be added.\n")
         if a.background:
-            out.write(f"Would run, in {project.folder}:\n  {shlex.join(bg)}\n")
+            out.write(f"Would run, in {project.folder}:\n  {shlex.join(bg)}\n" + (model[1] and f"Would ask{model[1]}"))
             out.write(f"Would keep its link, when it is found, in {s['BACKGROUND_LINKS']}.\n")
             if isolation == "none":
                 out.write(UNISOLATED.format("would be able to edit"))
@@ -2019,9 +2069,10 @@ def start(a, s, env, today, out, err, sleep):
                   f"{', '.join(project.folders)}\n")
     out.write(f"The session is to be named: {name}\n")
     if a.background:
-        start_in_background(project, s, env, bg, mode, out, sleep, today)
+        which_model = start_in_background(project, s, env, bg, model, mode, out, sleep, today)
         if isolation == "none":
             out.write(UNISOLATED.format("may edit"))
+        which_model()
     elif passed:
         out.write("No form was opened (--no-form).\n" + noform.lines(project, name, code_line(project, name), passed, link))
         if restarting is None:

@@ -92,6 +92,10 @@
 # Whether a session that conduct start --background starts is left to Claude Code's worktree isolation (worktree),
 # which refuses its edits to a shared git checkout, or may edit its folder directly (none).
 #BACKGROUND_ISOLATION=none
+# The full id of the model that each word of a lobster.conf (MODEL=opus) stands for where conduct starts a session without the app's form
+# (--background, --no-form): WORD=ID, several separated by spaces. A word with none here is passed as it is, and the claude command may take it for an
+# older model than the app does. Change it when a newer model comes.
+#MODEL_IDS=opus=claude-opus-5-6 sonnet=claude-sonnet-5-6
 
 # conduct usage and podium's usage strip (Request 87)
 #USAGE_READINGS=~/.bernstein/usage-readings.jsonl

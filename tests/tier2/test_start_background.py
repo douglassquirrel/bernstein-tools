@@ -246,10 +246,12 @@ def test_it_says_the_id_the_session_alive_the_link_and_the_two_commands(world):
         "Sent the Start message to soups-tools.\n"
         f"The session is to be named: {NAME}\n"
         f"Started a background session for soups-tools, {ID}, in {folder}: opus at high, permission mode auto.\n"
+        "Asked for the model by the word opus: MODEL_IDS in the settings has no id for it, and claude may take it for an older one than the app does.\n"
         f'The listing shows it alive in its folder ("{NAME}", busy, background).\n'
         f"Open it on any device: {LINK}\n"
         f"Its link is kept for conduct status in {os.path.join(world.home, '.bernstein', 'background-links.json')}.\n"
-        f"To see what it shows:\n  claude logs {ID}\nTo end it:\n  claude stop {ID}\n" + OFF)
+        f"To see what it shows:\n  claude logs {ID}\nTo end it:\n  claude stop {ID}\n" + OFF
+        + "Which model it runs on is not known yet: it has not replied. conduct status --json says it, as model in live, once it has replied.\n")
 
 
 def test_colours_in_what_claude_prints_do_not_hide_the_id_or_the_link(world):
@@ -265,7 +267,7 @@ def test_the_link_is_waited_for_and_then_said_to_be_missing(world):
     assert (code, err) == (0, "")
     assert ("Its claude.ai/code link was not in claude logs after 20 seconds: look again with the line below, or find "
             "the session by its name in the Claude app.\n") in out
-    assert sum(waits) == 20 and len([c for c in ran(world, "claude") if c["args"] == ["logs", ID]]) == 11
+    assert sum(waits) == 30 and len([c for c in ran(world, "claude") if c["args"] == ["logs", ID]]) == 11       # 10 more for its model (Request 156)
 
 
 def test_claude_logs_failing_is_the_same_as_no_link(world):
@@ -307,7 +309,7 @@ def test_claude_failing_after_the_start_message_has_its_own_exit_code_and_says_w
     code, _out, err = world.conduct("start", "soups-tools", "--background")
     assert code == 6 and len(sent(world)) == 1 and ran(world, "open") == []
     assert err == ("conduct: the Start message was sent to soups-tools and waits in its mailbox, but no session was "
-                   "started: claude --bg failed (exit 9)\n  claude: stub failure\nWhat was brought up to date above "
+                   "started: claude --bg failed (exit 9)\n  claude: stub failure\n  It was asked for the model opus.\nWhat was brought up to date above "
                    "stays so. Put that right, then: conduct start soups-tools --background --again\n")
 
 
