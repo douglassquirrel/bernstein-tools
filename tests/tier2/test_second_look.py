@@ -246,6 +246,7 @@ def behind(world, lines, pace="relaxed"):
     return folder
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("pace", ["relaxed", "normal"])
 def test_one_in_the_background_whose_turn_is_over_is_rung_at_once_though_listed_busy(world, pace):
     """Its keep-warm runs, or another command of its own. At the normal pace no mail watch of its runs."""
@@ -253,7 +254,7 @@ def test_one_in_the_background_whose_turn_is_over_is_rung_at_once_though_listed_
     sleep = Steps()
     code, out, err = world.conduct("stop", SOUPS, "--keep", sleep=sleep)
     assert (code, err, sleep.waited) == (0, "", [])
-    assert out.endswith(f'Rang soups-tools\'s session ("{NAME}", busy, background): the line was delivered.\n')
+    assert out.endswith(f'Rang soups-tools\'s session ("{NAME}", idle, background): the line was delivered.\n')
 
 
 def test_at_the_normal_pace_one_whose_watch_runs_is_not_rung(world):

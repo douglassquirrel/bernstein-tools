@@ -1,0 +1,140 @@
+"""A session in the background that claude lists as busy although its turn is over, because a command of its own runs (its mail watch, keep-warm, a render): every
+command takes it for idle, by the end of its transcript (bernstein's trial of 26 December 2026; gardener's fifth point). All is invented."""
+
+
+import os
+
+import pytest
+from test_conduct_check import SOUPS
+from test_conduct_moving import ONE_JOB
+from test_on_its_account import acts, away
+from test_second_look import AT_WORK, ENDED, talk
+from test_stop_background import ENDED as IS_ENDED
+from test_stop_background import ID, claw, gone, one, stopped
+from test_stop_leaves_work import JOB, OPEN, WARM
+from test_two_accounts import STEWS, A, factory, status, two
+
+from bernstein import bell
+
+assert factory          # a fixture
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("second", [False, True])
+def test_status_calls_it_idle_on_every_account(world, second):
+    says(world, second, ENDED, "idle")
+
+
+@pytest.mark.parametrize("lines", [AT_WORK, None])
+@pytest.mark.parametrize("second", [False, True])
+def test_one_in_a_turn_and_one_with_no_transcript_are_as_they_are_listed(world, second, lines):
+    says(world, second, lines, "busy")
+
+
+def says(world, second, lines, said):
+    (stews, soups), account = two(world)
+    name, folder, root = (STEWS, stews, account) if second else (SOUPS, soups, None)
+    world.live([away(folder, A, "at work", "busy")], "second" if second else None)
+    if lines:
+        talk(world, lines, root=root)
+    rows, _top, err = status(world)
+    assert (rows[name]["live"]["status"], err) == (said, "")
+    assert f'("at work", {said}, background' in world.conduct("status")[1]
+
+
+def test_a_session_opened_in_the_app_is_as_it_is_listed(world):
+    (_stews, soups), _account = two(world)
+    world.live([dict(away(soups, A, "at work", "busy"), kind="interactive")])
+    talk(world, ENDED)
+    assert status(world)[0][SOUPS]["live"]["status"] == "busy"
+
+
+# --- conduct check ---
+
+def behind(factory, name, lines):
+    """This project's one session in the background, listed busy, with no mail watch running; the end of its transcript."""
+    factory.has(name, "busy", watch=False)
+    factory.sessions[name][0].update(kind="background", id=ID)
+    talk(factory.world, lines, sid=factory.ident(name), root=os.path.join(factory.world.home, ".claude-second") if name == STEWS else None)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("name", [STEWS, SOUPS])
+def test_check_rings_one_that_has_fallen_asleep_with_a_command_running(factory, name):
+    factory.look(0)
+    behind(factory, name, ENDED)
+    for minutes in range(5, 25, 5):
+        factory.look(minutes)
+    assert [what for what, _account in acts(factory.world)] == ["-p"]
+
+
+def test_check_leaves_one_at_work_alone(factory):
+    factory.look(0)
+    behind(factory, SOUPS, AT_WORK)
+    for minutes in range(5, 25, 5):
+        _code, out, _ = factory.look(minutes)
+    assert acts(factory.world) == [] and f"{SOUPS}: awake (busy)" in out
+
+
+# --- the end of a Stop ---
+
+def handed_over(world, lines=ENDED):
+    """soups-tools has handed over; its session in the background is listed busy."""
+    folder = claw(world, None, handover=True)
+    world.live([dict(one(folder, status="busy"), sessionId=A)])
+    talk(world, lines)
+    gone(world)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_handed_over_with_its_keep_warm_running_is_ended(world):
+    handed_over(world)
+    world.processes(WARM)
+    code, out, err = world.conduct("stop", SOUPS)
+    assert (code, err) == (0, "") and out.endswith(IS_ENDED) and stopped(world) == [["stop", ID]]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_with_a_job_running_is_left_open_and_the_job_is_named(world):
+    """Else the line under it, claude stop, would end a render unsaid."""
+    handed_over(world)
+    world.processes(ONE_JOB)
+    code, _, err = world.conduct("stop", SOUPS)
+    assert code == 5 and stopped(world) == [] and err == "conduct: after 120 seconds, " + OPEN.format(JOB)
+
+
+def test_one_still_in_its_turn_is_not_ended(world):
+    handed_over(world, AT_WORK)
+    world.processes(WARM)
+    code, _, err = world.conduct("stop", SOUPS)
+    assert code == 5 and stopped(world) == [] and "it is busy" in err
+
+
+# --- the first round of rings, for everybody ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("verb, meanwhile", [
+    *((verb, "begins a turn") for verb in ("stop", "dormant", "wake", "dream")), *((verb, "hands over") for verb in ("dormant", "wake", "dream"))])
+def test_what_changes_while_the_first_is_rung_is_seen_before_the_second_is(world, monkeypatch, verb, meanwhile):
+    from test_conduct_live import listed
+    from test_conduct_status import entry
+    from test_second_look import Steps, is_read, nothing, unread
+    jams, pies = (world.project(name, "code", sister="") for name in ("jams-tools", "pies-tools"))
+    relaxed = [entry(name, "fresh", pace="relaxed") for name in ("jams-tools", "pies-tools")]
+    world.listing(relaxed)
+    world.live([listed(jams, name="j"), listed(pies, name="p")])
+    unread(world, verb, "pies-tools")
+    rung = []
+
+    def ring(_claude, session, _every, _env):
+        rung.append(session["name"])
+        if meanwhile == "hands over":
+            world.listing([relaxed[0], entry("pies-tools", None, handover=True)])
+        else:
+            world.live([listed(jams, name="j"), listed(pies, name="p", status="busy")])
+        return "rung", None
+    monkeypatch.setattr(bell, "ring", ring)
+    keep = ("--keep",) if verb == "stop" else ()
+    code, out, err = world.conduct(verb, "--all", *keep, sleep=Steps(nothing, lambda: is_read(world, "pies-tools")))
+    assert (code, err, rung) == (0, "", ["j"])
+    assert ("pies-tools has handed over by now: it was not rung.\n" in out) == (meanwhile == "hands over")
