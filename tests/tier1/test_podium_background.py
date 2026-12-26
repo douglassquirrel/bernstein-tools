@@ -11,7 +11,8 @@ from test_podium_colour import lum, palette, ratio
 from test_podium_now import alive, groups, one, text, view, waits
 from test_podium_strip import strip
 
-OFF = {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False, "declared": None, "helpers": 0}
+OFF = {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False, "declared": None, "helpers": 0,
+       "runs": {"jobs": [], "helpers": 0}}
 
 
 def working(**more):

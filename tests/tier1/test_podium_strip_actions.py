@@ -212,6 +212,11 @@ def test_each_entry_has_its_own_questions_for_its_own_project_hidden_until_a_sym
     assert html.count('<button type="button" class="askno">Cancel</button>') == 4
 
 
+def runs(jobs=(), helpers=0):
+    """What conduct says of a session that is not working in the background, but runs these."""
+    return dict(OFF, runs={"jobs": list(jobs), "helpers": helpers})
+
+
 def ask_text(html, project, verb):
     found = re.search(rf'<div class="ask" data-verb="{verb}" data-project="{project}".*?</div>\s*</div>', html, re.DOTALL).group(0)
     return markup.unescape(text(found))
@@ -243,6 +248,26 @@ def test_the_question_says_what_runs_under_the_session_from_what_conduct_said_an
     html = strip([row])
     assert said in ask_text(html, "soups", "stop")
     assert ask_text(html, "soups", "stop").endswith("Shut down Cancel") and "hidden" in html   # asked first, then sent
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("what, row, said", [
+    ("a job that was never seen to move", bg("soups", runs([{"seconds": 720, "what": "a server"}])),
+     'It has a command of its own running ("a server", for 12 minutes). Shutting down ends them.'),
+    ("a helper agent that is silent", bg("soups", runs(helpers=2)), "It has 2 helper agents at work. Shutting down ends them."),
+    ("both, in a turn", bg("soups", runs([{"seconds": None, "what": None}], 1), status="busy"),
+     ("It is in the middle of a turn. It has a command of its own running (with no description, for a time that is not known) and a helper agent at work. "
+      "Shutting down ends them.")),
+    ("conduct could not see what runs", bg("soups", dict(OFF, runs=None)), "What is running under it is not known."),
+    ("conduct could not see it, in a turn", bg("soups", dict(OFF, runs=None), status="busy"),
+     "It is in the middle of a turn. What is running under it is not known."),
+    ("an older conduct, which does not say", bg("soups", {key: OFF[key] for key in OFF if key != "runs"}), "What is running under it is not known."),
+    ("words that are not understood", bg("soups", dict(OFF, runs={"jobs": "many", "helpers": 0})), "What is running under it is not known."),
+    ("a job that is not understood", bg("soups", runs([{"seconds": "long"}])), "What is running under it is not known."),
+])
+def test_the_question_never_says_that_nothing_runs_on_a_guess(what, row, said):
+    found = ask_text(strip([row]), "soups", "stop")
+    assert f"for the handover. {said} Shut down Cancel" in found and "Nothing is running" not in found
 
 
 def test_a_restart_names_its_own_word_in_what_it_says_is_running():

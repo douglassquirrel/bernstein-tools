@@ -6,11 +6,14 @@ is printed but a job's description. The clock is 18 October 2026 09:40:00 UTC.""
 import json
 import os
 
+import pytest
 from conftest import NOW
 from test_conduct_live import CLI, claw, listed, row
-from test_conduct_moving import NO_JOB, kept, now
+from test_conduct_moving import NO_JOB, WATCH, kept, now
 from test_conduct_status import entry
 from test_status_now import alive
+from test_stop_leaves_work import ASKED, REPORTED, WARM
+from test_stop_leaves_work import helper as agent
 
 OTHER = "words of the transcript that are never printed"
 OFF = {"background": False, "kinds": [], "label": None, "seconds": None, "still_minutes": None, "stilled": False, "declared": None, "helpers": 0,
@@ -32,7 +35,12 @@ def calls(world, *calls_made):
 
 
 def working(world):
-    return row(world)["live"]["working"]
+    """live.working but for its `runs`, which has tests of its own."""
+    return {key: value for key, value in row(world)["live"]["working"].items() if key != "runs"}
+
+
+def runs(world):
+    return row(world)["live"]["working"]["runs"]
 
 
 def moving_job(world, described="tonight's seven items"):
@@ -52,6 +60,48 @@ def test_a_session_with_nothing_under_it_is_not_working_in_the_background(world)
 def test_a_moving_job_makes_the_session_working_and_its_description_is_the_words_beside_the_call_that_started_it(world):
     moving_job(world)
     assert working(world) == dict(OFF, background=True, kinds=["job"], label="tonight's seven items", seconds=11204)
+
+
+# --- live.working.runs: what ending the session would end with it ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_job_is_among_what_runs_with_its_description_while_it_moves(world):
+    moving_job(world)
+    assert runs(world) == {"jobs": [{"seconds": 11204, "what": "tonight's seven items"}], "helpers": 0}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_job_that_was_never_seen_to_move_is_among_what_runs_though_it_does_not_make_the_session_working(world):
+    alive(world)
+    kept(world, cpu=5.0)
+    now(world, cpu=5.0)
+    assert working(world) == OFF and runs(world) == {"jobs": [{"seconds": 11204, "what": None}], "helpers": 0}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("processes", [WARM, WATCH], ids=["keep-warm", "the mail watch"])
+def test_a_keep_warm_and_a_mail_watch_are_not(world, processes):
+    alive(world)
+    world.processes(processes)
+    assert runs(world) == {"jobs": [], "helpers": 0}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_helper_agent_is_until_its_transcript_ends_however_long_it_is_silent(world):
+    alive(world)
+    agent(world, ASKED, minutes_ago=90)
+    assert working(world) == OFF and runs(world)["helpers"] == 1
+    agent(world, REPORTED, minutes_ago=90)
+    assert runs(world)["helpers"] == 0
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_what_runs_is_not_known_where_the_process_listing_cannot_be_read_or_does_not_show_the_session(world):
+    alive(world)
+    world.processes("  300     1 05:00:00 something else\n")
+    assert runs(world) is None
+    world.fail("ps")
+    assert runs(world) is None
 
 
 def test_the_words_of_a_transcript_other_than_the_description_are_never_printed(world):
