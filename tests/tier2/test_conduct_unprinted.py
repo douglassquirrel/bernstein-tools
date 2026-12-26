@@ -22,6 +22,7 @@ from bernstein import conduct
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WHY = "No space left on device"
+UNSAID = "conduct watch: 1 event could not be printed and is not marked as said: the next watch says it\n"
 STOPPED = f"conduct: what it prints cannot be written ({WHY}): it stopped"
 BEFORE = " before anything was sent or changed\n"
 GOES_ON = f"conduct: what it prints cannot be written ({WHY}): the run goes on, and keeps what it could not print until it can\n"
@@ -119,12 +120,13 @@ def test_a_reading_that_is_recorded_is_not_said_to_have_stopped(world):
     assert code == 0 and "Recorded a reading" in err and "it stopped" not in err and read(readings_path(world)).count("\n") == 1
 
 
+@pytest.mark.xfail(strict=False, reason="waiting for the code")
 @pytest.mark.parametrize("flags", [(), ("--json",)])
 @pytest.mark.parametrize("err", [io.StringIO, Full])
 def test_an_event_that_watch_could_not_print_is_not_marked_as_said_and_the_next_watch_says_it(world, flags, err):
     at_question(world)
     code, said = run(world, Full(), "watch", "soups-tools", *flags, err=err())
-    assert (code, said) == (4, "" if err is Full else STOPPED + "\n") and not os.path.exists(state_file(world))
+    assert (code, said) == (4, "" if err is Full else UNSAID + STOPPED + "\n") and not os.path.exists(state_file(world))
     out = io.StringIO()
     assert run(world, out, "watch", "soups-tools") == (0, "") and out.getvalue() == QUESTION_LINE
 

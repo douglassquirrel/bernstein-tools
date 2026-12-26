@@ -1,0 +1,626 @@
+{
+  "short": {
+    "newest": {
+      "time": "2026-12-24T08:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 50,
+      "fable": 0
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-24T08:00:00Z",
+      "weekly": 50,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "short",
+      "bar": "all models",
+      "target_applies": true,
+      "dollars": {
+        "listed": 800.0,
+        "counted": 800.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 20.0,
+        "recent": 20.0,
+        "low": 18.18,
+        "high": 22.22,
+        "points": 10.0,
+        "since": "2026-12-23T08:00:00Z",
+        "week": 16.0
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 10.0,
+        "at_week_end": 67.5,
+        "at_target": 59.8,
+        "needed_a_day": 40.9,
+        "lasts_to": "2026-12-28T08:00Z"
+      },
+      "early_by_bar": null,
+      "fable": null,
+      "fable_known": true
+    }
+  },
+  "early": {
+    "newest": {
+      "time": "2026-12-23T20:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 70,
+      "fable": 0
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-23T20:00:00Z",
+      "weekly": 70,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "early",
+      "bar": "all models",
+      "target_applies": true,
+      "dollars": {
+        "listed": 1100.0,
+        "counted": 1100.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 25.0,
+        "recent": 25.0,
+        "low": 23.81,
+        "high": 26.32,
+        "points": 20.0,
+        "since": "2026-12-23T08:00:00Z",
+        "week": 15.71
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 20.0,
+        "at_week_end": 115.0,
+        "at_target": 99.6,
+        "needed_a_day": 13.5,
+        "lasts_to": "2026-12-24T20:00Z"
+      },
+      "early_by_bar": null,
+      "fable": null,
+      "fable_known": true
+    }
+  },
+  "fable": {
+    "newest": {
+      "time": "2026-12-24T08:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 30,
+      "fable": 70
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-24T08:00:00Z",
+      "weekly": 30,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "on course",
+      "bar": "Fable",
+      "target_applies": true,
+      "dollars": {
+        "listed": 400.0,
+        "counted": 400.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 20.0,
+        "recent": 20.0,
+        "low": 16.67,
+        "high": 25.0,
+        "points": 5.0,
+        "since": "2026-12-23T08:00:00Z",
+        "week": 13.33
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 5.0,
+        "at_week_end": 38.8,
+        "at_target": 34.9,
+        "needed_a_day": 61.3,
+        "lasts_to": "2027-01-05T08:00Z"
+      },
+      "early_by_bar": null,
+      "fable": {
+        "percent": 70,
+        "per_point": 5.0,
+        "points_a_day": 20.0,
+        "at_week_end": 105.0,
+        "at_target": 89.6,
+        "reaches": "2026-12-25T08:00Z",
+        "state": "on course"
+      },
+      "fable_known": true
+    }
+  },
+  "fable-over": {
+    "newest": {
+      "time": "2026-12-24T08:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 30,
+      "fable": 92
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-24T08:00:00Z",
+      "weekly": 30,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "CLICK NOW",
+      "bar": "Fable",
+      "target_applies": true,
+      "dollars": {
+        "listed": 400.0,
+        "counted": 400.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 20.0,
+        "recent": 20.0,
+        "low": 16.67,
+        "high": 25.0,
+        "points": 5.0,
+        "since": "2026-12-23T08:00:00Z",
+        "week": 13.33
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 5.0,
+        "at_week_end": 38.8,
+        "at_target": 34.9,
+        "needed_a_day": 61.3,
+        "lasts_to": "2027-01-05T08:00Z"
+      },
+      "early_by_bar": null,
+      "fable": {
+        "percent": 92,
+        "per_point": 4.55,
+        "points_a_day": 22.0,
+        "at_week_end": 130.5,
+        "at_target": 113.5,
+        "reaches": "reached",
+        "state": "CLICK NOW"
+      },
+      "fable_known": true
+    }
+  },
+  "fable-over-no-dollars": {
+    "newest": {
+      "time": "2026-12-24T08:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 30,
+      "fable": 92
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-24T08:00:00Z",
+      "weekly": 30,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "CLICK NOW",
+      "bar": "Fable",
+      "target_applies": true,
+      "dollars": {
+        "listed": 800.0,
+        "counted": 800.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 40.0,
+        "recent": 40.0,
+        "low": 33.33,
+        "high": 50.0,
+        "points": 5.0,
+        "since": "2026-12-23T08:00:00Z",
+        "week": 26.67
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 5.0,
+        "at_week_end": 38.8,
+        "at_target": 34.9,
+        "needed_a_day": 61.3,
+        "lasts_to": "2027-01-05T08:00Z"
+      },
+      "early_by_bar": null,
+      "fable": {
+        "percent": 92,
+        "per_point": null,
+        "points_a_day": null,
+        "at_week_end": null,
+        "at_target": null,
+        "reaches": null,
+        "state": "CLICK NOW"
+      },
+      "fable_known": true
+    }
+  },
+  "main-over": {
+    "newest": {
+      "time": "2026-12-24T08:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 92,
+      "fable": 0
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-24T08:00:00Z",
+      "weekly": 92,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "CLICK NOW",
+      "bar": "all models",
+      "target_applies": true,
+      "dollars": {
+        "listed": 800.0,
+        "counted": 800.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 16.67,
+        "recent": 16.67,
+        "low": 15.38,
+        "high": 18.18,
+        "points": 12.0,
+        "since": "2026-12-23T08:00:00Z",
+        "week": 8.7
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 12.0,
+        "at_week_end": 113.0,
+        "at_target": 103.8,
+        "needed_a_day": 0.0,
+        "lasts_to": "2026-12-24T04:00Z"
+      },
+      "early_by_bar": null,
+      "fable": null,
+      "fable_known": true
+    }
+  },
+  "main-over-idle": {
+    "newest": {
+      "time": "2026-12-24T08:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 92,
+      "fable": 0
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-24T08:00:00Z",
+      "weekly": 92,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "CLICK NOW",
+      "bar": "all models",
+      "target_applies": true,
+      "dollars": {
+        "listed": 600.0,
+        "counted": 600.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 6.25,
+        "recent": 6.25,
+        "low": 6.06,
+        "high": 6.45,
+        "points": 32.0,
+        "since": "2026-12-22T08:00:00Z",
+        "week": 6.52
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 0.0,
+        "at_week_end": 92.0,
+        "at_target": 92.0,
+        "needed_a_day": 0.0,
+        "lasts_to": "never at this pace"
+      },
+      "early_by_bar": null,
+      "fable": null,
+      "fable_known": true
+    }
+  },
+  "passed": {
+    "newest": {
+      "time": "2026-12-25T09:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 84,
+      "fable": 0
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-25T09:00:00Z",
+      "weekly": 84,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "DEADLINE PASSED",
+      "bar": null,
+      "target_applies": true,
+      "dollars": {
+        "listed": 1000.0,
+        "counted": 1000.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 16.67,
+        "recent": 16.67,
+        "low": 15.38,
+        "high": 18.18,
+        "points": 12.0,
+        "since": "2026-12-24T09:00:00Z",
+        "week": 11.9
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 12.0,
+        "at_week_end": 92.5,
+        "at_target": null,
+        "needed_a_day": null,
+        "lasts_to": "the reset"
+      },
+      "early_by_bar": null,
+      "fable": null,
+      "fable_known": true
+    }
+  },
+  "passed-fable": {
+    "newest": {
+      "time": "2026-12-25T09:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 30,
+      "fable": 84
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-25T09:00:00Z",
+      "weekly": 30,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "DEADLINE PASSED",
+      "bar": null,
+      "target_applies": true,
+      "dollars": {
+        "listed": 500.0,
+        "counted": 500.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 20.0,
+        "recent": 20.0,
+        "low": 16.67,
+        "high": 25.0,
+        "points": 5.0,
+        "since": "2026-12-24T09:00:00Z",
+        "week": 16.67
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 5.0,
+        "at_week_end": 33.5,
+        "at_target": null,
+        "needed_a_day": null,
+        "lasts_to": "the reset"
+      },
+      "early_by_bar": null,
+      "fable": {
+        "percent": 84,
+        "per_point": 8.33,
+        "points_a_day": 12.0,
+        "at_week_end": 92.5,
+        "at_target": null,
+        "reaches": "2026-12-26T17:00Z",
+        "state": null
+      },
+      "fable_known": true
+    }
+  },
+  "no-target-fable": {
+    "newest": {
+      "time": "2026-12-24T08:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 30,
+      "fable": 9
+    },
+    "target": null,
+    "allowance": {
+      "time": "2026-12-24T08:00:00Z",
+      "weekly": 30,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": null,
+      "bar": null,
+      "target_applies": false,
+      "dollars": {
+        "listed": 880.0,
+        "counted": 880.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 44.0,
+        "recent": 44.0,
+        "low": 36.67,
+        "high": 55.0,
+        "points": 5.0,
+        "since": "2026-12-23T08:00:00Z",
+        "week": 29.33
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 5.0,
+        "at_week_end": 38.8,
+        "at_target": null,
+        "needed_a_day": null,
+        "lasts_to": "the reset"
+      },
+      "early_by_bar": null,
+      "fable": {
+        "percent": 9,
+        "per_point": 10.0,
+        "points_a_day": 2.0,
+        "at_week_end": 12.5,
+        "at_target": null,
+        "reaches": "2027-02-07T20:00Z",
+        "state": null
+      },
+      "fable_known": true
+    }
+  },
+  "begun": {
+    "newest": {
+      "time": "2026-12-19T03:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 0,
+      "fable": 0
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-19T03:00:00Z",
+      "weekly": 0,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "short",
+      "bar": "all models",
+      "target_applies": true,
+      "dollars": {
+        "listed": 0,
+        "counted": 0.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 28.0,
+        "recent": null,
+        "low": null,
+        "high": null,
+        "points": null,
+        "since": null,
+        "week": null
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 0.0,
+        "at_week_end": 0.0,
+        "at_target": 0.0,
+        "needed_a_day": 14.5,
+        "lasts_to": "never at this pace"
+      },
+      "early_by_bar": null,
+      "fable": null,
+      "fable_known": true
+    }
+  },
+  "assumed": {
+    "newest": {
+      "time": "2026-12-19T20:00:00Z",
+      "resets": "2026-12-26T02:00:00Z",
+      "weekly": 2,
+      "fable": 0
+    },
+    "target": {
+      "reset": "2026-12-25T07:30:00Z",
+      "percent": 90,
+      "deadline": "2026-12-25T07:59:00Z"
+    },
+    "allowance": {
+      "time": "2026-12-19T20:00:00Z",
+      "weekly": 2,
+      "week_start": "2026-12-19T02:00:00Z",
+      "state": "short",
+      "bar": "all models",
+      "target_applies": true,
+      "dollars": {
+        "listed": 50.0,
+        "counted": 50.0
+      },
+      "rate": {
+        "in_force": 1.0,
+        "changes": []
+      },
+      "per_point": {
+        "used": 28.0,
+        "recent": null,
+        "low": null,
+        "high": null,
+        "points": null,
+        "since": null,
+        "week": null
+      },
+      "not_known": null,
+      "forecast": {
+        "points_a_day": 2.4,
+        "at_week_end": 16.9,
+        "at_target": 15.0,
+        "needed_a_day": 16.1,
+        "lasts_to": "2027-01-25T19:02Z"
+      },
+      "early_by_bar": null,
+      "fable": null,
+      "fable_known": true
+    }
+  }
+}
