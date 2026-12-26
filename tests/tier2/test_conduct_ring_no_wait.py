@@ -116,14 +116,14 @@ def test_conduct_status_offers_stop_for_a_fresh_session_with_no_watch_as_it_did(
     assert row["offers"]["stop"] == {"ok": True, "why": None}
 
 
-def test_the_processes_are_listed_once_for_a_whole_run_whatever_the_number_of_projects(world):
+def test_the_processes_are_listed_once_for_all_the_projects_and_again_only_after_each_ring(world):
     folders = [world.project(name, "code", sister="") for name in ("soups-tools", "stews-tools", "pies-tools")]
     world.listing([entry(name, "fresh") for name in ("soups-tools", "stews-tools", "pies-tools")])
     world.live([listed(folder, name=f"s{n}") for n, folder in enumerate(folders)])
     world.processes("")
     code, out, err = world.conduct("stop", "--all", "--keep")
     assert (code, err) == (0, "") and out.count("Rang") == 3
-    assert len([c for c in world.calls() if c["prog"] == "ps" and c["args"] == ["-axo", "pid=,command="]]) == 1
+    assert len([c for c in world.calls() if c["prog"] == "ps" and c["args"] == ["-axo", "pid=,command="]]) == 3        # once, and before each ring but the first
 
 
 def test_a_dry_run_with_a_listing_of_processes_that_can_be_read_does_not_say_it_could_not(world):

@@ -2601,7 +2601,7 @@ class Bells:
         self.beyond = beyond                # the projects whose session may be one that this run does not see (on_its_account)
         self.conductor = conductor          # the one verb that rings a conductor's session: ask-restart
         self.alive, self.looked, self.failed, self.signed_out = Alive(s, env), {}, [], {}
-        self.processes, self.unlisted = None, set()     # the processes on the Mac, read once; the mailboxes whose watch could not be looked for
+        self.processes, self.unlisted = None, set()     # the processes on the Mac, as last read; the mailboxes whose watch could not be looked for
         self.unseen = []                    # those with nobody on duty, of whom it is not known whether a session is there
 
     @property
@@ -2745,23 +2745,27 @@ class Bells:
             self.ring(name, entry, out)
 
     def ring_after_others(self, name, entry, sleep, out):
-        """ring, where others may have been rung since the listings were read: once one was, the sessions are read again. One that has handed over since then
-        is not rung, and one that is not to be rung now, or of which that is not known, is looked at again."""
+        """ring, where others may have been rung since the listings were read: its duty is read again, and once one was rung the sessions and the processes
+        are too. One that has handed over since then is not rung, nor is one that needs no ring any more, whose mail watch runs again, say; one in a turn,
+        or of which it is not known whether it has handed over, is looked at again."""
         what, there = self.look(name, entry)
         if what != RING:
             self.ring(name, entry, out)
             return
-        alive = self.alive
-        if self.rang:
-            alive = Alive(self.s, self.env)
-            what, there = self._look(name, entry, alive)
-        handed = handed_over_now(name, self.s, self.env, sleep)
-        if handed:
+        now, alive = duty_now(name, self.s, self.env, sleep), self.alive
+        if now is None:
+            self.later[name] = NOT_KNOWN_HANDED
+            return
+        if handed_over(now):
             out.write(f"{name} has handed over by now: it was not rung.\n")
-        elif what != RING or handed is None:
-            self.later[name] = NOT_KNOWN_HANDED if handed is None else self.kept(name, None if what == UNREAD else there, alive.unread) or IN_A_TURN
-        else:
+            return
+        if self.rang:
+            alive, self.processes = Alive(self.s, self.env), None
+            what, there = self._look(name, now, alive)
+        if what == RING:
             self.ring_one(name, there, alive, out)
+        elif what != PLAIN:
+            self.later[name] = self.kept(name, None if what == UNREAD else there, alive.unread) or IN_A_TURN
 
     def ring_one(self, name, there, alive, out):
         """Ring the one session there, which `alive` has seen."""

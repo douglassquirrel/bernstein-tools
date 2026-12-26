@@ -1296,8 +1296,8 @@ the line is always:
   as in a turn. A message or a notice that `claude` has let lie for a minute with nothing written begins none (after a helper's end one may lie for good). **Every command but `rename-lobster` and `promote-lobster` goes by this**
   (since 26 December 2026): such a session is `idle` in `conduct status` (and `live.status` of its `--json`), on podium and for `conduct check`, which rings it when it has
   fallen asleep; and `conduct stop` ends it after its handover though its `keep-warm` runs, but not while a job or a helper agent of its own does, which it names.
-- **In a run for everybody the sessions and the duty are read again before each ring but the first,** since a ring takes up to a minute and a half: who has handed over
-  meanwhile is not rung, and who has begun a turn is looked at again as above.
+- **In a run for everybody the sessions, the duty and the mail watches are read again before each ring but the first,** since a ring takes up to a minute and a half: who has
+  handed over meanwhile is not rung, nor is one at the normal pace whose mail watch runs again or that has begun a turn, and a relaxed one in a turn is looked at again as above.
 - **Not rung, and nothing sent:** two or more sessions in the folder (with a fresh duty the message is sent, and none is
   rung); no session alive (`wake` still sends, as before). Where the listing cannot be read, what was sent before is still
   sent, nothing more is, nothing is rung, and the exit code is 6.
@@ -2877,6 +2877,8 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's reading): **`stop`, `dormant`, `wake` and `dream` with `--all` no longer ring a session at the normal pace that started its mail watch again, or began a
+  turn, while others were rung.** It reads its mail by itself.
 - 26 December 2026 (gardener's reading): **podium's question before Shut down and Restart says "Nothing is running under it." only where `conduct` has looked and found nothing.** A
   command that was never seen to move, or a helper agent that has long been silent, is named, also in the middle of a turn; where it cannot be told, it says that it is not known.
   `conduct status --json` has a new key for it, `live.working.runs`: `{"jobs": [{"seconds", "what"}], "helpers"}`, without the session's `keep-warm` and mail watch, or null where that

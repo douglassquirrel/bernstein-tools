@@ -192,7 +192,6 @@ def test_one_that_begins_a_new_turn_while_another_is_rung_is_not_rung_in_it(worl
     assert (code, err, rung) == (0, "", ["j"])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("meanwhile", ["starts its watch again", "begins a turn", "is made dormant"])
 def test_at_the_normal_pace_too_one_that_needs_no_ring_any_more_gets_none_in_the_first_round(world, monkeypatch, meanwhile):
     jams, pies = (world.project(name, "code", sister="") for name in ("jams-tools", "pies-tools"))
