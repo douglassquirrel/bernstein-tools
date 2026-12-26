@@ -97,14 +97,13 @@ def unknown(name, s, home, conf):
     return None if name in named else f"ACCOUNTS in {conf} names no account {name} (it names {', '.join(named) or 'none'})"
 
 
-def not_yet(name, verb, instead=None):
-    """What is so of a project on the account called name, for what works on the first account alone; instead: the command that does work there."""
-    return f"it is on the Claude account {name}, where {verb} does not work yet" + (f": {instead} does" if instead else "")
+ASTRAY = "a session of its is on another Claude account than the project, where conduct can neither ring nor end it"
 
 
-def not_offered(name):
-    """Why conduct status offers neither a Stop nor a Restart of a project that is, or whose session is, on the account called name."""
-    return f"it is on the Claude account {name}, where neither is offered yet"
+def no_restart(name):
+    """Why conduct status offers no Restart of a project on the account called name."""
+    return (f"it is on the Claude account {name}, and a session opened in the app is on the first: conduct stop, and then conduct start --background, "
+            "in Terminal")
 
 
 def not_known(project, why):

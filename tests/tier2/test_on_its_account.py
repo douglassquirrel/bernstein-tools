@@ -314,7 +314,8 @@ def test_a_project_whose_account_cannot_be_worked_on_is_refused(world, how, argv
     assert out == "" and nothing_done(world) and files(world) == before and set(asked(world)) == set()
     assert (code, err) == {
         "not named": (3, HEAD + f"ACCOUNTS in {world.conf} names no account second (it names third): nothing was done\n"),
-        "no folder": (3, HEAD + f"{account} is not the folder of an account that was ever signed in to (it has no .claude.json): nothing was done\n"),
+        "no folder": (3, HEAD + f"{account} is not the folder of an account that was ever signed in to (it has no .claude.json): nothing was done. To sign it "
+                            f"in, from Terminal: {lead(account)}claude auth login\n"),
         "closed": (4, HEAD + f"{account}/.claude.json cannot be looked at (Permission denied): nothing was done\n"),
         "signed out": (4, HEAD + "claude is not signed in (claude auth status, exit 1): sign it in from Terminal with "
                                  f"{lead(account)}claude auth login; nothing was done\n"),

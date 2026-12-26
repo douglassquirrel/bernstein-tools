@@ -98,10 +98,23 @@ def live_badge(row):
             if part == sentence:
                 if sentence == "alive, not watching mail" and row.get("state") == "dormant":
                     words = "dormant, not watching mail"
-                if beyond_conduct(row):
-                    hint = f"It is on the Claude account {beyond_conduct(row)}, where podium offers no verb yet: look at it by hand."
-                return words, tone, hint.replace("{name}", str(row["mailbox"]))
+                if astray(row):
+                    hint = ("Its session is on another Claude account than the project, where podium offers no verb: conduct stop {name}, in Terminal, "
+                            "says how to go on.")
+                return words, tone, said_there(row, hint).replace("{name}", str(row["mailbox"]))
     return None
+
+
+THERE = (("Start then starts it afresh", "conduct start {name} --background then starts it afresh"),
+         ("it reads mail only when you next type to it, so speak to it in the app", "it reads mail only at its next turn, so speak to it by its link"),
+         ("archive it in the app", "a Stop ends one in the background"), ("speak to it in the app", "speak to it by its link"))
+
+
+def said_there(row, hint):
+    """A hint in the words that are true of a project on a further Claude account, whose sessions the app does not show or open."""
+    for here, there in THERE if account_of(row) else ():
+        hint = hint.replace(here, there)
+    return hint
 
 
 def badge(row, now):
@@ -196,14 +209,14 @@ ASLEEP = ("dormant", "quiet", "stale")
 
 def buttons(row):
     """The verbs a row offers, from its state. conduct still decides when one is pressed."""
-    if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor" or beyond_conduct(row):
-        return []           # conduct has nothing to do to the session that runs it, and podium has no button yet for a further Claude account
+    if row["mailbox"] == "bernstein" or row.get("missing") or row.get("kind") == "conductor" or astray(row):
+        return []           # conduct has nothing to do to the session that runs it, and neither rings nor ends one on another account than its project's
     state = row["state"]
     if state == "running":
         return ["stop", "dormant", "dream"]
     if state in ASLEEP:
         return ["wake"]
-    start = ["start"] if row["kind"] is not None and not row["refused"] else []
+    start = ["start"] if row["kind"] is not None and not row["refused"] and not account_of(row) else []        # a form opens on the first account
     return start + (["stop"] if ends_only(row) else [])
 
 
@@ -256,8 +269,9 @@ def noted(note):
 
 
 def buttons_for_all(rows):
-    """The verbs offered for every session at once: bernstein's own and a conductor's are never among them, nor one on a further Claude account."""
-    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor" and not beyond_conduct(r)]
+    """The verbs offered for every session at once: bernstein's own and a conductor's are never among them, nor one on another Claude account than its
+    project's."""
+    own = [r for r in rows if r["mailbox"] != "bernstein" and r["kind"] != "conductor" and not astray(r)]
     states = {r["state"] for r in own}
     over = any(ends_only(r) for r in own)
     return (["stop", "dormant", "dream"] if "running" in states else ["stop"] if over else []) + (
@@ -274,10 +288,9 @@ def account_of(found):
     return name if isinstance(name, str) and name else None
 
 
-def beyond_conduct(row):
-    """The further Claude account that the project or its live session is on, where podium offers no verb yet: conduct works there only on a project that
-    is on that account by its lobster.conf, one at a time."""
-    return account_of(row) or account_of(row.get("live"))
+def astray(row):
+    """Whether the project's live session is on another Claude account than the project, where conduct can neither ring nor end it."""
+    return isinstance(row.get("live"), dict) and account_of(row["live"]) != account_of(row)
 
 
 def account_html(row):
@@ -621,8 +634,8 @@ def button_note(row, verb):
             return (f"Its session is alive ({named(found)}) but not watching mail: it reads the Wake only when "
                     "you next type to it.")
         if any(part.startswith("no session alive") for part in live_note(row)):
-            return ("No session is alive in this project's folder, so nothing would read a Wake: conduct reset "
-                    f"{row['mailbox']} clears its duty, and Start then starts it afresh.")
+            return said_there(row, "No session is alive in this project's folder, so nothing would read a Wake: conduct reset {name} clears its duty, "
+                                   "and Start then starts it afresh.").replace("{name}", str(row["mailbox"]))
         return WAKE_WAITS
     return ""
 

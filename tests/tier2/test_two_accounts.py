@@ -156,7 +156,7 @@ def test_a_session_on_the_wrong_account_is_seen_and_said(world, on_first, on_sec
     rows, _top, _err = status(world)
     row = rows[SOUPS if not on_first else STEWS]
     assert row["live_note"] == note and row["live"]["count"] == len(on_first) + len(on_second) - (0 if on_first else 1)
-    assert row["offers"]["stop"]["ok"] is False and "Claude account second" in row["offers"]["restart"]["why"]
+    assert row["offers"]["stop"]["ok"] is False and "is on another Claude account than the project" in row["offers"]["restart"]["why"]
 
 
 def test_a_session_of_the_second_account_in_no_project_s_folder_is_listed_with_its_account(world, tmp_path):
@@ -262,7 +262,6 @@ def test_check_sees_a_project_on_the_second_account_awake_and_puts_it_on_the_lis
     assert factory.state()["projects"][STEWS]["on"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_check_does_not_ring_a_session_that_is_on_another_account_than_its_project(factory):
     factory.look(0)
     factory.has(SOUPS, watch=False)

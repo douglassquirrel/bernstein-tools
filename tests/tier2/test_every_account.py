@@ -21,7 +21,6 @@ assert factory          # a fixture
 # --- the verbs with --all ---
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", ["dormant", "wake", "dream", "ring"])
 def test_a_verb_with_all_reaches_each_project_on_its_own_account(world, verb):
     account = both(world)
@@ -33,7 +32,6 @@ def test_a_verb_with_all_reaches_each_project_on_its_own_account(world, verb):
     assert sorted(told(world)) == ([] if verb == "ring" else [SOUPS, STEWS])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", ["dormant", "wake", "dream"])
 @pytest.mark.parametrize("how", ["signed out", "never set up", "not named", "no text"])
 def test_whoever_is_on_duty_is_sent_the_message_whatever_is_wrong_with_the_account(world, how, verb):
@@ -43,7 +41,6 @@ def test_whoever_is_on_duty_is_sent_the_message_whatever_is_wrong_with_the_accou
     assert code == 0 and sorted(told(world)) == [SOUPS, STEWS] and "Passed over" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_ring_all_says_of_an_account_it_cannot_look_at_that_nobody_there_was_rung(world):
     account = both(world, duty="fresh")
     trouble(world, "never set up", account)
@@ -54,7 +51,6 @@ def test_ring_all_says_of_an_account_it_cannot_look_at_that_nobody_there_was_run
     assert f"whether a session is alive for {STEWS} is not known (" in err and "was ever signed in to" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_notice_rings_each_on_its_own_account(world, tmp_path):
     account = both(world, duty="fresh")
     (tmp_path / "body.md").write_text("News for {{PROJECT}}.\n", encoding="utf-8")
@@ -63,7 +59,6 @@ def test_a_notice_rings_each_on_its_own_account(world, tmp_path):
     assert acts(world) == [("-p", account), ("-p", None)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_finish_goes_to_a_session_on_another_account_with_a_stale_duty_too(world):
     two(world)
     folder, _hook = mac_feeler(world)
@@ -75,7 +70,6 @@ def test_a_finish_goes_to_a_session_on_another_account_with_a_stale_duty_too(wor
     assert world.conduct("finish", "agents")[1].endswith("Nobody is on duty for agents: nothing to finish.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_stop_that_may_wait_for_the_next_session_says_so_and_how_to_take_it_back(world):
     (_stews, soups), account = two(world, soups="stale")
     unread(world, "no JSON", account)
@@ -85,7 +79,6 @@ def test_a_stop_that_may_wait_for_the_next_session_says_so_and_how_to_take_it_ba
     assert "takes it back" not in world.conduct("wake", SOUPS, "--dry-run")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_account_that_nobody_signed_in_to_comes_with_the_line_that_does(world):
     _folders, account = two(world)
     os.remove(os.path.join(account, ".claude.json"))
@@ -95,7 +88,6 @@ def test_an_account_that_nobody_signed_in_to_comes_with_the_line_that_does(world
 
 # --- the rods ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_rods_set_every_projects_pace(factory):
     factory.look(0)
     for argv, pace in (("in", "relaxed"), ("out", "normal")):
@@ -109,7 +101,6 @@ def test_the_rods_set_every_projects_pace(factory):
 
 # --- the standing check ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_check_rings_a_session_asleep_on_its_own_account(factory):
     account = os.path.join(factory.world.home, ".claude-second")
     factory.look(0)
@@ -120,7 +111,6 @@ def test_check_rings_a_session_asleep_on_its_own_account(factory):
     assert "rings nobody" not in str(factory.did())
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_check_does_not_ring_there_once_the_account_is_signed_out(factory):
     factory.look(0)
     factory.has(STEWS, "idle", watch=False)
@@ -130,7 +120,6 @@ def test_check_does_not_ring_there_once_the_account_is_signed_out(factory):
     assert acts(factory.world) == [] and "claude is not signed in" in str(factory.did())
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_check_sees_a_session_on_another_account_that_no_project_is_on(factory):
     """A project whose session was started there by hand, before it has its line: it is not gone."""
     factory.look(0)
@@ -146,7 +135,6 @@ def test_check_sees_a_session_on_another_account_that_no_project_is_on(factory):
 
 # --- conduct status ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_offers_a_stop_there_and_says_why_no_restart(world):
     (stews, _soups), _account = two(world)
     world.live([alive(stews)], "second")
@@ -155,7 +143,6 @@ def test_status_offers_a_stop_there_and_says_why_no_restart(world):
         "it is on the Claude account second, and a session opened in the app is on the first: conduct stop, and then conduct start --background, in Terminal")}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name", [STEWS, SOUPS])
 def test_status_offers_nothing_where_a_session_is_on_another_account_than_its_project(world, name):
     folders, _account = two(world)
@@ -164,7 +151,6 @@ def test_status_offers_nothing_where_a_session_is_on_another_account_than_its_pr
     assert status(world)[0][name]["offers"] == {"stop": no, "restart": no}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_status_asks_every_account_that_is_set_up_though_no_project_is_on_it(world):
     (stews, _soups), account = two(world)
     with open(os.path.join(stews, "lobster.conf"), "w", encoding="utf-8") as f:
