@@ -7,8 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 
-pytestmark = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 MINE = "11111111-1111-4111-8111-111111111111"
 LATE = 1792316000000
 TITLE = "soups-tools · 18 October"

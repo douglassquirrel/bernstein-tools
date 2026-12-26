@@ -676,7 +676,7 @@ Sent the Start message to knives.
 
 ```
 conduct start   <project> [--brief FILE] [--pace eager|normal|relaxed] [--name TEXT] [--again] [--beside [--keep-old WHY]] [--dry-run]
-                [--background [--permission-mode MODE] [--isolation HOW]]
+                [--no-form] [--background [--permission-mode MODE] [--isolation HOW]]
 conduct stop    <project> | --all  [--wait SECONDS] [--keep] [--no-ring] [--dry-run]
 conduct finish  <feeler>  [--dry-run]
 conduct reset   <project> [--handover FILE] [--dry-run]
@@ -690,7 +690,7 @@ conduct ring    <project> [<project> ...] | --all  [--dry-run]
 conduct check   [--dry-run] [--json]
 conduct check   --in <project> | --out <project>  [--dry-run]
 conduct watch   <project> [<project> ...] [--card] [--problems] [--timeout SECONDS] [--json]
-conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]
+conduct restart <project> [--brief FILE] [--wait SECONDS] [--no-form] [--dry-run]
 conduct restart <conductor> [--dry-run]      (only by the conductor's own session, after its handover)
 conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]
 conduct cancel  <project> [--no-ring] [--dry-run]
@@ -749,6 +749,16 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   non-code project that says `SESSION=code` ("A ganglion on the Mac" above). You
   confirm the folders and send the prefilled first line. For a Claude Code session it reminds you
   to have a bernstein session set its model and effort, which a program cannot do.
+  **`--no-form`** (Request 149; `restart` too) is for a run by a Claude session in the app, which can start another with the app's own tool
+  `start_session`, so that nobody need press Send. All is done as ever, the Start message sent, but no form is opened: after `No form was opened
+  (--no-form), so nothing has started yet. Pass these to the app's start_session, each value as it stands:` come `cwd`, `use_worktree`, `title`,
+  `prompt`, `background`, `model`, `effort` and `permission_mode`, one to a line, and the form's link for the case that the tool refuses. Never use both:
+  that is two sessions in one folder. What is passed is the project's own, never the caller's: `MODEL` and `EFFORT` of its `lobster.conf` (the model as
+  the word it has there: pass the full id), and the permission mode its last session ran in, from the app's record of the newest session in its folder
+  titled `NAME · …`. **The form is opened as ever, and `--no-form: the form is opened all the same: WHY.` says so,** where one of the three is not
+  known or is above the caller's own (the tool would start the session lower, and ignores a higher model without a word); where that mode is
+  `bypassPermissions`, which is never passed on; for a project in Claude Cowork; and for a run in no Claude session, a Terminal say. The exit code is 0
+  in both cases, so go by that line. `--dry-run` says which it would be. Exit 2 with `--background`.
   **Further folders.** A non-code project or a feeler whose session needs a folder that is neither its
   own nor a claw's (a folder of downloaded models, say) names it in its `lobster.conf`:
   `FOLDERS=~/models/kokoro`, several separated by colons, each a full path or one starting `~/`. `start`
@@ -1518,7 +1528,7 @@ Exit 0; 2 for bad usage; 4 when the list, `RODS` or the duty listing cannot be r
 
 ### conduct restart: a fresh session that carries on
 
-`conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]` restarts a project's session, when its context window
+`conduct restart <project> [--brief FILE] [--wait SECONDS] [--no-form] [--dry-run]` restarts a project's session, when its context window
 is high or it has got stuck, in three steps, each with a line and the time:
 
 1. **Stop** it exactly as `conduct stop` does (the doorbell too), and wait up to `--wait` seconds (default 600) for its
@@ -1566,6 +1576,11 @@ is high or it has got stuck, in three steps, each with a line and the time:
    after that is taken for the new one.`), and one that started earlier is passed over, in any folder. If one in the folder has no start
    time then, it cannot be told from an old one: the form is not opened again, and the end is exit 8 with its name and "look at it in the app
    before anything else". The same holds for a conductor's restart, whose own session never counts and which then never says "archive this one".
+
+**With `--no-form`** (`conduct start` above says what it prints, and when the form is opened all the same) the restart ends with step 2, exit 0: `Step 3 of 3
+is start_session's: its session is not waited for here. Once it is called, conduct status shows whether it is alive.` The lines that say `opening the
+link` say `starting the next`, and a line to run again keeps the flag. Where the form had to be opened, step 3 waits as ever. A conductor's restart
+refuses it (exit 2): once its session has ended, nobody is there to call the tool.
 
 **A project that has handed over and gone:** with nobody on duty, no session alive in its folder and its handover waiting in its mailbox, there is no
 Stop to send: `Restart of NAME: its old session has gone; opening the next from its handover of TIME.`, then steps 2 and 3, `--brief` included. Many
@@ -1679,7 +1694,7 @@ The first line the form carries, in full (the title and the folder are the condu
 has failed to show while a session there was *closing*, which is why this command runs before the archive, not during
 it). If it does not show, the second opening a minute later is the mend that is there, and exit 8 gives the link.
 **No way without a press was found:** the app's link cannot send its first line, and `conduct start --background`
-gives a background session, not an ordinary one in the app.
+gives a background session, not an ordinary one in the app. (For a project there is one since 26 December 2026: `--no-form`, above.)
 
 ### conduct ask-restart: ask a conductor's own session to restart itself
 
@@ -2952,15 +2967,9 @@ Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.m
 
 Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/NOTES-FOR-USERS-to-2026-12-24.md) (moved there whole; this section keeps the newer ones).
 
-Notes of 25 December 2026, to 17:47Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
+Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
-- 25 December 2026 (Request 150, second step): **`conduct check` tells bernstein by mail when a session at work grows faster than `GROWTH_BUDGET`,** once for each spell, with the figures and the three largest things it read; `conduct status` and podium (after a restart) say `GROWING FAST` while it lasts. Nothing is said until the budget is set: look first with `conduct growth` and `conduct check --dry-run`.
-- 25 December 2026 (Request 150, first step): **new verb `conduct growth [PROJECT ...] [--json]`: how fast each session's conversation has grown over its last 50 replies, the fastest first, and what it read in them.** It only reads. New settings `GROWTH_STRETCH` (50) and `GROWTH_BUDGET` (0, none), which marks a session over it. See "conduct growth".
-- 25 December 2026 (Request 148, third step): **`conduct check` tells bernstein once, by mail, of each session that started over `FIXED_LOAD_BUDGET` or `STARTUP_BUDGET`,** with both figures and the three largest things it read. Nothing is said until a budget is set; the first look after that judges everybody at work. Look first with `conduct check --dry-run`. podium runs it as before, and needs no restart for it.
-- 25 December 2026 (Request 148, second step): **"START-UP OVER BUDGET" goes by the true start-up, and by no budget until you set one.** `conduct status`, `waiting`, `watch` and podium held the end of a session's first turn against 90,000 tokens, and so marked nearly everybody. Now `startup` is the size at the request that answered the Start, and there is `fixed_load`, the first request, with a budget of its own. Set `FIXED_LOAD_BUDGET` and `STARTUP_BUDGET` in `~/.bernstein.conf`; both are 0, none, until then. The old figure is `first_turn` in `--json`. podium shows the new start-up at once, and the words FIXED LOAD OVER BUDGET after a restart.
-- 25 December 2026 (Request 151, a mend): **where a newer session in a project's folder has another title, `conduct status` says so** and podium's Projects page has a second link, "Open the newer one" (after a restart of podium): a session that has just begun has not its name yet.
-- 25 December 2026 (Request 151): **the link to a project's session, in `conduct status --json` and so on podium, no longer opens a scheduled task's run,** nor a chat of your own opened in the project's folder while the project's own session is there. New key `titled` in `session`; `conduct status` says in a project's line where no session there has the project's name. podium needs no restart.
-- 25 December 2026 (Request 148, first step): **new verb `conduct startup [PROJECT ...] [--json]`: how big a session was when it began and when its start-up was over, and what it read on the way, largest first.** It only reads. The start-up is the size at the request that answered the Start, not at the end of the first turn, as the `startup` of `conduct status` is: that one, the budgets and podium are unchanged by this step. See "conduct startup".
+- 26 December 2026 (Request 149): **`conduct start` and `conduct restart` take `--no-form`: they open no form, and print what your session is to pass to the app's own `start_session`,** so that nobody need press Send. Where the project's own model, effort or usual permission mode is not known, or is above your session's own, the form is opened as ever and a line says why. Never use both the tool and the form's link. Without the flag nothing changes.
 
 
 ## Contributing

@@ -9,8 +9,6 @@ from conftest import NOW, tree
 from test_conduct import opened, sent
 from test_conduct_restart import NEW, OLD, handing_over, session, soups, start_body, subjects
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
-
 MINE = "11111111-1111-4111-8111-111111111111"
 LATE = 1792316000000
 SAID = "No form was opened (--no-form), so nothing has started yet. Pass these to the app's start_session, each value as it stands:"
@@ -61,7 +59,6 @@ def link_in(out):
 
 # --- start ---
 
-@waiting
 def test_the_start_is_sent_no_form_is_opened_and_the_values_are_printed(world):
     folder = claw(world)
     code, out, err = run(world, "start", "soups-tools", "--no-form")
@@ -77,7 +74,6 @@ def test_the_start_is_sent_no_form_is_opened_and_the_values_are_printed(world):
     assert FORM not in out and "to set its model and effort" not in out and "all the same" not in out
 
 
-@waiting
 def test_the_link_printed_is_the_one_that_would_have_been_opened(world):
     claw(world)
     printed = link_in(run(world, "start", "soups-tools", "--no-form")[1])
@@ -85,14 +81,12 @@ def test_the_link_printed_is_the_one_that_would_have_been_opened(world):
     assert (code, err) == (0, "") and opened(world) == [[printed]] and SAID not in out
 
 
-@waiting
 def test_the_name_given_is_the_title_and_in_the_prompt(world):
     claw(world)
     out = run(world, "start", "soups-tools", "--no-form", "--name", "Soups: the $HOME day")[1]
     assert values(out)["title"] == "Soups: the $HOME day" and values(out)["prompt"].startswith("Session title: Soups: the $HOME day. ")
 
 
-@waiting
 def test_the_dry_run_prints_the_same_values_and_does_nothing(world):
     claw(world)
     before = tree(world.home)
@@ -104,7 +98,6 @@ def test_the_dry_run_prints_the_same_values_and_does_nothing(world):
     assert values(dry).items() >= values(out).items() and link_in(dry) == link_in(out)
 
 
-@waiting
 def test_where_a_value_is_above_the_caller_s_the_form_is_opened_as_ever_and_why_is_said(world):
     claw(world, model="claude-sonnet-5-6")
     code, dry, err = run(world, "start", "soups-tools", "--no-form", "--dry-run")
@@ -115,7 +108,6 @@ def test_where_a_value_is_above_the_caller_s_the_form_is_opened_as_ever_and_why_
     assert f"{ALL_THE_SAME}{HIGHER}." in out.splitlines() and FORM in out.splitlines() and SAID not in out
 
 
-@waiting
 def test_run_from_terminal_the_form_is_opened(world):
     claw(world)
     code, out, err = run(world, "start", "soups-tools", "--no-form", ident=None)
@@ -124,7 +116,6 @@ def test_run_from_terminal_the_form_is_opened(world):
             "start_session.") in out.splitlines()
 
 
-@waiting
 def test_a_cowork_project_has_its_form(world):
     world.project("soups", "non-code")
     world.project("soups-tools", "code")
@@ -141,7 +132,6 @@ def test_without_the_flag_nothing_of_it_is_said(world):
     assert (code, err) == (0, "") and len(opened(world)) == 1 and "form" not in out and "start_session" not in out
 
 
-@waiting
 def test_with_background_it_is_refused(world):
     claw(world)
     code, out, err = run(world, "start", "soups-tools", "--no-form", "--background")
@@ -156,7 +146,6 @@ def test_a_shortened_flag_is_refused(world, verb):
     assert code == 2 and "--no-for" in err and sent(world) == opened(world) == []
 
 
-@waiting
 def test_the_help_of_both_verbs_names_it(world):
     for verb in ("start", "restart"):
         assert "--no-form" in world.conduct(verb, "--help")[1]
@@ -172,7 +161,6 @@ def restarting(world, **how):
     return folder
 
 
-@waiting
 def test_a_restart_ends_once_the_values_are_printed_and_waits_for_no_session(world):
     folder = restarting(world)
     sleep = handing_over(world, folder, then_new=False)
@@ -185,7 +173,6 @@ def test_a_restart_ends_once_the_values_are_printed_and_waits_for_no_session(wor
     assert sleep.calls == [10]
 
 
-@waiting
 def test_a_restart_that_has_to_open_the_form_waits_for_its_session_as_ever(world):
     folder = restarting(world, model="claude-sonnet-5-6")
     code, out, err = run(world, "restart", "soups-tools", "--no-form", sleep=handing_over(world, folder))
@@ -194,7 +181,6 @@ def test_a_restart_that_has_to_open_the_form_waits_for_its_session_as_ever(world
     assert out.splitlines()[-1] == '09:40Z Started, in the right folder: "soups-tools · next".'
 
 
-@waiting
 def test_the_dry_run_of_a_restart_says_where_it_would_end(world):
     restarting(world)
     code, out, err = run(world, "restart", "soups-tools", "--no-form", "--dry-run")
@@ -203,7 +189,6 @@ def test_the_dry_run_of_a_restart_says_where_it_would_end(world):
     assert out.splitlines()[-2:] == ["Would end there: start_session's session would not be waited for.", "Dry run: nothing was sent or opened."]
 
 
-@waiting
 def test_the_wait_for_the_old_session_speaks_of_no_link(world):
     folder = restarting(world)
     out = run(world, "restart", "soups-tools", "--no-form", sleep=handing_over(world, folder, then_new=False, old_for=3))[1]
@@ -211,7 +196,6 @@ def test_the_wait_for_the_old_session_speaks_of_no_link(world):
     assert "opening the link" not in out
 
 
-@waiting
 def test_beside_an_old_session_that_stays_the_start_names_it_and_no_link_is_spoken_of(world):
     folder = restarting(world)
     code, out, err = run(world, "restart", "soups-tools", "--no-form", sleep=handing_over(world, folder, then_new=False, old_for=None))
@@ -220,7 +204,6 @@ def test_beside_an_old_session_that_stays_the_start_names_it_and_no_link_is_spok
     assert "soups-tools · 18 October" in start_body(world)
 
 
-@waiting
 def test_the_lines_to_run_again_keep_the_flag(world):
     folder = restarting(world)
     calls = []
@@ -239,7 +222,6 @@ def handed():
     return entry("soups-tools", None, handover=True)
 
 
-@waiting
 def test_a_conductor_s_restart_refuses_it(world):
     from test_conduct_restart_conductor import maestro
     maestro(world)
@@ -248,17 +230,15 @@ def test_a_conductor_s_restart_refuses_it(world):
     assert err.startswith("conduct: --no-form is for a project's restart: maestro is a conductor")
 
 
-@waiting
-def test_the_new_session_that_start_session_opened_ends_nothing_twice(world):
-    """The Start stands unread until that session reads it, so a second run at once is refused as it is after a form."""
+def test_once_its_session_is_alive_a_second_run_is_refused(world):
+    """However it was opened, it is seen as any other session is."""
     folder = claw(world)
     assert run(world, "start", "soups-tools", "--no-form")[0] == 0
     world.live([session(folder, sid=NEW)])
     code, _, err = run(world, "start", "soups-tools", "--no-form")
-    assert code == 3 and "already" in err and len(sent(world)) == 1 and opened(world) == []
+    assert code == 3 and "a second one is never started there" in err and len(sent(world)) == 1 and opened(world) == []
 
 
-@waiting
 def test_the_store_is_only_read(world):
     claw(world)
     store = os.path.join(world.home, "Library")

@@ -39,6 +39,7 @@ from bernstein import (
     keeping,
     live,
     moving,
+    noform,
     overstarts,
     ownjobs,
     papers,
@@ -759,11 +760,15 @@ def code_line(project, name):
             "starting with its step 0 before anything else.")
 
 
+NO_FORM_HELP = ("open no form: print what the session that runs this is to pass to the app's own start_session. Where the project's model, effort or "
+                "usual permission mode is not known, or is above that session's own, the form is opened as ever and why is said.")
+
+
 def parser():
     p = Parser(prog="conduct", description="Start a lobster project's session, or ask a running one to "
                "hand over and stop, by mail as bernstein.",
                epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--beside [--keep-old WHY]] [--dry-run]\n"
-                      "                [--background [--permission-mode MODE] [--isolation HOW]]\n"
+                      "                [--no-form] [--background [--permission-mode MODE] [--isolation HOW]]\n"
                       "conduct stop <project> | --all [--wait SECONDS] [--keep] [--no-ring] [--dry-run]\n"
                       "conduct finish <feeler> [--dry-run]\n"
                       "conduct reset <project> [--handover FILE] [--dry-run]\n"
@@ -774,7 +779,7 @@ def parser():
                       "conduct status [--json]\n"
                       "conduct waiting [--json]\n"
                       "conduct watch PROJECT [PROJECT ...] [--card] [--problems] [--timeout SECONDS] [--json]\n"
-                      "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]\n"
+                      "conduct restart <project> [--brief FILE] [--wait SECONDS] [--no-form] [--dry-run]\n"
                       "conduct restart <conductor> [--dry-run]     (only by the conductor's own session, after its handover)\n"
                       "conduct ask-restart <conductor> [--wait SECONDS] [--no-ring] [--dry-run]     (what podium's Restart runs)\n"
                       "conduct cancel <project> [--no-ring] [--dry-run]\n"
@@ -804,6 +809,7 @@ def parser():
                    "running, open the next one at once beside it, in place of waiting for it to go")
     s.add_argument("--keep-old", metavar="WHY", help="with --beside: the new session is told to leave the old one open, and why (one line), in "
                    "place of archiving it")
+    s.add_argument("--no-form", action="store_true", help=NO_FORM_HELP)
     s.add_argument("--background", action="store_true", help="start the session with claude --bg, in place of opening "
                    "it in the app, so that nobody need be at the Mac")
     s.add_argument("--isolation", metavar="HOW", help="with --background: worktree, to leave Claude Code's guard on, or "
@@ -894,6 +900,7 @@ def parser():
                    "(a project's only)")
     q.add_argument("--wait", type=int, default=None, metavar="SECONDS", help="how long to wait for the handover "
                    f"(default {RESTART_WAIT}; a project's only)")
+    q.add_argument("--no-form", action="store_true", help=NO_FORM_HELP + " It then waits for no session (a project's only)")
     q.add_argument("--dry-run", action="store_true", help="say what each step would do; send and open nothing")
     r = verbs.add_parser("ask-restart", help="ask a conductor's own session, by a message, to hand over and restart itself (Request 136): what "
                          "podium's Restart for a conductor runs")
@@ -1707,6 +1714,9 @@ def one_start(a, s):
 
 
 def start(a, s, env, today, out, err, sleep):
+    """conduct start. True where the opening is left to the app's start_session (--no-form): no form was opened."""
+    if a.no_form and a.background:
+        raise Stop(2, "--no-form is not for --background, which opens no form")
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, facts.refusal(a.facts_to))
     if a.name is not None and name_refusal(a.name):
@@ -1775,6 +1785,8 @@ def start(a, s, env, today, out, err, sleep):
     behind = [rel for rel, how in states if how == "behind"]
     left = [(rel, LEFT_WHY[how]) for rel, how in states if how in LEFT_WHY]
     link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), name)
+    passed, why_form = (noform.to_pass(project, s["APP_SESSIONS"], env.get("CLAUDE_CODE_SESSION_ID"), title_begins(a.project)) if a.no_form
+                        else (None, None))
     on_the_mac = project.kind in ("non-code", "feeler") and project.session == "code"
     hook_found, hook_text, hook_kept = mail_hook(project, s, env, today) if on_the_mac else ("right", None, None)
     hook_path = os.path.join(project.folder, hook.REL)
@@ -1850,16 +1862,21 @@ def start(a, s, env, today, out, err, sleep):
             out.write(f"Would keep its link, when it is found, in {s['BACKGROUND_LINKS']}.\n")
             if isolation == "none":
                 out.write(UNISOLATED.format("would be able to edit"))
+        elif passed:
+            out.write("Would open no form (--no-form), and print these for the app's start_session:\n"
+                      + noform.lines(project, name, code_line(project, name), passed, link))
         else:
+            if why_form:
+                out.write(f"--no-form: the form would be opened all the same: {why_form}.\n")
             out.write(f"Would open:\n  {link}\n")
-        if on_the_mac and not a.background:
+        if on_the_mac and not a.background and not passed:
             out.write("A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.\n")
         if project.folders:
             out.write(f"{THERE if on_the_mac else 'Would also connect, from FOLDERS in its lobster.conf'}: "
                       f"{', '.join(project.folders)}\n")
         out.write(f"Would name the session: {name}\n")
         out.write(f"Dry run: nothing was sent or {'started' if a.background else 'opened'}.\n")
-        return
+        return bool(passed)
     prints.last_look(err)
     updated, kept, added = [], None, []
     if add:
@@ -1944,7 +1961,9 @@ def start(a, s, env, today, out, err, sleep):
         pace(s, env, a.project, a.pace)
     send(s, env, a.project, f"Start: {a.project}", body, err, urgent=False)       # a new session reads its mail first
     out.write(f"Sent the Start message to {a.project}.\n")
-    if not a.background:
+    if why_form:
+        out.write(f"--no-form: the form is opened all the same: {why_form}.\n")
+    if not a.background and not passed:
         run(["open", link], env, "open")
     if project.folders:
         out.write(f"{THERE if on_the_mac else 'Also connected, from FOLDERS in its lobster.conf'}: "
@@ -1954,12 +1973,16 @@ def start(a, s, env, today, out, err, sleep):
         start_in_background(project, s, env, bg, mode, out, sleep, today)
         if isolation == "none":
             out.write(UNISOLATED.format("may edit"))
+    elif passed:
+        out.write("No form was opened (--no-form), so nothing has started yet. Pass these to the app's start_session, each value as it stands:\n"
+                  + noform.lines(project, name, code_line(project, name), passed, link))
     elif project.session == "cowork":
         out.write(f"Opened a Claude session for {a.project}: confirm its folders, then send its first line.\n")
     else:
         out.write(f"Opened a Claude Code session for {a.project}: confirm its folder, then send its first line.\n")
         out.write(f"Ask a bernstein session in the desktop app to set its model and effort to "
                   f"{project.model}, {project.effort}.\n")
+    return bool(passed)
 
 
 def own(mailbox, s):
@@ -3648,8 +3671,9 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     """conduct restart (PLAN.md, "`conduct restart`", Settled 203): stop a project's session and wait for its handover, as
     conduct stop --wait; start the next, as conduct start, with a brief to carry on; then wait for a new session to be
     opened in its folder. 0 once one is; 5 when the handover does not come, or when it has and the old session is still at
-    work or cannot be seen (nothing started); 8 when no new session is opened in RESTART_OPEN_WAIT seconds."""
-    briefed = f" --brief {shlex.quote(a.brief)}" if a.brief is not None else ""
+    work or cannot be seen (nothing started); 8 when no new session is opened in RESTART_OPEN_WAIT seconds. With --no-form, where no
+    form had to be opened, it ends with 0 once what start_session needs is printed: no session can begin before the caller has called it."""
+    briefed = (" --no-form" if a.no_form else "") + (f" --brief {shlex.quote(a.brief)}" if a.brief is not None else "")
     lines = (f"conduct restart {a.project}" + (f" --wait {a.wait}" if a.wait is not None else "") + briefed, f"conduct start {a.project}{briefed}")
     if a.wait is None:
         a.wait = RESTART_WAIT
@@ -3700,7 +3724,8 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     stopping = SimpleNamespace(project=a.project, all=False, wait=a.wait, dry_run=a.dry_run, keep=False, no_ring=False, restarting=True)
     starting = SimpleNamespace(project=a.project, brief=None, brief_text=brief, pace=None, name=None, again=True,
                                background=False, isolation=None, permission_mode=None, dry_run=a.dry_run, facts_to=None,
-                               restarting=old)
+                               restarting=old, no_form=a.no_form)
+    the_opening = "starting the next" if a.no_form else "opening the link"
     link = link_for(project, s["MAIL_ROOT"], os.path.dirname(s["LOBSTER_MAIL"]), session_name(a.project, today, None))
     if handed_over(entry):              # no Stop will be sent, so a restart before this one may have left its Start unread, however long ago
         handed_at, start_at = after_handover(a.project, s, env, now_of())
@@ -3721,11 +3746,12 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                 raise Stop(5, f"{a.project}: no Stop would be sent and it has not handed over: nothing would be started")
             out.write(f"Would wait up to {a.wait} seconds for its handover, then start the next session.\n")
         if old or (on_the_mac and found is None):
-            out.write(f"Would wait up to {gone} seconds for its old session to leave its folder before opening the link, and open nothing if it is "
+            out.write(f"Would wait up to {gone} seconds for its old session to leave its folder before {the_opening}, and open nothing if it is "
                       "still at work then, or if whether it is there cannot be read.\n")
-        start(starting, s, env, today, out, err, napping)
-        out.write(f"Would wait up to {opening} seconds for Squirrel to open it.\n")
-        if on_the_mac:
+        unopened = start(starting, s, env, today, out, err, napping)
+        out.write("Would end there: start_session's session would not be waited for.\n" if unopened
+                  else f"Would wait up to {opening} seconds for Squirrel to open it.\n")
+        if on_the_mac and not unopened:
             out.write(f"Would open the same link once more if no new session is alive {reopen} seconds after it was "
                       "opened (never a second Start).\n")
         out.write("Dry run: nothing was sent or opened.\n")
@@ -3754,7 +3780,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         found, unread = read_live(s, env)
         how = said = None
         if found is None or [x for x in live.there(found, project.folder) if ids is None or x["id"] in ids]:
-            say(f"Waiting up to {gone} seconds for its old session to leave its folder before opening the link.")
+            say(f"Waiting up to {gone} seconds for its old session to leave its folder before {the_opening}.")
             how, said = wait_to_go(s, env, project.folder, ids, gone, napping)
         if how == "alive":
             found, unread = read_live(s, env)                       # read again, for what each is doing now
@@ -3767,11 +3793,13 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         elif how == "alive":
             old = starting.restarting = old | {x["id"] for x in there}
             starting.old_said = quiet_beside(project, there, said, lines, s, env, now_of())
-            say(f"Its old session is still alive after {said} seconds, and does nothing any more: opening the link beside it.")
+            say(f"Its old session is still alive after {said} seconds, and does nothing any more: {the_opening} beside it.")
     found, unread = read_live(s, env) if on_the_mac else (None, None)
     before = old | {x["id"] for there in (found or {}).values() for x in there}
     since = now_of() if found is None else None
-    start(starting, s, env, today, out, err, napping)
+    if start(starting, s, env, today, out, err, napping):
+        say("Step 3 of 3 is start_session's: its session is not waited for here. Once it is called, conduct status shows whether it is alive.")
+        return 0
     if not on_the_mac:
         say(f"{a.project} runs in Claude Cowork: whether its new session was opened cannot be seen from the Mac.")
         return 0
@@ -3860,7 +3888,7 @@ def restart_conductor(a, s, env, today, out, err, sleep, clock=None):
     nothing. 0 once the new session is there; 8 when none is in RESTART_OPEN_WAIT seconds; 3 when it is not that session's to run, another session is alive
     in the folder, or no handover of this session waits; 2 for a project's flag."""
     name = a.project
-    for flag, given in (("--brief", a.brief), ("--wait", a.wait)):
+    for flag, given in (("--brief", a.brief), ("--wait", a.wait), ("--no-form", a.no_form or None)):
         if given is not None:
             raise Stop(2, f"{flag} is for a project's restart: {name} is a conductor, whose next session reads its "
                           "handover and is opened at once (conduct --help shows the form)")

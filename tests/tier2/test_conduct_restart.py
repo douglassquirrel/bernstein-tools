@@ -334,7 +334,7 @@ def test_a_cowork_project_is_restarted_and_its_new_session_said_to_be_out_of_sig
 
 def test_help_names_restart(world):
     code, out, _ = world.conduct("--help")
-    assert code == 0 and "conduct restart <project> [--brief FILE] [--wait SECONDS] [--dry-run]" in out
+    assert code == 0 and "conduct restart <project> [--brief FILE] [--wait SECONDS] [--no-form] [--dry-run]" in out
 
 
 
