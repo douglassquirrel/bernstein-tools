@@ -201,3 +201,83 @@ def test_an_account_with_nothing_counted_has_no_sum_in_the_text(world):
         replied(world, folder, ident, 10)
     out = world.conduct("tokens", STEWS, SOUPS, "pies-tools")[1]
     assert "all on the first Claude account: 2 replies" in out and "all on the Claude account second" not in out
+
+
+# --- gardener's four points on piece 4 ---
+
+waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
+
+
+def closed(world, account, *argv):
+    """conduct tokens with the further account's folder closed to it."""
+    os.chmod(os.path.join(account, "projects"), 0)
+    try:
+        return world.conduct("tokens", *argv)
+    finally:
+        os.chmod(os.path.join(account, "projects"), 0o755)
+
+
+@waiting
+def test_all_counts_the_rest_where_one_account_s_folder_cannot_be_read_and_says_that_the_sum_is_not_whole(world):
+    _stews, _soups, account = spent(world)
+    why = f"the transcripts in {account}/projects cannot be read (Permission denied)"
+    code, out, err = closed(world, account, "--all")
+    assert (code, err) == (4, f"conduct: not all was counted: {why}\n")
+    assert [line.split(";")[0] for line in out.splitlines()[1:]] == [
+        f"{ON}: NOT COUNTED: {why}.", f"{SOUPS}: 1 reply in 1 session", "all on the first Claude account: 1 reply in 1 session",
+        "all on the Claude account second: NOT COUNTED", "all, but for what was not counted: 1 reply in 1 session"]
+    code, out, _err = closed(world, account, "--all", "--json")
+    got = json.loads(out)
+    assert code == 4 and [(r["project"], r["counted"]) for r in got["projects"]] == [(STEWS, False), (SOUPS, True)]
+    assert (got["total"]["whole"], got["total"]["tokens"]["output"]) == (False, 1000)
+    assert [(one["account"], one["whole"]) for one in got["by_account"]] == [(None, True), ("second", False)]
+
+
+@waiting
+def test_a_total_that_is_whole_says_so_only_where_a_further_account_is_in_use(world):
+    spent(world)
+    got = rows_of(world, "tokens", "--all")
+    assert got["total"]["whole"] is True and [one["whole"] for one in got["by_account"]] == [True, True]
+
+
+def test_all_with_the_first_account_s_folder_closed_ends_as_it_did(world):
+    spent(world)
+    os.chmod(store(world), 0)
+    try:
+        code, out, err = world.conduct("tokens", "--all")
+    finally:
+        os.chmod(store(world), 0o755)
+    assert (code, out) == (4, "") and err == f"conduct: the transcripts in {store(world)} cannot be read (Permission denied)\n"
+
+
+@waiting
+def test_a_beginning_that_fits_a_session_on_each_account_is_refused(world):
+    (stews, _soups), account = two(world)
+    on_second(world, account, replied(world, stews, ONE, 2000))
+    replied(world, stews, ONE[:-1] + "9", 300)
+    code, out, err = world.conduct("tokens", STEWS, "--session", ONE[:8])
+    assert (code, out) == (3, "") and err == (f"conduct: 2 sessions of {STEWS} have an id that begins {ONE[:8]}: give more of it; nothing was counted\n")
+    assert world.conduct("tokens", STEWS, "--session", ONE)[0] == 0
+
+
+@waiting
+def test_an_account_line_with_no_accounts_set_leaves_what_the_first_holds_counted(world):
+    stews, _soups, _account = spent(world)
+    replied(world, stews, TWO, 300)
+    world.write_conf("")
+    prices(world)
+    got = rows_of(world, "tokens", STEWS)["projects"]
+    assert [(r.get("account"), r["counted"], r["tokens"]["output"]) for r in got] == [("second", False, 0), (None, True, 300)]
+
+
+@waiting
+@pytest.mark.parametrize("verb", ["startup", "tokens"])
+def test_a_project_whose_account_cannot_be_read_is_not_taken_for_one_of_the_first_unsaid(world, verb):
+    """The project's file is read once more here, after it was found to be right: it can go bad only in between."""
+    from bernstein import conduct
+    _stews, _soups, _account = spent(world)
+    real = conduct.account_of
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(conduct, "account_of", lambda name, s: (None, "gone bad") if name == STEWS else real(name, s))
+        code, _out, err = world.conduct(verb, STEWS)
+    assert code == 0 and err == f"conduct {verb}: which Claude account {STEWS} is on is not known (gone bad): it is taken for one of the first\n"
