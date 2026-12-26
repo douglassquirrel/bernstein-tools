@@ -86,7 +86,6 @@ def test_check_leaves_one_at_work_alone(factory):
     assert acts(factory.world) == [] and f"{SOUPS}: awake (busy)" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_check_says_where_it_cannot_tell_whether_one_is_at_work(factory):
     factory.look(0)
     behind(factory, SOUPS, [])
@@ -147,7 +146,6 @@ def in_doubt(world):
     os.remove(os.path.join(world.home, ".claude", "projects", "-invented", f"{A}.jsonl"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_job_is_named_above_the_line_that_would_end_it_also_where_the_turn_is_not_over_or_that_cannot_be_told(world):
     in_doubt(world)
     world.processes(ONE_JOB)
@@ -157,7 +155,6 @@ def test_a_job_is_named_above_the_line_that_would_end_it_also_where_the_turn_is_
     assert stopped(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_that_its_commands_cannot_be_read_is_said_there_too(world):
     handed_over(world, AT_WORK)
     world.processes("  300     1 05:00:00 something else\n")
@@ -165,7 +162,6 @@ def test_that_its_commands_cannot_be_read_is_said_there_too(world):
         world.conduct("stop", SOUPS)[2])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_says_what_it_would_wait_for(world):
     would = f"Would end {SOUPS}'s background session {ID} once "
     in_doubt(world)
@@ -175,6 +171,8 @@ def test_the_dry_run_says_what_it_would_wait_for(world):
     assert f"{would}its turn is seen to be over ({CANNOT_TELL}), and only once this is over: {JOB}.\n" in world.conduct("stop", SOUPS, "--dry-run")[1]
     talk(world, AT_WORK)
     assert f"{would}it is idle, and only once this is over: {JOB}.\n" in world.conduct("stop", SOUPS, "--dry-run")[1]
+    world.processes(WARM)
+    assert f"{would}it is idle.\n" in world.conduct("stop", SOUPS, "--dry-run")[1]
 
 
 def test_one_still_in_its_turn_is_not_ended(world):

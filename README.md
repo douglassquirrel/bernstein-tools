@@ -1253,7 +1253,7 @@ in its folder is refused while it is. `conduct stop` therefore ends it with `cla
   is waited for. Where its transcript has grown between the two, a short turn may have started another job, so it is looked at again 10 seconds later (`… is still open: its
   transcript grew while it was looked at` where the time runs out first).
 - **How long:** `--wait SECONDS`, or 120 seconds when none is given and there is such a session, looking every 10. If it runs out:
-  exit 5, with why it is still open and the line to run.
+  exit 5, with why it is still open, what it still runs though it is busy too, and the line to run.
 - **Afterwards** the listing must no longer show it: if it does, or `claude stop` fails, exit 7.
 - **`--keep`** leaves it open, as before. **`--dry-run`** says "Would end …", now or once it has handed over.
 - **`dream --then stop`** hands over long after the command has gone, so it ends nothing: it prints the `conduct stop` line to run
@@ -1616,6 +1616,7 @@ it, since its session cannot be seen from the Mac.
 | `HELD UP` | mail unread for over 20 minutes behind one turn, behind a question to Squirrel, or while something of its own runs | tells bernstein |
 | `OUT OF SIGHT` | its project, its mail or its handover cannot be read; also a project on duty that was never on the list because it cannot be read | tells bernstein |
 | (no word) `in a state that is not known (the app says "…")` | the app gives its session a state that this command has no name for, or none | nothing; it is **not counted as awake** and is listed by itself |
+| (no word) `claude lists it as busy, and its transcript cannot tell whether its turn is over` | a session in the background, which `claude` lists as busy for as long as any command of its own runs, and no transcript of it can be read that tells more | the same; its mail unread for over 20 minutes is `HELD UP` |
 
 - **Where no session of two projects or more is in a state that is known,** the app's listing has changed: the check says `NOT SEEN: no session is in a state that is known
   (the app says "…"), so who is awake is not known`, tells bernstein once that it is blind, and ends with 4. A state that is known is busy, idle or waiting for an answer.
@@ -2881,6 +2882,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's reading): **where `conduct` cannot tell whether the turn of a session in the background is over, it says so in place of "busy", and `conduct stop` names what
+  still runs also of a session that is not idle.** `conduct check` says `claude lists it as busy, and its transcript cannot tell whether its turn is over`, and no longer counts such a
+  one as awake (in its `--json`: `awake` null), so podium lists it too; nothing is done to it. `stop --dry-run` says `Would end … once its turn is seen to be over (…)` for it. After
+  the wait `stop` says `… is still open: it is busy; it has a command of its own running (…)`, with the line that would end it "with whatever it runs".
 - 26 December 2026 (gardener's reading): **`conduct restart` opens nothing beside an old session in the background that `claude` lists as busy though its turn is over, where no command
   or helper agent of its own is found that would explain it:** `whether it has commands of its own running is not known`, exit code 5. `conduct stop` leaves such a one open already, so
   this is met only where `stop` had to leave the session out, as with one that is listed with no id.

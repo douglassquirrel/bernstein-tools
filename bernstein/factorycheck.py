@@ -92,15 +92,19 @@ def gone_words(one):
 
 
 UNKNOWN = "in a state that is not known"
+CANNOT_TELL = "claude lists it as busy, and its transcript cannot tell whether its turn is over"
 
 
 def doing(one):
-    """What its sessions are doing, in a word or two: "idle" only when every one is, and UNKNOWN for a state that we have no name for."""
-    states = [session["status"] for session in present(one)]
+    """What its sessions are doing, in a word or two: "idle" only when every one is, CANNOT_TELL where one may be busy or not, and UNKNOWN for a state
+    that we have no name for."""
+    states = [CANNOT_TELL if session["status"] == "busy" and session.get("unsure") else session["status"] for session in present(one)]
     if "busy" in states:
         return "busy"
     if "waiting" in states:
         return "at a question to Squirrel"
+    if CANNOT_TELL in states:
+        return CANNOT_TELL
     return "idle" if all(state == "idle" for state in states) else UNKNOWN
 
 
@@ -121,7 +125,7 @@ def all_unknown(ones):
 
 def awake(one, wrong):
     """Whether a project is awake: True, False where no session is there or something is wrong with it, None where its state is not known."""
-    return False if wrong or not present(one) else None if doing(one) == UNKNOWN else True
+    return False if wrong or not present(one) else None if doing(one) in (UNKNOWN, CANNOT_TELL) else True
 
 
 NOT_KNOWN = "not known"             # damped, where conduct cannot read whether the rods are in

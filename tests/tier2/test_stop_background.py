@@ -390,11 +390,12 @@ def test_the_dry_run_of_a_running_session_says_it_would_end_it_later(world):
     assert "Would end" not in world.conduct("stop", "soups-tools", "--dry-run", "--keep")[1]
 
 
-def test_the_dry_run_of_a_busy_one_that_has_handed_over(world):
+def test_the_dry_run_of_a_busy_one_with_no_transcript_that_has_handed_over(world):
     folder = claw(world, None, handover=True)
     world.live([one(folder, status="busy")])
     out = world.conduct("stop", "soups-tools", "--dry-run")[1]
-    assert f"Would end soups-tools's background session {ID} once it is idle.\n" in out
+    assert (f"Would end soups-tools's background session {ID} once its turn is seen to be over (claude lists it as busy, and its transcript cannot tell whether "
+            "its turn is over).\n") in out
 
 
 def test_dream_then_stop_gives_the_line_that_ends_it_and_ends_nothing(world):

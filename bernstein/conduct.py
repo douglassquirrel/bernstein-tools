@@ -2985,7 +2985,7 @@ def why_not_idle(session, entry):
     if session["status"] == "idle":
         return None
     if session.get("unsure"):
-        return "claude lists it as busy, and its transcript cannot tell whether its turn is over"
+        return factorycheck.CANNOT_TELL
     return "it is busy" if session["status"] == "busy" else "it is not idle"
 
 
@@ -3029,6 +3029,7 @@ class Endings:
         self.on = Accounts(s, env)
         self.at_work = set()                                 # those left open for what they run of their own
         self.watched = {}                                    # {project: (its transcript as it was, since when it has been seen to be so)}
+        self.not_idle = {}                                   # {project: its session as last read, where that was not idle}
         self.open, self.why, self.failures = {}, {}, []      # open: {project: its session's short id}
 
     def there(self, name):
@@ -3066,13 +3067,19 @@ class Endings:
         """The dry run's line for a project whose session would be ended."""
         ident, there = self.open[name], self.there(name)[0] or []
         work = still_runs(there[0], *self.on.of(name)) if len(there) == 1 else None
+        why = why_not_idle(there[0], entry) if len(there) == 1 else None
         if not handed_over(entry):
-            when = " once it has handed over" + (f", and only once this is over: {work}" if work else "")
-        elif len(there) == 1 and why_not_idle(there[0], entry) is None:
-            watch = f" once it has been seen for {NEVER_TAKEN_UP} seconds to write nothing: {LIES}" if there[0].get("silent") else ""
-            when = f" only once this is over: {work}" if work else watch
-        else:
+            when = " once it has handed over"
+        elif why == factorycheck.CANNOT_TELL:
+            when = f" once its turn is seen to be over ({why})"
+        elif why or len(there) != 1:
             when = " once it is idle"
+        elif there[0].get("silent") and not work:
+            when = f" once it has been seen for {NEVER_TAKEN_UP} seconds to write nothing: {LIES}"
+        else:
+            when = ""
+        if work:
+            when += f"{', and' if when else ''} only once this is over: {work}"
         out.write(f"Would end {name}'s background session {ident}{when}.\n")
 
     def look(self, boxes, out):
@@ -3095,7 +3102,11 @@ class Endings:
             del self.open[name]
         else:
             self.why[name] = why_not_idle(there[0], entry)
-            return None if self.why[name] else there[0]
+            self.at_work.discard(name)
+            self.not_idle.pop(name, None)
+            if self.why[name] is None:
+                return there[0]
+            self.not_idle[name] = there[0]
         return None
 
     def _end(self, name, entry, out):
@@ -3109,8 +3120,8 @@ class Endings:
         before = stat_of(store, session["id"])
         seen_for = self.silence(name, before)
         self.why[name] = still_runs(session, *self.on.of(name))
-        self.at_work = self.at_work | {name} if self.why[name] else self.at_work - {name}
         if self.why[name]:
+            self.at_work.add(name)
             return
         again = listing(self.s, self.env, self.sleep).get(name)
         if not handed_over(again):            # taken up again since it was read
@@ -3156,9 +3167,14 @@ class Endings:
         return claude_accounts.typed(self.on.of(name)[1], [self.s["CLAUDE"], "stop", ident])
 
     def still_open(self, seconds):
-        """One line for each session that could not be ended in the time."""
+        """One line for each session that could not be ended in the time. What one that was not idle still runs is read here, and named above the line that
+        would end it."""
         for name, ident in self.open.items():
             why = self.why[name]
+            work = still_runs(self.not_idle[name], *self.on.of(name)) if name in self.not_idle and why != WAITS else None
+            if work:
+                why = f"{why}; {work}"
+                self.at_work.add(name)
             how = (f"To end it once it has: conduct stop {name}" if why == "it has not handed over" else
                    f"Answer it, then: conduct stop {name}" if why == WAITS else
                    f"To end it once that is over: conduct stop {name}; to end it now, with whatever it runs:\n"
