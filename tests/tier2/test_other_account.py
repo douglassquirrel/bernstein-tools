@@ -183,3 +183,138 @@ def test_the_standing_check_says_nothing_of_it_where_nobody_put_it_on_the_list(w
         f.write("".join(f"{key}={world.home}/{key.lower()}\n" for key in ("AT_WORK", "CHECK_STATE", "CHECK_LOG")))
     _, out, _ = world.conduct("check", "--dry-run")
     assert STEWS not in out
+
+
+# --- gardener's four points on piece 2 ---
+
+waiting_for_the_code = pytest.mark.xfail(strict=True, reason="waiting for the code")
+NO_TEXT = b"KIND=code\nSELF=stews-tools\nACCOUNT=\xff\n"
+
+
+def unreadable(world, conf=SIGNED, duty="stale"):
+    """stews-tools with a lobster.conf that is no text, and soups-tools on the first account: on duty, and nobody alive in the listing."""
+    world.write_conf(conf)
+    folders = claw(world, STEWS), claw(world, SOUPS)
+    with open(os.path.join(folders[0], "lobster.conf"), "wb") as f:
+        f.write(NO_TEXT)
+    world.listing([entry(STEWS, duty), entry(SOUPS, "fresh")])
+    world.live([session(folders[1])])
+    return folders
+
+
+@waiting_for_the_code
+@pytest.mark.parametrize("dry", [(), ("--dry-run",)])
+@pytest.mark.parametrize("verb", ["reset", "stop", "cancel", "ring"])
+def test_an_account_that_cannot_be_read_is_not_taken_for_the_first(world, verb, dry):
+    folders = unreadable(world)
+    before = [tree(folder) for folder in folders]
+    code, out, err = world.conduct(verb, STEWS, *dry)
+    assert (code, out) == (3, "") and acted(world) == [] and [tree(folder) for folder in folders] == before
+    assert err == (f"conduct: which Claude account {STEWS} is on is not known ({folders[0]}/lobster.conf is not plain UTF-8 text), and conduct {verb} "
+                   "works on the first account alone: nothing was done. Put that right first\n")
+
+
+@waiting_for_the_code
+def test_all_passes_over_one_whose_account_cannot_be_read_and_says_so(world):
+    folder = unreadable(world, duty="fresh")[0]
+    code, out, _ = world.conduct("dormant", "--all")
+    assert code == 0 and [c["args"][c["args"].index("--to") + 1] for c in sent(world)] == [SOUPS]
+    assert out.startswith(f"Passed over: {STEWS}: which Claude account it is on is not known ({folder}/lobster.conf is not plain UTF-8 text).\n")
+
+
+@waiting_for_the_code
+def test_a_project_in_two_places_has_no_account_that_is_known(world):
+    folder = unreadable(world, duty="fresh")[0]
+    other = world.project("stews", "non-code"), world.project("stews", "code", sister="")
+    world.listing([entry("stews", "stale")])
+    code, out, err = world.conduct("reset", "stews")
+    assert (code, out) == (3, "") and acted(world) == [] and folder not in err
+    assert f"which Claude account stews is on is not known (stews is in two places, {other[0]} and {other[1]}" in err
+
+
+@waiting_for_the_code
+def test_a_notice_does_not_ring_one_whose_account_cannot_be_read(world):
+    from bernstein import conduct
+    folder = unreadable(world)[0]
+    ringer = conduct.Ringer(conduct.settings_of(world.env()), world.env(), waiting=False)
+    assert ringer.judge(STEWS) == (None, f"which Claude account it is on is not known ({folder}/lobster.conf is not plain UTF-8 text)")
+
+
+def test_with_one_account_a_file_that_cannot_be_read_stops_reset_no_more_than_before(world):
+    unreadable(world, conf="")
+    code, out, err = world.conduct("reset", STEWS, "--dry-run")
+    assert (code, err) == (0, "") and "Would give up the duty of" in out and "account" not in out
+
+
+@waiting_for_the_code
+@pytest.mark.parametrize("dry, head", [((), "NOT STOPPED"), (("--dry-run",), "WOULD NOT BE STOPPED")])
+def test_stop_all_ends_with_whom_it_did_not_stop(world, dry, head):
+    folders = both(world)
+    world.live([session(folder, name=os.path.basename(folder)) for folder in folders])     # each with a name of its own: a name two have is not rung
+    code, out, _ = world.conduct("stop", "--all", *dry)
+    assert code == 0 and out.splitlines()[-1] == f"{head}, on another Claude account: {STEWS}: stop it by hand."
+
+
+@waiting_for_the_code
+def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(world):
+    folders = both(world)
+    world.listing([entry(STEWS, "fresh"), entry(SOUPS)])
+    world.live([])
+    code, out, _ = world.conduct("stop", "--all")
+    assert code == 0 and out.splitlines()[-2:] == ["Nobody is on duty anywhere but bernstein: nothing to stop.",
+                                                   f"NOT STOPPED, on another Claude account: {STEWS}: stop it by hand."]
+    world.listing([entry(STEWS, "fresh"), entry(SOUPS, "fresh")])
+    world.live([session(folder) for folder in folders])
+    code, out, _ = world.conduct("stop", "--all", "--wait", "10")
+    assert code == 5 and out.splitlines()[-1] == f"NOT STOPPED, on another Claude account: {STEWS}: stop it by hand."
+
+
+@waiting_for_the_code
+def test_stop_all_names_several_and_those_not_known_apart(world):
+    unreadable(world, duty="fresh")
+    for name in ("broths-tools", "pies-tools"):
+        claw(world, name, "second")
+    assert world.conduct("stop", "--all")[1].splitlines()[-2:] == [
+        "NOT STOPPED, on another Claude account: broths-tools, pies-tools: stop them by hand.",
+        f"NOT STOPPED, on a Claude account that is not known: {STEWS}: stop it by hand."]
+
+
+def test_no_other_all_says_so_at_its_end(world):
+    both(world)
+    for verb in ("dormant", "dream", "ring"):
+        assert "NOT STOPPED" not in world.conduct(verb, "--all")[1], verb
+
+
+@waiting_for_the_code
+@pytest.mark.parametrize("dry", [(), ("--dry-run",)])
+def test_set_conf_does_not_move_a_project_away_from_under_a_session_of_the_first_account(world, dry):
+    world.write_conf(SIGNED)
+    folder = claw(world, STEWS)
+    world.listing([entry(STEWS)])
+    world.live([session(folder, name="stews-tools · 18 October")])
+    before = tree(folder)
+    code, out, err = setconf(world, STEWS, "ACCOUNT=second", *dry)
+    assert (code, out) == (3, "") and tree(folder) == before
+    assert err == ('set-conf: a session is alive in its folder ("stews-tools · 18 October", idle), on the first Claude account, where conduct could not '
+                   f"end it once {STEWS} is on another: end it first (archive it in the app; conduct stop {STEWS} for one in the background), then run "
+                   "this again; nothing was changed\n")
+
+
+@waiting_for_the_code
+def test_set_conf_does_not_take_a_listing_it_cannot_read_for_nobody(world):
+    world.write_conf(SIGNED)
+    folder = claw(world, STEWS)
+    world.listing([entry(STEWS)])
+    world.live("no JSON")
+    before = tree(folder)
+    code, out, err = setconf(world, STEWS, "ACCOUNT=second")
+    assert (code, out) == (4, "") and tree(folder) == before
+    assert err.startswith("set-conf: whether a session of the first Claude account is alive in its folder is not known (") and "did not print" in err
+
+
+def test_set_conf_asks_claude_nothing_for_any_other_setting(world):
+    world.write_conf(SIGNED)
+    claw(world, STEWS)
+    world.listing([entry(STEWS)])
+    assert setconf(world, STEWS, "MODEL=opus", "--dry-run")[0] == 0
+    assert [c for c in world.calls() if c["prog"] == "claude"] == []
