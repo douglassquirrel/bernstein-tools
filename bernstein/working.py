@@ -16,7 +16,7 @@ import json
 import os
 import re
 
-from bernstein.context import reply_ends
+from bernstein.context import CUT_SHORT, reply_ends
 
 TRANSCRIPT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 WORDS = 160             # characters of a description kept
@@ -131,7 +131,6 @@ def helpers_writing(transcripts, transcript_id, now, minutes, apart=False):
 
 
 HANDS_OVER = ("SubagentHandback", "StructuredOutput")       # the tools by which a helper, or a workflow's, gives its report: the answer to one is its last line
-CUT_SHORT = "[Request interrupted by user"                  # how the line begins that is written last for a helper that its session stopped
 
 
 def parts_of(row):

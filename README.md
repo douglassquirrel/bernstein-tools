@@ -1291,8 +1291,9 @@ the line is always:
   session lies unread, each with why (it waits for an answer, no session is alive in its folder, two are, something could not be read), and those still in a turn last,
   with their number: `the Stop message lies unread in the mailbox of 2 projects whose session is still in a turn: ...`. `--no-ring` looks at nobody again.
 - **Whether a turn is over** is what the listing says (idle) of a session opened in the app. One in the background is listed as busy for as long as any command of its
-  own runs, its mail watch and `keep-warm` too, so there the end of its transcript tells; where that cannot be read, or a message waits in the session's queue, which would begin
-  the next turn at once, it counts as in a turn. **Every command but `rename-lobster` and `promote-lobster` goes by this**
+  own runs, its mail watch and `keep-warm` too, so there the end of its transcript tells: a reply that ends the turn, or "[Request interrupted by user]"; what a command of
+  `claude`'s own writes (`/cost`, `/compact`) is no turn. Where that cannot be read, or a message waits in the session's queue, which would begin the next turn at once, it counts
+  as in a turn. A message or a notice that `claude` has let lie for a minute with nothing written begins none (after a helper's end one may lie for good). **Every command but `rename-lobster` and `promote-lobster` goes by this**
   (since 26 December 2026): such a session is `idle` in `conduct status` (and `live.status` of its `--json`), on podium and for `conduct check`, which rings it when it has
   fallen asleep; and `conduct stop` ends it after its handover though its `keep-warm` runs, but not while a job or a helper agent of its own does, which it names.
 - **In a run for everybody the sessions and the duty are read again before each ring but the first,** since a ring takes up to a minute and a half: who has handed over
@@ -2876,6 +2877,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's reading, and bernstein's trials): **a session in the background no longer counts as busy for good** where its turn was interrupted by hand, where
+  `/compact` or another command of `claude`'s own was the last thing done, or where a helper's end left a notice that `claude` never answers: it is `idle`, so `conduct stop` ends it
+  after its handover and `conduct check` rings it when it has fallen asleep. Where its transcript cannot tell, `conduct stop` says so in place of "it is busy": `claude lists it as
+  busy, and its transcript cannot tell whether its turn is over`. podium needs no restart for this.
 - 26 December 2026 (gardener's reading of the changes below): **`conduct start --beside` and `conduct restart` open nothing beside an old session that the Mac's process list does
   not show:** `whether it has commands of its own running is not known`, where they took it for one that runs nothing. And where a helper agent holds the next session up, they say
   what to do if it died without a word: `...; one that died without a word never ends: if so, archive the old session, "soups-tools · 18 October" (id 00000000-...), in the app, then

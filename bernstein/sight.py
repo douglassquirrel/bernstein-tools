@@ -35,7 +35,8 @@ def not_set_up(folder):
 
 def listing_of(s, env, name):
     """live.read of the account called name ("" for the first); (None, why) for a further one whose folder is not named in the settings or is not set up,
-    which is then not asked. A session called idle here though claude lists it as busy keeps claude's word as "listed"."""
+    which is then not asked. A session called idle here though claude lists it as busy keeps claude's word as "listed"; one whose transcript cannot tell
+    stays busy, and is "unsure"."""
     if name:
         folders = claude_accounts.folders(s, env["HOME"])
         why = claude_accounts.unknown(name, s, env["HOME"], conf_path(env)) or not_set_up(folders[name])[0]
@@ -45,8 +46,9 @@ def listing_of(s, env, name):
     store = claude_accounts.store(s, env["HOME"], name)
     for session in (session for there in (found or {}).values() for session in there):
         # claude lists one in the background as busy for as long as a command of its own runs, its mail watch and keep-warm too: its transcript tells
-        if session["kind"] == "background" and session["status"] == "busy" and turn_over(store, session["id"]):
-            session.update(status="idle", listed="busy")
+        if session["kind"] == "background" and session["status"] == "busy":
+            over = turn_over(store, session["id"])
+            session.update({"status": "idle", "listed": "busy"} if over else {"unsure": over is None})
     return found, why
 
 

@@ -2969,6 +2969,8 @@ def why_not_idle(session, entry):
         return WAITS
     if session["status"] == "idle":
         return None
+    if session.get("unsure"):
+        return "claude lists it as busy, and its transcript cannot tell whether its turn is over"
     return "it is busy" if session["status"] == "busy" else "it is not idle"
 
 

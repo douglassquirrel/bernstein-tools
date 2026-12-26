@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import time
 
 BLOCK = 1 << 20     # a transcript can be many megabytes, and the newest reply is near its end
 LIMIT = 10          # seconds: session-check answers at once, so one that has not by then is not going to
@@ -216,6 +217,9 @@ ENDS = ("end_turn", "stop_sequence")          # the stop reasons of a reply afte
 
 
 QUEUE_BACK = 1 << 22        # bytes from the end of a transcript in which a message that waits in the session's queue is looked for
+CUT_SHORT = "[Request interrupted by user"      # how the line begins that is written last of a turn that was stopped by hand; of a helper, by its session
+NEVER_TAKEN_UP = 60         # seconds with nothing written after which a message still in the queue, or a notice that no request follows, begins no turn: claude
+                            # takes either up within a second, or never
 
 
 def reply_ends(row):
@@ -224,8 +228,46 @@ def reply_ends(row):
     return row["type"] == "assistant" and isinstance(message, dict) and message.get("stop_reason") in ENDS
 
 
+def first_text(row):
+    """The text of a line of the talk, or that of its first part that has one; "" where there is none."""
+    message = row.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    texts = [part.get("text") for part in content if isinstance(part, dict)] if isinstance(content, list) else [content]
+    return next((text for text in texts if isinstance(text, str)), "").lstrip()
+
+
+class LastTurn:
+    """Whether the last turn of a session is over, from its lines given one by one from the end: over is None until a line says so."""
+
+    def __init__(self, quiet):
+        self.quiet = quiet              # whether nothing has been written for NEVER_TAKEN_UP seconds, as a function
+        self.over, self.seen, self.requested, self.own_command, self.compacted, self.lies = None, False, False, False, False, False
+
+    def request(self):
+        """A line of a request that claude made."""
+        self.requested = True
+
+    def talk(self, row):
+        """A line of the talk. What a command of claude's own writes (/cost, say: its name, then what it printed) is no turn, and is passed over; so is a
+        notice that claude has let lie, with the reminder written before it."""
+        text, self.seen = first_text(row) if row["type"] == "user" else "", True
+        if text.startswith("<local-command-std"):
+            self.own_command = True
+        elif self.own_command and text.startswith(("<command-name>", "<local-command-caveat>")):
+            self.compacted = self.compacted or text.startswith("<command-name>/compact<")
+        elif self.never_taken_up(row) or (self.lies and row["type"] == "user" and row.get("isMeta")):
+            self.lies = True
+        else:
+            self.over = bool(reply_ends(row) or text.startswith(CUT_SHORT) or (self.compacted and row.get("isCompactSummary")))
+
+    def never_taken_up(self, row):
+        """Whether a line is the notice that a task has ended, and claude has let it lie: after a helper's end a second one may open that it never answers."""
+        origin = row.get("origin")
+        return isinstance(origin, dict) and origin.get("kind") == "task-notification" and not self.requested and self.quiet()
+
+
 def turn_over(transcripts, transcript_id, block=BLOCK):
-    """Whether the turn of the session with that transcript is over: its last line of the talk itself, not a sub-agent's, is a reply that ends one, and no
+    """Whether the turn of the session with that transcript is over: its last line of the talk itself, not a sub-agent's, says so (LastTurn), and no
     message waits in its queue, which would begin the next at once: an `enqueue` line is written for each that comes, and a `dequeue` or a `remove` when it
     is given to the session, whose own line follows a `dequeue`. None where that is not known: not one transcript of that name, none that can be read, or
     no such line."""
@@ -234,14 +276,14 @@ def turn_over(transcripts, transcript_id, block=BLOCK):
     found = glob.glob(os.path.join(glob.escape(transcripts), "*", transcript_id + ".jsonl"))
     if len(found) != 1:
         return None
-    ended, last, waiting, back = None, True, 0, 0
+    turn, last, waiting, back = LastTurn(lambda: time.time() - os.path.getmtime(found[0]) > NEVER_TAKEN_UP), True, 0, 0
     try:
         for line in lines_from_the_end(found[0], block):
             back += len(line) + 1
-            if ended and back > QUEUE_BACK:
+            if turn.over and back > QUEUE_BACK:
                 break
             queue = b'"queue-operation"' in line
-            if not line.strip() or not (last or queue or not ended and (b'"user"' in line or b'"assistant"' in line)):
+            if not line.strip() or not (last or queue or not turn.over and any(kind in line for kind in (b'"user"', b'"assistant"', b'"api-request"'))):
                 continue
             last = False
             try:
@@ -252,15 +294,17 @@ def turn_over(transcripts, transcript_id, block=BLOCK):
             if kind == "queue-operation":
                 what = row.get("operation")
                 waiting += {"enqueue": 1, "dequeue": -1, "remove": -1}.get(what, 0)
-                if waiting > 0 or what == "dequeue" and not ended:
+                if waiting > 0 and not turn.quiet() or what == "dequeue" and not turn.seen:         # given out, and its own line is yet to come
                     return False
-            elif kind in ("user", "assistant") and not ended and not row.get("isSidechain"):
-                ended = reply_ends(row)
-                if not ended:
+            elif kind == "api-request" and not turn.over:
+                turn.request()
+            elif kind in ("user", "assistant") and not turn.over and not row.get("isSidechain"):
+                turn.talk(row)
+                if turn.over is False:
                     return False
     except OSError:
         return None
-    return ended
+    return turn.over
 
 
 NO_MODEL = "<synthetic>"        # what stands for the model in a reply that is claude's own, an error for the most part

@@ -260,7 +260,7 @@ def test_a_session_left_open_there_comes_with_the_line_for_that_account(world):
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS)])
     world.live([away(stews, name="at work", status="busy")], "second")
     code, _, err = world.conduct("stop", STEWS, "--wait", "10")
-    assert code == 5 and err.endswith(f"it is busy. To end it:\n  {lead(account)}claude stop {ID}\n")
+    assert code == 5 and err.endswith(f"its transcript cannot tell whether its turn is over. To end it:\n  {lead(account)}claude stop {ID}\n")
 
 
 def test_nobody_is_not_believed_of_an_account_that_was_signed_out_meanwhile(world, monkeypatch):
