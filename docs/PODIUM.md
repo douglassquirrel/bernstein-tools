@@ -31,7 +31,7 @@ down** (`conduct stop NAME --wait 600`, which rings; see Request 105 below), and
 points square with a gap between, each with its words ("Shut down NAME", "Restart NAME") on hover and for a screen reader, and reachable and
 pressed by keyboard. **Which entries (since 20 December 2026, Request 105):** those for which `conduct status --json` says the verb is `ok` in
 the row's `offers` (see "conduct status"): a running, quiet or stale session with one session alive has both; none where `conduct` would send
-nothing (two sessions alive with a stale duty, none alive, bernstein's own, a conductor's), no Restart on a feeler or a dormant session. Where
+nothing (two sessions alive with a stale duty, none alive, bernstein's own, a conductor's), no Restart on a dormant session or on a feeler that was asked to finish (Request 153). Where
 an entry cannot have one, no dead symbol is drawn. With an older `conduct` that gives no `offers`, the earlier rule holds (a running session).
 
 **Shut down rings, waits and says what is true (since 20 December 2026, Request 105).** The strip's Shut down is `conduct stop NAME --wait 600`:
@@ -66,7 +66,7 @@ line under **Just now** at the foot is a card of its own, with an edge and tint 
   asked to restart, waiting for its handover; handed over: set the model in its form and press send; restarted; or that it has not handed over after 15
   minutes. A second press meanwhile is refused (409). A conductor has no Shut down and no Cancel.
 - **Sent at `POST /strip`** (the token in the body, as `/run`): `{"action": {"verb": "stop" | "restart", "project": NAME}}`, answered at
-  once with 202 (`{"started", "project", "command"}`), 400 for what podium will not send (bernstein, a conductor, a feeler's restart, a
+  once with 202 (`{"started", "project", "command"}`), 400 for what podium will not send (bernstein, a conductor, a
   name not in the last listing, any other key), 409 when podium is already working on that project. `/run` is as it was, and refuses
   `restart` ("podium sends a restart from the strip only").
 - **At the same time.** The action runs in a thread of its own, `conduct` started with its output read a line at a time, and holds no lock

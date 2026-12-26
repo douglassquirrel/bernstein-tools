@@ -1328,8 +1328,9 @@ until you next talk to it.
     136): `ok` where one session of its is alive and no handover of its waits. A Stop is `ok` where it would be sent
     (a fresh duty, or the one session alive is to be rung: a stale or quiet duty, or none with no handover waiting) or would end the one background
     session that has handed over; not where two or more are alive and the duty is stale, none is alive, the listing could not be read (a fresh duty
-    is sent all the same), or for bernstein's own and a conductor's. A Restart is `ok` where its Stop is, and not for a feeler, a dormant session or a
-    project with nobody on duty and no session alive. podium draws the strip's symbols from it.
+    is sent all the same), or for bernstein's own and a conductor's. A Restart is `ok` where its Stop is, and not for a dormant session, a
+    project with nobody on duty and no session alive, or a feeler that was asked to finish (`why` says when) or of which that is not known, its mailbox being
+    unreadable: a feeler's lists of mail are read for this, and no other project's. podium draws the strip's symbols from it.
   - `live_listing`, beside `root`: `{"read": true, "why": null}`, or `false` with the reason.
   - `timed_runs`, beside `root` (Request 146): the sessions alive that one of the app's scheduled tasks started, wherever they run, each as
     `live_elsewhere` gives one; `null` when the listing cannot be read. They are in no mailbox's `live` and not in `live_elsewhere`.
@@ -1598,7 +1599,12 @@ it handed over and whatever its handover says of carrying on. Not for a project 
 however old it is, it stops with exit 3 and nothing is sent or opened, in the dry run too: its form may be open, after an exit 8 say. The message gives
 that Start's time, the link that opens the form again, and `conduct start NAME --again` for where you know that there is no such form.
 
-It refuses (exit 3, nothing sent) a feeler (finished with `conduct finish`, not restarted), a dormant session
+**A feeler** is restarted as any other project (since 26 December 2026, Request 153), on the Mac or in Claude Cowork, unless its job is ended: where the
+newest of bernstein's Start and Finish messages in its mailbox, closed ones too, is a Finish, it is refused (exit 3): `NAME was asked to finish at TIME: start
+it with conduct start if there is more to do: nothing was sent`. `conduct start` then opens its next session, and from that Start on it can be restarted
+again. Where its mailbox cannot be read, nothing is sent (exit 4). `conduct finish` is still what ends a feeler's job.
+
+It refuses (exit 3, nothing sent) a feeler that was asked to finish (above), a dormant session
 (speak to it first), and a project with nobody on duty, no session alive in its folder and no handover waiting (that is a plain `conduct
 start`); exit 2 for a `--wait` under 1 or a brief that cannot be read. `--dry-run` says what each step would do, sends
 nothing and opens nothing. For a conductor it does another thing, which the next section describes.
@@ -2983,6 +2989,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (Request 153): **`conduct restart` takes a feeler, and podium offers Restart on its entry,** as for any other project: the same checks, dry run, `--brief` and `--no-form`. Refused, and not offered, while a Finish stands: where bernstein's newest Start or Finish to it is a Finish. `conduct finish` is as it was. Needs one restart of podium.
 - 26 December 2026 (Squirrel's yes): **podium's Fuel page shows the forecast as a table:** the verdict on top, then a row for each bar with the per cent used, at the target, when the per cent is reached and the cost a point, the bar nearer its limit first. It takes the place of the long sentence, and of the sentence on the Fable bar. Nothing is left out. Needs one restart of podium.
 - 26 December 2026 (gardener's review of Request 152): **podium's Fuel page is right in every state of a target:** a bar at or over the target's per cent is "already used"; once the target's time has passed the time is that of the full bar; with the Fable bar named the main bar's figures follow; an assumed figure is called so. `conduct watch` that cannot print says how many events wait. Needs the same restart of podium.
 - 26 December 2026 (Request 152): **podium's Fuel page no longer gives the main bar's time as the Fable bar's.** With the Fable bar named in the forecast, its time, per cent and dollars a point are that bar's own (the last two beyond what was asked, at `product-manager`'s yes). `allowance_why` is said beside a forecast too. A time that falls after the reset is said as "not reached before the reset", or "the bar lasts to the reset"; it was said by its weekday, as if it were this week's. Needs one restart of podium.

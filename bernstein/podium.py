@@ -206,8 +206,8 @@ def buttons(row):
 
 def strip_verbs(row):
     """The verbs the strip offers on an entry (Request 104), in the order of their symbols: Stop where the Projects page offers it, and Restart
-    where the session is running and the project is not a feeler's. None on a dormant one; on a conductor's only what asks its own session to
-    restart itself (Request 136), where conduct offers it."""
+    where conduct offers it. None on a dormant one; on a conductor's only what asks its own session to restart itself (Request 136), where conduct
+    offers it. A conduct so old that it gives no `offers` restarts whatever is running, but refuses a feeler."""
     said = row.get("offers")
     if row.get("kind") == "conductor":
         asks = said.get("ask_restart") if isinstance(said, dict) else None
@@ -2250,7 +2250,7 @@ def cancellable(said):
 
 def later_command(action, names, kinds):
     """conduct's arguments for an action the strip sent (Request 104): Stop or Restart for one project in the listing podium last showed,
-    never bernstein's or a conductor's, never a feeler's Restart; or ask-restart for a conductor. Anything else is Refused."""
+    never bernstein's or a conductor's; or ask-restart for a conductor. Anything else is Refused."""
     if not isinstance(action, dict):
         raise Refused("an action must be a JSON object")
     verb = action.get("verb")
@@ -2274,8 +2274,6 @@ def later_command(action, names, kinds):
         return [ASK, project, "--wait", str(ASK_WAIT)]
     if kinds.get(project) == "conductor":
         raise Refused(f"{project} is a conductor: podium does not stop or restart it")
-    if verb == "restart" and kinds.get(project) == "feeler":
-        raise Refused(f"{project} is a feeler: it is finished, not restarted")
     return [verb, project, "--wait", str(STOP_WAIT)] if verb == "stop" else [verb, project]     # a Stop rings and waits (Request 105); cancel: as is
 
 

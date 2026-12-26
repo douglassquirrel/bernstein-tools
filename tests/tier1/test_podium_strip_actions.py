@@ -329,7 +329,6 @@ def test_a_shut_down_goes_to_conduct_stop_for_that_project_with_no_ring_and_no_d
     finish(panel)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_feelers_restart_goes_to_conduct_too(panel, popens):
     popens.script = [HOLD]
     code, said = panel.send_later({"verb": "restart", "project": "peep"})

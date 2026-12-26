@@ -107,7 +107,6 @@ def test_a_restart_is_not_offered_where_its_own_stop_would_send_nothing():
          "2 sessions are alive in its folder: which to ring is not clear")
 
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 FINISHED = "it was asked to finish at 08:00Z: start it with conduct start if there is more to do"
 
 
@@ -124,14 +123,12 @@ def feelers(entry, sessions, finished):
     return row["offers"], asked
 
 
-@WAITING
 def test_a_feeler_has_both_as_a_claw_has_and_no_restart_once_it_is_asked_to_finish():
     both = {"stop": {"ok": True, "why": None}, "restart": {"ok": True, "why": None}}
     assert feelers(box("fresh"), [session()], None) == (both, ["peep"])
     assert feelers(box("fresh"), [session()], FINISHED) == (dict(both, restart={"ok": False, "why": FINISHED}), ["peep"])
 
 
-@WAITING
 def test_a_feelers_mail_is_not_read_where_no_restart_would_be_offered_anyway():
     said, asked = feelers(box("stale", pace="relaxed", reported=DORMANT), [session()], None)
     assert said["restart"] == {"ok": False, "why": "it is dormant: speak to its session in the app first"} and asked == []
@@ -139,7 +136,6 @@ def test_a_feelers_mail_is_not_read_where_no_restart_would_be_offered_anyway():
     assert said["restart"] == said["stop"] and asked == []
 
 
-@WAITING
 def test_a_feeler_of_whom_it_was_not_asked_whether_it_is_to_finish_has_no_restart():
     says(offers(box("fresh"), [session()], kind="feeler"), "restart", False, "whether it was asked to finish is not known")
 

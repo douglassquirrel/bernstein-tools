@@ -1257,7 +1257,7 @@ def waiting_for(reported):
 
 
 def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, context=None, alive=None,
-                looked=None, reply=None, links=None):
+                looked=None, reply=None, links=None, finished=None):
     """One row per mailbox in the duty listing, joined with what lookup(name) says of its project.
     lookup gives what find_project gives, or raises ProjectRefused as conduct start would; folder_of
     then gives the folder alone, if there is one. sessions is what app_sessions found, by folder, and
@@ -1270,7 +1270,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
     session on the Mac gets live and live_note from it, and its sessions are added to looked, by mailbox,
     when a dict is given. reply(id) gives the model, effort and time of a live session's newest reply.
     runs_in says which kind of session a project that could be read runs in: code (Claude Code on the Mac)
-    or cowork."""
+    or cowork. finished(name) gives why the feeler of that name is not to be restarted because of a Finish to it, or None; without it
+    that is not known, and a feeler is offered no Restart."""
     rows = []
     for name, entry in boxes.items():
         if name == askrestart.SENDER and entry.get("send_only"):
@@ -1299,7 +1300,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             first, second = (cowork, sessions) if in_cowork else (sessions, cowork)
             row["session"] = (first or {}).get(real) or (second or {}).get(real)
         if read and not in_cowork:      # what a Stop and a Restart would do (Request 105); alive None: the listing was not read
-            row["offers"] = offers_for(entry, name, row["kind"], None if alive is None else live.there(alive, row["folder"]), alive is None)
+            row["offers"] = offers_for(entry, name, row["kind"], None if alive is None else live.there(alive, row["folder"]), alive is None,
+                                       finished)
         if alive is not None and read and not in_cowork:
             there = live.there(alive, row["folder"])
             row["live"] = live.of(alive, row["folder"], links)
@@ -2130,28 +2132,34 @@ def stop_offer(entry, mine, there, unread):
     return {"ok": False, "why": NOTHING_TO_STOP}
 
 
-def restart_offer(entry, mine, kind, there, stop, unread=None):
+FINISH_UNKNOWN = "whether it was asked to finish is not known"
+
+
+def restart_offer(entry, mine, kind, there, stop, unread=None, finished=None):
     """What a Restart would do for a row (Request 105): conduct restart's own refusals, then its Stop's rule (stop is stop_offer's answer). unread:
     why the listing of live sessions could not be read, or None. A project that has handed over and gone is not offered one, though conduct restart
-    would open its next: many stand like that on purpose."""
+    would open its next: many stand like that on purpose. finished() gives why a feeler is not restarted because of a Finish to it, or None (Request
+    153); it reads the feeler's mail, so it is called only where a Restart would be offered otherwise."""
     if mine:
         return {"ok": False, "why": NEVER}
-    if kind == "feeler":
-        return {"ok": False, "why": "a feeler is finished with conduct finish, not restarted"}
     if state_of(entry) == "dormant":
         return {"ok": False, "why": "it is dormant: speak to its session in the app first"}
     if entry.get("duty") is None and not there:
         return {"ok": False, "why": ALIVE_UNKNOWN if there is None and unread else
                 "nobody is on duty and no session is alive in its folder: there is nothing to restart"}
+    if kind == "feeler" and stop["ok"]:
+        why = finished() if finished else FINISH_UNKNOWN
+        if why:
+            return {"ok": False, "why": why}
     return stop
 
 
-def offers_for(entry, name, kind, there, unread):
+def offers_for(entry, name, kind, there, unread, finished=None):
     """The `offers` of a row of `conduct status --json`: what a Stop and a Restart would do (Request 105), and for a conductor what asking it
-    to restart itself would (`ask_restart`, Request 136)."""
+    to restart itself would (`ask_restart`, Request 136). finished(name): as status_rows takes it."""
     mine = name == "bernstein" or kind == "conductor"
     stop = stop_offer(entry, mine, there, unread)
-    return {"stop": stop, "restart": restart_offer(entry, mine, kind, there, stop, unread),
+    return {"stop": stop, "restart": restart_offer(entry, mine, kind, there, stop, unread, finished and (lambda: finished(name))),
             **({"ask_restart": askrestart.offer(entry, there)} if kind == "conductor" else {})}
 
 
@@ -2949,6 +2957,16 @@ def finish(a, s, env, today, out, err, sleep):
     out.write(f"Sent the Finish message to {a.project}.\n")
 
 
+def asked_to_finish(name, s, env, now):
+    """"asked to finish at TIME: ..." where bernstein's Finish to a feeler still stands (succession.finish_stands), what is to be done instead of a
+    restart with it; None where none does. Its closed mail is read too, since a feeler closes the Finish as it ends. Stop where it cannot be read."""
+    at = succession.finish_stands(listed_mail(s, env, name, closed=True))
+    if at is None:
+        return None
+    return (f"asked to finish {'at ' if succession.when(at) else ''}{succession.said(at, now)}: start it with conduct start if there is more "
+            "to do")
+
+
 def targets_for(a, s, env, sleep, what, bells, stale_too=False):
     """(the mailboxes a stop-like verb acts on, None, the duty listing), or (None, the words that say there
     is nothing to do, the listing). Those whose session is to be rung are among them."""
@@ -3212,8 +3230,8 @@ def standing(s, starts, figure, ident, name, folder):
 def status(a, s, env, now, out, err, sleep):
     """Print what every mailbox's session is doing, joined with its project. It reads only: one duty listing
     from lobster-mail, each project's lobster.conf, the desktop app's own files for each session and how
-    full its context window is, and the listing of the sessions alive on the Mac that `claude agents --json`
-    prints. Nothing is sent, set or opened, and nothing written but what it keeps for its next look (LOOKS and FIGURES)."""
+    full its context window is, the listing of the sessions alive on the Mac that `claude agents --json`
+    prints, and with --json the lists of a feeler's mail where a Restart hangs on them. Nothing is sent, set or opened, and nothing written but what it keeps for its next look (LOOKS and FIGURES)."""
     if getattr(a, "server", False) and not a.json:
         raise Stop(2, "--server goes with --json (conduct status --json --server)")
     skipped = []
@@ -3243,12 +3261,22 @@ def status(a, s, env, now, out, err, sleep):
     def context_of(session, live_row):
         """The figure of a row's session."""
         return kept.of(ident_of(session, live_row), UNKNOWN if alive is None else (live_row or {}).get("pid"))
+
+    def finished_of(name):
+        """Why a feeler is offered no Restart because of a Finish to it, or None."""
+        try:
+            asked = asked_to_finish(name, s, env, now)
+        except Stop:
+            return f"{FINISH_UNKNOWN} (its mailbox could not be read)"
+        return asked and f"it was {asked}"
     names = {os.path.realpath(folder): name for name in boxes for folder in [folder_of(name)] if folder}
     rows = status_rows(boxes, lambda name: find_project(name, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"]),
                        sessions=app_sessions(s["APP_SESSIONS"], s["APP_TRANSCRIPTS"], names), folder_of=folder_of,
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
                        context=context_of,
-                       alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]), reply=lambda ident: dict(
+                       alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]),
+                       finished=finished_of if a.json else None,            # the text shows no offers, so no mail is read for it
+                       reply=lambda ident: dict(
                            reply_of(s["APP_TRANSCRIPTS"], ident),
                            **stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], ident))))
     starts = startups.Starts(s["APP_TRANSCRIPTS"], env["HOME"])
@@ -3724,8 +3752,6 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         project = find_project(a.project, s["NON_CODE_DIR"], s["CODE_DIR"], env["HOME"])
     except ProjectRefused as why:
         raise Stop(3, str(why))
-    if project.kind == "feeler":
-        raise Stop(3, f"{a.project} is a feeler: it is finished with conduct finish, not restarted: nothing was sent")
     slept = [0]
 
     def napping(seconds):
@@ -3751,6 +3777,13 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                           "sent. Run this again, or look in the app and start it with conduct start")
         raise Stop(3, f"nobody is on duty for {a.project} and no session is alive in its folder: there is nothing to "
                       "restart; start it with conduct start: nothing was sent")
+    if project.kind == "feeler":            # one whose job is ended is not taken up again (Request 153)
+        try:
+            asked = asked_to_finish(a.project, s, env, now_of())
+        except Stop as stopped:
+            raise Stop(stopped.code, f"{stopped.message}\nconduct: whether {a.project} was asked to finish is not known: nothing was sent")
+        if asked:
+            raise Stop(3, f"{a.project} was {asked}: nothing was sent")
     brief = CARRY_ON + ("\n" + extra if extra else "")
     opening = int(s["RESTART_OPEN_WAIT"])
     gone = int(s["RESTART_GONE_WAIT"])

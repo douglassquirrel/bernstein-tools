@@ -2,8 +2,8 @@
 restart` for a conductor", Settled 246; Request 131).
 
 `first_line` is the first line of the conductor's next session; `handover` finds, among a mailbox's new mail, the handover
-that the session running the command left; `started_at` and `said` read and say a time. Nothing here reads a file, runs a
-program or writes anything.
+that the session running the command left; `started_at` and `said` read and say a time. `finish_stands` is a feeler's: whether
+it is to have a next session at all. Nothing here reads a file, runs a program or writes anything.
 """
 
 import datetime
@@ -64,6 +64,16 @@ def handover(listed, name, started):
     if since:
         return since[-1], None
     return None, (own[-1] if own else None)
+
+
+def finish_stands(mail):
+    """The stamp of the newest Finish from bernstein in a feeler's mail ([(sender, message)], as conduct's listed_mail gives it), or None where there
+    is none or a Start of bernstein's came after it. While one stands the feeler's job is ended, and a restart would take it up again (Request 153).
+    A Finish whose time cannot be read stands, and a Start whose time cannot be read undoes none: a refused restart costs less than a wrong one."""
+    ours = [message for sender, message in mail if sender == "bernstein"]
+    begun = max((at for at in (when(m["sent"]) for m in ours if m["subject"].startswith("Start: ")) if at), default=None)
+    finishes = [m["sent"] for m in ours if m["subject"].startswith("Finish: ")]
+    return max((at for at in finishes if begun is None or when(at) is None or when(at) >= begun), default=None)      # stamps sort as they stand
 
 
 def said(stamp, today):

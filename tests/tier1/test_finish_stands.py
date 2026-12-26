@@ -5,7 +5,6 @@ import pytest
 
 from bernstein import succession
 
-WAITING = pytest.mark.xfail(strict=True, reason="waiting for the code")
 FINISH = "Finish: write up and hand over"
 
 
@@ -15,7 +14,6 @@ def mail(*messages, sender="bernstein"):
             for subject, at in messages]
 
 
-@WAITING
 @pytest.mark.parametrize("what, messages, stands", [
     ("no mail", mail(), None),
     ("a Start alone", mail(("Start: agents", "08:00")), None),
