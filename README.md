@@ -2059,19 +2059,22 @@ conduct usage [--json]
 - **The Fable bar and a source's own forecast.** When the newest reading's `fable` is over 0, the Fuel block draws the Fable
   bar as a thin bar under the weekly gauge ("Fable 83% left"), and the Fuel page says "Fable bar 17% used." When the figures
   carry an `allowance` object (quartermaster-tools' `allowance-figures --json` gives one), podium shows its forecast in place
-  of the list-price lines: the Fuel page says `Forecast (quartermaster-tools, from the reading at Tue 21:30Z): short against
-  the target; at this pace 77.1% used by the target; 90% is reached Thu 08:43Z; $20.69 a point.` (each part only when
-  given) and leaves out the budget line and the pace; the burn-down chart draws the recent pace (`forecast.points_a_day`) as a
-  dotted line from now beside the dashed week's average, and the hover says when 90% is reached at it. **The time is that of
-  the target's per cent** (`target.percent`, while `allowance.target_applies` and `allowance.bar` names a bar: it is null once the target's time has passed), "the target per cent" when the figures give
-  none, and 100% (a full bar) with no target, as quartermaster-tools gives `lasts_to` and `fable.reaches`; so it says "90% is
-  not reached before the reset" (of a time given for after the reset too) or "90% is never reached at this pace", and "the bar lasts to the reset" only with no
-  target. It never says "the bar is reached". `allowance.fable`
-  adds the Fable bar's state ("Fable 83% left · short"). With `allowance.bar` Fable, the time, the per cent and the dollars a point are the Fable
-  bar's own, from `allowance.fable`, each said "of the Fable bar"; a time it does not give is "not known", and the main bar's three follow, named
-  (`the main bar: 34.9% used by the target, …`). A bar of any other name has "not known". A bar at or over the per cent meant is "already used", whatever
-  time is given. `$28.00 a point assumed`: the source has no reading to take it from yet (`per_point.recent` and `week` null). Words in `allowance_why` beside a forecast
-  end the line: `quartermaster-tools adds: …`. Without an `allowance` object (`conduct usage`'s own figures, or a
+  of the list-price lines and of that sentence, as a table (since 26 December 2026) under the verdict, `CLICK NOW against the target, by the Fable bar`:
+
+  | | Used now | At the target | 90% reached | Cost a point |
+  |---|---|---|---|---|
+  | Fable | 92% | 113.5% | already used | $4.55 |
+  | Main bar | 30% | 34.9% | not before the reset | $20.00 |
+
+  The bar that `allowance.bar` names, the one nearer its limit, comes first; the Fable bar has a row wherever it is over 0, with its own state behind its
+  name when it is not the one named. Each row has its bar's own figures only (`allowance.fable` for the Fable bar): what is not given is `not known`, also
+  for a bar of any other name. The third column heads with the target's per cent while `allowance.target_applies` and `allowance.bar` names a bar
+  (it is null once the target's time has passed), "the target per cent" when the figures give none, else 100%. A time at or after the reading's reset is
+  `not before the reset`, a bar at or over the per cent is `already used` whatever time is given, and `$28.00 assumed` is a figure the source has no
+  reading for yet (`per_point.recent` and `week` null). "At the target" is left out where no bar has it. Under the table comes the rest of the line, the
+  reading's age and, last, the words of `allowance_why` (`quartermaster-tools adds: …`). The burn-down chart draws the recent pace (`forecast.points_a_day`)
+  as a dotted line from now beside the dashed week's average, and the hover says when 90% is reached at it; `allowance.fable`
+  adds the Fable bar's state to the block ("Fable 83% left · short"). Without an `allowance` object (`conduct usage`'s own figures, or a
   source that failed), the old lines stay, named `Pace against the week's own reset (no click), conduct usage's own figures
   at list prices: …`, and `allowance_why`, when given, is said. With a target the Fuel block's word says "under budget for the
   target". Wherever podium speaks of credits it says whether they are switched on, off or not known, from `newest.credits_on` of whichever
@@ -2980,6 +2983,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (Squirrel's yes): **podium's Fuel page shows the forecast as a table:** the verdict on top, then a row for each bar with used now, at the target, when the per cent is reached and the cost a point, the bar nearer its limit first. It takes the place of the long sentence, and of the sentence on the Fable bar. Nothing is left out. Needs one restart of podium.
 - 26 December 2026 (gardener's review of Request 152): **podium's Fuel page is right in every state of a target:** a bar at or over the target's per cent is "already used"; once the target's time has passed the time is that of the full bar; with the Fable bar named the main bar's figures follow; an assumed figure is called so. `conduct watch` that cannot print says how many events wait. Needs the same restart of podium.
 - 26 December 2026 (Request 152): **podium's Fuel page no longer gives the main bar's time as the Fable bar's.** With the Fable bar named in the forecast, its time, per cent and dollars a point are that bar's own (the last two beyond what was asked, at `product-manager`'s yes). `allowance_why` is said beside a forecast too. A time that falls after the reset is said as "not reached before the reset", or "the bar lasts to the reset"; it was said by its weekday, as if it were this week's. Needs one restart of podium.
 - 26 December 2026 (gardener's review): **`conduct watch` marks an event as said only once it is printed.** With nowhere to print it (a full disk) it now stops with exit 4 and the next watch says the event; before, it was marked first, and could be lost. **`conduct rods` and `conduct ring` change and ring nothing** where what they say first cannot be printed: exit 4, as `start` and `stop` do. Nothing else changes.

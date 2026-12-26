@@ -830,29 +830,36 @@ FALLBACK_PACE = "Pace against the week's own reset (no click), conduct usage's o
 STATE_CLASS = {"on course": "within", "short": "within", "early": "over", "CLICK NOW": "out", "DEADLINE PASSED": "out"}
 
 
-def fable_said(fable, meant=None):
-    """The Fuel page's sentence on the Fable bar (Request 127); meant, the per cent its forecast's time is about (Request 129)."""
-    told = [w for w in (fable["state"], fuel.reached(fable["reaches"], meant, short=True)) if w]
-    return f"Fable bar {fuel.g(fable['used'])}% used" + (f"; its forecast: {', '.join(told)}." if told else ".")
+TIMES = {"the reset": "not before the reset", fuel.USED: "already used"}         # the source's words for a time, as a cell of the table has them
+NOT_KNOWN = "not known"
 
 
-def forecast_said(ahead):
-    """The Fuel page's sentence on quartermaster-tools' forecast (Request 127), in place of the list-price pace: each part only when given. The figures
-    are those of the bar named; the main bar's stand after them when that is another."""
-    when = ahead["time"]
-    head = "Forecast (quartermaster-tools" + (f", from the reading at {DAYS[when.weekday()]} {when:%H:%M}Z" if when else "") + "): "
+def forecast_table(ahead):
+    """quartermaster-tools' forecast on the Fuel page (Request 127), as a table (Squirrel's yes, question 196), in place of the list-price pace: its
+    verdict, then a row for each bar, the bar named first. The per cent at the target has a column only where a bar has one."""
+    when, bar = ahead["time"], ahead["bar"]
+    verdict = (f'<p class="verdict"><strong>{e(ahead["state"])}</strong>' + (" against the target" if ahead["applies"] else "")
+               + (f", by the {e(bar)} bar" if bar not in (None, fuel.MAIN_BAR) else "") + "</p>") if ahead["state"] else ""
+    aimed = any(row["at_target"] is not None for row in ahead["rows"])
+    reached = (ahead["meant"] or "100%") + " reached"
 
-    def figures(part, bar, pace):
-        return [w for w in (f"{pace}{fuel.g(part['at_target'])}%{fuel.whose(bar)} used by the target" if part["at_target"] is not None else None,
-                            fuel.reached(part["lasts_to"], ahead["meant"], short=True, bar=bar),
-                            f"${part['per_point']:.2f} a point{fuel.whose(bar)}" + (" assumed" if part["assumed"] else "")
-                            if part["per_point"] is not None else None) if w]
-    told = [ahead["state"] + (" against the target" if ahead["applies"] else "")] if ahead["state"] else []
-    told += figures(ahead, ahead["bar"], "at this pace ")
-    beside = figures(ahead["main"], None, "") if ahead["main"] else []
-    if beside:
-        told.append("the main bar: " + ", ".join(beside))
-    return head + ("; ".join(told) if told else "no figures given") + "."
+    def per_cent(value):
+        return NOT_KNOWN if value is None else f"{fuel.g(value)}%"
+
+    def cells(row):
+        at = fuel.minute_of(row["lasts_to"])
+        time = f"{DAYS[at.weekday()]} {at:%H:%M}Z" if at else TIMES.get(row["lasts_to"], row["lasts_to"]) or NOT_KNOWN
+        cost = NOT_KNOWN if row["per_point"] is None else f"${row['per_point']:.2f}" + (" assumed" if row["assumed"] else "")
+        return [per_cent(row["used"]), *([per_cent(row["at_target"])] if aimed else []), time, cost]
+
+    def name(row):
+        return ("Main bar" if row["name"] == fuel.MAIN_BAR else row["name"]) + (f" ({row['state']})" if row["state"] else "")
+    head = ["Used now", *(["At the target"] if aimed else []), reached[0].upper() + reached[1:], "Cost a point"]
+    return (f"{verdict}<table class=\"bars\"><caption>{e('quartermaster-tools' + chr(39) + ' forecast')}"
+            + (f", from the reading at {DAYS[when.weekday()]} {when:%H:%M}Z" if when else "") + "</caption><thead><tr><td></td>"
+            + "".join(f'<th scope="col">{e(h)}</th>' for h in head) + "</tr></thead><tbody>"
+            + "".join(f'<tr><th scope="row">{e(name(row))}</th>' + "".join(f"<td>{e(cell)}</td>" for cell in cells(row)) + "</tr>" for row in ahead["rows"])
+            + "</tbody></table>")
 
 
 def usage_strip(found, now):
@@ -876,8 +883,8 @@ def usage_strip(found, now):
     said = ([f"{newest['weekly']}% at the last reading, but its week has ended."] if over
             else [f"Weekly {newest['weekly']}%, {ends}{guess}."])
     fable, ahead = fuel.fable_of(found), fuel.forecast_of(found)
-    if fable:
-        said.append(fable_said(fable, fuel.meant_of(found)))
+    if fable and not ahead:                     # in the table otherwise
+        said.append(f"Fable bar {fuel.g(fable['used'])}% used.")
     said.append(f"Last 3 h {per_hour(rates['3h'])}, last 24 h {per_hour(rates['24h'])}." if rates
                 else "no dollar figures (no prices file, or no transcripts to count).")
     if line and not ahead:
@@ -890,14 +897,12 @@ def usage_strip(found, now):
     if fuel.source_note(found)[0]:
         said.append(fuel.source_note(found)[0])
     runs = ""
-    if ahead:
-        said.append(forecast_said(ahead))
-    elif projection:
+    if projection and not ahead:
         runs = credits_said(projection)
         said.append(f"{FALLBACK_PACE}: {found['pace']}" + (f"; {runs}" if runs else "."))
-    elif found.get("projection_why"):
+    elif found.get("projection_why") and not ahead:
         said.append(f"{found['projection_why']}: a new reading is needed.")
-    else:
+    elif not ahead:
         said.append("no projection yet (it needs two readings at least 2 points apart).")
     why = fuel.words_of(found.get("allowance_why"))
     if why and not ahead:
@@ -925,7 +930,11 @@ def usage_strip(found, now):
         kind = "out"
     elif first and spend and spend.get("projection"):
         kind = "within" if spend["projection"]["words"].startswith("credits last") else "out"
-    return f'<p class="usage pace-{kind}">{e(" ".join(said))}</p>'
+    line = e(" ".join(said))
+    if not ahead:
+        return f'<p class="usage pace-{kind}">{line}</p>'
+    table, line = forecast_table(ahead), f"<p>{line}</p>"
+    return f'<div class="usage forecast pace-{kind}">{line + table if first else table + line}</div>'
 
 
 FRESH = 30          # seconds: an answer begun no longer ago than this is shown as new
@@ -1080,6 +1089,15 @@ h2 { margin: 14px 0 5px; }
   border-left: 4px solid var(--muted); border-radius: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .usage.pace-over, .usage.pace-out { border-left-color: var(--mistake); font-weight: 600; }
 .usage.pace-within { border-left-color: var(--correct); }
+.usage.forecast { font-weight: 400; }
+.usage.forecast p { margin: 0; }
+.usage .verdict { font-size: 17px; }
+.usage .verdict strong { font-weight: 700; }
+table.bars { border-collapse: collapse; margin: 6px 0 8px; overflow-wrap: normal; }
+table.bars caption { text-align: left; color: var(--muted); font-size: 14px; padding-bottom: 4px; }
+table.bars th, table.bars td { text-align: left; font-weight: 400; padding: 3px 14px 3px 0; border-top: 1px solid var(--line); vertical-align: top; }
+table.bars thead th, table.bars thead td { border-top: 0; color: var(--muted); font-size: 14px; }
+table.bars tbody tr:first-child { font-weight: 600; } table.bars tbody tr:first-child * { font-weight: inherit; }
 .usage.error { color: var(--mistake-text); border-left-color: var(--mistake); }
 button, a.open { font: inherit; font-size: 15px; color: var(--small-accent); background: var(--card);
   border: 1px solid var(--line); border-radius: 999px; padding: 1px 11px; cursor: pointer; white-space: nowrap; }

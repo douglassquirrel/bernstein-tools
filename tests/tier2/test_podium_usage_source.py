@@ -202,7 +202,6 @@ ALLOWANCE = {"time": "2026-10-18T09:00:00Z", "weekly": 96, "state": "CLICK NOW",
              "fable": {"percent": 17, "state": "on course", "reaches": "the reset"}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_over_the_socket_the_source_s_fable_bar_and_forecast_are_on_both_pages_and_the_list_price_pace_is_not(world):
     """Request 127 (Settled 243), through the stand-in source: written after the code, and seen to fail by breaking it on purpose."""
     world.status(RAW)
@@ -216,7 +215,7 @@ def test_over_the_socket_the_source_s_fable_bar_and_forecast_are_on_both_pages_a
         got["fuel"], got["strip"] = (unescape(get(base + p)[2]) for p in ("/fuel?t=tok-en", "/?t=tok-en&strip=1"))
 
     assert serving(world, talk) == (0, "")
-    cells = re.findall("<t[hd][^>]*>([^<]*)", got["fuel"])
+    cells = re.findall("<t[hd](?: [^>]*)?>([^<]*)", got["fuel"])
     assert cells[:5] == ["", "Used now", "At the target", "97% reached", "Cost a point"] and cells[7:10] == ["100%", "Mon 02:10Z", "$3.50"]
     assert cells[10:] == ["Fable (on course)", "17%", "not known", "not before the reset", "not known"]
     assert "<strong>CLICK NOW</strong> against the target<" in got["fuel"] and "quartermaster-tools' forecast, from the reading at Sun 09:00Z" in got["fuel"]

@@ -86,14 +86,13 @@ def test_with_the_forecast_s_fable_part_the_bar_has_its_state_and_the_hover_says
             "90% is reached Monday 08:43 UTC.") in title(told).splitlines()
 
 
-@pytest.mark.parametrize("reaches, long, short", [
-    ("the reset", "90% is not reached before the reset", "90% is not reached before the reset"),
-    ("never at this pace", "90% is never reached at this pace", "90% is never reached at this pace"),
-    ("when it likes", "when 90% is reached: when it likes", "when 90% is reached: when it likes")])
-def test_when_the_bar_is_reached_is_said_in_the_forecast_s_own_words_when_it_is_no_time(reaches, long, short):
+@pytest.mark.parametrize("reaches, long, cell", [
+    ("the reset", "90% is not reached before the reset", "not before the reset"), ("never at this pace", "90% is never reached at this pace", "never at this pace"),
+    ("when it likes", "when 90% is reached: when it likes", "when it likes")])
+def test_when_the_bar_is_reached_is_said_in_the_forecast_s_own_words_when_it_is_no_time(reaches, long, cell):
     told = with_fable(found(allowance=allowance(fable=fable_part(reaches=reaches)), target=NINETY), 17)
     assert f"quartermaster-tools' forecast for it: short, {long}." in title(told)
-    assert f"Fable bar 17% used; its forecast: short, {short}." in strip(told)
+    assert f"\nFable (short) | 17% | 25% | {cell} | $4.00\n" in strip(told)
 
 
 def test_the_fable_bar_s_state_is_left_out_when_the_forecast_gives_none_and_nothing_raises():
@@ -101,7 +100,7 @@ def test_the_fable_bar_s_state_is_left_out_when_the_forecast_gives_none_and_noth
         told = with_fable(found(allowance=allowance(fable=part)), 17)
         assert '<span class="fsay">Fable 83% left</span>' in fuel.html(told, NOW)
         assert "The Fable bar, a limit of its own: 17% used, 83% left." in title(told).splitlines()
-        assert "Fable bar 17% used." in strip(told)
+        assert "\nFable | 17% | not known | not known | not known\n" in strip(told)
 
 
 @pytest.mark.parametrize("percent", [None, 0, -1, 101, "17", True, float("nan")])
@@ -111,7 +110,6 @@ def test_no_fable_bar_at_0_or_without_a_figure_on_either_page(percent):
     assert "Fable" not in fuel.html(told, NOW) + strip(told)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_fuel_page_says_the_fable_bar_after_the_weekly_figure_or_in_the_table():
     said = strip(with_fable(found(), 17))
     assert "Fable bar 17% used." in said and said.index("Weekly 22%") < said.index("Fable bar") < said.index("Last 3 h")
@@ -125,7 +123,6 @@ def test_the_fable_bar_has_a_thin_style():
 
 # --- 2. the forecast in place of the list-price projection ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_the_forecast_the_fuel_page_shows_it_as_a_table_in_place_of_the_budget_line_and_the_list_price_pace():
     said = strip(found(allowance=allowance(), out24=30.0, target=NINETY))
     assert said.startswith('<div class="usage forecast pace-within"><p class="verdict">short against the target</p>\n'
@@ -136,7 +133,6 @@ def test_with_the_forecast_the_fuel_page_shows_it_as_a_table_in_place_of_the_bud
     assert not any(gone in said for gone in ("Budget line", "Pace", "credits needed", "allowance out"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_table_shows_only_what_it_is_given_and_says_what_is_not_known():
     plain = strip(found(allowance=allowance(state=None, at_target=None, target_applies=False, lasts_to="the reset")))
     assert " | Used now | 100% reached | Cost a point\nMain bar | 22% | not before the reset | $20.69\n" in plain and "verdict" not in plain
@@ -147,7 +143,6 @@ def test_the_table_shows_only_what_it_is_given_and_says_what_is_not_known():
     assert "Pace" not in bare
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("state, kind", [("on course", "within"), ("short", "within"), ("early", "over"), ("CLICK NOW", "out"),
                                          ("DEADLINE PASSED", "out"), (None, "none"), ("odd", "none")])
 def test_with_the_forecast_the_page_s_colour_follows_its_state_and_the_state_alone_is_strong(state, kind):
@@ -273,7 +268,6 @@ def everything(meant_target, applies=True, lasts_to=MONDAY, reaches=MONDAY):
     return strip(told) + "\n" + title(told) + "\n" + unescape(fuel.html(told, NOW))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("percent", [90, 75, 97.5])
 def test_with_a_target_both_pages_say_its_per_cent_is_reached_never_the_bar(percent):
     said = everything(target(percent=percent))
@@ -285,14 +279,12 @@ def test_with_a_target_both_pages_say_its_per_cent_is_reached_never_the_bar(perc
     assert "the bar is reached" not in said and "bar is reached" not in said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_without_a_target_that_applies_the_time_is_said_as_the_full_bar():
     for said in (everything(None, applies=False), everything(target(percent=90), applies=False)):
         assert " | Used now | 100% reached | Cost a point\nMain bar | 22% | Mon 08:43Z | $20.69\nFable (short) | 17% | Mon 08:43Z | $4.00\n" in said
         assert "at it 100% is reached Monday 08:43 UTC." in said and "90% is reached" not in said and "the bar is reached" not in said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("given", [None, {"reset": iso(after(24))}, {"percent": "90"}, {"percent": 120}, {"percent": True}, "90%"])
 def test_a_target_that_applies_with_no_usable_per_cent_says_the_target_per_cent(given):
     said = everything(given)
@@ -300,7 +292,6 @@ def test_a_target_that_applies_with_no_usable_per_cent_says_the_target_per_cent(
     assert "at it the target per cent is reached Monday 08:43 UTC." in said and "the bar is reached" not in said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_reset_and_never_are_said_in_words_with_a_target_and_without():
     with_target = everything(target(percent=90), lasts_to="the reset", reaches="never at this pace")
     assert "\nMain bar | 22% | 77.1% | not before the reset | $20.69\nFable (short) | 17% | 25% | never at this pace | $4.00\n" in with_target
@@ -344,7 +335,6 @@ def test_with_the_main_bar_named_they_are_the_main_bar_s_though_the_fable_bar_ha
     assert (got["lasts_to"], got["at_target"], got["per_point"]) == (MONDAY, 77.1, 20.69)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("fable", [None, "x", [], {}, {"reaches": None, "at_target": None, "per_point": None},
                                    {"reaches": " ", "at_target": "95", "per_point": {"used": 4.0}}, {"reaches": 5, "at_target": True}])
 def test_what_the_fable_bar_does_not_give_is_not_known_and_never_the_main_bar_s(fable):
@@ -361,7 +351,6 @@ def test_with_no_target_the_fable_bar_s_per_cent_at_the_target_is_left_out_as_th
 
 # --- 8. whose figures they are is said, and the source's reason stands beside them (Request 152) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_bar_named_comes_first_and_the_verdict_names_it():
     said = strip(found(allowance=allowance(bar="Fable", at_target=25.0, per_point=4.0, fable=fable_part()), target=NINETY))
     assert '<p class="verdict">short against the target, by the Fable bar</p>\n' in said
@@ -371,7 +360,6 @@ def test_the_bar_named_comes_first_and_the_verdict_names_it():
 LONG = "the target file /invented/" + "allowance-target/" * 30 + "x.conf is named and is not there"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("why, shown", [("the target file /x/<t>.conf is named and is not there", "the target file /x/<t>.conf is named and is not there"),
                                         ("two\n  lines.", "two lines"), (LONG, LONG)])
 def test_a_reason_beside_a_forecast_is_said_after_every_figure(why, shown):
@@ -400,7 +388,6 @@ def test_with_no_forecast_the_reason_is_said_as_before_and_once():
 RESET = minute(after(84))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("late", [RESET, minute(after(84 + 83)), minute(after(84 + 17 * 24)), "2027-01-12T13:24Z"])
 def test_a_time_at_or_after_the_reset_is_said_as_the_reset_on_both_pages_and_the_hover(late):
     said = everything(NINETY, lasts_to=late, reaches=late)
@@ -409,14 +396,12 @@ def test_a_time_at_or_after_the_reset_is_said_as_the_reset_on_both_pages_and_the
     assert "is reached" not in everything(None, applies=False, lasts_to=late, reaches=late)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_so_is_the_fable_bar_s_when_it_is_the_bar_named():
     late = minute(after(84 + 83))
     said = strip(found(allowance=allowance(bar="Fable", lasts_to=late, fable=fable_part("early", late)), target=NINETY))
     assert said.count("| not before the reset |") == 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_time_one_minute_before_the_reset_is_said_with_its_day():
     assert everything(NINETY, lasts_to="2026-10-21T21:39Z", reaches="2026-10-21T21:39Z").count("| Wed 21:39Z |") == 2
 
@@ -442,7 +427,7 @@ def pages(name, **more):
     at, ends = (fuel.when_of(case["newest"][k]) for k in ("time", "resets"))
     told = found(target=case["target"], allowance={**case["allowance"], **more})
     told["newest"].update(case["newest"], resets_in_hours=(ends - at).total_seconds() / 3600)
-    return unescape(podium.usage_strip(told, at)), unescape(fuel.model(told, at)["title"])
+    return strip(told, at), unescape(fuel.model(told, at)["title"])
 
 
 def shown(name, **more):
@@ -456,7 +441,6 @@ HEAD = " | Used now | At the target | 90% reached | Cost a point"
 FULL = " | Used now | 100% reached | Cost a point"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name, lines", [
     ("short", ["short against the target", HEAD, "Main bar | 50% | 59.8% | not before the reset | $20.00"]),
     ("early", ["early against the target", HEAD, "Main bar | 70% | 99.6% | Thu 20:00Z | $25.00"]),
@@ -489,30 +473,25 @@ def test_the_hover_s_sentence_on_the_fable_bar_says_that_it_is_used():
     assert "quartermaster-tools' forecast for it: CLICK NOW, 90% is already used." in pages("fable-over")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_exactly_at_the_target_is_used_and_a_hair_under_is_not():
     assert shown("early", weekly=90)[-1] == "Main bar | 90% | 99.6% | already used | $25.00"
     assert shown("early", weekly=89.9)[-1] == "Main bar | 89.9% | 99.6% | Thu 20:00Z | $25.00"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_target_a_full_bar_is_used():
     assert shown("no-target-fable", weekly=100)[2] == "Main bar | 100% | already used | $44.00"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_once_the_target_s_time_has_passed_the_time_is_that_of_the_full_bar():
     ahead = {**CASES["passed"]["allowance"]["forecast"], "lasts_to": "2026-12-25T13:00Z"}
     assert shown("passed", weekly=96, forecast=ahead)[1:] == [FULL, "Main bar | 96% | Fri 13:00Z | $16.67"]
     assert "90%" not in "".join(pages("passed-fable"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_dollars_a_point_of_a_source_that_does_not_say_where_they_are_from_are_said_as_they_are():
     assert shown("short", per_point={"used": 28.0})[-1].endswith(" | $28.00")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name", ["Sonnet", "fable", "<b>All</b>"])
 def test_a_bar_of_another_name_gets_none_of_the_main_bar_s_figures_as_its_own(name):
     assert shown("short", bar=name) == [f"short against the target, by the {name} bar", HEAD, f"{name} | not known | not known | not known | not known",
@@ -524,13 +503,11 @@ def test_a_bar_s_name_is_text_on_the_page():
     assert "<b>" not in podium.usage_strip(told, NOW) and "<i>" not in podium.usage_strip(told, NOW)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_table_s_cells_are_told_apart_by_a_reader_of_the_page_aloud():
     html = podium.usage_strip(found(allowance=allowance(fable=fable_part()), target=NINETY), NOW)
     assert html.count('<th scope="col">') == 4 and html.count('<th scope="row">') == 2 and html.count("<caption>") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_the_week_used_up_and_credits_drawn_their_line_comes_before_the_table():
     spend = {"currency": "USD", "spent": 12.5, "credits": 50.0, "cap": None, "estimate": None, "drawn_early": False,
              "left": {"credits": 37.5, "cap_room": None, "binding": "credits", "amount": 37.5}, "projection": None, "projection_why": "one reading"}
@@ -539,6 +516,10 @@ def test_with_the_week_used_up_and_credits_drawn_their_line_comes_before_the_tab
     assert said.index("Weekly 100%") < said.index("Main bar |") and said.startswith('<div class="usage forecast pace-out"><p>')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_only_the_verdict_is_bold_and_the_table_has_its_style():
-    assert "font-weight: 400" in declared(".usage.forecast") and declared("table.bars") and declared(".verdict")
+    assert "font-weight: 400" in declared(".usage.forecast") and declared("table.bars") and declared(".usage .verdict")
+
+
+def test_no_word_or_figure_of_the_table_is_broken_in_a_narrow_window():
+    """The line around it may break anywhere, for a long path in it; seen in the browser at 375 points: "$20.0" and "0"."""
+    assert "overflow-wrap: anywhere" in declared(".usage") and "overflow-wrap: normal" in declared("table.bars")
