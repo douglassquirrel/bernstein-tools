@@ -6,7 +6,7 @@ import json
 import os
 
 import pytest
-from conftest import write_tree
+from conftest import CLAUDE, write_tree
 from test_conduct import opened, sent
 from test_conduct_status import entry
 from test_stop_leaves_work import helper
@@ -488,13 +488,13 @@ def last_reply(world, tool):
 
 
 @pytest.mark.parametrize("how, ps, tool, why", [
-    ({"status": "busy"}, "", None, "it is busy"),
+    ({"status": "busy"}, CLAUDE, None, "it is busy"),
     ({}, JOB, None, "it has 1 command of its own still running, whose end wakes it"),
     ({}, WATCH, None, "it is still watching its mail, and new mail wakes it"),
-    ({"status": "waiting"}, "", "AskUserQuestion", ("it waits at a card that is not its archive card (AskUserQuestion), and goes on with its work once that is "
+    ({"status": "waiting"}, CLAUDE, "AskUserQuestion", ("it waits at a card that is not its archive card (AskUserQuestion), and goes on with its work once that is "
                                                    "answered")),
-    ({"status": None}, "", None, "what it is doing is not known"),
-    ({"pid": None}, "", None, "whether it has commands of its own running is not known")])
+    ({"status": None}, CLAUDE, None, "what it is doing is not known"),
+    ({"pid": None}, CLAUDE, None, "whether it has commands of its own running is not known")])
 def test_nothing_is_sent_or_opened_beside_an_old_session_still_at_work(world, how, ps, tool, why):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=20\n")
@@ -510,12 +510,23 @@ def test_nothing_is_sent_or_opened_beside_an_old_session_still_at_work(world, ho
     assert "Step 3 of 3" not in out and "opening the link anyway" not in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nor_beside_one_whose_helper_agent_has_long_been_silent(world):
     folder = soups(world)
     world.write_conf("RESTART_GONE_WAIT=20\n")
     helper(world, minutes_ago=30, sid=OLD)
     code, _out, err = world.conduct("restart", "soups-tools", sleep=staying(world, folder))
-    assert code == 5 and opened(world) == [] and "(it has 1 helper agent still at work, whose end wakes it)" in err
+    assert code == 5 and opened(world) == [] and "(it has 1 helper agent still at work, whose end wakes it; one that died without a word never ends: " in err
+    assert f'archive the old session, "soups-tools · 18 October" (id {OLD}), in the app, then run this again). No Start was sent' in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_nor_beside_one_that_the_process_list_does_not_show(world):
+    folder = soups(world)
+    world.write_conf("RESTART_GONE_WAIT=20\n")
+    world.processes("  300     1 05:00:00 something else\n")
+    code, _out, err = world.conduct("restart", "soups-tools", sleep=staying(world, folder))
+    assert code == 5 and opened(world) == [] and "(whether it has commands of its own running is not known)" in err
 
 
 def test_the_line_to_run_again_has_the_brief_and_opens_the_next_session_once_the_old_one_is_quiet(world, tmp_path):

@@ -5,7 +5,7 @@ import json
 import os
 
 import pytest
-from conftest import tree
+from conftest import CLAUDE, tree
 from test_conduct_live import CLI, listed
 from test_conduct_status import entry
 from test_start_live import leaving, ran, sent
@@ -29,7 +29,7 @@ def reply(world, tool=None):
                             "message": {"model": "invented-model-7", "content": [end]}}) + "\n")
 
 
-def left(world, duty=None, mail=(("soups-tools", "2026-10-18T09:35:00Z", "Handover 2026-10-18 09:35Z"),), tool=None, ps="", **how):
+def left(world, duty=None, mail=(("soups-tools", "2026-10-18T09:35:00Z", "Handover 2026-10-18 09:35Z"),), tool=None, ps=CLAUDE, **how):
     """soups-tools after a handover: its old session alive in its folder (how: what the listing says of it); the folder."""
     folder = world.project("soups-tools", "code", sister="")
     world.listing([entry("soups-tools", duty, handover=bool(mail))])
@@ -127,6 +127,32 @@ def test_a_session_on_duty_is_refused_as_ever(world):
     left(world, duty="fresh")
     refused_as_ever = world.conduct("start", "soups-tools", "--beside")
     assert refused_as_ever == world.conduct("start", "soups-tools") and refused_as_ever[0] == 3 and ran(world, "open") == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_session_that_the_process_list_does_not_show_is_refused(world):
+    left(world, ps="  300     1 05:00:00 something else\n")
+    refused(world, "whether it has commands of its own running is not known")
+
+
+def dead(ident):
+    """What is said of a helper agent that may have died, with the old session to archive then."""
+    return (f'whose end wakes it; one that died without a word never ends: if so, archive the old session, "soups · é"{ident}, in the app, then run this '
+            "again")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_refusal_names_the_old_session_to_archive_where_its_helper_agent_has_died(world):
+    left(world)
+    helper(world, ASKED, minutes_ago=90)
+    refused(world, f"it has 1 helper agent still at work, {dead(f' (id {CLI})')}; {LEFT}\n")
+
+
+def test_a_command_beside_the_helper_agent_is_what_is_named_first(world):
+    left(world, ps=JOB)
+    helper(world, ASKED)
+    code, _out, err = world.conduct("start", "soups-tools", "--beside")
+    assert code == 3 and "has 1 command of its own still running, whose end wakes it; nothing was sent" in err
 
 
 def test_a_helper_agent_at_work_is_refused_while_it_writes(world):
