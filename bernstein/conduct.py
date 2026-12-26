@@ -61,6 +61,8 @@ from bernstein import (
 )
 from bernstein.context import NO_MODEL, TRANSCRIPT_ID, Figures, cli_id_of, reply_of, turn_of
 from bernstein.keptfigures import UNKNOWN, KeptFigures, stat_of
+from bernstein.live import sessions_alive
+from bernstein.lobsterconf import read_conf_file
 from bernstein.ranks import MODELS, difference, shown
 from bernstein.render import MONTHS, TemplateRefused
 from bernstein.settings import (
@@ -450,21 +452,6 @@ def dream_message(project, now, minutes, then, watch=None):
         return f"Dream (from bernstein, {day(now)}).\n\n" + DREAM_WORK_BODY.format(**fields)
     ending = "dormant on the Mac" if watch and then == "dormant" else then
     return f"Dream (from bernstein, {day(now)}).\n\n" + (DREAM_BODY + DREAM_ENDS[ending]).format(**fields)
-
-
-def conf_settings(lines):
-    """The settings in the lines of a lobster.conf: the last line for a key is the one that counts."""
-    found = {}
-    for line in lines:
-        if "=" in line and not line.lstrip().startswith("#"):
-            key, value = line.split("=", 1)
-            found[key.strip()] = value.strip()
-    return found
-
-
-def read_conf_file(path):
-    with open(path, encoding="utf-8") as f:
-        return conf_settings(f)
 
 
 def subfolders(base):
@@ -2206,12 +2193,6 @@ class Alive:
 
 def stale(entry):
     return entry.get("duty") is not None and not fresh(entry)
-
-
-def sessions_alive(there):
-    """"a session is alive in its folder (...)", or "N sessions are alive in its folder (...)"."""
-    return ("a session is alive" if len(there) == 1 else f"{len(there)} sessions are alive") + (
-        " in its folder ({})".format("; ".join(live.shown(session) for session in there)))
 
 
 def stale_words(name, entry, there, message, then):

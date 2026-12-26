@@ -13,7 +13,16 @@ import re
 import subprocess
 from types import SimpleNamespace
 
-from bernstein import claude_accounts, conduct, facts, live, newlobster, replacing, setconf
+from bernstein import (
+    claude_accounts,
+    conduct,
+    facts,
+    live,
+    lobsterconf,
+    newlobster,
+    replacing,
+    setconf,
+)
 from bernstein.names import NameRefused, check_name
 from bernstein.settings import Parser, SettingsRefused, settings_of
 
@@ -88,7 +97,7 @@ def line_changes(text, values):
 
 def lines_naming(conf_text, old, new, old_folder, new_folder, home):
     """{key: new value} for the lines of another project's lobster.conf that name old."""
-    values = conduct.conf_settings(line for line, _end in setconf.lines_of(conf_text))
+    values = lobsterconf.conf_settings(line for line, _end in setconf.lines_of(conf_text))
     found = {}
     if values.get("SISTER", "").strip() == old:
         found["SISTER"] = new

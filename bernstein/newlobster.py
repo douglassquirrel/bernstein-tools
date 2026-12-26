@@ -15,7 +15,7 @@ import subprocess
 import time
 from types import SimpleNamespace
 
-from bernstein import checktemplate, conduct, globalfiles, hook
+from bernstein import checktemplate, conduct, globalfiles, hook, lobsterconf
 from bernstein.globalfiles import declared
 from bernstein.render import TemplateRefused, render_half, values_for
 from bernstein.settings import (
@@ -115,7 +115,7 @@ def says_its_session(o, files):
     if o.session != "code":
         return
     what, made = ("a feeler", "a feeler") if o.feeler else ("a non-code project", "a project")
-    if conduct.conf_settings(files["lobster.conf"].splitlines()).get("SESSION") != "code":
+    if lobsterconf.conf_settings(files["lobster.conf"].splitlines()).get("SESSION") != "code":
         raise Stop(4, f"the template cannot be used: the lobster.conf it renders for {what} does not say "
                       f"SESSION=code, so {made} made from it would open in Claude Cowork: add the line "
                       "SESSION={{SESSION}} to its common/lobster.conf; nothing was made")

@@ -10,8 +10,8 @@ import os
 from collections import namedtuple
 
 from bernstein import budget, hook
-from bernstein.conduct import conf_settings
 from bernstein.globalfiles import declared
+from bernstein.lobsterconf import conf_settings
 from bernstein.render import TemplateRefused, render_half, values_for, version
 from bernstein.settings import Parser, SettingsRefused, settings_of
 

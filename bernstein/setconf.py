@@ -9,7 +9,7 @@ import re
 import shlex
 from collections import namedtuple
 
-from bernstein import background, claude_accounts, conduct, facts, replacing, sight
+from bernstein import background, claude_accounts, conduct, facts, lobsterconf, replacing, sight
 from bernstein.settings import (
     Parser,
     SettingsRefused,
@@ -196,11 +196,11 @@ def run(a, s, env, today, out, sleep, owed=True):
     changed = change(text, key, value)
     if changed is None:
         how = value if value else "empty"
-        if not value and key not in conduct.conf_settings(line for line, _end in lines_of(text)):
+        if not value and key not in lobsterconf.conf_settings(line for line, _end in lines_of(text)):
             how = f"empty (the file has no {key} line, which reads the same)"
         out.write(f"{name}: {key} is already {how} in {conf}: nothing to change\n")
         return None
-    then = conduct.conf_settings(line for line, _end in lines_of(changed.text))
+    then = lobsterconf.conf_settings(line for line, _end in lines_of(changed.text))
     try:
         conduct.checked_project(name, found, then, s["CODE_DIR"], env["HOME"])
     except conduct.ProjectRefused as why:
@@ -224,7 +224,7 @@ def run(a, s, env, today, out, sleep, owed=True):
                       f"{NOTHING}")
     not_looked = ""
     if key == "ACCOUNT":
-        not_looked = refuse_left_behind(name, folder, conduct.conf_settings(line for line, _end in lines_of(text)).get("ACCOUNT", ""), s, env)
+        not_looked = refuse_left_behind(name, folder, lobsterconf.conf_settings(line for line, _end in lines_of(text)).get("ACCOUNT", ""), s, env)
     temp = conf + ".set-conf-new"
     if os.path.lexists(temp):
         raise Stop(3, f"{temp} is in the way: set-conf writes the new file there first, and never writes over "

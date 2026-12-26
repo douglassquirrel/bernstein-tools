@@ -132,12 +132,12 @@ def test_a_setting_it_does_not_change_or_a_value_with_a_line_break_is_refused(ar
     CONF, CONF[:-1], "A=1\r\nB=2\r\n", "A=1\rB=2\r", "A=1\n\nB=2\r\n\rC=3", "", "\n", "A=1\x0bB=2\x0cC=3 D=4\n",
 ])
 def test_the_lines_are_the_lines_conduct_reads_and_join_back_to_the_same_text(tmp_path, text):
-    from bernstein import conduct
+    from bernstein import conduct, lobsterconf
     from bernstein.setconf import lines_of
     path = tmp_path / "lobster.conf"
     path.write_bytes(text.encode("utf-8"))
     lines = lines_of(text)
     assert "".join(line + end for line, end in lines) == text
-    assert conduct.conf_settings(line for line, _end in lines) == conduct.read_conf_file(str(path))
+    assert lobsterconf.conf_settings(line for line, _end in lines) == conduct.read_conf_file(str(path))
     with open(str(path), encoding="utf-8") as f:
         assert [line for line, _end in lines] == [line.rstrip("\n") for line in f]

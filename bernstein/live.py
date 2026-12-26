@@ -219,6 +219,12 @@ def shown(session):
     return ", ".join(parts)
 
 
+def sessions_alive(there):
+    """"a session is alive in its folder (...)", or "N sessions are alive in its folder (...)"."""
+    return ("a session is alive" if len(there) == 1 else f"{len(there)} sessions are alive") + (
+        " in its folder ({})".format("; ".join(shown(session) for session in there)))
+
+
 def text(alive, said, each):
     """The field in conduct status's text for a project on the Mac: the note, or "alive", or "no session
     alive", and each session alive there in brackets."""
