@@ -3080,10 +3080,13 @@ class Endings:
 
     def _end(self, name, entry, out):
         """End it, if it is idle and runs nothing. What it runs is read first and whether it is in a turn last: the end of a job of its own begins a turn,
-        so one that ends between the two is seen by its turn."""
+        so one that ends between the two is seen by its turn. A turn that began and ended between them may have started another job: the transcript has
+        grown then, and it is looked at again."""
         ident, session = self.open[name], self.idle_one(name, entry, out)
         if session is None:
             return
+        store = self.on.of(name)[0]["APP_TRANSCRIPTS"]
+        before = stat_of(store, session["id"])
         self.why[name] = still_runs(session, *self.on.of(name))
         self.at_work = self.at_work | {name} if self.why[name] else self.at_work - {name}
         if self.why[name]:
@@ -3093,6 +3096,9 @@ class Endings:
             self.why[name] = "it has not handed over"
             return
         if self.idle_one(name, again, out) is None:
+            return
+        if stat_of(store, session["id"]) != before:
+            self.why[name] = "its transcript grew while it was looked at"
             return
         del self.open[name]
         why = background.end(self.s["CLAUDE"], ident, self.on.of(name)[1])

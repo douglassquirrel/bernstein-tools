@@ -1249,7 +1249,8 @@ in its folder is refused while it is. `conduct stop` therefore ends it with `cla
 - **Where what it runs cannot be told, it is left open too,** and that is said: the processes cannot be read, or do not show the session's own; or `claude` lists it as busy, its
   turn is over, and neither a command (its mail watch and `keep-warm` too) nor a helper agent explains that.
 - **What it runs is read first, and whether it is in a turn last,** just before `claude stop`: the end of a job begins a turn, in which its result is dealt with, and that turn
-  is waited for.
+  is waited for. Where its transcript has grown between the two, a short turn may have started another job, so it is looked at again 10 seconds later (`… is still open: its
+  transcript grew while it was looked at` where the time runs out first).
 - **How long:** `--wait SECONDS`, or 120 seconds when none is given and there is such a session, looking every 10. If it runs out:
   exit 5, with why it is still open and the line to run.
 - **Afterwards** the listing must no longer show it: if it does, or `claude stop` fails, exit 7.
@@ -2885,7 +2886,7 @@ Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-2
   its transcript has come to its end, not only while it wrote in the last 3 minutes (`HELPER_MINUTES` still says so for podium, `conduct status` and `check`); a
   command beside `keep-warm` or the mail watch in one shell counts; a turn that the end of a job begins while `stop` looks is waited for. New reasons why one is left open (exit 5):
   `whether it has commands of its own running is not known (the process listing does not show its process)` and `what it still runs is not known (claude lists it as busy, and no
-  command or helper agent of its own was found)`. `conduct check` no longer calls an idle session asleep while the processes cannot be read. podium needs no restart for this.
+  command or helper agent of its own was found)`, `its transcript grew while it was looked at`. `conduct check` no longer calls an idle session asleep while the processes cannot be read. podium needs no restart for this.
 - 26 December 2026 (gardener's Request 96): **`conduct dormant`, `wake` and `dream` with `--all` go on past a mailbox that refuses their message,** or does not answer in 60 seconds, as
   `stop --all` does: every other project gets its own, `NAME was sent no Dormant: ...` comes last, and the exit code is 4. Before, whoever came after it in the list was told nothing.
   `dormant` and `dream` now name every project with a stale duty that they send nothing, with why (`dream` not with `--no-ring`).

@@ -138,7 +138,6 @@ def after_the_first(monkeypatch, happens):
     monkeypatch.setattr(serverwaits, "read", read)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_job_that_a_whole_short_turn_started_while_it_looked_is_seen(busy, monkeypatch):
     busy.processes(WARM)
 
@@ -149,7 +148,6 @@ def test_a_job_that_a_whole_short_turn_started_while_it_looked_is_seen(busy, mon
     left_open(busy, JOB)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_after_a_short_turn_that_started_nothing_it_is_ended_at_the_next_look(busy, monkeypatch):
     busy.processes(WARM)
     after_the_first(monkeypatch, lambda: talk(busy, [*TURN_OVER, *TURN_OVER], sid=CLI))
@@ -158,7 +156,6 @@ def test_after_a_short_turn_that_started_nothing_it_is_ended_at_the_next_look(bu
     assert sleep.waits == [10]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_no_time_left_to_look_again_it_is_left_open_and_that_is_said(busy, monkeypatch):
     busy.processes(WARM)
     lines = list(TURN_OVER)
