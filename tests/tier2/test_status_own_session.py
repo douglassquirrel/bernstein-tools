@@ -128,3 +128,25 @@ def test_with_none_of_the_project_s_name_there_is_no_newer_one_to_say(world):
 def test_the_session_says_which_transcript_is_its_own_so_that_a_reader_can_tell_it_from_the_one_alive(world, held, given):
     kept(world, claw(world), OWN, LATE, "soups-tools · 18 October", cliSessionId=held)
     assert chosen(world)["transcript"] == given
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("title", ["an old chat", "soups-tools · 17 October"])
+def test_beside_a_background_session_the_text_says_nothing_of_an_earlier_one_in_the_app(world, title):
+    """The app's record is then of another session than the one alive, and its line read as if it were of that one (gardener, 26 December 2026)."""
+    folder = claw(world)
+    kept(world, folder, OLD, LATE, title, cliSessionId="99999999-9999-4999-8999-999999999999")
+    kept(world, folder, CHAT, LATE + 1000, "another chat")
+    alive = {"pid": 4242, "cwd": folder, "kind": "background", "startedAt": 1792051200000, "sessionId": "00000000-0000-4000-8000-000000000000",
+             "name": "soups-tools · 18 October", "status": "idle", "id": "ab12"}
+    world.live([alive])
+    out = world.conduct("status")[1]
+    assert "its session:" not in out and "a newer session" not in out and "soups-tools · 18 October" in out
+
+
+def test_beside_a_background_session_that_the_app_has_itself_the_text_is_as_it_was(world):
+    folder = claw(world)
+    kept(world, folder, OLD, LATE, "an old chat", cliSessionId="00000000-0000-4000-8000-000000000000")
+    world.live([{"pid": 4242, "cwd": folder, "kind": "background", "startedAt": 1792051200000, "sessionId": "00000000-0000-4000-8000-000000000000",
+                 "name": "x", "status": "idle", "id": "ab12"}])
+    assert SIGN in world.conduct("status")[1]
