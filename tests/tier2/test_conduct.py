@@ -207,10 +207,17 @@ def test_stop_dry_run_shows_the_message_and_sends_nothing(world):
     assert sent(world) == []
 
 
+def no_project(name):
+    """What stop --all says of a stale duty in a mailbox with no project, which it sends nothing."""
+    return (f"{name}'s duty is stale (last beat 2026-10-18T09:30:00Z) and whether a session is alive in its folder is not known (no project of that name was "
+            "found): no Stop was sent.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_with_nobody_on_duty_says_so(world):
     world.duty({"bernstein": "fresh", "recipes": "stale"})
     code, out, _err = world.conduct("stop", "--all")
-    assert (code, out) == (0, "Nobody is on duty anywhere but bernstein: nothing to stop.\n")
+    assert (code, out) == (0, no_project("recipes") + "Nobody is on duty anywhere but bernstein: nothing to stop.\n")
 
 
 def test_a_bad_settings_line_is_exit_2_naming_the_file(world):
@@ -1170,6 +1177,7 @@ def test_stop_still_says_nobody_is_on_duty_for_a_stale_duty_that_reports_nothing
     assert sent(world) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_stops_who_is_watching_and_says_which_dormant_sessions_it_passed_over(world):
     world.listing([held("bernstein", "mac"), held("recipes-tools", "mac", reported=DORMANT),
                    held("recipes", "device", stale=True, pace="relaxed", reported=DORMANT),
@@ -1179,10 +1187,10 @@ def test_stop_all_stops_who_is_watching_and_says_which_dormant_sessions_it_passe
     assert (code, err) == (0, "")
     assert [m["args"][4] for m in sent(world)] == ["recipes-tools", "video-tools"]
     assert out == ("Sent the Stop message to recipes-tools.\nSent the Stop message to video-tools.\n"
-                   + passed_over("recipes") + passed_over("old-tools"))
+                   + passed_over("recipes") + no_project("audio") + passed_over("old-tools"))
     code, out, _err = world.conduct("stop", "--all", "--dry-run")
     assert out.startswith("Would send to recipes-tools, video-tools, as bernstein, subject \"Stop: hand over\":\n\n")
-    assert out.endswith("Dry run: nothing was sent.\n" + passed_over("recipes") + passed_over("old-tools"))
+    assert out.endswith("Dry run: nothing was sent.\n" + passed_over("recipes") + no_project("audio") + passed_over("old-tools"))
     assert len(sent(world)) == 2
 
 

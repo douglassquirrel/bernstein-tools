@@ -3,6 +3,7 @@ unread, busy or idle, at any pace, but never one at a question or a Cowork one (
 --ring`", Settled 195). The claude here is the stand-in of the doorbell's tests; every name and folder is invented."""
 
 import json
+import os
 
 import pytest
 from conftest import write_tree
@@ -11,9 +12,10 @@ from test_conduct_live_verbs import claws
 from test_conduct_ring import one_shot
 from test_conduct_status import entry
 from test_conduct_waiting import lists
+from test_notice import waits_unread
 from test_session_setting import ganglion
 
-from bernstein import bell
+from bernstein import bell, conduct
 
 NOTICE = [{"id": "m1", "from": "bernstein", "date": "2026-10-18T09:30:00Z", "subject": "Notice: on battery"}]
 LINE = f"with this line: {bell.LINE}"
@@ -159,3 +161,41 @@ def test_a_mailbox_whose_project_cannot_be_found_is_passed_over_saying_why(world
     assert (code, err) == (0, "")
     assert out.startswith("Passed over: menus: its project cannot be read (") and out.endswith(
         "), so it cannot be rung.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("argv", [("soups-tools",), ("--all",), ("soups-tools", "--dry-run")])
+def test_one_that_has_handed_over_is_passed_over(world, argv):
+    """The line would make it check in, and so take its duty back (gardener, 26 December 2026)."""
+    soups(world)
+    world.listing([entry("soups-tools", None, handover=True)])
+    code, out, err = world.conduct("ring", *argv)
+    assert (code, err) == (0, "") and ran(world, "-p") == []
+    assert "Passed over: soups-tools: it has handed over: the mail waits for its next session.\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_hands_over_while_another_is_rung_is_passed_over(world, monkeypatch):
+    soups(world)
+    folder = world.project("jams-tools", "code", sister="")
+    world.live([listed(folder, name="j"), listed(os.path.join(world.code, "soups-tools"), name="s")])
+    waits_unread(world, "jams-tools", "m2", "x")
+    world.listing([entry("jams-tools", "fresh"), entry("soups-tools", "fresh")])
+    rung = []
+
+    def ring(_claude, session, _every, _env):
+        rung.append(session["name"])
+        world.listing([entry("jams-tools", "fresh"), entry("soups-tools", None, handover=True)])
+        return "rung", None
+    monkeypatch.setattr(bell, "ring", ring)
+    code, out, _ = world.conduct("ring", "jams-tools", "soups-tools")
+    assert (code, rung) == (0, ["j"]) and "Passed over: soups-tools: it has handed over" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_that_cannot_be_read_it_is_not_rung_and_that_is_a_failure(world, monkeypatch):
+    soups(world)
+    monkeypatch.setattr(conduct, "duty_now", lambda *_: None)
+    code, _, err = world.conduct("ring", "soups-tools")
+    assert code == 6 and ran(world, "-p") == []
+    assert err == "conduct: whether soups-tools has handed over is not known (the duty listing could not be read), so nothing was rung\n"

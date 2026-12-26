@@ -59,6 +59,16 @@ def test_a_notice_rings_each_on_its_own_account(world, tmp_path):
     assert acts(world) == [("-p", account), ("-p", None)]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_notice_rings_nobody_that_has_handed_over(world, tmp_path):
+    both(world, duty="fresh")
+    world.listing([entry(STEWS, None, handover=True), entry(SOUPS, "fresh")])
+    (tmp_path / "body.md").write_text("News for {{PROJECT}}.\n", encoding="utf-8")
+    code, out, err = notice(world, "--subject", "Notice: news", "--body", str(tmp_path / "body.md"), "--ring", STEWS, SOUPS)
+    assert (code, err) == (0, "") and acts(world) == [("-p", None)]
+    assert f"Passed over: {STEWS}: it has handed over: the mail waits for its next session.\n" in out
+
+
 def test_a_finish_goes_to_a_session_on_another_account_with_a_stale_duty_too(world):
     two(world)
     folder, _hook = mac_feeler(world)

@@ -15,6 +15,8 @@ from test_on_its_account import acts, away
 from test_other_account import SOUPS, STEWS
 from test_two_accounts import A, B, alive, two
 
+from bernstein import bell, conduct
+
 SHORT = "0a1b2c3d"
 ENDED = [{"type": "user", "message": {"content": "private"}},
          {"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": "private"}]}}]
@@ -32,6 +34,11 @@ def unread(world, verb="stop", name=SOUPS):
 
 def is_read(world, name=SOUPS):
     os.remove(os.path.join(world.bin, f"list-new-{name}.json"))
+
+
+READ_THEN = ("It is read when that turn ends, if the session looks at its mail then. For one that does not, once its turn is over and it is still on duty "
+             "(conduct status): ")
+NOT_SEEN = "conduct: the Stop message was sent to soups-tools and was not seen to be read: {}, so nothing was rung\n"
 
 
 class Steps:
@@ -73,20 +80,24 @@ def test_one_that_reads_it_in_its_turn_is_not_rung_and_not_waited_for(world, ver
     assert (code, err) == (0, "") and "Rang" not in out and ran(world, "-p") == [] and sleep.waited == [10, 10]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", VERBS)
 def test_one_still_in_its_turn_after_a_minute_is_named_and_the_run_is_not_done(world, verb):
     in_a_turn(world, verb=verb)
     sleep = Steps()
     code, _, err = world.conduct(verb, SOUPS, sleep=sleep)
     assert code == 6 and ran(world, "-p") == [] and sleep.waited == [10] * 6
-    assert err == (f"conduct: the {WORD[verb]} message lies unread in the mailbox of 1 project whose session is still in a turn: soups-tools. It is read when that "
-                   "turn ends, if the session looks at its mail then; for one that does not: conduct ring NAME\n")
+    assert err == (f"conduct: the {WORD[verb]} message lies unread in the mailbox of 1 project whose session is still in a turn: soups-tools. "
+                   + READ_THEN + "conduct ring soups-tools\n")
 
 
-def test_one_at_a_question_is_named_too(world):
-    folder = claw(world, "fresh", pace="relaxed", status="waiting")
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("status, why", [("waiting", "its session waits for an answer, and reads nothing before it has one"),
+                                         (None, "whether its session's turn is over is not known")])
+def test_one_at_a_question_and_one_of_which_that_is_not_known_are_named_as_that(world, status, why):
+    claw(world, "fresh", pace="relaxed", status=status)
     unread(world)
-    assert world.conduct("stop", SOUPS)[0] == 6 and folder and ran(world, "-p") == []
+    assert world.conduct("stop", SOUPS)[::2] == (6, NOT_SEEN.format(why)) and ran(world, "-p") == []
 
 
 def test_one_that_has_handed_over_meanwhile_is_never_rung(world):
@@ -106,19 +117,97 @@ def test_a_ring_that_fails_then_is_a_failure_as_ever(world):
     assert code == 6 and "the Stop message was sent to soups-tools, but its session" in err and "was not rung" in err and "lies unread" not in err
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how, why", [
-    ("gone", "no session is alive in its folder any more"),
+    ("gone", "no session is alive in its folder"),
+    ("duty", "whether it has handed over is not known (the duty listing could not be read)"),
+    ("no entry", "whether it has handed over is not known (the duty listing could not be read)")])
+def test_nobody_is_rung_who_is_gone_or_of_whom_it_is_not_known_whether_it_has_handed_over(world, how, why):
+    kept_from_being_rung(world, how, why)
+
+
+@pytest.mark.parametrize("how, why", [
     ("several", f'2 sessions are alive in its folder ("{NAME}", idle; "second", idle): which to ring is not clear'),
     ("listing", "whether its session is alive is not known (the listing of live sessions could not be read: claude agents --json failed (exit 1))"),
     ("mailbox", "whether it was read is not known (its mailbox could not be listed)")])
 def test_whatever_keeps_it_from_being_rung_is_said(world, how, why):
+    kept_from_being_rung(world, how, why)
+
+
+def kept_from_being_rung(world, how, why):
     in_a_turn(world)
     folder = os.path.join(world.code, SOUPS)
     does = {"gone": lambda: world.live([]), "several": lambda: world.live([listed(folder, name=NAME), listed(folder, name="second", sid=B)]),
-            "listing": lambda: world.fail("claude:agents"), "mailbox": lambda: world.fail("lobster-mail:list")}[how]
+            "listing": lambda: world.fail("claude:agents"), "mailbox": lambda: world.fail("lobster-mail:list"),
+            "duty": lambda: (world.live([listed(folder, name=NAME)]), world.fail("lobster-mail:duty")),
+            "no entry": lambda: (world.live([listed(folder, name=NAME)]), world.listing([]))}[how]
     code, _, err = world.conduct("stop", SOUPS, sleep=Steps(does))
-    assert (code, err) == (6, f"conduct: the Stop message was sent to soups-tools and was not seen to be read: {why}, so nothing was rung\n")
-    assert ran(world, "-p") == []
+    assert (code, err) == (6, NOT_SEEN.format(why)) and ran(world, "-p") == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("verb", VERBS)
+@pytest.mark.parametrize("sessions, why", [(0, "no session is alive in its folder"),
+                                           (2, f'2 sessions are alive in its folder ("{NAME}", idle; "second 1", idle): which to ring is not clear')])
+def test_with_none_or_several_there_from_the_first_an_unread_message_is_said_too(world, sessions, why, verb):
+    """Where it was read all the same nothing is: test_conduct_ring.py has that."""
+    claw(world, "fresh", pace="relaxed", sessions=sessions)
+    unread(world, verb=verb)
+    code, _, err = world.conduct(verb, SOUPS)
+    assert (code, err) == (6, NOT_SEEN.format(why).replace("Stop", WORD[verb])) and ran(world, "-p") == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_says_that_nobody_is_there_to_read_it(world):
+    claw(world, "fresh", pace="relaxed", sessions=0)
+    code, out, err = world.conduct("stop", SOUPS, "--dry-run")
+    assert (code, err) == (0, "") and "No session is alive in the folder of soups-tools: the message would lie unread.\n" in out
+
+
+# --- what changes while others are rung ---
+
+def two_whose_turns_end_together(world, monkeypatch, meanwhile):
+    """jams-tools and pies-tools, whose turns end in the same wait; meanwhile(folder of pies-tools) happens while jams-tools is rung. The names rung."""
+    jams, pies = (world.project(name, "code", sister="") for name in ("jams-tools", "pies-tools"))
+    world.listing([entry(name, "fresh", pace="relaxed") for name in ("jams-tools", "pies-tools")])
+    world.live([listed(jams, name="j", status="busy"), listed(pies, name="p", status="busy")])
+    unread(world, name="jams-tools")
+    unread(world, name="pies-tools")
+    rung = []
+
+    def ring(_claude, session, _every, _env):
+        rung.append(session["name"])
+        if len(rung) == 1:
+            meanwhile(pies)
+        return "rung", None
+    monkeypatch.setattr(bell, "ring", ring)
+    return rung, lambda: world.live([listed(jams, name="j"), listed(pies, name="p")])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_hands_over_while_another_is_rung_is_not_rung(world, monkeypatch):
+    rung, over = two_whose_turns_end_together(world, monkeypatch, lambda _pies: world.listing(
+        [entry("jams-tools", "fresh", pace="relaxed"), entry("pies-tools", None, handover=True)]))
+    code, out, err = world.conduct("stop", "--all", "--keep", sleep=Steps(over))
+    assert (code, err, rung) == (0, "", ["j"]) and "pies-tools has handed over by now: it was not rung.\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_begins_a_new_turn_while_another_is_rung_is_not_rung_in_it(world, monkeypatch):
+    rung, over = two_whose_turns_end_together(world, monkeypatch, lambda pies: world.live([listed(pies, name="p", status="busy")]))
+    code, _, err = world.conduct("stop", "--all", "--keep", sleep=Steps(over, nothing, lambda: is_read(world, "pies-tools")))
+    assert (code, err, rung) == (0, "", ["j"])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_in_the_first_round_too_nobody_is_rung_of_whom_it_is_not_known_whether_it_has_handed_over(world, monkeypatch):
+    folder = claw(world)
+    unread(world)
+    seen, listing = [], conduct.duty_now
+    monkeypatch.setattr(conduct, "duty_now", lambda *given: seen.append(1) or (listing(*given) if len(seen) > 1 else None))
+    sleep = Steps()
+    code, out, err = world.conduct("stop", "--all", "--keep", sleep=sleep)
+    assert (code, err) == (0, "") and folder and out.count("Rang soups-tools's session") == 1 and sleep.waited == [10]
 
 
 def test_without_the_bell_there_is_no_second_look(world):
@@ -199,6 +288,7 @@ def test_of_one_opened_in_the_app_the_listing_is_believed(world):
 
 # --- everybody ---
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_all_each_is_rung_on_its_own_account_and_those_in_a_turn_are_named_last_with_their_number(world):
     (stews, soups), account = two(world)
     more = [world.project(name, "code", sister="") for name in ("jams-tools", "pies-tools")]
@@ -212,8 +302,8 @@ def test_with_all_each_is_rung_on_its_own_account_and_those_in_a_turn_are_named_
     code, out, err = world.conduct("stop", "--all", "--keep", sleep=sleep)
     assert code == 6 and len(sent(world)) == 4 and acts(world) == [("-p", None), ("-p", account)] and sleep.waited == [10] * 6
     assert "Rang stews-tools's session" in out
-    assert err == ("conduct: the Stop message lies unread in the mailbox of 2 projects whose session is still in a turn: jams-tools, pies-tools. It is read when that turn "
-                   "ends, if the session looks at its mail then; for one that does not: conduct ring NAME\n")
+    assert err == ("conduct: the Stop message lies unread in the mailbox of 2 projects whose session is still in a turn: jams-tools, pies-tools. "
+                   + READ_THEN + "conduct ring jams-tools pies-tools\n")
 
 
 def test_one_listing_of_each_account_is_read_at_each_look(world):
