@@ -1295,7 +1295,9 @@ the line is always:
   `claude`'s own writes (`/cost`, `/compact`) is no turn. Where that cannot be read, or a message waits in the session's queue, which would begin the next turn at once, it counts
   as in a turn. A message or a notice that `claude` has let lie for a minute with nothing written begins none (after a helper's end one may lie for good; seen on 26 December
   2026). **`conduct stop` asks more before it ends a session of which only that silence says so:** it must itself have seen nothing written for 60 seconds, by a clock that stands still
-  while the Mac sleeps; till then the session is left open, and that is said. A message that still lay in the queue is told of, with the transcript to read it in. **Every command but `rename-lobster` and `promote-lobster` goes by this**
+  while the Mac sleeps; till then the session is left open, and that is said. A message that still lay in the queue is told of, with the transcript to read it in.
+  **If you write a long Stop hook, know this:** where a message waits, a hook (or a compaction) that writes nothing for more than about two minutes is still cut off by
+  `conduct stop`: a minute by the Mac's clock, then the minute that `stop` watches itself. **Every command but `rename-lobster` and `promote-lobster` goes by this**
   (since 26 December 2026): such a session is `idle` in `conduct status` (and `live.status` of its `--json`), on podium and for `conduct check`, which rings it when it has
   fallen asleep; and `conduct stop` ends it after its handover though its `keep-warm` runs, but not while a job or a helper agent of its own does, which it names.
 - **In a run for everybody the sessions, the duty and the mail watches are read again before each ring but the first,** since a ring takes up to a minute and a half: who has
