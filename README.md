@@ -629,7 +629,10 @@ its own account's folder (`FOLDER/projects`).
 - **`conduct tokens` counts each project from its own account's folder.** A project that has been moved leaves behind what it did on the last account, and gets
   a row for each: `NAME, on the Claude account second: ...` and `NAME, on the first Claude account: ...`. In `--json` a row of a further account has `account`, and
   `by_account` has the sum of each account besides `total`, the sum of all: each account has an allowance of its own. In the text the sums come last, `all on the
-  first Claude account`, `all on the Claude account second` and `all`. `--session` finds a session on whichever account it is.
+  first Claude account`, `all on the Claude account second` and `all`. `--session` finds a session on whichever account it is. **A further account's folder that
+  cannot be read does not hide the rest:** with `--all` its projects say `NOT COUNTED: ...`, everything else is counted and printed, the last line is `all, but for
+  what was not counted`, `total` and that account in `by_account` have `whole: false`, and the exit code is 4. For a project named, and for the first account's
+  folder, nothing is counted, as ever.
 - **`conduct startup` and `growth`** take the session that is alive, on whichever account, else the newest on the project's own; a row of a further account has
   `account`.
 - **`conduct usage` counts the first account alone,** as the allowance readings it goes by are of that one.

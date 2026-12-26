@@ -205,7 +205,6 @@ def test_an_account_with_nothing_counted_has_no_sum_in_the_text(world):
 
 # --- gardener's four points on piece 4 ---
 
-waiting = pytest.mark.xfail(strict=True, reason="waiting for the code")
 
 
 def closed(world, account, *argv):
@@ -217,7 +216,6 @@ def closed(world, account, *argv):
         os.chmod(os.path.join(account, "projects"), 0o755)
 
 
-@waiting
 def test_all_counts_the_rest_where_one_account_s_folder_cannot_be_read_and_says_that_the_sum_is_not_whole(world):
     _stews, _soups, account = spent(world)
     why = f"the transcripts in {account}/projects cannot be read (Permission denied)"
@@ -233,7 +231,6 @@ def test_all_counts_the_rest_where_one_account_s_folder_cannot_be_read_and_says_
     assert [(one["account"], one["whole"]) for one in got["by_account"]] == [(None, True), ("second", False)]
 
 
-@waiting
 def test_a_total_that_is_whole_says_so_only_where_a_further_account_is_in_use(world):
     spent(world)
     got = rows_of(world, "tokens", "--all")
@@ -250,7 +247,6 @@ def test_all_with_the_first_account_s_folder_closed_ends_as_it_did(world):
     assert (code, out) == (4, "") and err == f"conduct: the transcripts in {store(world)} cannot be read (Permission denied)\n"
 
 
-@waiting
 def test_a_beginning_that_fits_a_session_on_each_account_is_refused(world):
     (stews, _soups), account = two(world)
     on_second(world, account, replied(world, stews, ONE, 2000))
@@ -260,7 +256,6 @@ def test_a_beginning_that_fits_a_session_on_each_account_is_refused(world):
     assert world.conduct("tokens", STEWS, "--session", ONE)[0] == 0
 
 
-@waiting
 def test_an_account_line_with_no_accounts_set_leaves_what_the_first_holds_counted(world):
     stews, _soups, _account = spent(world)
     replied(world, stews, TWO, 300)
@@ -270,7 +265,6 @@ def test_an_account_line_with_no_accounts_set_leaves_what_the_first_holds_counte
     assert [(r.get("account"), r["counted"], r["tokens"]["output"]) for r in got] == [("second", False, 0), (None, True, 300)]
 
 
-@waiting
 @pytest.mark.parametrize("verb", ["startup", "tokens"])
 def test_a_project_whose_account_cannot_be_read_is_not_taken_for_one_of_the_first_unsaid(world, verb):
     """The project's file is read once more here, after it was found to be right: it can go bad only in between."""

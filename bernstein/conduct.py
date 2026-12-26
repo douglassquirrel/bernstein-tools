@@ -4379,32 +4379,54 @@ def no_workflows():
     return {"runs": 0, "helpers": 0, "replies": 0, "tokens": tokens.nothing(), "dollars": None, "unpriced": []}
 
 
-def tokens_accounts(name, folder, runs_in, s, env, only):
+def account_or_first(verb, name, s, err):
+    """The Claude account a project is on, for a verb that only reads: "" for the first, and, said, for one that is not known."""
+    account, unread = account_of(name, s)
+    if unread:
+        err.write(f"conduct {verb}: which Claude account {name} is on is not known ({unread}): it is taken for one of the first\n")
+    return account or ""
+
+
+def closed_store(store):
+    """Why the folder of an account's transcripts cannot be read, or None."""
+    try:
+        os.listdir(store)
+    except OSError as why:
+        return f"the transcripts in {store} cannot be read ({why.strerror or why})"
+    return None
+
+
+def tokens_accounts(name, folder, runs_in, own, s, env, only, unread):
     """The Claude accounts in whose folders a project's replies are, its own first, then each other one that the settings name and that holds
     transcripts of its folder: a project that is moved to another account leaves behind what it did on the last. only: a session's id, or its beginning;
-    then those that hold it, or its own where none does."""
-    own = account_of(name, s)[0] or ""
-    if folder is None or runs_in == "cowork":
+    then those that hold it, or its own where none does. unread: {further account: why its folder cannot be read}, added to; None: that ends the run."""
+    further = claude_accounts.folders(s, env["HOME"])
+    if folder is None or runs_in == "cowork" or not (own or further):
         return [own]
 
-    def holds(account):
-        try:
-            sessions = tokens.transcripts_of(claude_accounts.store(s, env["HOME"], account), folder)[0]
-        except FileNotFoundError:
-            return False
-        except OSError:             # said by tokens_row, which cannot read it either
-            return True
-        return bool(sessions if only is None else tokens.sessions_named(only, sessions))
-    further = claude_accounts.folders(s, env["HOME"])
-    others = [account for account in ["", *further] if account != own and holds(account)] if further else []
-    return others if only is not None and others and not (own in ["", *further] and holds(own)) else [own, *others]
+    def sessions_on(account):
+        store = claude_accounts.store(s, env["HOME"], account)
+        why = closed_store(store) if os.path.lexists(store) else None
+        if why and (not account or unread is None):
+            raise Stop(4, why)
+        if why:
+            unread[account] = why
+        sessions = tokens.transcripts_of(store, folder)[0] if not why and os.path.lexists(store) else []
+        return sessions if only is None else tokens.sessions_named(only, sessions)
+    held = {account: sessions_on(account) for account in ["", *further] if only is not None or account != own}
+    if only is None:
+        return [own, *(account for account, sessions in held.items() if sessions)]
+    named = {ident for sessions in held.values() for ident in sessions}
+    if len(named) > 1:
+        raise Stop(3, f"{len(named)} sessions of {name} have an id that begins {only}: give more of it; nothing was counted")
+    return [account for account, sessions in held.items() if sessions] or [own]
 
 
-def tokens_rows(place, s, env, start, end, prices, by_session, only):
+def tokens_rows(place, own, s, env, start, end, prices, by_session, only, unread):
     """A row for each account that a project's replies are on, with `account` where that is a further one; `place` is its name and what tokens_place
-    gives."""
+    gives, own the account it is on, unread as tokens_accounts has it."""
     rows = []
-    for account in tokens_accounts(*place, s, env, only):
+    for account in tokens_accounts(*place, own, s, env, only, unread):
         if not account:
             rows.append(tokens_row(*place, s["APP_TRANSCRIPTS"], start, end, prices, by_session, only))
             continue
@@ -4412,6 +4434,9 @@ def tokens_rows(place, s, env, start, end, prices, by_session, only):
         store = None if unnamed else claude_accounts.store(s, env["HOME"], account)
         if unnamed or not os.path.isdir(store):         # a new account has no such folder yet
             row = tokens_blank(*place[:2], f"{unnamed}: not counted." if unnamed else f"no transcripts for its folder in {store}.")
+        elif unread is not None and closed_store(store):
+            unread[account] = closed_store(store)
+            row = tokens_blank(*place[:2], f"NOT COUNTED: {unread[account]}.")
         else:
             row = tokens_row(*place, store, start, end, prices, by_session, only)
         rows.append(dict(row, account=account))
@@ -4594,33 +4619,48 @@ def tokens_report(a, s, env, now, out, err, sleep):
     file, prices = s["TOKEN_PRICES"], load_prices(s)
     names = list(listing(s, env, sleep)) if a.all else a.projects
     places = [(name,) + tokens_place(name, s, env, a.all) for name in names]
-    rows = [row for place in places for row in tokens_rows(place, s, env, start, end, prices, a.by_session or a.session is not None, a.session)]
+    own = {name: account_or_first("tokens", name, s, err) for name in names}
+    unread = {} if a.all else None              # one further account's trouble does not hide what every other project spent
+    rows = [row for place in places
+            for row in tokens_rows(place, own[place[0]], s, env, start, end, prices, a.by_session or a.session is not None, a.session, unread)]
     counted = [row for row in rows if row["counted"]]
     if a.session is not None and not counted:
         raise Stop(3, f"{rows[0]['project']}: {rows[0]['note']}")
     total = tokens_total(counted, prices)
-    accounts_counted = list(dict.fromkeys(["", *(row.get("account", "") for row in rows)]))
+    accounts_counted = list(dict.fromkeys(["", *(row.get("account", "") for row in rows), *(unread or ())]))
     by_account = [(account, tokens_total([row for row in counted if row.get("account", "") == account], prices)) for account in accounts_counted]
+    if len(by_account) > 1:
+        total["whole"] = not unread
+        for account, one in by_account:
+            one["whole"] = account not in (unread or ())
+    not_all = f"not all was counted: {'; '.join(unread.values())}" if unread else None
     if a.json:
         apart = {"by_account": [dict(account=account or None, **one) for account, one in by_account]} if len(by_account) > 1 else {}
         out.write(json.dumps({"from": iso(start), "to": iso(end), "now": iso(now),
                               "prices": {"file": file, "date": prices.date if prices else None},
                               "projects": rows, "total": total, **apart}, indent=1, ensure_ascii=False) + "\n")
+        if not_all:
+            raise Stop(4, not_all)
         return
     period = (("from the first reply" if start is None else f"from {minute(start)}") + " "
               + (f"up to now ({minute(now)})" if end is None else f"up to {minute(end)}"))
     priced = (f"dollars estimated at the prices of {prices.date} in {file}:" if prices
               else f"no dollars: there is no prices file {file} (TOKEN_PRICES).")
     out.write(f"Tokens {period}; {priced}\n")
-    moved = {row["project"] for row in rows if row.get("account") or account_of(row["project"], s)[0]}
+    moved = {row["project"] for row in rows if row.get("account") or own[row["project"]]}
     for row in rows:
         out.write("".join(line + "\n" for line in tokens_lines(row, row["project"] in moved)))
-    if len(counted) > 1:
+    if len(counted) > 1 or not_all:
         for account, one in by_account if len(by_account) > 1 else ():
-            if one["sessions"]:
-                who = f"all on {claude_accounts.called(account)}"
+            who = f"all on {claude_accounts.called(account)}"
+            if not one["whole"]:
+                out.write(f"{who}: NOT COUNTED\n")
+            elif one["sessions"]:
                 out.write("".join(line + "\n" for line in [f"{who}: {tokens_figures(one)}"] + tokens_workflows(who, one)))
-        out.write("".join(line + "\n" for line in [f"all: {tokens_figures(total)}"] + tokens_workflows("all", total)))
+        who = "all, but for what was not counted" if not_all else "all"
+        out.write("".join(line + "\n" for line in [f"{who}: {tokens_figures(total)}"] + tokens_workflows(who, total)))
+    if not_all:
+        raise Stop(4, not_all)
 
 
 def tokens_total(counted, prices):
@@ -4689,17 +4729,18 @@ def rows_by_hand(a, s, env, err, sleep, figure, read):
         places = [(name, *tokens_place(name, s, env, False)) for name in a.projects]
     else:
         places = [place for place in ((name, *tokens_place(name, s, env, True)) for name in listing(s, env, sleep)) if place[1] is not None]
-    sight = Sight(s, env, accounts_in_use([place[0] for place in places], s))
+    own = {place[0]: account_or_first(a.verb, place[0], s, err) for place in places}
+    sight = Sight(s, env, set(own.values()) - {""})
     why = sight.whys[""]
     if why and not a.projects:
         raise Stop(4, f"the listing of live sessions could not be read ({why}): who is at work is not known; name a project to see its newest session")
     if why:
         err.write(f"conduct {a.verb}: the listing of live sessions could not be read ({why}): the session is the one that began last\n")
     if not a.projects:
-        places = [place for place in places if sight.of(place[1], account_of(place[0], s)[0] or "")[0]]
+        places = [place for place in places if sight.of(place[1], own[place[0]])[0]]
     timed, rows = live.timed(s["APP_SESSIONS"]), []
     for name, folder, runs_in in places:
-        row, path = transcript_row(name, folder, runs_in, account_of(name, s)[0] or "", sight, timed, figure)
+        row, path = transcript_row(name, folder, runs_in, own[name], sight, timed, figure)
         try:
             rows.append(row if path is None else dict(row, **read(path, name, folder)))
         except OSError as unread:
