@@ -99,11 +99,18 @@ def quiet(folder, seconds):
 @pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_notice_that_claude_never_takes_up_begins_no_turn(tmp_path):
     """After a helper's end a second entry may open that no request follows (seen on 26 December 2026)."""
-    over(tmp_path, [ASKED, ENDED, IN, OUT, TOOK, NOTICE])
+    over(tmp_path, [ASKED, ENDED, IN, OUT, TOOK, by_hand("<system-reminder>x</system-reminder>", isMeta=True), NOTICE])
     assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (False, True)
 
 
-@pytest.mark.parametrize("lines", [[ASKED, ENDED, NOTICE, REQUEST], [ASKED, ENDED, ASKED], [ASKED, CALLED, NOTICE], [ASKED, ENDED, NOTICE, IN]])
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_message_that_is_never_given_out_begins_none_either(tmp_path):
+    """The notice that a helper's own command has ended may stay in the queue once the helper is over (seen on 26 December 2026)."""
+    over(tmp_path, [ASKED, IN, IN, OUT, ASKED, ENDED, OUT, TOOK, NOTICE, IN])
+    assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (False, True)
+
+
+@pytest.mark.parametrize("lines", [[ASKED, ENDED, NOTICE, REQUEST], [ASKED, ENDED, ASKED], [ASKED, CALLED, NOTICE], [ASKED, CALLED, IN], [ASKED, ENDED, IN, OUT]])
 def test_one_that_it_has_taken_up_does_and_so_does_any_other_entry_however_long_ago(tmp_path, lines):
     over(tmp_path, lines)
     assert quiet(tmp_path, 9000) is False

@@ -6,7 +6,7 @@ import os
 
 import pytest
 from conftest import tree, write_tree
-from test_conduct_live import DORMANT, listed
+from test_conduct_live import CLI, DORMANT, listed
 from test_conduct_ring import watching
 from test_conduct_status import entry
 from test_session_setting import ganglion
@@ -158,6 +158,7 @@ def test_a_wait_is_used_in_place_of_the_default(world):
 def test_a_session_that_stays_busy_is_left_open_with_the_line_that_ends_it(world):
     folder = claw(world, None, handover=True)
     world.live([one(folder, status="busy")])
+    write_tree(world.home, {f".claude/projects/-invented/{CLI}.jsonl": '{"type": "user", "message": {"content": "private words"}}\n'})
     code, _out, err = world.conduct("stop", "soups-tools", sleep=after(world))
     assert code == 5 and stopped(world) == [] and sent(world) == []
     assert err == (f"conduct: after 120 seconds, soups-tools's background session {ID} is still open: it is busy. To end it:\n"
