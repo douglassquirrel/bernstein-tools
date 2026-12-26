@@ -275,3 +275,19 @@ def test_a_project_whose_account_cannot_be_read_is_not_taken_for_one_of_the_firs
         patch.setattr(conduct, "account_of", lambda name, s: (None, "gone bad") if name == STEWS else real(name, s))
         code, _out, err = world.conduct(verb, STEWS)
     assert code == 0 and err == f"conduct {verb}: which Claude account {STEWS} is on is not known (gone bad): it is taken for one of the first\n"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_account_s_folder_that_cannot_be_entered_is_not_one_without_transcripts(world):
+    _stews, _soups, account = spent(world)
+    os.chmod(account, 0)
+    try:
+        every = world.conduct("tokens", "--all", "--json")
+        named_alone = world.conduct("tokens", STEWS)
+        begun = world.conduct("startup", STEWS, "--json")
+    finally:
+        os.chmod(account, 0o755)
+    why = f"the transcripts in {account}/projects cannot be read (Permission denied)"
+    assert every[0] == 4 and json.loads(every[1])["projects"][0]["note"] == f"NOT COUNTED: {why}." and json.loads(every[1])["total"]["whole"] is False
+    assert named_alone == (4, "", f"conduct: {why}\n")
+    assert json.loads(begun[1])["projects"][0]["note"] == f"NOT SEEN: {why}."
