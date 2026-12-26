@@ -346,11 +346,11 @@ class Call:
             self.print(SENT)
 
     def lives_on(self, *names):
-        """The first of these there is becomes what `agents --json` prints from now on."""
+        """The first of these there is, for the account asked, becomes what `agents --json` prints there from now on."""
         for name in names:
-            text = self.holds(name)
+            text = self.holds(self.on + name)
             if text is not None:
-                self.files.append((b"live.json", text))
+                self.files.append((self.on + b"live.json", text))
                 return
 
     def do_python3(self):

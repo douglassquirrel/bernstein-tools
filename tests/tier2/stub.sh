@@ -101,12 +101,12 @@ claude)
     if [ "${1-}" = agents ] && [ "${2-}" = --json ]; then show "${on}live.json" "[]"; fi
     if [ "${1-}" = --bg ]; then
         if [ -f "$here/bg.txt" ]; then put "$here/bg.txt"; fi
-        if [ -f "$here/live-after.json" ]; then /bin/cp "$here/live-after.json" "$here/live.json"; fi
+        if [ -f "$here/${on}live-after.json" ]; then /bin/cp "$here/${on}live-after.json" "$here/${on}live.json"; fi
     fi
     if [ "${1-}" = logs ] && [ -f "$here/logs.txt" ]; then put "$here/logs.txt"; fi
     if [ "${1-}" = stop ]; then
         for a in "live-stopped-${2-}.json" live-stopped.json; do
-            if [ -f "$here/$a" ]; then /bin/cp "$here/$a" "$here/live.json"; break; fi
+            if [ -f "$here/$on$a" ]; then /bin/cp "$here/$on$a" "$here/${on}live.json"; break; fi
         done
         printf 'stopped %s\n' "${2-}"
     fi
