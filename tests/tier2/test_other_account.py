@@ -41,14 +41,14 @@ def acted(world):
     return [c for c in world.calls() if c["prog"] in ("claude", "open") or (c["prog"] == "lobster-mail" and c["args"][:2] != ["duty", "status"])]
 
 
-@pytest.mark.parametrize("argv", [("stop", "--all"), ("dormant", "--all"), ("dream", "--all"), ("ring", "--all")])
+@pytest.mark.parametrize("argv", [("dormant", "--all"), ("dream", "--all"), ("ring", "--all")])         # stop --all is in test_stop_every_account.py
 def test_all_passes_it_over_and_says_so(world, argv):
     both(world)
     code, out, _ = world.conduct(*argv, "--dry-run")
     assert code == 0
     assert out.startswith(f"Passed over: {STEWS}: it is on the Claude account second, where conduct {argv[0]} --all does not work yet: conduct {argv[0]} "
                           f"{STEWS} does.\n")
-    assert out.count(STEWS) == (4 if argv[0] == "stop" else 2)          # stop says it again at its end; each names it twice
+    assert out.count(STEWS) == 2
     code, out, _ = world.conduct(*argv)
     assert all(STEWS not in c["args"] for c in sent(world)) and opened(world) == []
 
@@ -212,34 +212,32 @@ def test_with_one_account_a_file_that_cannot_be_read_stops_reset_no_more_than_be
     assert (code, err) == (0, "") and "Would give up the duty of" in out and "account" not in out
 
 
-@pytest.mark.parametrize("dry, head", [((), "NOT STOPPED"), (("--dry-run",), "WOULD NOT BE STOPPED")])
-def test_stop_all_ends_with_whom_it_did_not_stop(world, dry, head):
-    folders = both(world)
-    world.live([session(folder, name=os.path.basename(folder)) for folder in folders])     # each with a name of its own: a name two have is not rung
-    code, out, _ = world.conduct("stop", "--all", *dry)
-    assert code == 0 and out.splitlines()[-1] == f"{head}, on another Claude account: {STEWS}: stop it by its name (conduct stop {STEWS})."
+def not_seen(names):
+    """The last line of stop --all for those whose account it could not look at; the account of these tests is never set up."""
+    it, them = ("it", "it is") if "," not in names else ("each", "they are")
+    return (f"NOT SEEN, on a Claude account that is not known or not set up: {names}: a Stop went to {it} if {them} on duty; look at "
+            f"{'it' if it == 'it' else 'them'} by hand.")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(world):
     folders = both(world)
-    world.listing([entry(STEWS, "fresh"), entry(SOUPS)])
+    world.listing([entry(STEWS, None, handover=True), entry(SOUPS)])
     world.live([])
     code, out, _ = world.conduct("stop", "--all")
-    assert code == 0 and out.splitlines()[-2:] == ["Nobody is on duty anywhere but bernstein: nothing to stop.",
-                                                   f"NOT STOPPED, on another Claude account: {STEWS}: stop it by its name (conduct stop {STEWS})."]
+    assert code == 0 and out.splitlines()[-2:] == ["Nobody is on duty anywhere but bernstein: nothing to stop.", not_seen(STEWS)]
     world.listing([entry(STEWS, "fresh"), entry(SOUPS, "fresh")])
     world.live([session(folder) for folder in folders])
     code, out, _ = world.conduct("stop", "--all", "--wait", "10")
-    assert code == 5 and out.splitlines()[-1] == f"NOT STOPPED, on another Claude account: {STEWS}: stop it by its name (conduct stop {STEWS})."
+    assert code == 5 and out.splitlines()[-1] == not_seen(STEWS)
 
 
-def test_stop_all_names_several_and_those_not_known_apart(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_stop_all_names_several_and_those_not_known_together(world):
     unreadable(world, duty="fresh")
     for name in ("broths-tools", "pies-tools"):
         claw(world, name, "second")
-    assert world.conduct("stop", "--all")[1].splitlines()[-2:] == [
-        "NOT STOPPED, on another Claude account: broths-tools, pies-tools: stop each by its name (conduct stop broths-tools).",
-        f"NOT STOPPED, on a Claude account that is not known: {STEWS}: stop it by hand."]
+    assert world.conduct("stop", "--all")[1].splitlines()[-1] == not_seen(f"broths-tools, pies-tools, {STEWS}")
 
 
 def test_a_stop_of_a_project_of_the_first_account_works_there_and_says_what_it_said(world):
@@ -252,7 +250,7 @@ def test_a_stop_of_a_project_of_the_first_account_works_there_and_says_what_it_s
 def test_no_other_all_says_so_at_its_end(world):
     both(world)
     for verb in ("dormant", "dream", "ring"):
-        assert "NOT STOPPED" not in world.conduct(verb, "--all")[1], verb
+        assert "NOT SEEN" not in world.conduct(verb, "--all")[1], verb
 
 
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
