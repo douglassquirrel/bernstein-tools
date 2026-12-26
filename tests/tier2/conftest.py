@@ -27,7 +27,8 @@ its `stop ID` makes `live-stopped-ID.json` or `live-stopped.json` what `agents -
 exactly what it was asked to send would print. The ps stub prints `ps.txt` (default: nothing, no process;
 World.processes() writes it); the settings name it as PS. The server-up and server-card stubs print `server-up.json`
 and `server-card.json` and exit with the number in `server-up-exit` and `server-card-exit` (World.server() writes them), and
-record the SERVER_TOOLS_SETTINGS they were given as `settings`.
+record the SERVER_TOOLS_SETTINGS they were given as `settings`. Given a CLAUDE_CONFIG_DIR, claude and session-check record it as `config` and
+answer for that Claude account, from files whose names begin `on-<the folder's name>-` (World.account() makes the folder; live(), figure()).
 """
 
 import datetime
@@ -240,9 +241,18 @@ class World:
         with open(os.path.join(self.bin, "duty.json"), "w") as f:
             json.dump({"root": self.mail, "mailboxes": entries, "skipped": list(skipped)}, f)
 
-    def live(self, sessions):
-        """Set what `claude agents --json` prints: the sessions alive, as a list, or the raw text."""
-        with open(os.path.join(self.bin, "live.json"), "w", encoding="utf-8") as f:
+    def account(self, name="second", signed_in=True):
+        """An invented folder of a further Claude account, as `claude` leaves one that was signed in to there once; its path. signed_in: whether
+        `claude auth status` says that it still is."""
+        folder = os.path.join(self.home, f".claude-{name}")
+        write_tree(folder, {".claude.json": "{}", "projects/README": "transcripts\n"})
+        with open(os.path.join(self.bin, f"on-.claude-{name}-auth-exit"), "w") as f:
+            f.write("0" if signed_in else "1")
+        return folder
+
+    def live(self, sessions, account=None):
+        """Set what `claude agents --json` prints: the sessions alive, as a list, or the raw text. account: on which further Claude account."""
+        with open(os.path.join(self.bin, ("" if account is None else f"on-.claude-{account}-") + "live.json"), "w", encoding="utf-8") as f:
             f.write(sessions if isinstance(sessions, str) else json.dumps(sessions))
 
     def app_record(self, ident, **more):
@@ -255,7 +265,7 @@ class World:
         return path
 
     def figure(self, transcript_id, percent=None, tokens=None, window=1000000, as_of="2026-10-18T09:12:00Z", warn=None,
-               code=None, text=None, measures=None):
+               code=None, text=None, measures=None, account=None):
         """What the session-check stand-in prints for `context --json --transcript ID`: the figure (an object as JSON,
         or text as it is) and the exit code it exits with (0, or 1 when warn is true). A transcript id with nothing set
         gets `null` and exit 3, as the real one gives for a transcript it cannot find."""
@@ -264,9 +274,10 @@ class World:
             percent = percent if percent is not None else round(100 * tokens / window)
             text = json.dumps({"tokens": tokens, "window": window, "percent": percent, "as_of": as_of,
                                "warn": bool(warn), **(measures or {})})
-        with open(os.path.join(self.bin, f"context-{transcript_id}.json"), "w", encoding="utf-8") as f:
+        on = "" if account is None else f"on-.claude-{account}-"
+        with open(os.path.join(self.bin, f"{on}context-{transcript_id}.json"), "w", encoding="utf-8") as f:
             f.write(text)
-        with open(os.path.join(self.bin, f"context-{transcript_id}-exit"), "w") as f:
+        with open(os.path.join(self.bin, f"{on}context-{transcript_id}-exit"), "w") as f:
             f.write(str(code if code is not None else (1 if warn else 0)))
 
     def server(self, up=None, up_exit=0, card=None, card_exit=0):

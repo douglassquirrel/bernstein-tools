@@ -35,7 +35,8 @@ record=$here/calls.$$
     if [ "$name" = conduct ] && [ -n "$brief" ] && [ "$last" != --brief ]; then
         printf 'brief\0'; /bin/cat "$brief"; printf '\0'
     fi
-    case "$name" in server-up|server-card) printf 'settings\0%s\0' "${SERVER_TOOLS_SETTINGS-}" ;; esac
+    case "$name" in server-up|server-card) printf 'settings\0%s\0' "${SERVER_TOOLS_SETTINGS-}" ;;
+    claude|session-check) if [ -n "${CLAUDE_CONFIG_DIR-}" ]; then printf 'config\0%s\0' "$CLAUDE_CONFIG_DIR"; fi ;; esac
     printf 'end\0.\0'
 } > "$record"
 /bin/cat "$record" >> "$here/calls.log"
@@ -51,6 +52,8 @@ if [ -f "$here/fail" ]; then
         fi
     done
 fi
+on=
+case "$name" in claude|session-check) [ -n "${CLAUDE_CONFIG_DIR-}" ] && on=on-${CLAUDE_CONFIG_DIR##*/}- ;; esac
 none='{"root": "", "mailboxes": [], "skipped": []}'
 show() { if [ -f "$here/$1" ]; then put "$here/$1"; echo; else printf '%s\n' "$2"; fi; }
 case "$name" in
@@ -91,8 +94,11 @@ curl)
     fi
     if [ -f "$asked" ]; then put "$asked"; else printf '{"message": "Not Found"}\n404'; fi ;;
 claude)
-    if [ "${1-}" = auth ] && [ "${2-}" = status ] && [ -f "$here/auth.json" ]; then put "$here/auth.json"; fi
-    if [ "${1-}" = agents ] && [ "${2-}" = --json ]; then show live.json "[]"; fi
+    if [ "${1-}" = auth ] && [ "${2-}" = status ]; then
+        if [ -f "$here/${on}auth.json" ]; then put "$here/${on}auth.json"; fi
+        if [ -f "$here/${on}auth-exit" ]; then take "$here/${on}auth-exit"; exit "$took"; fi
+    fi
+    if [ "${1-}" = agents ] && [ "${2-}" = --json ]; then show "${on}live.json" "[]"; fi
     if [ "${1-}" = --bg ]; then
         if [ -f "$here/bg.txt" ]; then put "$here/bg.txt"; fi
         if [ -f "$here/live-after.json" ]; then /bin/cp "$here/live-after.json" "$here/live.json"; fi
@@ -133,9 +139,9 @@ figures)
 session-check)
     id=; at=
     for a in "$@"; do [ "$at" = --transcript ] && id=$a; at=$a; done
-    if [ "${1-}" = context ] && [ -f "$here/context-$id.json" ]; then
-        put "$here/context-$id.json"; echo
-        take "$here/context-$id-exit"; exit "$took"
+    if [ "${1-}" = context ] && [ -f "$here/${on}context-$id.json" ]; then
+        put "$here/${on}context-$id.json"; echo
+        take "$here/${on}context-$id-exit"; exit "$took"
     fi
     echo null
     echo "Cannot tell: no transcript named $id was found." >&2

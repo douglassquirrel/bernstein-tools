@@ -27,7 +27,8 @@ ANSWERS = {
     "nettop.txt": ",x\n", "nettop-exit": "3\n", "server-up.json": "{}", "server-up-exit": "4", "server-card.json": "[]",
     "figures.json": "{}", "context-t1.json": "{}", "context-t1-exit": "1", "github/GET/user": '{"login": "x"}\n200',
     "github/POST/user/repos/n1": "made\n201", "github/POST/user/repos/plain": "made plain\n201",
-    "github/GET/https://elsewhere.example/user": "elsewhere\n200",
+    "github/GET/https://elsewhere.example/user": "elsewhere\n200", "on-.claude-x-live.json": "[9]", "on-.claude-x-auth.json": '{"loggedIn": true}',
+    "on-.claude-x-context-t1.json": '{"x": 1}', "on-.claude-x-context-t1-exit": "0", "on-.claude-y-auth-exit": "1",
 }
 IN_THE_FOLDER = {".git/stub-status": " M a\n?? b", ".git/stub-push-exit": "128\n", ".git/stub-rev-list": "3\n",
                  ".git/stub-rev-list-exit": "0"}
@@ -163,6 +164,12 @@ def the_calls(w, work, other):
     call("python3", "-m", "venv", os.path.join(other, "deep", "VENV"), capture_output=True, text=True, cwd=None)
     call("server-up", "--json", capture_output=True, text=True, env=dict(env, SERVER_TOOLS_SETTINGS="/s e/t.conf"))
     call("server-card", "status", capture_output=True, text=True, env=dict(env, SERVER_TOOLS_SETTINGS=""))
+    for account in (".claude-x", ".claude-y", ""):          # a second Claude account, by the folder that CLAUDE_CONFIG_DIR names
+        there = dict(env, CLAUDE_CONFIG_DIR=account and "/h ome/" + account)
+        call("claude", "agents", "--json", capture_output=True, text=True, env=there)
+        call("claude", "auth", "status", capture_output=True, text=True, env=there)
+        call("session-check", "context", "--transcript", "t1", capture_output=True, text=True, env=there)
+        call("git", "status", capture_output=True, text=True, env=there)
     call("git", "status", "--porcelain", capture_output=True, text=True, env=None)
     call("ps", "-axo", "pid=,command=", capture_output=True, text=True, env={"PATH": w.bin})
     return calls

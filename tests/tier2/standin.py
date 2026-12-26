@@ -112,6 +112,8 @@ class Call:
         self.name = self.path.rpartition(b"/")[2]
         self.here = os.fsencode(env["PATH"].split(":")[0])
         self.settings = os.fsencode(env.get("SERVER_TOOLS_SETTINGS", ""))
+        self.config = os.fsencode(env.get("CLAUDE_CONFIG_DIR", "")) if self.name in (b"claude", b"session-check") else b""
+        self.on = b"on-" + self.config.rpartition(b"/")[2] + b"-" if self.config else b""        # the account's own answers
         cwd = how.get("cwd")
         if not (cwd is None or (isinstance(cwd, str) and os.path.isdir(cwd))):
             raise Left
@@ -243,6 +245,8 @@ class Call:
             say(b"brief\0" + self.brief(brief) + b"\0")
         if self.name in (b"server-up", b"server-card"):
             say(b"settings\0" + self.settings + b"\0")
+        if self.config:
+            say(b"config\0" + self.config + b"\0")
         say(b"end\0.\0")
 
     def brief(self, path):
@@ -323,9 +327,10 @@ class Call:
     def do_claude(self):
         verb = self.arg(1)
         if verb == b"auth" and self.arg(2) == b"status":
-            self.put(b"auth.json")
+            self.put(self.on + b"auth.json")
+            self.exit_if(self.on + b"auth-exit")
         elif verb == b"agents" and self.arg(2) == b"--json":
-            self.show(b"live.json", b"[]")
+            self.show(self.on + b"live.json", b"[]")
         elif verb == b"--bg":
             self.put(b"bg.txt")
             self.lives_on(b"live-after.json")
@@ -382,9 +387,9 @@ class Call:
         for before, a in zip(self.args, self.args[1:]):
             if before == b"--transcript":
                 ident = a
-        if self.arg(1) == b"context" and self.put(b"context-" + ident + b".json"):
+        if self.arg(1) == b"context" and self.put(self.on + b"context-" + ident + b".json"):
             self.print(b"\n")
-            self.exit_as(self.holds(b"context-" + ident + b"-exit"))
+            self.exit_as(self.holds(self.on + b"context-" + ident + b"-exit"))
             return
         self.print(b"null\n")
         self.echo(b"Cannot tell: no transcript named " + ident + b" was found.", "stderr")
