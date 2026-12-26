@@ -3,6 +3,7 @@ work and silent, a render beside keep-warm, what cannot be explained, and a turn
 Every name, id and command is invented."""
 
 import os
+import time
 
 import pytest
 from conftest import write_tree
@@ -14,7 +15,7 @@ from test_second_look import ENDED as TURN_OVER
 from test_stop_background import ENDED, ID, after, claw, gone, one, stopped
 from test_stop_leaves_work import ASKED, JOB, OPEN, REPORTED, WARM, helper
 
-from bernstein import serverwaits
+from bernstein import conduct, serverwaits
 
 SOUPS = "soups-tools"
 HELPER = "it has a helper agent at work"
@@ -88,6 +89,80 @@ def test_one_that_claude_lists_as_idle_needs_no_explaining(busy):
     busy.live([dict(one(busy.folder), sessionId=CLI)])
     busy.processes(NO_JOB)
     ended(busy)
+
+
+# --- a turn that is over only because nothing is written ---
+
+REQUEST = {"type": "api-request"}
+NOTICE = {"type": "user", "origin": {"kind": "task-notification"}, "message": {"content": "<task-notification>x</task-notification>"}}
+
+
+@pytest.fixture
+def silent(busy, monkeypatch):
+    """busy, whose keep-warm runs, and a clock that goes on with each wait: silent(lines) lays its transcript down, last written an hour ago."""
+    busy.processes(WARM)
+    busy.clock = [1000.0]
+    monkeypatch.setattr(conduct, "monotonic", lambda: busy.clock[0])
+
+    def lay(*lines, ago=3600):
+        talk(busy, [TURN_OVER[0], REQUEST, TURN_OVER[1], *lines], sid=CLI)
+        path = os.path.join(busy.home, ".claude", "projects", "-invented", f"{CLI}.jsonl")
+        os.utime(path, (time.time() - ago,) * 2)
+    busy.lay = lay
+    return busy
+
+
+def ticking(world, *steps, by=10):
+    """after(world, *steps), with the clock going on by so many seconds at each wait."""
+    sleep = after(world, *steps)
+
+    def wait(seconds):
+        world.clock[0] += by
+        sleep(seconds)
+    wait.waits = sleep.waits
+    return wait
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_notice_let_lie_ends_nothing_until_stop_itself_has_seen_a_minute_of_silence(silent):
+    silent.lay(NOTICE)
+    sleep = ticking(silent)
+    ended(silent, sleep=sleep)
+    assert sleep.waits == [10] * 6
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_each_line_that_is_written_begins_the_minute_again(silent):
+    silent.lay(NOTICE)
+    sleep = ticking(silent, lambda: None, lambda: silent.lay(NOTICE, NOTICE))
+    ended(silent, sleep=sleep)
+    assert sleep.waits == [10] * 8
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_the_clock_stands_still_as_on_a_mac_that_sleeps_it_is_left_open_and_why_is_said(silent):
+    silent.lay(NOTICE)
+    code, _out, err = silent.conduct("stop", SOUPS, sleep=ticking(silent, by=0))
+    assert (code, stopped(silent)) == (5, [])
+    assert (f"{SOUPS}'s background session {ID} is still open: a message or a notice lies there that claude has not taken up, and it has not yet been "
+            "seen for 60 seconds to write nothing. To end it:\n") in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_dry_run_says_that_it_would_wait_for_that(silent):
+    silent.lay(NOTICE)
+    assert (f"Would end {SOUPS}'s background session {ID} once it has been seen for 60 seconds to write nothing: a message or a notice lies there that "
+            "claude has not taken up.\n") in silent.conduct("stop", SOUPS, "--dry-run")[1]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("n, said", [(1, "1 message still lay"), (2, "2 messages still lay")])
+def test_a_message_that_was_never_given_out_is_told_of(silent, n, said):
+    silent.lay(*[QUEUED] * n)
+    code, out, err = silent.conduct("stop", SOUPS, sleep=ticking(silent))
+    path = os.path.join(silent.home, ".claude", "projects", "-invented", f"{CLI}.jsonl")
+    assert (code, err, stopped(silent)) == (0, "", [["stop", ID]])
+    assert out.endswith(f"{ENDED}{said} in its queue, which claude had not taken up: read it in {path}\n")
 
 
 # --- what changes while it looks ---

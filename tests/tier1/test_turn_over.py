@@ -69,6 +69,61 @@ COMPACT = [COST[0], by_hand("<command-name>/compact</command-name>"), COST[2]]
 SUMMARY = by_hand("private words", isCompactSummary=True)
 NOTICE = by_hand("<task-notification>x</task-notification>", origin={"kind": "task-notification"})
 REQUEST = {"type": "api-request", "words": "x"}
+REMINDER = by_hand("<system-reminder>x</system-reminder>", isMeta=True)
+TIMER = by_hand("private words", isMeta=True)           # a prompt that a timer gives
+BEFORE = [ASKED, REQUEST, ENDED]
+# The orders of lines at the end of a transcript (gardener's reading of 26 December 2026): the lines after BEFORE, whether the turn is over 30 seconds after the
+# last was written, and 90 seconds after. The forms are those counted in the real transcripts of that day.
+ORDERS = {
+    "nothing more": ([], True, True),
+    "a prompt with its request": ([ASKED, REQUEST], False, False),
+    "a tool at work": ([ASKED, REQUEST, CALLED], False, False),
+    "a message in the queue": ([IN], False, True),
+    "a message given out": ([IN, OUT], False, False),
+    "a notice": ([REMINDER, NOTICE], False, True),
+    "two notices let lie": ([REMINDER, NOTICE, REMINDER, NOTICE], False, True),
+    "a notice and its request": ([REMINDER, NOTICE, REQUEST], False, False),
+    "a prompt, its request, a notice": ([ASKED, REQUEST, REMINDER, NOTICE], False, False),
+    "a timer's prompt, its request, a notice": ([TIMER, REQUEST, REMINDER, NOTICE], False, False),
+    "a timer's prompt, a notice": ([TIMER, REMINDER, NOTICE], False, False),
+    "two reminders, a notice": ([REMINDER, REMINDER, NOTICE], False, False),
+    "a notice, its request, a second notice": ([dict(NOTICE, isMeta=True), REQUEST, NOTICE], False, False),
+    "interrupted": ([ASKED, REQUEST, CUT_OFF], True, True),
+    "interrupted, a message in the queue": ([ASKED, REQUEST, CUT_OFF, IN], False, True),
+    "the very words of an interruption, taken up": ([by_hand("[Request interrupted by user]"), REQUEST], False, False),
+    "a prompt that begins with them": ([by_hand("[Request interrupted by user] why did you stop?")], False, False),
+    "a command of claude's own": (COST, True, True),
+    "such a command that makes a request": ([*COST, REQUEST], False, False),
+    "a prompt that begins as its output does": ([by_hand("<local-command-stdout>x</local-command-stdout> what is this?")], False, False),
+}
+
+
+AS_YET = {"a timer's prompt, its request, a notice", "a timer's prompt, a notice", "two reminders, a notice", "a notice, its request, a second notice",
+          "the very words of an interruption, taken up", "a prompt that begins with them", "such a command that makes a request",
+          "a prompt that begins as its output does"}
+
+
+@pytest.mark.parametrize("lines, soon, later", [pytest.param(*row, id=name, marks=[pytest.mark.xfail(strict=True, reason="waiting for the code")]
+                                                             if name in AS_YET else []) for name, row in ORDERS.items()])
+def test_the_orders_of_the_last_lines(tmp_path, lines, soon, later):
+    over(tmp_path, [*BEFORE, *lines])
+    assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (soon, later)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_notice_with_no_request_after_it_says_nothing_where_the_transcript_has_no_such_lines_at_all(tmp_path):
+    """A version of claude that does not write them would have each turn that a notice begins taken for over."""
+    over(tmp_path, [ASKED, ENDED, REMINDER, NOTICE])
+    assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (False, None)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("lines, silent, waits", [([], False, 0), ([IN], True, 1), ([IN, IN], True, 2), ([NOTICE], True, 0), ([IN, OUT, NOTICE, IN], True, 1)])
+def test_it_is_told_whether_only_the_silence_says_so_and_how_many_messages_wait(tmp_path, lines, silent, waits):
+    over(tmp_path, [*BEFORE, *lines])
+    quiet(tmp_path, 90)
+    found = context.last_turn(str(tmp_path), ID)
+    assert (found.over, found.silent, found.waits) == (True, silent, waits)
 
 
 @pytest.mark.parametrize("lines", [
@@ -97,13 +152,13 @@ def quiet(folder, seconds):
 
 def test_a_notice_that_claude_never_takes_up_begins_no_turn(tmp_path):
     """After a helper's end a second entry may open that no request follows (seen on 26 December 2026)."""
-    over(tmp_path, [ASKED, ENDED, IN, OUT, TOOK, by_hand("<system-reminder>x</system-reminder>", isMeta=True), NOTICE])
+    over(tmp_path, [ASKED, REQUEST, ENDED, IN, OUT, TOOK, REMINDER, NOTICE])
     assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (False, True)
 
 
 def test_a_message_that_is_never_given_out_begins_none_either(tmp_path):
     """The notice that a helper's own command has ended may stay in the queue once the helper is over (seen on 26 December 2026)."""
-    over(tmp_path, [ASKED, IN, IN, OUT, ASKED, ENDED, OUT, TOOK, NOTICE, IN])
+    over(tmp_path, [ASKED, IN, IN, OUT, ASKED, REQUEST, ENDED, OUT, TOOK, NOTICE, IN])
     assert (quiet(tmp_path, 30), quiet(tmp_path, 90)) == (False, True)
 
 
