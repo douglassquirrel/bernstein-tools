@@ -529,7 +529,7 @@ def under_it(live, verb, now):
     not_known, found = "What is running under it is not known.", live.get("working")
     if not isinstance(found, dict):
         return not_known
-    ends = f"{STRIP_VERBS[verb][1]} ends them."
+    ends = STRIP_VERBS[verb][1] + (" waits for them; if they go on, the session is left open." if live.get("kind") == "background" else " ends them.")
     if found.get("background") is True:
         return "Running under it: " + "; ".join([background_said(found, now)] + work_small(found, now)) + f". {ends}"
     words, busy = runs_words(found), live.get("status") == "busy"

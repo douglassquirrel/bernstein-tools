@@ -130,6 +130,7 @@ def helpers_writing(transcripts, transcript_id, now, minutes, apart=False):
     return (len(writing), sum(writing)) if apart else len(writing)
 
 
+HELPER_BLOCK = 1 << 16      # a helper's transcript is read from its end this much at a time: its last lines are short, and a session may have had a hundred
 HANDS_OVER = ("SubagentHandback", "StructuredOutput")       # the tools by which a helper, or a workflow's, gives its report: the answer to one is its last line
 
 
@@ -147,7 +148,7 @@ def helper_over(path):
     stopped. False for any other, and for one that cannot be read or whose last line is half written: it may be at work, however long it writes nothing."""
     answered, called = set(), False
     try:
-        for line in backwards(path):
+        for line in backwards(path, HELPER_BLOCK):
             if not line.strip():
                 continue
             row = json.loads(line)

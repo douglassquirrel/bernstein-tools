@@ -274,7 +274,6 @@ def in_background(row):
     return dict(row, live=dict(row["live"], kind="background"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("found, said", [
     (working(), "Running under it: tonight's seven items · 1 h 24 min. "),
     (runs([{"seconds": 720, "what": "a server"}]), 'It has a command of its own running ("a server", for 12 minutes). ')])
