@@ -60,14 +60,11 @@ TABLE = {
     "notice": Row(("--subject", "Notice: x", "--body", "BODY"), mail=False, stops=dict.fromkeys(REFUSED, "a notice ends at the first mailbox that fails and "
                   "names who is left; the same line run again passes over those that have it")),
 }
-WAITING = {*((verb, what) for verb in ("dormant", "wake", "dream") for what in REFUSED), ("dormant", COWORK), ("dormant", NO_FOLDER),
-           ("dream", COWORK), ("dream", NO_FOLDER), ("dream", GONE)}
 
 
 def cases():
     """Each command with each trouble."""
-    return [pytest.param(command, what, marks=[pytest.mark.xfail(strict=True, reason="waiting for the code")] if (command, what) in WAITING else [])
-            for command in TABLE for what in KINDS]
+    return [(command, what) for command in TABLE for what in KINDS]
 
 
 def run(world, factory, argv):
@@ -111,8 +108,7 @@ def test_one_in_trouble_before_them_with_each_healthy_one_on_an_account_of_its_o
     assert judged(world, Factory(world, monkeypatch, [what], first=True, accounts=True), command) == []
 
 
-@pytest.mark.parametrize("command", [pytest.param(command, marks=[pytest.mark.xfail(strict=True, reason="waiting for the code")] if any(
-    command == one for one, _what in WAITING) else []) for command in TABLE])
+@pytest.mark.parametrize("command", TABLE)
 def test_all_troubles_at_once(world, monkeypatch, command):
     assert judged(world, Factory(world, monkeypatch, list(KINDS), accounts=True), command) == []
 

@@ -693,7 +693,8 @@ since mail needs no `claude`; then each is rung, and ended after its handover, o
   ever; both leave the exit code as it is.
 - A folder in the code folder whose `lobster.conf` cannot be read and which has no `START-HERE.txt` may be a conductor's: it is told nothing, and the first line says so.
 
-**So do `dormant`, `wake`, `dream` and `ring` with `--all`, `conduct rods`, the ring of a notice and that of `conduct check`.** The first three end with the line `NOT SEEN, ...`
+**So do `dormant`, `wake`, `dream` and `ring` with `--all`, `conduct rods`, the ring of a notice and that of `conduct check`.** The first three go on past a mailbox that refuses
+their message as well (exit 4), name who has a stale duty and is sent nothing, and end with the line `NOT SEEN, ...`
 too, and with 0. `conduct status --json` has `account` in the row of such a project (one on the first account has no such key), and `offers` a Stop as for any other, and
 no Restart, since that opens a session in the app. It offers neither where a session is on another account than its project's (the row then has `astray`, true) or where
 nothing can be done on the project's account (`account_unusable`, why). **Nobody is called gone in doubt:** where no session of a project is seen, and another account on
@@ -2861,6 +2862,9 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's Request 96): **`conduct dormant`, `wake` and `dream` with `--all` go on past a mailbox that refuses their message,** or does not answer in 60 seconds, as
+  `stop --all` does: every other project gets its own, `NAME was sent no Dormant: ...` comes last, and the exit code is 4. Before, whoever came after it in the list was told nothing.
+  `dormant` and `dream` now name every project with a stale duty that they send nothing, with why (`dream` not with `--no-ring`).
 - 26 December 2026 (the same fault in the other commands): **a session in the background whose turn is over is `idle` to every command, though a command of its own runs.** `claude`
   lists it as busy. So `conduct check` now rings one that has fallen asleep with mail unread, podium shows it as idle and no longer as working, `live.status` of `conduct status --json` is
   `idle` for it, and `conduct stop` ends it after its handover, or names the job that it still runs in place of "it is busy". With `--all`, `stop`, `dormant`, `wake` and `dream` read the

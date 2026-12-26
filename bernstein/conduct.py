@@ -12,6 +12,7 @@ PLAN.md's "`conduct waiting`": it reads only, and is 0 whenever its report is ma
 import argparse
 import contextlib
 import datetime
+import functools
 import glob
 import io
 import json
@@ -2595,6 +2596,7 @@ class Bells:
         self.s, self.env, self.kind, self.off, self.again = s, env, kind, off, again
         self.later = {}                     # those to look at again: {project: why it was not rung at the last look}
         self.rang = False                   # whether a ring was made, which takes up to a minute and a half: what was read before it may have changed
+        self.undone = []                    # what could not be sent or set in a run for everybody, a text for each
         self.beyond = beyond                # the projects whose session may be one that this run does not see (on_its_account)
         self.conductor = conductor          # the one verb that rings a conductor's session: ask-restart
         self.alive, self.looked, self.failed, self.signed_out = Alive(s, env), {}, [], {}
@@ -2815,10 +2817,39 @@ class Bells:
             sleep(WAIT_STEP)
             self.look_again(sleep, out)
 
+    def attempt(self, everybody, words, does):
+        """Do what sends or sets one thing; False where that failed in a run for everybody: one mailbox's trouble keeps nothing from the others, and `words`,
+        with why, are said at the end."""
+        try:
+            does()
+        except Stop as stopped:
+            if not everybody:
+                raise
+            self.undone.append(f"{words}: {stopped.message}")
+            return False
+        return True
+
+    def passed_over(self, a, name, entry, then):
+        """What is said of a mailbox with a stale duty that the message is not sent to, or "": with what is alive there, where that is known."""
+        said = self.refused(name, entry, then)
+        if said or not stale(entry):
+            return said or ""
+        there, unread = self.alive.there(name), self.alive.unread
+        if there is not None:
+            return stale_words(name, entry, there, self.kind, then, self.alive.on.where(name, there))
+        if not a.all or unread and not a.no_ring or not unread and self.alive.on.of(name)[0].get("UNSEEN"):       # last_words, or a failure, says it
+            return ""
+        return not_known_words(name, entry, unread or out_of_view(name, self.s), self.kind)
+
+    def passed_over_of_all(self, a, boxes, found, then):
+        """The same, of every mailbox that is not sent to."""
+        return "".join(self.passed_over(a, name, entry, then) for name, entry in boxes.items() if not own(name, self.s) and name not in found)
+
     def finish(self):
-        """Stop with the failures, if there were any: the messages were sent all the same."""
-        if self.failures:
-            raise Stop(NOT_RUNG, "\nconduct: ".join(self.failures))
+        """Stop with the failures, if there were any: the messages were sent all the same, but where `undone` says otherwise."""
+        said = [*self.undone, *self.failures]
+        if said:
+            raise Stop(4 if self.undone else NOT_RUNG, "\nconduct: ".join(said))
 
 
 class Ringer:
@@ -3619,19 +3650,11 @@ def dormant(a, s, env, today, out, err, sleep):
     bells = Bells(s, env, "Dormant", a.no_ring, beyond=a.beyond, again=True)
     found, nothing, boxes = targets_for(a, s, env, sleep, "make dormant", bells)
 
-    def passed_over(name):
-        """What is said of a mailbox that is not sent to, where what is alive in its project's folder is known."""
-        said = bells.refused(name, boxes[name], "make it dormant")
-        there = bells.alive.there(name) if said is None and stale(boxes[name]) else None
-        if said is None and stale(boxes[name]) and there is None and a.all and a.no_ring and bells.alive.unread:
-            return not_known_words(name, boxes[name], bells.alive.unread, "Dormant")
-        return said or ("" if there is None else
-                        stale_words(name, boxes[name], there, "Dormant", "make it dormant", bells.alive.on.where(name, there)))
-
     if a.all:
-        passed = "".join(passed_over(n) for n in boxes if not own(n, s) and n not in (found or ()))
+        passed = bells.passed_over_of_all(a, boxes, found or (), "make it dormant")
     else:
-        passed, nothing = "", (passed_over(a.project) or (nothing if not bells.failures else "")) if nothing else None
+        passed, nothing = "", (bells.passed_over(a, a.project, boxes[a.project], "make it dormant")
+                               or (nothing if not bells.failures else "")) if nothing else None
     if nothing is not None:
         out.write(passed + ("" if bells.unseen else nothing))
         bells.finish()
@@ -3655,15 +3678,15 @@ def dormant(a, s, env, today, out, err, sleep):
     prints.last_look(err)
     for name in found:
         watch = watch_of(name, boxes[name], s, bells)
-        send(s, env, name, "Dormant: stop watching mail until Squirrel is back",
-             dormant_message(name, today, watch=watch), err)
+        if not bells.attempt(a.all, f"{name} was sent no Dormant", functools.partial(
+                send, s, env, name, "Dormant: stop watching mail until Squirrel is back", dormant_message(name, today, watch=watch), err)):
+            continue
         a.told.append(name)
         list_change(s, name, "its Dormant was sent", today, err)
         if watch:
             out.write(f"Sent the Dormant message to {name}, a session on the Mac: it keeps a quiet watch for "
                       "bernstein's mail, and its pace is left as it is.\n")
-        else:
-            pace(s, env, name, "relaxed")
+        elif bells.attempt(a.all, f"{name} was sent the Dormant message, but its pace was not set to relaxed", functools.partial(pace, s, env, name, "relaxed")):
             out.write(f"Sent the Dormant message to {name} and set its pace to relaxed.{other_session(boxes[name])}\n")
         bells.ring_among(a.all, name, boxes[name], sleep, out)
     out.write(passed)
@@ -3710,9 +3733,10 @@ def wake(a, s, env, today, out, err, sleep):
         return
     for name in found:
         now, set_it, waits = plan(name)
-        if set_it:
-            pace(s, env, name, "normal")
-        send(s, env, name, "Wake: watch mail again", wake_message(name, today), err)
+        if set_it and not bells.attempt(a.all, f"{name} was sent no Wake, and its pace was not set to normal", functools.partial(pace, s, env, name, "normal")):
+            continue
+        if not bells.attempt(a.all, f"{name} was sent no Wake", functools.partial(send, s, env, name, "Wake: watch mail again", wake_message(name, today), err)):
+            continue
         a.told.append(name)
         list_change(s, name, "its Wake was sent", today, err, on=True)
         if set_it:
@@ -3734,8 +3758,14 @@ def dream(a, s, env, now, out, err, sleep):
     a.then = "work" if a.until_work else a.then or "dormant"
     bells = Bells(s, env, "Dream", a.no_ring, beyond=a.beyond, again=True)
     found, nothing, boxes = targets_for(a, s, env, sleep, "dream", bells)
+
+    def passed_over(found):
+        """Who is not sent to, in a run for everybody; with --no-ring as before the doorbell, so that claude is not run for it."""
+        if a.no_ring:
+            return bells.refused_of_all(a, boxes, found, "dream")
+        return bells.passed_over_of_all(a, boxes, found, "send it the Dream") if a.all else ""
     if nothing:
-        said = bells.refused_of_all(a, boxes, (), "dream") if a.all else bells.refused(a.project, boxes[a.project], "dream")
+        said = passed_over(()) if a.all else bells.refused(a.project, boxes[a.project], "dream")
         if said or not bells.failures:
             out.write((said or "") + (nothing if a.all or not said else ""))
         bells.finish()
@@ -3756,21 +3786,22 @@ def dream(a, s, env, now, out, err, sleep):
                       f"{dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells))}\n")
             bells.would(name, boxes[name], out)
             later(name)
-        out.write("Dry run: nothing was sent.\n" + bells.refused_of_all(a, boxes, found, "dream"))
+        out.write("Dry run: nothing was sent.\n" + passed_over(found))
         bells.finish()
         return
     after = {"dormant": "then dormant", "stop": "then hand over and stop",
              "work": "breaking off for real work, then back to its ordinary work"}[a.then]
     for name in found:
-        send(s, env, name, subject,
-             dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells)), err)
+        body = dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells))
+        if not bells.attempt(a.all, f"{name} was sent no Dream", functools.partial(send, s, env, name, subject, body, err)):
+            continue
         a.told.append(name)
         if a.then != "work":
             list_change(s, name, "its Dream was sent", now, err)
         out.write(f"Sent the Dream message to {name}: until {until(now, a.minutes)}, {after}.\n")
         bells.ring_among(a.all, name, boxes[name], sleep, out)
         later(name)
-    out.write(bells.refused_of_all(a, boxes, found, "dream"))
+    out.write(passed_over(found))
     bells.settle(sleep, out)
     bells.finish()
 

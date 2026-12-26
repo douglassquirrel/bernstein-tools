@@ -207,10 +207,10 @@ def test_stop_dry_run_shows_the_message_and_sends_nothing(world):
     assert sent(world) == []
 
 
-def no_project(name):
-    """What stop --all says of a stale duty in a mailbox with no project, which it sends nothing."""
+def no_project(name, message="Stop"):
+    """What stop, dormant and dream --all say of a stale duty in a mailbox with no project, which they send nothing."""
     return (f"{name}'s duty is stale (last beat 2026-10-18T09:30:00Z) and whether a session is alive in its folder is not known (no project of that name was "
-            "found): no Stop was sent.\n")
+            f"found): no {message} was sent.\n")
 
 
 def test_stop_all_with_nobody_on_duty_says_so(world):
@@ -442,7 +442,7 @@ def test_dormant_sends_the_dormant_message_then_sets_the_pace_relaxed_for_each_c
     assert lm[1:] == [["send", "bernstein", "--to"], ["pace", "recipes", "relaxed"],
                       ["send", "bernstein", "--to"], ["pace", "video-tools", "relaxed"]]
     assert out == ("Sent the Dormant message to recipes and set its pace to relaxed.\n"
-                   "Sent the Dormant message to video-tools and set its pace to relaxed.\n")
+                   "Sent the Dormant message to video-tools and set its pace to relaxed.\n" + no_project("audio", "Dormant"))
 
 
 def test_dormant_for_one_project_with_nobody_on_duty_sends_nothing(world):
@@ -451,7 +451,7 @@ def test_dormant_for_one_project_with_nobody_on_duty_sends_nothing(world):
     assert (code, out) == (0, "Nobody is on duty for recipes: nothing to make dormant.\n")
     assert sent(world) == [] and paces(world) == []
     code, out, _err = world.conduct("dormant", "--all")
-    assert (code, out) == (0, "Nobody is on duty anywhere but bernstein: nothing to make dormant.\n")
+    assert (code, out) == (0, no_project("recipes", "Dormant") + "Nobody is on duty anywhere but bernstein: nothing to make dormant.\n")
 
 
 def test_dormant_dry_run_shows_the_message_and_changes_nothing(world):
@@ -513,7 +513,7 @@ def test_dream_sends_the_dream_message_to_each_session_fresh_on_duty_and_sets_no
     assert sent(world)[1]["stdin"] == dream_message("video-tools", NOW, 60, "dormant")
     assert paces(world) == []
     assert out == ("Sent the Dream message to recipes: until 10:40 UTC, then dormant.\n"
-                   "Sent the Dream message to video-tools: until 10:40 UTC, then dormant.\n")
+                   "Sent the Dream message to video-tools: until 10:40 UTC, then dormant.\n" + no_project("audio", "Dream"))
 
 
 def test_dream_takes_its_length_and_its_ending_from_the_options(world):
@@ -548,7 +548,7 @@ def test_dream_with_nobody_on_duty_sends_nothing(world):
     code, out, _err = world.conduct("dream", "recipes")
     assert (code, out) == (0, "Nobody is on duty for recipes: nothing to dream.\n")
     code, out, _err = world.conduct("dream", "--all")
-    assert (code, out) == (0, "Nobody is on duty anywhere but bernstein: nothing to dream.\n")
+    assert (code, out) == (0, no_project("recipes", "Dream") + "Nobody is on duty anywhere but bernstein: nothing to dream.\n")
     assert sent(world) == []
 
 
