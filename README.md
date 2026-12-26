@@ -760,7 +760,7 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   (of several, the lowest); else that of the newest session in its folder titled `NAME · …`. **The form is opened as ever, and `--no-form: the form is
   opened all the same: WHY.` says so,** where one of the three is not known or is above the caller's own (the tool would start the session lower, and
   ignores a higher model without a word); where any other session in the folder, as new or newer, ran in a lower mode or one not known, or a record
-  cannot be read; where the mode is `bypassPermissions`, which is never passed on; for a project in Claude Cowork; and for a run in no Claude
+  cannot be read (a background session has no such record: replaced, it means the form; as an older one beside a titled one, it is not seen); where the mode is `bypassPermissions`, which is never passed on; for a project in Claude Cowork; and for a run in no Claude
   session, a Terminal say. The exit code is 0 in both cases, so go by the last line. `--dry-run` says which it would be. Exit 2 with `--background`.
   **For ten minutes after it nobody is given the form,** since that session may just be beginning: a second `start` or `restart` is refused (exit 3) with
   words of its own and no link, and `start_waiting` of `conduct status --json` is null, so podium shows no "press send". After that, if the Start still
@@ -2976,7 +2976,7 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
-- 26 December 2026 (Request 149): **`conduct start` and `conduct restart` take `--no-form`: they open no form, and print what your session is to pass to the app's own `start_session`,** so that nobody need press Send. Where the project's own model, effort or usual permission mode is not known, or is above your session's own, the form is opened as ever and a line says why. Never use both the tool and the form's link. Without the flag nothing changes.
+- 26 December 2026 (Request 149): **`conduct start` and `conduct restart` take `--no-form`: they open no form, and print what your session is to pass to the app's own `start_session`,** so that nobody need press Send. Where the project's own model, effort or usual permission mode is not known, or is above your session's own, the form is opened as ever and a line says why. Never use both the tool and the form's link. Without the flag nothing changes. **Before you use it on a real project:** (1) wait for the note here that the app's record of a session follows a change of its permission mode, which is still to be tried; the dry run may be used meanwhile. (2) It takes away a press that is Squirrel's: use it only on a turn that he began, or with his yes for that one start, until he has said that sessions may be started without his press; where the app refuses or shows a card, the press is his.
 
 
 ## Contributing
