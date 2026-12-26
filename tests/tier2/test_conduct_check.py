@@ -689,7 +689,6 @@ def test_an_idle_session_whose_own_command_still_runs_is_not_called_asleep(facto
                         'soups-tools: awake (idle, with a command of its own running ("the whole suite", for 2 minutes))\n')
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_mail_unread_for_a_few_minutes_rings_nobody_while_the_processes_cannot_be_read(factory):
     factory.has(SOUPS, "idle").runs(SOUPS, SUITE).mail(SOUPS, (0, "stews", "Pies")).look(0)
     factory.world.fail("ps")

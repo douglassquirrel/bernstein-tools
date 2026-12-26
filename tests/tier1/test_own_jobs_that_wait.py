@@ -29,7 +29,6 @@ def test_nor_is_one_that_a_shell_in_the_shell_waits_for_or_that_runs_a_program_i
     assert jobs((50, 42, SHELL), (51, 50, "/bin/sh /x/watch-mail.sh"), (52, 51, WATCH), (53, 52, "sleep 5")) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_render_in_the_shell_of_a_watch_is_a_job():
     (job,) = jobs((50, 42, SHELL), (51, 50, WATCH), (52, 50, RENDER))
     assert (job["pid"], ownjobs.keep_warm(job)) == (50, False)
@@ -40,19 +39,16 @@ def test_a_keep_warm_alone_is_one_that_only_keeps_warm():
     assert ownjobs.keep_warm(job) is True
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_render_in_the_shell_of_a_keep_warm_is_not_hidden_by_it():
     (job,) = jobs((50, 42, SHELL), (51, 50, WARM), (52, 50, RENDER))
     assert ownjobs.keep_warm(job) is False
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_keep_warm_and_a_watch_in_one_shell_are_nothing_more_than_those():
     (job,) = jobs((50, 42, SHELL), (51, 50, WARM), (52, 50, WATCH))
     assert ownjobs.keep_warm(job) is True
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("rows, said", [((), False), (((50, 1, SHELL),), False), (((50, 42, "git status"),), False), (((50, 42, SHELL), (51, 50, WATCH)), True),
                                         (((50, 42, SHELL), (51, 50, WARM)), True), (((50, 42, SHELL),), True)])
 def test_whether_a_session_has_any_command_running_at_all_its_watch_and_keep_warm_too(rows, said):

@@ -2971,35 +2971,42 @@ def why_not_idle(session, entry):
     return "it is busy" if session["status"] == "busy" else "it is not idle"
 
 
-def work_of(there, processes, s, now, store_of=None):
-    """What these sessions run of their own, as factorycheck has it: {"jobs": [{"seconds", "what"}], "helpers"}. processes: what serverwaits.read
-    printed. A keep-warm is left out, since it always runs, and so is a mail watch. store_of: where a session's transcript is, by its id, where that may
-    be the folder of a further Claude account."""
-    store_of = store_of or (lambda _ident: s["APP_TRANSCRIPTS"])
-    return {"jobs": [{"seconds": job["seconds"], "what": working.description_of(store_of(session["id"]), session["id"], job["command"])}
-                     for session in there for job in ownjobs.jobs_of(processes, session["pid"]) if not ownjobs.keep_warm(job)],
+def jobs_said(session, processes, store):
+    """[{"seconds", "what"}] for each command that a session runs of its own, but its keep-warm, since that always runs, and its mail watch. processes: what
+    serverwaits.read printed; store: where its transcript is."""
+    return [{"seconds": job["seconds"], "what": working.description_of(store, session["id"], job["command"])}
+            for job in ownjobs.jobs_of(processes, session["pid"]) if not ownjobs.keep_warm(job)]
+
+
+def work_of(there, processes, s, now, store_of):
+    """What these sessions run of their own, as factorycheck has it: {"jobs": [{"seconds", "what"}], "helpers"}. store_of: where a session's transcript is,
+    by its id, since that may be the folder of a further Claude account."""
+    return {"jobs": [job for session in there for job in jobs_said(session, processes, store_of(session["id"]))],
             "helpers": sum(working.helpers_writing(store_of(session["id"]), session["id"], now, int(s["HELPER_MINUTES"])) for session in there)}
 
 
-def still_runs(session, s, env, now):
+def still_runs(session, s, env):
     """What a session still runs of its own, which ending it may end too, in words; that it is not known; or None where it runs nothing."""
     processes, why = serverwaits.read(s["PS"], env)
     if processes is not None and session["pid"] is None:
         why = "the listing gives no process number for it"
+    elif processes is not None and session["pid"] not in serverwaits.table(processes):
+        why = "the process listing does not show its process"
     if why:
         return f"whether it has commands of its own running is not known ({why})"
-    said = factorycheck.work_words(**work_of([session], processes, s, now))
+    said = factorycheck.work_words(jobs_said(session, processes, s["APP_TRANSCRIPTS"]), working.helpers_unfinished(s["APP_TRANSCRIPTS"], session["id"]))
+    if not said and session.get("listed") == "busy" and not ownjobs.any_shell(processes, session["pid"]):
+        return "what it still runs is not known (claude lists it as busy, and no command or helper agent of its own was found)"
     return f"it has {said}" if said else None
 
 
 class Endings:
     """The background sessions one run of stop is to end (PLAN.md, "`conduct stop` ends a background session"): which, and
     the ending of each, once its project has handed over. Only exactly one session in a folder, of kind background and
-    idle, with nothing of its own still running, is ever ended, and the duty and the listing are read again just before.
-    clock gives the time now."""
+    idle, with nothing of its own still running, is ever ended, and the duty and then the listing are read again just before."""
 
-    def __init__(self, s, env, sleep, keep, clock):
-        self.s, self.env, self.sleep, self.keep, self.clock = s, env, sleep, keep, clock
+    def __init__(self, s, env, sleep, keep):
+        self.s, self.env, self.sleep, self.keep = s, env, sleep, keep
         self.on = Accounts(s, env)
         self.at_work = set()                                 # those left open for what they run of their own
         self.open, self.why, self.failures = {}, {}, []      # open: {project: its session's short id}
@@ -3038,7 +3045,7 @@ class Endings:
     def would(self, name, entry, out):
         """The dry run's line for a project whose session would be ended."""
         ident, there = self.open[name], self.there(name)[0] or []
-        work = still_runs(there[0], *self.on.of(name), self.clock()) if len(there) == 1 else None
+        work = still_runs(there[0], *self.on.of(name)) if len(there) == 1 else None
         if not handed_over(entry):
             when = " once it has handed over" + (f", and only once this is over: {work}" if work else "")
         elif len(there) == 1 and why_not_idle(there[0], entry) is None:
@@ -3053,30 +3060,38 @@ class Endings:
             if handed_over(boxes.get(name)):
                 self._end(name, boxes[name], out)
 
-    def _end(self, name, entry, out):
-        ident = self.open[name]
+    def idle_one(self, name, entry, out):
+        """The session to end, read now, where it is the only one in its folder, the one chosen, and idle; else None, with why kept, or said where it is
+        no longer to be ended at all."""
         there, unread = self.there(name)
         if unread or there is None:
             self.why[name] = f"the listing could not be read ({unread})"
-            return
-        if not there:
+        elif not there:
             out.write(f"{name}'s background session is no longer alive: there was nothing to end.\n")
             del self.open[name]
-            return
-        if len(there) > 1 or there[0]["kind"] != "background" or there[0]["short"] != ident:
+        elif len(there) > 1 or there[0]["kind"] != "background" or there[0]["short"] != self.open[name]:
             out.write(f"{name}'s background session was left open: {sessions_alive(there)}. Look at them {self.on.where(name, there)}.\n")
             del self.open[name]
+        else:
+            self.why[name] = why_not_idle(there[0], entry)
+            return None if self.why[name] else there[0]
+        return None
+
+    def _end(self, name, entry, out):
+        """End it, if it is idle and runs nothing. What it runs is read first and whether it is in a turn last: the end of a job of its own begins a turn,
+        so one that ends between the two is seen by its turn."""
+        ident, session = self.open[name], self.idle_one(name, entry, out)
+        if session is None:
             return
-        self.why[name] = why_not_idle(there[0], entry)
+        self.why[name] = still_runs(session, *self.on.of(name))
+        self.at_work = self.at_work | {name} if self.why[name] else self.at_work - {name}
         if self.why[name]:
             return
         again = listing(self.s, self.env, self.sleep).get(name)
-        self.why[name] = why_not_idle(there[0], again) if handed_over(again) else "it has not handed over"
-        if self.why[name]:            # taken up again since it was read
+        if not handed_over(again):            # taken up again since it was read
+            self.why[name] = "it has not handed over"
             return
-        self.why[name] = still_runs(there[0], *self.on.of(name), self.clock())
-        self.at_work = self.at_work | {name} if self.why[name] else self.at_work - {name}
-        if self.why[name]:
+        if self.idle_one(name, again, out) is None:
             return
         del self.open[name]
         why = background.end(self.s["CLAUDE"], ident, self.on.of(name)[1])
@@ -3184,14 +3199,9 @@ def stop(a, s, env, today, out, err, sleep):
     a.sent = []                 # whom a Stop is sent, or would be: conduct restart asks
     a.told, a.untold = [], []   # who was sent one, or would be; those with a duty of whom nothing else says why they were sent none
     refused = {}                # {project: why its Stop could not be sent}
-    slept, asleep_for = [0], sleep
-
-    def sleep(seconds):
-        asleep_for(seconds)
-        slept[0] += seconds
     boxes = listing(s, env, sleep)
     bells = Bells(s, env, "Stop", a.no_ring, beyond=getattr(a, "beyond", ()), again=True)         # conduct restart gives none: it has refused by then
-    ends = Endings(s, env, sleep, a.keep, lambda: today + datetime.timedelta(seconds=slept[0]))
+    ends = Endings(s, env, sleep, a.keep)
 
     def finish(late=()):
         """Stop with whatever went wrong: a wait that ran out, an ending that failed, a ring that failed, or nothing."""
@@ -3771,7 +3781,7 @@ def dream(a, s, env, now, out, err, sleep):
         bells.finish()
         return
     subject = dream_subject(now, a.minutes)
-    ends = Endings(s, env, sleep, a.then != "stop", lambda: now)
+    ends = Endings(s, env, sleep, a.then != "stop")
 
     def later(name):
         """dream --then stop hands over long after this command has gone: the line that then ends a background session."""
@@ -5686,7 +5696,7 @@ class FactoryLook:
                 "watching": None if processes is None else watches.own(processes, name, [x["pid"] for x in there]),
                 "asks": any(why_not_idle(x, entry) == WAITS for x in there),
                 "astray": live.astray(there, self.accounts[name]) is not None,
-                "work": work_of(there, processes or "", self.s, self.now, self.sight.store_of)}
+                "work": None if processes is None else work_of(there, processes, self.s, self.now, self.sight.store_of)}
 
     # --- the look ---
 

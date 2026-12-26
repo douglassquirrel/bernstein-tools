@@ -218,7 +218,6 @@ def test_an_idle_session_whose_own_command_or_helper_still_runs_is_not_asleep(ru
 UNSEEN = dict(project("idle", watching=None), work=None)            # the process listing could not be read
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_idle_session_whose_own_work_is_not_known_is_not_called_asleep():
     assert faults(dict(UNSEEN, unread=[mail(6)])) == {} and faults(dict(UNSEEN, unread=[mail(20)])) == {}
     assert faults(dict(UNSEEN, unread=[mail(21)])) == {
@@ -226,7 +225,6 @@ def test_an_idle_session_whose_own_work_is_not_known_is_not_called_asleep():
     assert fc.well(UNSEEN, NOW) == "idle; whether its mail watch runs is not known"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_gone_whose_old_session_s_work_is_not_known_is_said_to_be_gone_and_no_more():
     assert faults(dict(UNSEEN, handover={"when": at(-6), "says": None})) == {"gone": "it handed over at 09:34Z and no session has taken over"}
 

@@ -1241,8 +1241,14 @@ in its folder is refused while it is. `conduct stop` therefore ends it with `cla
   is waited for. Never forced, at any wait.
 - **Never while work of its own still runs** (since 25 December 2026): a command it started in the background, however old, or a helper agent at work, since `claude stop`
   may end them with it. It is waited for like a busy one, and then left open: `… is still open: it has a command of its own running ("Render the film", for 12 minutes). To end it
-  once that is over: conduct stop NAME; to end it now, with whatever it runs:` and the `claude stop` line (exit 5). Where the processes cannot be read it is left open too, and
-  that is said. Its mail watch and `keep-warm` are no work. `--dry-run` says "only once this is over", and what. `conduct restart` of such a session starts nothing (exit 5).
+  once that is over: conduct stop NAME; to end it now, with whatever it runs:` and the `claude stop` line (exit 5). Its mail watch and `keep-warm` are no work, but a render in the
+  same shell as one of them is. `--dry-run` says "only once this is over", and what. `conduct restart` of such a session starts nothing (exit 5).
+- **A helper agent is at work until its own transcript has come to its end** (since 26 December 2026), however long it writes nothing: its report given, its reply finished, or
+  stopped by its session. One that died without a word holds its session open until you end it by the line given.
+- **Where what it runs cannot be told, it is left open too,** and that is said: the processes cannot be read, or do not show the session's own; or `claude` lists it as busy, its
+  turn is over, and neither a command (its mail watch and `keep-warm` too) nor a helper agent explains that.
+- **What it runs is read first, and whether it is in a turn last,** just before `claude stop`: the end of a job begins a turn, in which its result is dealt with, and that turn
+  is waited for.
 - **How long:** `--wait SECONDS`, or 120 seconds when none is given and there is such a session, looking every 10. If it runs out:
   exit 5, with why it is still open and the line to run.
 - **Afterwards** the listing must no longer show it: if it does, or `claude stop` fails, exit 7.
@@ -1282,7 +1288,8 @@ the line is always:
   session lies unread, each with why (it waits for an answer, no session is alive in its folder, two are, something could not be read), and those still in a turn last,
   with their number: `the Stop message lies unread in the mailbox of 2 projects whose session is still in a turn: ...`. `--no-ring` looks at nobody again.
 - **Whether a turn is over** is what the listing says (idle) of a session opened in the app. One in the background is listed as busy for as long as any command of its
-  own runs, its mail watch and `keep-warm` too, so there the end of its transcript tells; where that cannot be read it counts as in a turn. **Every command goes by this**
+  own runs, its mail watch and `keep-warm` too, so there the end of its transcript tells; where that cannot be read, or a message waits in the session's queue, which would begin
+  the next turn at once, it counts as in a turn. **Every command but `rename-lobster` and `promote-lobster` goes by this**
   (since 26 December 2026): such a session is `idle` in `conduct status` (and `live.status` of its `--json`), on podium and for `conduct check`, which rings it when it has
   fallen asleep; and `conduct stop` ends it after its handover though its `keep-warm` runs, but not while a job or a helper agent of its own does, which it names.
 - **In a run for everybody the sessions and the duty are read again before each ring but the first,** since a ring takes up to a minute and a half: who has handed over
@@ -1456,7 +1463,7 @@ until you next talk to it.
     when none is interactive), or `null` when there is none, when the
     project is not one that is looked at, or when the listing could not be read. `count` is how many
     are alive there; with more than one, `names` lists each, oldest first. `status` is "busy" or "idle"
-    as the listing gives it. A fact the listing does not give, or gives as another type, is `null`.
+    as the listing gives it, but "idle" for one in the background whose turn is over (see "The doorbell"). A fact the listing does not give, or gives as another type, is `null`.
     `id` is the session's id as the listing gives it, which is the name of its transcript. `model`,
     `effort` and `last_reply` are what that session is really running on and when it last answered:
     the model, the effort and the time of the newest reply in that transcript (looked for in the folders
@@ -1606,7 +1613,8 @@ it, since its session cannot be seen from the Mac.
   (the app says "…"), so who is awake is not known`, tells bernstein once that it is blind, and ends with 4. A state that is known is busy, idle or waiting for an answer.
 - **Something of its own running** is a command the session started in the background, for the first 60 minutes of that command, or a helper agent that
   is writing: its end wakes the session, so it is awake ("idle, with a command of its own running ("the whole suite", for 12 minutes)"). A
-  `keep-warm` is not counted, since it always runs. A command is named by the description the session gave it, never by its command line.
+  `keep-warm` is not counted, since it always runs. A command is named by the description the session gave it, never by its command line. While the processes cannot be read,
+  what a session runs is not known: an idle one is then not called asleep, and only mail unread for over 20 minutes is told, as `HELD UP`.
 - **Mail that a watch is gathering** (`lobster-mail wait --gather 10m`, which wakes the session once with all that came) is not mail left unread: until the time
   the watch gives (`gathering_until` in the duty listing) only a message marked urgent counts. After it, all of it does, from when each was sent.
 - **A timed run** (a session one of the app's scheduled tasks started, by the app's own record of it) is not the project's session: it neither stops the
@@ -2862,6 +2870,11 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 26 December 2026 (gardener's reading of the change below): **`conduct stop` ends a background session only when nothing is cut off with it.** A helper agent counts as at work until
+  its transcript has come to its end, not only while it wrote in the last 3 minutes (`HELPER_MINUTES` still says so for podium, `conduct status`, `check` and `start --beside`); a
+  command beside `keep-warm` or the mail watch in one shell counts; a turn that the end of a job begins while `stop` looks is waited for. New reasons why one is left open (exit 5):
+  `whether it has commands of its own running is not known (the process listing does not show its process)` and `what it still runs is not known (claude lists it as busy, and no
+  command or helper agent of its own was found)`. `conduct check` no longer calls an idle session asleep while the processes cannot be read. podium needs no restart for this.
 - 26 December 2026 (gardener's Request 96): **`conduct dormant`, `wake` and `dream` with `--all` go on past a mailbox that refuses their message,** or does not answer in 60 seconds, as
   `stop --all` does: every other project gets its own, `NAME was sent no Dormant: ...` comes last, and the exit code is 4. Before, whoever came after it in the list was told nothing.
   `dormant` and `dream` now name every project with a stale duty that they send nothing, with why (`dream` not with `--no-ring`).

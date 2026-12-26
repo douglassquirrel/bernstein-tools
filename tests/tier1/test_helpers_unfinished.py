@@ -65,38 +65,32 @@ def lay(folder, helpers, under="subagents", end="\n"):
     return str(folder)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("lines", OVER.values(), ids=OVER)
 def test_one_whose_transcript_has_come_to_its_end_is_not_at_work(tmp_path, lines):
     assert working.helpers_unfinished(lay(tmp_path, {"1": lines}), ID) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("lines", AT_WORK.values(), ids=AT_WORK)
 def test_any_other_is_at_work_however_long_it_has_been_silent(tmp_path, lines):
     assert working.helpers_unfinished(lay(tmp_path, {"1": lines}), ID) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_line_half_written_is_a_helper_at_work(tmp_path):
     assert working.helpers_unfinished(lay(tmp_path, {"1": [ASKED, REPLY]}, end='\n{"type": "us'), ID) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_cannot_be_read_counts_as_at_work(tmp_path):
     folder = lay(tmp_path, {"1": [ASKED, REPLY]})
     (tmp_path / "-invented" / ID / "subagents" / "agent-1.jsonl").chmod(0)
     assert working.helpers_unfinished(folder, ID) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_each_is_counted_and_a_workflows_too(tmp_path):
     lay(tmp_path, {"1": [ASKED], "2": [ASKED, REPLY], "3": [ASKED, call("Bash")]})
     folder = lay(tmp_path, {"4": [ASKED], "5": [ASKED, call("StructuredOutput"), answer()]}, under="subagents/workflows/w1")
     assert working.helpers_unfinished(folder, ID) == 3
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("ident", [None, "not-an-id", "dddddddd-cccc-4ccc-8ccc-cccccccccccc"])
 def test_a_session_with_no_helpers_has_none_at_work(tmp_path, ident):
     folder = lay(tmp_path, {"1": [ASKED]})

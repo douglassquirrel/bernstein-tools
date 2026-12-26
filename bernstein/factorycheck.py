@@ -4,7 +4,7 @@ standing check", Settled 253; Request 137). Everything here is worked out from w
 A project's facts are {"sessions": those alive in its folder, "watching": whether a mail watch of its own runs (None: not known), "unread":
 [{"from", "subject", "sent", "urgent"}], "gathering": until when its mail watch gathers mail, or None, "pace", "handover": {"when", "says"} of one that waits, or None, "start": when a Start that waits unread was sent, or
 None, "damped": whether its pace is relaxed on purpose, the rods being in, "asks": whether it waits for Squirrel's answer, "work": what its sessions run of their own, {"jobs": [{"seconds", "what"}], "helpers": how
-many helper agents are writing}}. A spell is one fault for as long as every look sees it: {"since", "acted": when it was rung
+many helper agents are writing}, or None where the processes could not be read}. A spell is one fault for as long as every look sees it: {"since", "acted": when it was rung
 or set right, "told": when bernstein was told, "what"}.
 """
 
@@ -72,8 +72,10 @@ def work_words(jobs, helpers):
 
 
 def will_wake(one):
-    """What runs whose end will wake an idle session, in words; "" for nothing. A command as old as WAKES, or of an age that is not known, does not
-    count: it may never end, and would hide a session that sleeps."""
+    """What runs whose end will wake an idle session, in words; "" for nothing, or where it is not known. A command as old as WAKES, or of an age that is
+    not known, does not count: it may never end, and would hide a session that sleeps."""
+    if one["work"] is None:
+        return ""
     jobs = [job for job in one["work"]["jobs"] if job["seconds"] is not None and job["seconds"] < WAKES.total_seconds()]
     return work_words(jobs, one["work"]["helpers"])
 
@@ -84,7 +86,7 @@ def gone_words(one):
         says = one["handover"]["says"]
         said = f"it handed over at {one['handover']['when']:%H:%M}Z" + (f" (\"Carry on now: {says}\")" if says else "") + (
             " and no session has taken over")
-        still = work_words(one["work"]["jobs"], one["work"]["helpers"]) if one["sessions"] else ""
+        still = work_words(one["work"]["jobs"], one["work"]["helpers"]) if one["sessions"] and one["work"] else ""
         said += f"; its old session is still alive, with {still}" if still else ""
     return said + (f"; its Start of {one['start']:%H:%M}Z waits unread" if one["start"] else "")
 
@@ -149,7 +151,7 @@ def judge(one, now, counted_from):
     if not present(one):
         return {} if starting(one, now) else {"gone": gone_words(one)}
     found = {"pace": "its mail pace is relaxed"} if one["pace"] == "relaxed" and not damped(one) else {}
-    if doing(one) == "idle" and not will_wake(one):
+    if doing(one) == "idle" and one["work"] is not None and not will_wake(one):
         wrong = ["no mail watch running"] if one["watching"] is False and not damped(one) else []
         mail = unread_words(unread, now, UNREAD, counted_from)
         wrong += [mail] if mail else []
@@ -158,7 +160,8 @@ def judge(one, now, counted_from):
         return found
     mail = unread_words(unread, now, HELD, counted_from)
     if mail:
-        found["held"] = f"{doing(one)}, with " + (f"{will_wake(one)} and {mail}" if doing(one) == "idle" else mail)
+        runs = will_wake(one) or "what it runs of its own not known"
+        found["held"] = f"{doing(one)}, with " + (f"{runs} and {mail}" if doing(one) == "idle" else mail)
     return found
 
 

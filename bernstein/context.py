@@ -215,30 +215,52 @@ def turn_of(transcripts, transcript_id, block=BLOCK):
 ENDS = ("end_turn", "stop_sequence")          # the stop reasons of a reply after which nothing more comes until somebody writes
 
 
+QUEUE_BACK = 1 << 22        # bytes from the end of a transcript in which a message that waits in the session's queue is looked for
+
+
+def reply_ends(row):
+    """Whether a line of the talk is a reply after which nothing more comes until somebody writes."""
+    message = row.get("message")
+    return row["type"] == "assistant" and isinstance(message, dict) and message.get("stop_reason") in ENDS
+
+
 def turn_over(transcripts, transcript_id, block=BLOCK):
-    """Whether the turn of the session with that transcript is over: its last line of the talk itself, not a sub-agent's, is a reply that ends one. None where
-    that is not known: not one transcript of that name, none that can be read, or no such line."""
+    """Whether the turn of the session with that transcript is over: its last line of the talk itself, not a sub-agent's, is a reply that ends one, and no
+    message waits in its queue, which would begin the next at once: an `enqueue` line is written for each that comes, and a `dequeue` or a `remove` when it
+    is given to the session, whose own line follows a `dequeue`. None where that is not known: not one transcript of that name, none that can be read, or
+    no such line."""
     if not isinstance(transcript_id, str) or not TRANSCRIPT_ID.fullmatch(transcript_id):
         return None
     found = glob.glob(os.path.join(glob.escape(transcripts), "*", transcript_id + ".jsonl"))
     if len(found) != 1:
         return None
+    ended, last, waiting, back = None, True, 0, 0
     try:
-        last = True
         for line in lines_from_the_end(found[0], block):
-            if not line.strip() or not last and b'"user"' not in line and b'"assistant"' not in line:
+            back += len(line) + 1
+            if ended and back > QUEUE_BACK:
+                break
+            queue = b'"queue-operation"' in line
+            if not line.strip() or not (last or queue or not ended and (b'"user"' in line or b'"assistant"' in line)):
                 continue
             last = False
             try:
                 row = json.loads(line)
             except ValueError:              # half written: something is going on
                 return False
-            if isinstance(row, dict) and row.get("type") in ("user", "assistant") and not row.get("isSidechain"):
-                message = row.get("message")
-                return row["type"] == "assistant" and isinstance(message, dict) and message.get("stop_reason") in ENDS
+            kind = row.get("type") if isinstance(row, dict) else None
+            if kind == "queue-operation":
+                what = row.get("operation")
+                waiting += {"enqueue": 1, "dequeue": -1, "remove": -1}.get(what, 0)
+                if waiting > 0 or what == "dequeue" and not ended:
+                    return False
+            elif kind in ("user", "assistant") and not ended and not row.get("isSidechain"):
+                ended = reply_ends(row)
+                if not ended:
+                    return False
     except OSError:
         return None
-    return None
+    return ended
 
 
 NO_MODEL = "<synthetic>"        # what stands for the model in a reply that is claude's own, an error for the most part

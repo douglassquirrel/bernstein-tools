@@ -76,7 +76,6 @@ def test_it_is_ended_when_its_command_ends_in_the_time(over):
     assert (code, err) == (0, "") and out.endswith(ENDED)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_helper_agent_that_hands_its_report_over_is_seen_to_have_ended_as_the_wait_goes_on(over):
     helper(over, minutes_ago=20)
     sleep = after(over, lambda: None, lambda: helper(over, REPORTED))

@@ -46,7 +46,6 @@ def ended(world, *more, sleep=None):
 
 # --- what it still runs ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("minutes_ago", [4, 90])
 @pytest.mark.parametrize("processes", [NO_JOB, WARM], ids=["nothing else", "with keep-warm"])
 def test_a_helper_agent_at_work_holds_it_open_however_long_it_has_written_nothing(busy, processes, minutes_ago):
@@ -55,14 +54,12 @@ def test_a_helper_agent_at_work_holds_it_open_however_long_it_has_written_nothin
     left_open(busy, HELPER)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_has_handed_its_report_over_does_not_though_it_wrote_just_now(busy):
     busy.processes(WARM)
     helper(busy, REPORTED, minutes_ago=0)
     ended(busy)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("processes", [WARM + BESIDE, WATCH + IN_WATCH], ids=["keep-warm's", "the watch's"])
 def test_a_render_in_the_same_shell_as_keep_warm_or_the_mail_watch_holds_it_open(busy, processes):
     busy.processes(processes)
@@ -70,13 +67,11 @@ def test_a_render_in_the_same_shell_as_keep_warm_or_the_mail_watch_holds_it_open
     assert (code, stopped(busy)) == (5, []) and "it has a command of its own running" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_the_process_listing_does_not_show_is_left_open(busy):
     busy.processes("  300     1 05:00:00 something else\n")
     left_open(busy, "whether it has commands of its own running is not known (the process listing does not show its process)")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_claude_lists_as_busy_with_nothing_found_to_explain_it_is_left_open(busy):
     busy.processes(NO_JOB)
     left_open(busy, UNEXPLAINED)
@@ -109,7 +104,6 @@ def at_the_first(monkeypatch, happens):
     monkeypatch.setattr(serverwaits, "read", read)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_turn_that_its_finished_job_begins_while_it_looks_is_not_cut_off(busy, monkeypatch):
     busy.processes(ONE_JOB)
 
@@ -120,7 +114,6 @@ def test_a_turn_that_its_finished_job_begins_while_it_looks_is_not_cut_off(busy,
     left_open_while_busy(busy)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nor_is_one_whose_message_waits_and_whose_turn_has_not_begun(busy, monkeypatch):
     busy.processes(WARM)
     at_the_first(monkeypatch, lambda: talk(busy, [*TURN_OVER, QUEUED], sid=CLI))
@@ -132,7 +125,6 @@ def left_open_while_busy(world):
     assert (code, stopped(world)) == (5, []) and f"{SOUPS}'s background session {ID} is still open: it is busy." in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_is_ended_once_that_turn_is_over_too(busy, monkeypatch):
     busy.processes(WARM)
     at_the_first(monkeypatch, lambda: talk(busy, AT_WORK, sid=CLI))
@@ -141,7 +133,6 @@ def test_it_is_ended_once_that_turn_is_over_too(busy, monkeypatch):
     assert sleep.waits == [10]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_duty_taken_up_again_while_it_looks_leaves_it_open(busy, monkeypatch):
     busy.processes(WARM)
     at_the_first(monkeypatch, lambda: busy.listing([entry(SOUPS, "fresh")]))
@@ -149,7 +140,6 @@ def test_a_duty_taken_up_again_while_it_looks_leaves_it_open(busy, monkeypatch):
     assert (code, stopped(busy)) == (5, []) and "is still open: it has not handed over" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_second_session_opened_while_it_looks_leaves_both_open(busy, monkeypatch):
     busy.processes(WARM)
     both = [dict(one(busy.folder, status="busy"), sessionId=CLI), dict(one(busy.folder, ident="99999999", name="next"), sessionId=CLI[:-1] + "9")]
@@ -158,7 +148,6 @@ def test_a_second_session_opened_while_it_looks_leaves_both_open(busy, monkeypat
     assert stopped(busy) == [] and f"{SOUPS}'s background session was left open: 2 sessions are alive in its folder" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_goes_by_itself_while_it_looks_is_said_to_be_gone(busy, monkeypatch):
     busy.processes(WARM)
     at_the_first(monkeypatch, lambda: busy.live([]))
@@ -166,7 +155,6 @@ def test_one_that_goes_by_itself_while_it_looks_is_said_to_be_gone(busy, monkeyp
     assert (code, err, stopped(busy)) == (0, "", []) and "is no longer alive: there was nothing to end.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_listing_that_cannot_be_read_the_second_time_leaves_it_open(busy, monkeypatch):
     busy.processes(WARM)
     at_the_first(monkeypatch, lambda: write_tree(busy.bin, {"live.json": "not a listing"}))

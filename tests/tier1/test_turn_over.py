@@ -40,7 +40,6 @@ def queued(what):
 IN, OUT, TAKEN = queued("enqueue"), queued("dequeue"), queued("remove")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("lines", [
     [ASKED, ENDED, IN], [ASKED, ENDED, TOOK, IN, OUT],                                  # a message waits, or is given out and its line is yet to come
     [ASKED, CALLED, IN, ANSWERED, ENDED], [ASKED, IN, IN, OUT, ASKED, ENDED], [IN]])    # one that came in the turn waits for its end
@@ -56,7 +55,6 @@ def test_it_is_over_once_every_message_was_given_to_the_session(tmp_path, lines)
     assert over(tmp_path, lines) is True
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_queue_is_followed_back_only_so_far(tmp_path, monkeypatch):
     monkeypatch.setattr(context, "QUEUE_BACK", 500)
     far = [{"type": "progress", "words": "x" * 80}] * 10

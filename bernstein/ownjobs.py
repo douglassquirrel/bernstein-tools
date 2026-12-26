@@ -28,37 +28,56 @@ def mail_watch(command):
     return at is not None and "wait" in words[at + 1:]
 
 
+def keeps_warm(command):
+    """Whether a command line is lobster-tools' keep-warm, which every session leaves running to keep its prompt cache."""
+    return serverwaits.program(command.split()[:2], "keep-warm") is not None
+
+
 def keep_warm(job):
-    """Whether a job of jobs_of's is lobster-tools' keep-warm, which every session leaves running to keep its prompt cache."""
-    return any(serverwaits.program(command.split()[:2], "keep-warm") is not None for command in job["commands"].values())
+    """Whether a job of jobs_of's does nothing but keep the session's prompt cache warm, or that and watch its mail."""
+    return job["waits"]
+
+
+def nothing_but(waiting, tree, above):
+    """Whether a job runs nothing but these programs of its tree: every other one there was started by one of them, or waits for one to end."""
+    return bool(waiting) and all(one in waiting or any(up in waiting for up in above[one]) or any(one in above[program] for program in waiting)
+                                 for one in tree)
 
 
 def jobs_of(text, pid):
     """The jobs of the session whose process number is pid, by process number: [{"pid", "seconds", "command", "tree": [process numbers of
-    the job's shell and every program under it], "commands": {process number: command line}}]. A job is a shell of that kind that
-    descends from the session, has no mail watch in it and is not inside another such job. [] when the session has no process number."""
+    the job's shell and every program under it], "commands": {process number: command line}, "waits": see keep_warm}]. A job is a shell of that
+    kind that descends from the session, runs more than a mail watch and is not inside another such job. [] when the session has no process number."""
     if not isinstance(pid, int) or isinstance(pid, bool):
         return []
     processes = serverwaits.table(text)
     above = {number: serverwaits.ancestors(number, processes) for number in processes}
-    watching = {up for number, (_parent, _secs, command) in processes.items() if mail_watch(command) for up in above[number]}
     jobs = []
     for number, (_parent, secs, command) in sorted(processes.items()):
-        if not job_shell(command) or number in watching or pid not in above[number]:
+        if not job_shell(command) or pid not in above[number]:
             continue
         inside = above[number][:above[number].index(pid)]
         if any(job_shell(processes[up][2]) for up in inside if up in processes):
             continue
         tree = [number] + [other for other in sorted(processes) if number in above[other]]
-        jobs.append({"pid": number, "seconds": secs, "command": command, "tree": tree,
-                     "commands": {member: processes[member][2] for member in tree}})
+        commands = {member: processes[member][2] for member in tree}
+        watches = [member for member in tree if mail_watch(commands[member])]
+        if nothing_but(watches, tree, above):
+            continue
+        waiting = watches + [member for member in tree if keeps_warm(commands[member])]
+        jobs.append({"pid": number, "seconds": secs, "command": command, "tree": tree, "commands": commands, "waits": nothing_but(waiting, tree, above)})
     return jobs
 
 
+def any_shell(text, pid):
+    """Whether any command that the app started runs under the session whose process number is pid, its mail watch and its keep-warm too."""
+    processes = serverwaits.table(text)
+    return any(job_shell(command) and pid in serverwaits.ancestors(number, processes) for number, (_parent, _secs, command) in processes.items())
+
+
 def of(text, pid):
-    """{"count", "seconds"} for the jobs of the session whose process number is pid: how many shells of that kind descend
-    from it without a mail watch in them and not inside another such job, and how long the oldest has run (None when
-    there is none, or its time cannot be told). None when the session has no process number."""
+    """{"count", "seconds"} for the jobs of the session whose process number is pid: how many jobs_of finds, and how long the oldest has run (None
+    when there is none, or its time cannot be told). None when the session has no process number."""
     if not isinstance(pid, int) or isinstance(pid, bool):
         return None
     jobs = jobs_of(text, pid)

@@ -16,6 +16,8 @@ import json
 import os
 import re
 
+from bernstein.context import reply_ends
+
 TRANSCRIPT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 WORDS = 160             # characters of a description kept
 BLOCK = 1 << 20         # read a transcript from its end, this much at a time
@@ -126,6 +128,61 @@ def helpers_writing(transcripts, transcript_id, now, minutes, apart=False):
         return (0, 0) if apart else 0
     writing = [flow for path, flow in helper_records(transcripts, glob.escape(transcript_id)) if written_within(path, now, minutes)]
     return (len(writing), sum(writing)) if apart else len(writing)
+
+
+HANDS_OVER = ("SubagentHandback", "StructuredOutput")       # the tools by which a helper, or a workflow's, gives its report: the answer to one is its last line
+CUT_SHORT = "[Request interrupted by user"                  # how the line begins that is written last for a helper that its session stopped
+
+
+def parts_of(row):
+    """The parts of a transcript's line that are objects; its text as one part where it is only text."""
+    message = row.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, str):
+        return [{"type": "text", "text": content}]
+    return [part for part in content if isinstance(part, dict)] if isinstance(content, list) else []
+
+
+def helper_over(path):
+    """Whether a helper agent's transcript has come to its end: a reply that ends its turn, its report given and taken, or its session's word that it was
+    stopped. False for any other, and for one that cannot be read or whose last line is half written: it may be at work, however long it writes nothing."""
+    answered, called = set(), False
+    try:
+        for line in backwards(path):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            kind = row.get("type") if isinstance(row, dict) else None
+            if kind not in ("user", "assistant"):
+                continue
+            parts = parts_of(row)
+            if kind == "assistant":
+                if any(part.get("name") in HANDS_OVER and part.get("id") in answered for part in parts):
+                    return True
+                if not answered:
+                    return not called and reply_ends(row)
+                called = True
+                continue
+            if called:
+                return False
+            if not answered and any(str(part.get("text")).startswith(CUT_SHORT) for part in parts):
+                return True
+            taken = {part.get("tool_use_id") for part in parts if part.get("type") == "tool_result" and not part.get("is_error")}
+            if not taken:
+                return False
+            answered |= taken
+    except (OSError, ValueError):
+        return False
+    return False
+
+
+def helpers_unfinished(transcripts, transcript_id):
+    """How many helper agents of the session are at work by helper_over, a workflow's included: what counts before a session is ended, where helpers_writing
+    is not enough (one that composes a long answer, or waits for the web, writes nothing for minutes). 0 where there is none, or no such session."""
+    if (not isinstance(transcripts, str) or not transcripts or not isinstance(transcript_id, str)
+            or not TRANSCRIPT_ID.fullmatch(transcript_id)):
+        return 0
+    return sum(not helper_over(path) for path, _flow in helper_records(transcripts, glob.escape(transcript_id)))
 
 
 def declared(reported, now):
