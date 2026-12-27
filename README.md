@@ -2894,63 +2894,12 @@ Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/
 
 Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
 
-Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
+Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
 - 27 December 2026 (Request 158): **`conduct check` tells bernstein when a session's context window is filling:** at `CONTEXT_WARN` (60%) and each 10 above it, once for each level and
   session, and from 80% as an urgent mail every 30 minutes until the session has handed over or ended. It also tells once of a window that has not been known for 10 minutes. Each project's line
   now ends with the percentage (`soups-tools: awake (busy), 63%`, or `, window not known`), and its `--json` has `windows`. **bernstein is mailed about its own window too.** The first look
   tells at once of everybody at 60% or over. No setting to make, and podium, which runs the check, needs no restart.
-- 26 December 2026 (gardener's reading): **where `conduct` cannot tell whether the turn of a session in the background is over, it says so in place of "busy", and `conduct stop` names what
-  still runs also of a session that is not idle.** `conduct check` says `claude lists it as busy, and its transcript cannot tell whether its turn is over`, and no longer counts such a
-  one as awake (in its `--json`: `awake` null), so podium lists it too; nothing is done to it. `stop --dry-run` says `Would end … once its turn is seen to be over (…)` for it. After
-  the wait `stop` says `… is still open: it is busy; it has a command of its own running (…)`, with the line that would end it "with whatever it runs".
-- 26 December 2026 (gardener's reading): **`conduct restart` opens nothing beside an old session in the background that `claude` lists as busy though its turn is over, where no command
-  or helper agent of its own is found that would explain it:** `whether it has commands of its own running is not known`, exit code 5. `conduct stop` leaves such a one open already, so
-  this is met only where `stop` had to leave the session out, as with one that is listed with no id.
-- 26 December 2026 (gardener's reading): **`stop`, `dormant`, `wake` and `dream` with `--all` no longer ring a session at the normal pace that started its mail watch again, or began a
-  turn, while others were rung.** It reads its mail by itself.
-- 26 December 2026 (gardener's reading): **podium's question before Shut down and Restart says "Nothing is running under it." only where `conduct` has looked and found nothing.** A
-  command that was never seen to move, or a helper agent that has long been silent, is named, also in the middle of a turn; where it cannot be told, it says that it is not known.
-  `conduct status --json` has a new key for it, `live.working.runs`: `{"jobs": [{"seconds", "what"}], "helpers"}`, without the session's `keep-warm` and mail watch, or null where that
-  is not known. **podium needs a restart for this.**
-- 26 December 2026 (gardener's reading, and bernstein's trials): **a session in the background no longer counts as busy for good** where its turn was interrupted by hand, where
-  `/compact` or another command of `claude`'s own was the last thing done, or where a helper's end left a notice that `claude` never answers: it is `idle`, so `conduct stop` ends it
-  after its handover and `conduct check` rings it when it has fallen asleep. Where only silence says so (a message or a notice lies there that `claude` has not taken up), `stop`
-  first watches it for 60 seconds itself, and tells of a message that was left in the queue (`1 message still lay in its queue, which claude had not taken up: read it in PATH`).
-  Where its transcript cannot tell, `conduct stop` says so in place of "it is busy": `claude lists it as busy, and its transcript cannot tell whether its turn is over`. podium needs
-  no restart for this.
-- 26 December 2026 (gardener's reading of the changes below): **`conduct start --beside` and `conduct restart` open nothing beside an old session that the Mac's process list does
-  not show:** `whether it has commands of its own running is not known`, where they took it for one that runs nothing. And where a helper agent holds the next session up, they say
-  what to do if it died without a word: `...; one that died without a word never ends: if so, archive the old session, "soups-tools · 18 October" (id 00000000-...), in the app, then
-  run this again`. The exit codes are as they were (3 and 5).
-- 26 December 2026 (gardener's Request 96): **`conduct check` and `conduct rods in` name a project on duty that they cannot read** (its `lobster.conf` is no text, its name is in two
-  places, it has no `START-HERE.txt`). Nothing was said of it before, and with the rods in it went on at full pace. `check` counts it among those expected and says `OUT OF SIGHT`,
-  with why, tells `bernstein` once, and ends with 4 as long as it is so; in `--json` its `on_since` is null. `rods in` sets the others, names it last and ends with 4, where it ended
-  with 0; the dry run says `Would not set the pace of NAME, which is on duty, since it cannot be read (...)`. podium needs no restart for this.
-- 26 December 2026 (gardener's reading of the change below): **`conduct start --beside` and `conduct restart` open no session beside an old one whose helper agent is still at work,
-  though it has written nothing for more than 3 minutes:** its end would wake the old session, and two would be at work in one folder. One that has given its report no longer holds
-  the next session up for those 3 minutes. The words and the exit codes are as they were (3 and 5).
-- 26 December 2026 (gardener's reading of the change below): **`conduct stop` ends a background session only when nothing is cut off with it.** A helper agent counts as at work until
-  its transcript has come to its end, not only while it wrote in the last 3 minutes (`HELPER_MINUTES` still says so for podium, `conduct status` and `check`); a
-  command beside `keep-warm` or the mail watch in one shell counts; a turn that the end of a job begins while `stop` looks is waited for. New reasons why one is left open (exit 5):
-  `whether it has commands of its own running is not known (the process listing does not show its process)` and `what it still runs is not known (claude lists it as busy, and no
-  command or helper agent of its own was found)`, `its transcript grew while it was looked at`. `conduct check` no longer calls an idle session asleep while the processes cannot be read. podium needs no restart for this.
-- 26 December 2026 (gardener's Request 96): **`conduct dormant`, `wake` and `dream` with `--all` go on past a mailbox that refuses their message,** or does not answer in 60 seconds, as
-  `stop --all` does: every other project gets its own, `NAME was sent no Dormant: ...` comes last, and the exit code is 4. Before, whoever came after it in the list was told nothing.
-  `dormant` and `dream` now name every project with a stale duty that they send nothing, with why (`dream` not with `--no-ring`).
-- 26 December 2026 (the same fault in the other commands): **a session in the background whose turn is over is `idle` to every command, though a command of its own runs.** `claude`
-  lists it as busy. So `conduct check` now rings one that has fallen asleep with mail unread, podium shows it as idle and no longer as working, `live.status` of `conduct status --json` is
-  `idle` for it, and `conduct stop` ends it after its handover, or names the job that it still runs in place of "it is busy". With `--all`, `stop`, `dormant`, `wake` and `dream` read the
-  sessions again before each ring but the first. podium asks `conduct` each time, so it needs no restart for this.
-- 26 December 2026 (bernstein's trial of the second account): **a Stop, Dormant, Wake or Dream to a session at the relaxed pace no longer lies unread.** One that was in a turn is
-  looked at again, for a minute at most, and rung once the turn is over and the message still unread; a session in the background is no longer taken for busy because its
-  `keep-warm` runs. **So these verbs can take a minute longer, and the rings of that minute, and end with 6 where a message is unread at the end,** each project named with why;
-  also where a relaxed one has no session alive, or two, which ended with 0 before. The dry run says `Would ring NAME's session (...) once its turn is over, if the message is still
-  unread then.` `--no-ring` is as it was. **`conduct ring` and a notice's `--ring` pass over a session that has handed over.** `conduct stop --all` names a stale duty in a
-  mailbox with no project. See "The doorbell".
-- 26 December 2026 (Request 155, part 2, small mends): **`conduct stop --all` names a project in Claude Cowork whose duty is stale, and ends with 6:** it is sent no Stop, since
-  nothing on the Mac can see its session, and nothing said so. **For a session on a further Claude account the words no longer say "in the app",** which does not show it; and
-  where its start fails with "Workspace not trusted", the line that trusts the folder on that account follows. For the first account no such words change.
 
 ## Contributing
 
