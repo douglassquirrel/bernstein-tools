@@ -31,7 +31,8 @@ class Factory:
         os.makedirs(os.path.join(world.mail, "podium"))
 
     def has(self, name, *statuses, duty="fresh", watch=True, since="2026-10-18T09:00:00Z", folder=None, started=None, window=10, **how):
-        """window: how full the window of each of its sessions is, in percent; None: session-check cannot tell."""
+        """window: how full the window of each of its sessions is, in percent; None: session-check cannot tell. watch: whether its mail watch runs, which is
+        the newest session's, or the number of the session whose it is."""
         if name not in self.pids:
             self.pids[name] = (4000 + 10 * len(self.pids), folder or self.world.project(name, "code", sister=""))
         pid, where = self.pids[name]
@@ -42,7 +43,7 @@ class Factory:
                                    1792051200000 if started is None else int(at(started).timestamp() * 1000)),
                                 "sessionId": f"{pid + n:08d}-0000-4000-8000-000000000000", "name": f"{name} {n}", "status": status}
                                for n, status in enumerate(statuses)]
-        self.watches[name] = watch and bool(statuses)
+        self.watches[name] = pid + (len(statuses) - 1 if watch is True else watch) if statuses and watch is not False else None
         for session in self.sessions[name] if window is not None else ():
             self.world.figure(session["sessionId"], percent=window)
         return self
@@ -91,7 +92,7 @@ class Factory:
         self.world.listing(list(self.boxes.values()))
         self.world.live([session for there in self.sessions.values() for session in there])
         self.world.processes("".join(f"{9000 + pid} {pid} 10:00 /usr/bin/python3 /x/lobster-mail wait --as {name} --session mac\n{pid} 1 "
-                                     f"02:00:00 claude\n" for name, (pid, _folder) in self.pids.items() if self.watches[name])
+                                     f"02:00:00 claude\n" for name, pid in self.watches.items() if pid)
                              + "".join(self.job_lines(self.pids[name][0], jobs) for name, jobs in self.jobs.items()))
 
     @staticmethod

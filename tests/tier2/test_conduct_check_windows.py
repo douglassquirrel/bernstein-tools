@@ -83,6 +83,35 @@ def test_an_old_session_still_open_beside_its_successor_is_not_said(factory):
     assert len(sent(factory)) == 1
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_older_session_whose_own_mail_watch_runs_is_looked_at_too(factory):
+    """As after a dormant spell or a reset: it took the mail duty after the newer one began, and works on beside it."""
+    factory.has(SOUPS, "busy", "idle", since=iso(-10), started=-60, watch=0)
+    full(full(factory, SOUPS, 85), SOUPS, 5, n=1)
+    assert ", 85% and 5%\n" in factory.look(0)[1]
+    assert [(subject, urgent) for subject, _body, urgent in sent(factory)] == [("Window at 85%: soups-tools", True)]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_the_processes_cannot_be_read_an_older_session_is_looked_at(factory):
+    """Whether it watches the mail is not known then."""
+    factory.has(SOUPS, "idle", "busy", since=iso(-10), started=-60)
+    full(full(factory, SOUPS, 85), SOUPS, 5, n=1).world.fail("ps")
+    code, out, _err = factory.look(0)
+    assert code == 4 and ", 85% and 5%\n" in out and [subject for subject, _body, _urgent in sent(factory)] == ["Window at 85%: soups-tools"]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_two_that_began_in_the_same_second_are_both_looked_at(factory):
+    """As a conversation and its copy, whose transcripts begin with the same line."""
+    factory.has(SOUPS, "idle", "busy", since=iso(-10), started=-1)
+    for n in range(2):
+        folder = factory.pids[SOUPS][1]
+        Talk(folder, "2026-10-18T09:20:00.000Z").said("go").write(os.path.join(os.path.dirname(path_of(factory, SOUPS)), factory.ident(SOUPS, n) + ".jsonl"))
+    full(full(factory, SOUPS, 65), SOUPS, 5, n=1)
+    assert ", 65% and 5%\n" in factory.look(0)[1] and len(sent(factory)) == 1
+
+
 def test_so_it_is_where_the_app_has_started_both_anew(factory):
     """The app starts every session's process again when it opens, all at once: only the transcripts then say which is the older."""
     factory.has(SOUPS, "idle", "busy", since=iso(-10), started=-1)

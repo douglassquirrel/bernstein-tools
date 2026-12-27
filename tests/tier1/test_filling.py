@@ -68,15 +68,38 @@ def test_a_level_that_a_compaction_falls_just_under_is_said_again():
 OLD, NEW = {"id": "old"}, {"id": "new"}
 
 
+def windows_counted(there, since):
+    from bernstein import filling
+    began = [(session, None if minutes is None else at(minutes), watching) for session, minutes, watching in there]
+    return filling.counted(began, None if since is None else at(since))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("there", "since", "counted"), [
-    ([(OLD, 0)], None, [OLD]), ([(OLD, 0)], 5, [OLD]), ([], 5, []),
-    ([(OLD, 0), (NEW, 10)], 11, [NEW]), ([(OLD, 0), (NEW, 10)], 10, [NEW]), ([(NEW, 10), (OLD, 0)], 11, [NEW]), ([(OLD, 10), (NEW, 10)], 11, [NEW]),
+    ([(OLD, 0)], None, [OLD]), ([(OLD, 0)], 5, [OLD]),
+    ([(OLD, 0), (NEW, 10)], 11, [NEW]), ([(OLD, 0), (NEW, 10)], 10, [NEW]), ([(NEW, 10), (OLD, 0)], 11, [NEW]),
     ([(OLD, 0), (NEW, 10)], None, [NEW]),
     ([(OLD, 0), (NEW, 10)], 9, [OLD, NEW]), ([(OLD, None), (NEW, 10)], 11, [OLD, NEW]), ([(OLD, 0), (NEW, None)], 11, [OLD, NEW])])
-def test_an_older_session_counts_beside_a_newer_one_only_where_the_mail_duty_is_from_before_the_newer_began(there, since, counted):
-    from bernstein import filling
-    began = [(session, None if minutes is None else at(minutes)) for session, minutes in there]
-    assert filling.counted(began, None if since is None else at(since)) == counted
+def test_an_older_session_that_watches_no_mail_counts_only_where_the_mail_duty_is_from_before_the_newer_began(there, since, counted):
+    assert windows_counted([(session, minutes, False) for session, minutes in there], since) == counted
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize(("watching", "counted"), [(True, [OLD, NEW]), (None, [OLD, NEW]), (False, [NEW])])
+def test_an_older_session_counts_too_where_it_watches_the_mail_or_that_is_not_known(watching, counted):
+    for of_the_newer in (True, False, None):
+        assert windows_counted([(OLD, 0, watching), (NEW, 10, of_the_newer)], 11) == counted
+
+
+def test_of_no_session_none_counts():
+    assert windows_counted([], 5) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_all_that_began_last_in_the_same_second_count():
+    third = {"id": "third"}
+    assert windows_counted([(OLD, 10, False), (NEW, 10, False)], 11) == [OLD, NEW]
+    assert windows_counted([(third, 0, False), (OLD, 10, False), (NEW, 10, False)], 11) == [OLD, NEW]
 
 
 def test_a_dip_of_five_points_says_no_level_twice():
