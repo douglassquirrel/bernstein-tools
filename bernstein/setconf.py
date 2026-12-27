@@ -1,9 +1,10 @@
-"""set-conf: set one setting in one lobster project's lobster.conf, guarded (PLAN.md, Settled 159).
+"""set-conf: set one setting in the lobster.conf of one lobster project or of several, guarded (PLAN.md, Settled 159, Request 159).
 
 One line of the file changes, or one is added; every other byte stays. The file as it was is kept in the
 project's own _to_delete/, the new one arrives by a rename, and nothing is committed or sent.
 """
 
+import argparse
 import os
 import re
 from collections import namedtuple
@@ -67,7 +68,7 @@ class Stop(Exception):
         self.message = message
 
 
-KEYS = ("SISTER", "CLAWS", "FOLDERS", "MODEL", "EFFORT", "SESSION", "ACCOUNT")
+KEYS = ("SISTER", "CLAWS", "FOLDERS", "MODEL", "EFFORT", "SESSION", "ACCOUNT", "KEEP_OUTPUT")
 NOTHING = "nothing was changed"
 
 
@@ -85,21 +86,46 @@ def setting(argument):
                       f"{NOTHING}")
     if "\n" in value or "\r" in value:
         raise Stop(3, f"the value for {key} has a line break in it: a setting is one line; {NOTHING}")
-    return key, value.strip()
+    value = value.strip()
+    if key == "KEEP_OUTPUT" and value not in ("yes", "no"):         # as job turn reads it: only yes keeps, and it takes any other word for no
+        raise Stop(3, f"KEEP_OUTPUT is yes or no, written so, not {value or 'empty'}: lobster-tools' job turn keeps nothing for any other word; "
+                      f"{NOTHING}")
+    return key, value
+
+
+USAGE = ("set-conf [-h] [--dry-run] [--facts-to FILE] PROJECT KEY=VALUE\n"
+         "       set-conf [-h] [--dry-run] [--facts-to FILE] KEY=VALUE PROJECT [PROJECT ...]")
 
 
 def parser():
-    p = Parser(prog="set-conf", description="Set one setting in one lobster project's lobster.conf: SISTER, CLAWS, "
-               "FOLDERS, MODEL, EFFORT, SESSION or ACCOUNT. One line changes or is added and every other byte stays. The file as it "
-               "was is kept in the project's _to_delete/. Refused while anyone is on duty for the project, and "
-               "when conduct start would refuse the project with the new value. Nothing is committed or sent.")
-    p.add_argument("project", metavar="PROJECT", help="a lobster project's name, as conduct takes it")
-    p.add_argument("setting", metavar="KEY=VALUE", help="the setting and its new value, as in "
-                   "FOLDERS=~/models/voices; an empty value (CLAWS=) is allowed")
+    p = Parser(prog="set-conf", usage=USAGE, description="Set one setting in one lobster project's lobster.conf, or in those of several: SISTER, "
+               "CLAWS, FOLDERS, MODEL, EFFORT, SESSION, ACCOUNT or KEEP_OUTPUT. One line changes or is added and every other byte stays. The file as "
+               "it was is kept in the project's _to_delete/. Refused while anyone is on duty for the project, and "
+               "when conduct start would refuse the project with the new value; of several, such a one is passed over and named, the others are done, "
+               "and the exit code is 3. Nothing is committed or sent.")
+    p.add_argument("words", metavar="PROJECT KEY=VALUE", nargs="*", help="a lobster project's name, as conduct takes it, and the setting with its new "
+                   "value, as in FOLDERS=~/models/voices; an empty value (CLAWS=) is allowed. For several projects the setting comes first")
     p.add_argument("--dry-run", action="store_true", help="show the line as it is and as it would be, and where "
                    "the file as it is would be kept; change nothing")
     p.add_argument("--facts-to", metavar="FILE", help=facts.HELP)
     return p
+
+
+def asked(words):
+    """(KEY=VALUE, [the projects, each once]) from the words of a run: PROJECT KEY=VALUE, or KEY=VALUE PROJECT [PROJECT ...]. SettingsRefused if they
+    are neither. A project's name has no equals sign in it."""
+    if words and "=" in words[0]:
+        projects, over = [word for word in words[1:] if "=" not in word], [word for word in words[1:] if "=" in word]
+        missing = [] if projects else ["PROJECT"]
+        argument = words[0]
+    else:
+        projects, over, missing = words[:1], words[2:], ["PROJECT", "KEY=VALUE"][len(words):]
+        argument = "".join(words[1:2])
+    if over:
+        raise SettingsRefused(f"unrecognized arguments: {' '.join(over)}")
+    if missing:
+        raise SettingsRefused(f"the following arguments are required: {', '.join(missing)}")
+    return argument, list(dict.fromkeys(projects))
 
 
 def kept_place(folder, stamp):
@@ -121,9 +147,10 @@ def write(conf, temp, kept, was, now):
         raise Stop(4, f"{conf} could not be changed ({stopped.why}): it is as it was{after}")
 
 
-def counted(numbers):
+def joined(items):
     """1, 5 and 7"""
-    return ", ".join(str(n) for n in numbers[:-1]) + f" and {numbers[-1]}"
+    *before, last = map(str, items)
+    return f"{', '.join(before)} and {last}" if before else last
 
 
 def ways_to_end(name, there, account):
@@ -156,9 +183,71 @@ def refuse_left_behind(name, folder, account, s, env):
     return ""
 
 
-def run(a, s, env, today, out, sleep, owed=True):
-    """Change the file as set-conf does. With owed False the closing lines that say a notice is owed are left to the
-    caller, which sends one (set-model); a Done is returned for a change made or, in a dry run, planned, else None."""
+def in_full(done, changed, dry):
+    """What is said of the change to a project, over several lines."""
+    was_line = f"(no {done.key} line)" if done.was is None else done.was
+    now_line = done.now + (" (added as the last line)" if done.was is None else "")
+    of_several = f"  {last_of(done.key, changed)}\n" if len(changed.on_lines) > 1 else ""
+    if dry:
+        return (f"{done.name}: {done.conf}\n{of_several}  is:       {was_line}\n  would be: {now_line}\n"
+                f"  the file as it is would be kept in {done.kept}\n")
+    return f"{done.name}: {done.conf}\n{of_several}  was: {was_line}\n  now: {now_line}\n  the file as it was is kept in {done.kept}\n"
+
+
+def in_a_line(done, changed, dry):
+    """What is said of it in a run for several projects."""
+    if done.was is None:
+        change_made = (f"{done.now} would be added (there is no {done.key} line)" if dry else
+                       f"{done.now} added (there was no {done.key} line)")
+    else:
+        change_made = f"{done.was} {'would be' if dry else 'is now'} {done.now}"
+    of_several = f" ({last_of(done.key, changed)})" if len(changed.on_lines) > 1 else ""
+    return f"{done.name}: {change_made}{of_several}; the file as it {'is would be' if dry else 'was is'} kept in {done.kept}\n"
+
+
+def last_of(key, changed):
+    return f"{key} is set on lines {joined(changed.on_lines)}: conduct reads the last, and that is the line changed"
+
+
+def owed_words(names, dry):
+    """The closing line: who is to be told of the change by mail."""
+    who = f"{joined(names)} {'is' if len(names) == 1 else 'are'} owed a notice by mail of"
+    return (f"Dry run: nothing was changed. After the real run {who} the change.\n" if dry else
+            f"Nothing was committed and nothing was sent: {who} this change.\n")
+
+
+def facts_words(path, dry):
+    return f"The facts for a notice {'would be written to' if dry else 'are in'} {path}.\n"
+
+
+def each(a, projects, s, env, today, out, sleep):
+    """The run for several projects, one after another. One that is refused is passed over and named at the end, and the others are done; a failure ends the
+    run there."""
+    setting(a.setting)                      # what is wrong with the setting is wrong for all: said once, before anybody is looked at
+    changed, wrong, code = [], [], 0
+    for n, name in enumerate(projects):
+        try:
+            done = run(argparse.Namespace(**{**vars(a), "project": name}), s, env, today, out, sleep, owed=False, words=in_a_line)
+        except Stop as stopped:
+            code = stopped.code
+            if code == 3:
+                wrong.append(f"{name} was passed over: {stopped.message.removesuffix(f'; {NOTHING}')}")
+                continue
+            wrong.append(f"{name}: {stopped.message}")
+            if projects[n + 1:]:
+                wrong.append(f"not looked at: {joined(projects[n + 1:])}")
+            break
+        if done:
+            changed.append(name)
+    if changed:
+        out.write(owed_words(changed, a.dry_run) + (facts_words(a.facts_to, a.dry_run) if a.facts_to else ""))
+    if wrong:
+        raise Stop(code, "\nset-conf: ".join(wrong))
+
+
+def run(a, s, env, today, out, sleep, owed=True, words=in_full):
+    """Change the file as set-conf does. With owed False the closing lines, that a notice is owed and where its facts are, are left to the
+    caller; a Done is returned for a change made or, in a dry run, planned, else None. words: how the change is said."""
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, facts.refusal(a.facts_to))
     key, value = setting(a.setting)
@@ -226,32 +315,17 @@ def run(a, s, env, today, out, sleep, owed=True):
         raise Stop(3, f"{temp} is in the way: set-conf writes the new file there first, and never writes over "
                       f"anything. Look at it, and move it away if an earlier run left it; {NOTHING}")
     kept = kept_place(folder, f"{today:%Y-%m-%d-%H%M}")
-    head = f"{not_looked}{name}: {conf}\n"
-    if len(changed.on_lines) > 1:
-        head += (f"  {key} is set on lines {counted(changed.on_lines)}: conduct reads the last, and that is the "
-                 "line changed\n")
-    was_line = f"(no {key} line)" if changed.was is None else changed.was
-    now_line = changed.now + (" (added as the last line)" if changed.was is None else "")
     done = Done(name, key, changed.was, changed.now, kept, conf)
-    if a.dry_run:
-        out.write(f"{head}  is:       {was_line}\n  would be: {now_line}\n"
-                  f"  the file as it is would be kept in {kept}\n")
-        if owed:
-            out.write(f"Dry run: nothing was changed. After the real run {name} is owed a notice by mail of the "
-                      "change.\n")
-        if a.facts_to:
-            out.write(f"The facts for a notice would be written to {a.facts_to}.\n")
-        return done
-    write(conf, temp, kept, was, changed.text.encode("utf-8"))
-    out.write(f"{head}  was: {was_line}\n  now: {now_line}\n  the file as it was is kept in {kept}\n")
-    if owed:
-        out.write(f"Nothing was committed and nothing was sent: {name} is owed a notice by mail of this change.\n")
-    if a.facts_to:
+    if not a.dry_run:
+        write(conf, temp, kept, was, changed.text.encode("utf-8"))
+    out.write(not_looked + words(done, changed, a.dry_run) + (owed_words([name], a.dry_run) if owed else ""))
+    if a.facts_to and not a.dry_run:
         why = facts.unwritten(a.facts_to, name, {"KEPT": kept, "KEY": key, "WAS": changed.was or "",
                                                  "NOW": changed.now, "WHEN": facts.when(today)})
         if why:
             raise Stop(4, why)
-        out.write(f"The facts for a notice are in {a.facts_to}.\n")
+    if a.facts_to and owed:
+        out.write(facts_words(a.facts_to, a.dry_run))
     return done
 
 
@@ -266,10 +340,15 @@ def main(argv, env, today, out, err, sleep):
         except SettingsRefused as why:
             raise Stop(2, str(why))
         try:
-            a = parser().parse_args(argv)
+            a = parser().parse_intermixed_args(argv)
+            a.setting, projects = asked(a.words)
         except SettingsRefused as why:
             raise Stop(2, f"{why} (set-conf --help shows the form)")
-        run(a, s, env, today, out, sleep)
+        if len(projects) == 1:
+            a.project = projects[0]
+            run(a, s, env, today, out, sleep)
+        else:
+            each(a, projects, s, env, today, out, sleep)
     except Stop as stop:
         err.write(f"set-conf: {stop.message}\n")
         return stop.code

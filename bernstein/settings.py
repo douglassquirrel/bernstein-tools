@@ -309,7 +309,8 @@ class Parser(argparse.ArgumentParser):
         flags = re.findall(r"--[a-z][a-z-]*", self.format_usage())
         whole = [flag for word in left if word.startswith("--") and word != "--" for flag in flags if flag.startswith(word.split("=")[0])]
         if whole:
-            self.error(f"unrecognized arguments: {' '.join(left)}; a flag is written in full: {' or '.join(dict.fromkeys(whole))}")
+            flagged = [word for word in left if word.startswith("-")]           # what else is left may be a name that is read later
+            self.error(f"unrecognized arguments: {' '.join(flagged)}; a flag is written in full: {' or '.join(dict.fromkeys(whole))}")
         return found, left
 
     def error(self, message):

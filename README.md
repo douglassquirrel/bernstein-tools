@@ -2281,15 +2281,17 @@ moved; 4 the duty listing could not be had, or a move failed (the message says w
 ## set-conf: set one line in a project's lobster.conf
 
 ```
-set-conf [--dry-run] PROJECT KEY=VALUE
+set-conf [--dry-run] [--facts-to FILE] PROJECT KEY=VALUE
+set-conf [--dry-run] [--facts-to FILE] KEY=VALUE PROJECT [PROJECT ...]
 ```
 
 A project's `lobster.conf` says which tools projects and further folders its session is connected to
 and which model and effort it must run on. `set-conf` changes one of those settings in one project:
 `SISTER`, `CLAWS`, `FOLDERS`, `MODEL`, `EFFORT`, `SESSION` (a non-code project's kind of session,
-`cowork` or `code`: "A ganglion on the Mac" above) or `ACCOUNT` ("A second Claude account" above; a name that the setting `ACCOUNTS` does
-not have is refused, and `ACCOUNT=` puts the project back on the first account). It never changes `KIND` or `SELF`, which say what the
-project is, and it knows no other key. Run it with `--dry-run` first.
+`cowork` or `code`: "A ganglion on the Mac" above), `ACCOUNT` ("A second Claude account" above; a name that the setting `ACCOUNTS` does
+not have is refused, and `ACCOUNT=` puts the project back on the first account) or `KEEP_OUTPUT` (`yes` or `no`: whether lobster-tools' `job
+turn` keeps all that its command prints; it keeps nothing for any other word or for no line, so any other word is refused). It never changes
+`KIND` or `SELF`, which say what the project is, and it knows no other key. Run it with `--dry-run` first.
 
 ```
 $ ./set-conf --dry-run demo FOLDERS=/Users/me/models/voices
@@ -2310,6 +2312,18 @@ demo: /Users/me/projects/non-code/demo/lobster.conf
   now: MODEL=fable
   the file as it was is kept in /Users/me/projects/non-code/demo/_to_delete/before-conf-change-2026-11-14-1354-2/lobster.conf
 Nothing was committed and nothing was sent: demo is owed a notice by mail of this change.
+```
+
+**Several projects in one run:** the setting comes first, then the projects. Each is looked at and changed by itself, and has a line of its own.
+One that is refused is passed over and the others are done: those passed over are named last, on standard error, each with why, and the exit code
+is then 3, since not all was done. Run the same line again later: those that have the value already are said and left alone.
+
+```
+$ ./set-conf KEEP_OUTPUT=yes demo-tools other-tools third-tools
+demo-tools: KEEP_OUTPUT=yes added (there was no KEEP_OUTPUT line); the file as it was is kept in /Users/me/projects/code/demo-tools/_to_delete/before-conf-change-2026-12-27-1730/lobster.conf
+third-tools: KEEP_OUTPUT is already yes in /Users/me/projects/code/third-tools/lobster.conf: nothing to change
+Nothing was committed and nothing was sent: demo-tools is owed a notice by mail of this change.
+set-conf: other-tools was passed over: mac is on duty for other-tools (last beat 2026-12-27T17:29:41Z): a project's files are not changed under a session. Stop it with conduct stop, or conduct reset if it is gone
 ```
 
 What it changes, and what it leaves:
@@ -2345,8 +2359,9 @@ It refuses, changing nothing and leaving nothing behind (exit 3), each in a line
 - a file already at `lobster.conf.set-conf-new`: look at it and move it away.
 
 Exit codes: 0 changed, would change, or nothing to change; 2 bad arguments or settings; 3 refused,
-nothing changed; 4 the duty listing could not be had, or the write failed (`lobster.conf` is as it was,
-and what the run had made is taken away again, or named if it could not be).
+nothing changed (of several projects: at least one was passed over, and the others are done); 4 the duty listing could not be had, or the
+write failed (`lobster.conf` is as it was, and what the run had made is taken away again, or named if it could not be). Of several projects
+an exit 4 ends the run there: those before it are done, and those not looked at are named.
 
 ## set-model: change a project's model or effort, and tell it
 
@@ -2896,6 +2911,8 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 27 December 2026 (Request 159): **`set-conf` sets `KEEP_OUTPUT` (`yes` or `no`), and takes several projects in one run:** `set-conf KEEP_OUTPUT=yes PROJECT PROJECT ...`, for any setting it
+  knows. One that is refused, as with somebody on duty, is passed over and named, the others are done, and the exit code is 3. `set-conf PROJECT KEY=VALUE` is as it was.
 - 27 December 2026 (Request 158): **`conduct check` tells bernstein when a session's context window is filling:** at `CONTEXT_WARN` (60%) and each 10 above it, once for each level and
   session, and from 80% as an urgent mail every 30 minutes until the session has handed over or ended. It also tells once of a window that has not been known for 10 minutes. Each project's line
   now ends with the percentage (`soups-tools: awake (busy), 63%`, or `, window not known`), and its `--json` has `windows`. **bernstein is mailed about its own window too.** The first look

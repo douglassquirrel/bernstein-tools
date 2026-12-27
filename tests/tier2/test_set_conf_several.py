@@ -32,7 +32,6 @@ def kept(folder):
     return os.path.join(folder, KEPT)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("value", ["yes", "no"])
 def test_keep_output_is_set_as_the_other_settings_are(world, value):
     folder = claws(world)["soups-tools"]
@@ -43,7 +42,6 @@ def test_keep_output_is_set_as_the_other_settings_are(world, value):
                    f"  the file as it was is kept in {kept(folder)}\n" + OWED.format("soups-tools"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("value", ["", "Yes", "YES", "true", "1", "y", "yes no", "yes # keep"])
 def test_any_other_word_is_refused_before_a_project_is_looked_at(world, value):
     folders = claws(world)
@@ -56,7 +54,6 @@ def test_any_other_word_is_refused_before_a_project_is_looked_at(world, value):
     assert [tree(folder) for folder in folders.values()] == before and world.calls() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("before, after", [
     ("KIND=code\nSELF=soups-tools\nSISTER=\nMODEL=opus\nEFFORT=high", "KIND=code\nSELF=soups-tools\nSISTER=\nMODEL=opus\nEFFORT=high\nKEEP_OUTPUT=yes\n"),
     ("KIND=code\r\nSELF=soups-tools\r\nMODEL=opus\r\nEFFORT=high\r\n", "KIND=code\r\nSELF=soups-tools\r\nMODEL=opus\r\nEFFORT=high\r\nKEEP_OUTPUT=yes\r\n"),
@@ -70,7 +67,6 @@ def test_a_file_with_no_line_end_with_crlf_or_with_the_line_twice(world, before,
     assert setconf(world, "soups-tools", KEEP)[0] == 0 and conf(folder) == after
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_setting_first_and_one_project_is_the_same_run(world):
     folder = claws(world)["soups-tools"]
     first = setconf(world, "--dry-run", "soups-tools", KEEP)
@@ -78,7 +74,6 @@ def test_the_setting_first_and_one_project_is_the_same_run(world):
     assert "KEEP_OUTPUT" not in conf(folder)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_several_projects_each_in_a_line_of_its_own(world):
     folders = claws(world)
     before = {name: conf(folder) for name, folder in folders.items()}
@@ -97,7 +92,6 @@ def test_several_projects_each_in_a_line_of_its_own(world):
             assert f.read() == before[name]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_of_several_changes_nothing_and_says_what_the_real_run_does(world):
     folders = claws(world, stews="fresh")
     before = [tree(folder) for folder in folders.values()]
@@ -110,7 +104,6 @@ def test_the_dry_run_of_several_changes_nothing_and_says_what_the_real_run_does(
     assert [tree(folder) for folder in folders.values()] == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("state", ["fresh", "stale"])
 def test_one_with_somebody_on_duty_is_passed_over_and_named_and_a_second_run_does_it(world, state):
     folders = claws(world, soups=state)
@@ -124,7 +117,6 @@ def test_one_with_somebody_on_duty_is_passed_over_and_named_and_a_second_run_doe
     assert out.endswith(OWED.format("soups-tools"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_that_is_not_there_and_a_conductor_are_passed_over_too(world):
     folders = claws(world)
     boss = world.conductor("boss", claw="soups-tools")
@@ -136,7 +128,6 @@ def test_a_project_that_is_not_there_and_a_conductor_are_passed_over_too(world):
     assert second == "set-conf: boss was passed over: boss is a conductor: its lobster.conf is its own, and is changed there by hand"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_all_passed_over_or_nothing_to_change_nobody_is_owed_a_notice(world):
     claws(world, soups="fresh", stews="stale")
     code, out, err = setconf(world, KEEP, "soups-tools", "stews-tools")
@@ -145,7 +136,6 @@ def test_with_all_passed_over_or_nothing_to_change_nobody_is_owed_a_notice(world
     assert (code, err) == (0, "") and out.count("\n") == 1 and "owed" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_failure_stops_the_run_and_names_those_not_looked_at(world):
     folders = claws(world, soups="fresh")
     os.mkdir(os.path.join(folders["stews-tools"], "_to_delete"))
@@ -160,7 +150,6 @@ def test_a_failure_stops_the_run_and_names_those_not_looked_at(world):
     assert {name: conf(folder) for name, folder in folders.items()} == was
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_was_changed_before_a_failure_is_still_owed_a_notice(world):
     folders = claws(world)
     os.mkdir(os.path.join(folders["stews-tools"], "_to_delete"))
@@ -170,7 +159,6 @@ def test_what_was_changed_before_a_failure_is_still_owed_a_notice(world):
     assert code == 4 and "not looked at" not in err and out.endswith(OWED.format("soups-tools"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_line_written_twice_is_said_and_the_last_is_changed(world):
     folders = claws(world)
     with open(os.path.join(folders["stews-tools"], "lobster.conf"), "a", encoding="utf-8") as f:
@@ -182,7 +170,6 @@ def test_the_line_written_twice_is_said_and_the_last_is_changed(world):
     assert conf(folders["stews-tools"]).endswith(f"KEEP_OUTPUT=no\n{KEEP}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_facts_file_has_a_block_for_each_that_was_changed(world, tmp_path):
     folders, facts = claws(world), str(tmp_path / "facts.json")
     code, out, _err = setconf(world, "--facts-to", facts, KEEP, *folders, "--dry-run")
@@ -194,7 +181,6 @@ def test_the_facts_file_has_a_block_for_each_that_was_changed(world, tmp_path):
             "soups-tools": ("KEEP_OUTPUT", "", KEEP), "stews-tools": ("KEEP_OUTPUT", "KEEP_OUTPUT=no", KEEP)}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_any_other_setting_may_be_set_for_several_too(world):
     folders = claws(world)
     code, out, _err = setconf(world, "EFFORT=max", "soups-tools", "pies-tools")
@@ -202,7 +188,6 @@ def test_any_other_setting_may_be_set_for_several_too(world):
     assert "EFFORT=high\n" in conf(folders["stews-tools"])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv, said", [
     ((KEEP,), "the following arguments are required: PROJECT"),
     ((KEEP, "MODEL=opus", "soups-tools"), "unrecognized arguments: MODEL=opus")])
@@ -220,7 +205,6 @@ def test_a_run_of_another_form_is_still_exit_2(world, argv, said):
     assert setconf(world, *argv) == (2, "", f"set-conf: {said} (set-conf --help shows the form)\n") and world.calls() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_help_gives_both_forms_and_the_new_setting(world):
     code, out, _err = setconf(world, "--help")
     assert code == 0 and "KEY=VALUE PROJECT [PROJECT ...]\n" in out and "KEEP_OUTPUT" in out
