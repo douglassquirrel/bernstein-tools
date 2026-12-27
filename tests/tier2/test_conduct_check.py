@@ -32,14 +32,14 @@ class Factory:
 
     def has(self, name, *statuses, duty="fresh", watch=True, since="2026-10-18T09:00:00Z", folder=None, started=None, window=10, **how):
         """window: how full the window of each of its sessions is, in percent; None: session-check cannot tell. watch: whether its mail watch runs, which is
-        the newest session's, or the number of the session whose it is."""
+        the newest session's, or the number of the session whose it is. Each session began a second after the one before."""
         if name not in self.pids:
             self.pids[name] = (4000 + 10 * len(self.pids), folder or self.world.project(name, "code", sister=""))
         pid, where = self.pids[name]
         self.boxes[name] = entry(name, duty, **how)
         if duty:
             self.boxes[name]["duty"]["since"] = since
-        self.sessions[name] = [{"pid": pid + n, "cwd": where, "kind": "interactive", "startedAt": n + (
+        self.sessions[name] = [{"pid": pid + n, "cwd": where, "kind": "interactive", "startedAt": 1000 * n + (
                                    1792051200000 if started is None else int(at(started).timestamp() * 1000)),
                                 "sessionId": f"{pid + n:08d}-0000-4000-8000-000000000000", "name": f"{name} {n}", "status": status}
                                for n, status in enumerate(statuses)]

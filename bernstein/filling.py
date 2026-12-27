@@ -23,14 +23,14 @@ def level(percent, warn):
 
 
 def counted(there, since):
-    """Those of a project's sessions whose windows are looked at. there: [(a session alive, when it began, or None)]; since: when its mail duty was taken, or
-    None. Of several, an older one has been followed by the newest, and may still be open: it counts only where the duty is from before the newest began,
-    or where it is not known which is the newest."""
-    sessions, began = [session for session, _when in there], [when for _session, when in there]
-    if len(there) < 2 or None in began:
+    """Those of a project's sessions whose windows are looked at. there: [(a session alive, when it began, or None, whether a mail watch of its own runs, or
+    None where that is not known)]; since: when its mail duty was taken, or None. Of several, an older one has been followed by the newest, and may still be
+    open: it counts only where it watches the mail itself, or may, where the duty is from before the newest began, or where it is not known which is the
+    newest. All that began last count, a conversation and its copy among them."""
+    sessions, began = [session for session, _when, _watching in there], [when for _session, when, _watching in there]
+    if len(there) < 2 or None in began or (since is not None and since < max(began)):
         return sessions
-    newest = max(range(len(there)), key=lambda n: (began[n], n))
-    return [sessions[newest]] if since is None or since >= began[newest] else sessions
+    return [session for session, when, watching in there if when == max(began) or watching is not False]
 
 
 def seen(before, percent, now, gap):

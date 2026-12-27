@@ -74,7 +74,6 @@ def windows_counted(there, since):
     return filling.counted(began, None if since is None else at(since))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("there", "since", "counted"), [
     ([(OLD, 0)], None, [OLD]), ([(OLD, 0)], 5, [OLD]),
     ([(OLD, 0), (NEW, 10)], 11, [NEW]), ([(OLD, 0), (NEW, 10)], 10, [NEW]), ([(NEW, 10), (OLD, 0)], 11, [NEW]),
@@ -84,7 +83,6 @@ def test_an_older_session_that_watches_no_mail_counts_only_where_the_mail_duty_i
     assert windows_counted([(session, minutes, False) for session, minutes in there], since) == counted
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize(("watching", "counted"), [(True, [OLD, NEW]), (None, [OLD, NEW]), (False, [NEW])])
 def test_an_older_session_counts_too_where_it_watches_the_mail_or_that_is_not_known(watching, counted):
     for of_the_newer in (True, False, None):
@@ -95,7 +93,6 @@ def test_of_no_session_none_counts():
     assert windows_counted([], 5) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_all_that_began_last_in_the_same_second_count():
     third = {"id": "third"}
     assert windows_counted([(OLD, 10, False), (NEW, 10, False)], 11) == [OLD, NEW]

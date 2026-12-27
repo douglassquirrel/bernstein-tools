@@ -5682,6 +5682,7 @@ class FactoryLook:
         self.over, self.unseen, self.judged = [], [], {}         # the sessions that started over budget, what of whom cannot be seen, and the judged
         self.fast, self.growth = [], {}           # the sessions that have begun to grow fast, and what is kept of each one's growth
         self.boxes = {}                           # the duty listing
+        self.processes = None                     # the process list as printed, or None where it cannot be read
         self.full, self.filling, self.windows = {}, [], {}       # by project: how full each session's window is; those to be told of; what is kept
 
     # --- reading ---
@@ -5701,7 +5702,7 @@ class FactoryLook:
         boxes = self.source("the duty listing", lambda: (listing(self.s, self.env, self.sleep), None))
         self.sight = Sight(self.s, self.env, accounts_in_use(boxes or (), self.s, self.env["HOME"]))
         self.source("the listing of live sessions", lambda: (None if self.sight.whys[""] else self.sight, self.sight.whys[""]))
-        processes = self.source("the process list", lambda: serverwaits.read(self.s["PS"], self.env))
+        self.processes = self.source("the process list", lambda: serverwaits.read(self.s["PS"], self.env))
         self.rods, why = rods.load(self.s["RODS"])
         if why:
             self.blind.append(why)
@@ -5725,7 +5726,7 @@ class FactoryLook:
             if name not in boxes:
                 self.refused[name] = "there is no mailbox of its name"
             if name not in self.refused:
-                self.facts[name] = self.facts_of(name, boxes[name], processes)
+                self.facts[name] = self.facts_of(name, boxes[name], self.processes)
         self.facts = {name: one for name, one in self.facts.items() if one is not None}
 
     def expected(self):
@@ -5898,7 +5899,8 @@ class FactoryLook:
         began = []
         for session in there:           # not by its process alone, which the app starts again whenever it opens
             seen = stat_of(self.sight.store_of(session["id"]), session["id"])
-            began.append((session, succession.when(seen and startups.began(seen["path"])) or succession.started_at(session)))
+            watching = None if self.processes is None or session["pid"] is None else watches.own(self.processes, name, [session["pid"]])
+            began.append((session, succession.when(seen and startups.began(seen["path"])) or succession.started_at(session), watching))
         return filling.counted(began, succession.when((entry.get("duty") or {}).get("since")))
 
     def window_words(self, name, session, figure, entry, why):

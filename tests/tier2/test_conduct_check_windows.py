@@ -83,7 +83,6 @@ def test_an_old_session_still_open_beside_its_successor_is_not_said(factory):
     assert len(sent(factory)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_older_session_whose_own_mail_watch_runs_is_looked_at_too(factory):
     """As after a dormant spell or a reset: it took the mail duty after the newer one began, and works on beside it."""
     factory.has(SOUPS, "busy", "idle", since=iso(-10), started=-60, watch=0)
@@ -92,7 +91,6 @@ def test_an_older_session_whose_own_mail_watch_runs_is_looked_at_too(factory):
     assert [(subject, urgent) for subject, _body, urgent in sent(factory)] == [("Window at 85%: soups-tools", True)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_processes_cannot_be_read_an_older_session_is_looked_at(factory):
     """Whether it watches the mail is not known then."""
     factory.has(SOUPS, "idle", "busy", since=iso(-10), started=-60)
@@ -101,7 +99,6 @@ def test_where_the_processes_cannot_be_read_an_older_session_is_looked_at(factor
     assert code == 4 and ", 85% and 5%\n" in out and [subject for subject, _body, _urgent in sent(factory)] == ["Window at 85%: soups-tools"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_two_that_began_in_the_same_second_are_both_looked_at(factory):
     """As a conversation and its copy, whose transcripts begin with the same line."""
     factory.has(SOUPS, "idle", "busy", since=iso(-10), started=-1)

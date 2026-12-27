@@ -1644,7 +1644,8 @@ it, since its session cannot be seen from the Mac.
   `GROWTH_STRETCH` replies, whether it is busy, idle or at a question and since when, and that it has not handed over; nothing is done to the session. Sessions on a further
   Claude account count like the others, and so does bernstein's own, which is mailed about itself here.
   - **One that has handed over is not looked at, though it may still be open.** Once its handover has been read, an older session is told from its successor by when each one's transcript
-    begins: beside a newer one it is looked at only while the mail duty is from before the newer one began.
+    begins: beside a newer one it is looked at only while the mail duty is from before the newer one began, or while a mail watch of its own runs, which says that it is still
+    at work (so too where the process list cannot be read). Two that began in the same second, as a conversation and its copy, are both looked at.
   - After a compaction the levels are said again as it climbs; a figure that dips by up to 5 points says no level twice. A new session starts afresh.
   - A project that is `OUT OF SIGHT` because its mail cannot be read has its windows looked at all the same; where its sessions cannot be seen, its line has no percentage.
   - **A figure that is not known is never taken for "not full":** the line ends with `, window not known`, and once that has lasted 10 minutes bernstein is told, once for as long as it
@@ -2913,6 +2914,7 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 27 December 2026: `conduct check` looks at the window of an older session beside a newer one too, where the older one's own mail watch runs, and at both of two that began in the same second.
 - 27 December 2026 (Request 160): **the Stop message asks for a shorter CLAUDE.md before the handover,** as does a Dream with `--then stop`; not of a feeler or a conductor. A restart's Stop is the
   same message. The handover may take a few minutes longer for it, so give `--wait` some room. The dry run of `stop --all` shows both wordings, each with the projects it goes to.
 - 27 December 2026 (Request 159): **`set-conf` sets `KEEP_OUTPUT` (`yes` or `no`), and takes several projects in one run:** `set-conf KEEP_OUTPUT=yes PROJECT PROJECT ...`, for any setting it
