@@ -61,6 +61,26 @@ def test_after_a_compaction_the_levels_are_said_again_as_it_climbs():
     assert said_at([(0, 85), (1, 62), (2, 70)]) == [(0, 80), (2, 70)]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_level_that_a_compaction_falls_just_under_is_said_again():
+    assert said_at([(0, 85), (1, 57), (2, 60), (3, 64), (4, 70)]) == [(0, 80), (2, 60), (4, 70)]
+
+
+OLD, NEW = {"id": "old"}, {"id": "new"}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize(("there", "since", "counted"), [
+    ([(OLD, 0)], None, [OLD]), ([(OLD, 0)], 5, [OLD]), ([], 5, []),
+    ([(OLD, 0), (NEW, 10)], 11, [NEW]), ([(OLD, 0), (NEW, 10)], 10, [NEW]), ([(NEW, 10), (OLD, 0)], 11, [NEW]), ([(OLD, 10), (NEW, 10)], 11, [NEW]),
+    ([(OLD, 0), (NEW, 10)], None, [NEW]),
+    ([(OLD, 0), (NEW, 10)], 9, [OLD, NEW]), ([(OLD, None), (NEW, 10)], 11, [OLD, NEW]), ([(OLD, 0), (NEW, None)], 11, [OLD, NEW])])
+def test_an_older_session_counts_beside_a_newer_one_only_where_the_mail_duty_is_from_before_the_newer_began(there, since, counted):
+    from bernstein import filling
+    began = [(session, None if minutes is None else at(minutes)) for session, minutes in there]
+    assert filling.counted(began, None if since is None else at(since)) == counted
+
+
 def test_a_dip_of_five_points_says_no_level_twice():
     assert said_at([(0, 70), (1, 65), (2, 70), (3, 80), (4, 79), (5, 80), (6, 75), (7, 80)]) == [(0, 70), (3, 80)]
     assert said_at([(0, 70), (1, 64), (2, 70)]) == [(0, 70), (2, 70)]

@@ -5,10 +5,13 @@ import json
 import os
 
 import pytest
-from test_conduct_check import SOUPS, STEWS, Factory, at
+from test_conduct_check import SOUPS, STEWS, Factory, at, iso
 from test_conduct_check_growth import goes, path_of
 from test_two_accounts import factory as two_accounts  # noqa: F401 (a fixture)
 
+from tests.talk import Talk
+
+BEFORE = "2026-10-01T09:00:00Z"         # a mail duty from before any session here began
 LAST = ("Each is said once at 60% and at each 10 above it; from 80% it is urgent, and said again every 30 minutes until the session has handed over or "
         "ended.\n")
 HEAD = "Nothing was done to any session.\n\n"
@@ -71,6 +74,47 @@ def test_from_80_it_is_said_again_every_30_minutes_until_it_has_handed_over(fact
     assert [subject for subject, _body, _urgent in sent(factory) if "Window" in subject] == ["Window at 80%: soups-tools"] * 3
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_an_old_session_still_open_beside_its_successor_is_not_said(factory):
+    full(factory.has(SOUPS, "idle"), SOUPS, 85).look(0)
+    factory.has(SOUPS, "idle", "busy", since=iso(2), started=1)
+    full(full(factory, SOUPS, 85), SOUPS, 5, n=1)
+    for minutes in range(3, 70, 3):
+        assert "soups-tools: awake (busy), 5%\n" in factory.look(minutes)[1]
+    assert len(sent(factory)) == 1
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_so_it_is_where_the_app_has_started_both_anew(factory):
+    """The app starts every session's process again when it opens, all at once: only the transcripts then say which is the older."""
+    factory.has(SOUPS, "idle", "busy", since=iso(-10), started=-1)
+    for n, began in enumerate(("2026-10-18T07:00:00.000Z", "2026-10-18T09:20:00.000Z")):
+        folder = factory.pids[SOUPS][1]
+        Talk(folder, began).said("go").write(os.path.join(os.path.dirname(path_of(factory, SOUPS)), factory.ident(SOUPS, n) + ".jsonl"))
+    full(full(factory, SOUPS, 85), SOUPS, 5, n=1)
+    assert "soups-tools: awake (busy), 5%\n" in factory.look(0)[1] and sent(factory) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_project_out_of_sight_has_its_windows_looked_at_all_the_same(factory):
+    full(factory.has(SOUPS, "busy").mail(SOUPS, (1, "stews", "Pies")), SOUPS, 60).look(0)
+    factory.world.fail("lobster-mail:check")
+    out = full(factory, SOUPS, 92).look(1)[1]
+    assert "its new mail cannot be read" in out and "), 92%\n" in out
+    assert [subject for subject, _body, _urgent in sent(factory)] == ["Window at 60%: soups-tools", "Window at 92%: soups-tools"]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_why_a_window_is_not_known_is_that_session_s_own(factory):
+    factory.has(SOUPS, "busy", window=None).has(STEWS, "busy", window=None)
+    factory.world.figure(factory.ident(SOUPS), text="no figure", code=2)
+    for minutes in (0, 4, 8, 11):
+        factory.look(minutes)
+    ((_subject, body, _urgent),) = sent(factory)
+    assert [line.rsplit(": ", 1)[1] for line in body.splitlines() if line.startswith("- ")] == [
+        f"{os.path.join(factory.world.bin, 'session-check')} context failed (exit 2).", "session-check context cannot tell."]
+
+
 def test_a_new_session_of_the_same_project_starts_afresh(factory):
     full(factory.has(SOUPS, "busy"), SOUPS, 72).look(0)
     factory.pids[SOUPS] = (7000, factory.pids[SOUPS][1])
@@ -99,7 +143,7 @@ def test_what_cannot_be_read_of_it_is_said_and_the_level_is_told_all_the_same(fa
 
 
 def test_several_are_told_in_one_mail_the_fullest_first_urgent_when_one_of_them_is(factory):
-    full(full(factory.has(SOUPS, "busy", "idle").has(STEWS, "busy"), SOUPS, 61), SOUPS, 12, n=1)
+    full(full(factory.has(SOUPS, "busy", "idle", since=BEFORE).has(STEWS, "busy"), SOUPS, 61), SOUPS, 12, n=1)
     out = full(factory, STEWS, 88).look(0)[1]
     ((subject, body, urgent),) = sent(factory)
     assert (subject, urgent) == ("2 windows are filling", True)
@@ -154,6 +198,7 @@ def test_why_session_check_gave_nothing_is_in_that_mail(factory):
     assert f"since 09:40Z: {os.path.join(factory.world.bin, 'session-check')} context failed (exit 2).\n" in body
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_dry_run_says_each_percentage_and_what_would_be_told_and_keeps_nothing(factory):
     factory.has(SOUPS, "idle").has(STEWS, "busy")
     factory.look(0)
@@ -163,13 +208,13 @@ def test_a_dry_run_says_each_percentage_and_what_would_be_told_and_keeps_nothing
     goes(factory, SOUPS, (50, 100))
     out = full(full(factory, SOUPS, 85), STEWS, 5).look(1, "--dry-run")[1]
     assert "soups-tools: awake (idle, its mail watch running), 85%\n" in out and "stews-tools: awake (busy), 5%\n" in out
-    assert ("Would tell bernstein, marked urgent, that soups-tools is at 85% of its context window: 85% of its context window, 850,000 of 1,000,000 tokens; "
-            "it grows by 100 tokens a reply over its last 50; idle since 09:55Z; it has not handed over.\n") in out
+    assert ("Would tell bernstein, marked urgent, of soups-tools: 85% of its context window, 850,000 of 1,000,000 tokens; it grows by 100 tokens a reply over "
+            "its last 50; idle since 09:55Z; it has not handed over.\n") in out
     assert sent(factory) == [] and {name: factory.state(name) for name in before} == before and os.path.exists(figures) == kept
 
 
 def test_json_and_what_podium_reads_have_the_percentages(factory):
-    full(factory.has(SOUPS, "busy", "idle", window=None), SOUPS, 41)
+    full(factory.has(SOUPS, "busy", "idle", window=None, since=BEFORE), SOUPS, 41)
     row = json.loads(factory.look(0, "--json")[1])["projects"][0]
     assert row["windows"] == [{"session": factory.ident(SOUPS), "percent": 41}, {"session": factory.ident(SOUPS, 1), "percent": None}]
     assert factory.state("check-state.json")["look"]["projects"][0]["windows"] == row["windows"]
