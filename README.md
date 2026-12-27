@@ -1639,13 +1639,16 @@ it, since its session cannot be seen from the Mac.
   by lobster-tools' `session-check context`. bernstein is told when a session of a project expected at work reaches `CONTEXT_WARN` (60%) and each 10 above it: once for each
   level and session, and of a jump only the highest. From 80% the mail is marked urgent, and comes again every 30 minutes until the session has handed over or ended. The
   mail (`Window at 63%: PROJECT`, or `2 windows are filling`, the fullest first) has the percentage and the tokens, how many tokens a reply it grew by over its last
-  `GROWTH_STRETCH` replies, whether it is busy, idle or at a question and since when, and that it has not handed over; nothing is done to the session. One that has handed
-  over is not looked at, though it may still be open. Sessions on a further Claude account count like the others, and so does bernstein's own, which is mailed about itself here.
+  `GROWTH_STRETCH` replies, whether it is busy, idle or at a question and since when, and that it has not handed over; nothing is done to the session. Sessions on a further
+  Claude account count like the others, and so does bernstein's own, which is mailed about itself here.
+  - **One that has handed over is not looked at, though it may still be open.** Once its handover has been read, an older session is told from its successor by when each one's transcript
+    begins: beside a newer one it is looked at only while the mail duty is from before the newer one began.
   - After a compaction the levels are said again as it climbs; a figure that dips by up to 5 points says no level twice. A new session starts afresh.
+  - A project that is `OUT OF SIGHT` because its mail cannot be read has its windows looked at all the same; where its sessions cannot be seen, its line has no percentage.
   - **A figure that is not known is never taken for "not full":** the line ends with `, window not known`, and once that has lasted 10 minutes bernstein is told, once for as long as it
     lasts (`Window not known: PROJECT`), with why. A session that has only just begun has no figure until its first reply.
-  - A mail that could not be sent is tried at the next look. `session-check` is run only for a transcript that has changed since a look, or `conduct status`, last asked: the figures are
-    kept in `FIGURES`, which both use. That it cannot be written is said, exit 4.
+  - A mail that could not be sent is tried at the next look. `session-check` is run only for a transcript that has changed since a look, or `conduct status`, last asked, and at every look
+    for a figure that is not known: the figures are kept in `FIGURES`, which both use. That it cannot be written is said, exit 4.
 - **A session that started over a token budget** (Request 148) is told to bernstein once, in a mail of its own: with `FIXED_LOAD_BUDGET` or `STARTUP_BUDGET` set, each
   session of a project expected at work is judged once, at the first look after its start-up is over (see "conduct startup"), and never again, whatever the
   budgets become. The mail (`Started over budget: PROJECT`, or `3 sessions started over budget`) has both figures against their budgets and the three largest

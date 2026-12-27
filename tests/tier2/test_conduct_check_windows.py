@@ -74,7 +74,6 @@ def test_from_80_it_is_said_again_every_30_minutes_until_it_has_handed_over(fact
     assert [subject for subject, _body, _urgent in sent(factory) if "Window" in subject] == ["Window at 80%: soups-tools"] * 3
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_old_session_still_open_beside_its_successor_is_not_said(factory):
     full(factory.has(SOUPS, "idle"), SOUPS, 85).look(0)
     factory.has(SOUPS, "idle", "busy", since=iso(2), started=1)
@@ -84,7 +83,6 @@ def test_an_old_session_still_open_beside_its_successor_is_not_said(factory):
     assert len(sent(factory)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_so_it_is_where_the_app_has_started_both_anew(factory):
     """The app starts every session's process again when it opens, all at once: only the transcripts then say which is the older."""
     factory.has(SOUPS, "idle", "busy", since=iso(-10), started=-1)
@@ -95,7 +93,6 @@ def test_so_it_is_where_the_app_has_started_both_anew(factory):
     assert "soups-tools: awake (busy), 5%\n" in factory.look(0)[1] and sent(factory) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_out_of_sight_has_its_windows_looked_at_all_the_same(factory):
     full(factory.has(SOUPS, "busy").mail(SOUPS, (1, "stews", "Pies")), SOUPS, 60).look(0)
     factory.world.fail("lobster-mail:check")
@@ -104,7 +101,6 @@ def test_a_project_out_of_sight_has_its_windows_looked_at_all_the_same(factory):
     assert [subject for subject, _body, _urgent in sent(factory)] == ["Window at 60%: soups-tools", "Window at 92%: soups-tools"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_why_a_window_is_not_known_is_that_session_s_own(factory):
     factory.has(SOUPS, "busy", window=None).has(STEWS, "busy", window=None)
     factory.world.figure(factory.ident(SOUPS), text="no figure", code=2)
@@ -198,7 +194,6 @@ def test_why_session_check_gave_nothing_is_in_that_mail(factory):
     assert f"since 09:40Z: {os.path.join(factory.world.bin, 'session-check')} context failed (exit 2).\n" in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_dry_run_says_each_percentage_and_what_would_be_told_and_keeps_nothing(factory):
     factory.has(SOUPS, "idle").has(STEWS, "busy")
     factory.look(0)

@@ -5658,6 +5658,7 @@ class FactoryLook:
         self.alive = set()                        # the ids of every session alive
         self.over, self.unseen, self.judged = [], [], {}         # the sessions that started over budget, what of whom cannot be seen, and the judged
         self.fast, self.growth = [], {}           # the sessions that have begun to grow fast, and what is kept of each one's growth
+        self.boxes = {}                           # the duty listing
         self.full, self.filling, self.windows = {}, [], {}       # by project: how full each session's window is; those to be told of; what is kept
 
     # --- reading ---
@@ -5688,7 +5689,7 @@ class FactoryLook:
         if boxes is None or not self.sight.any_read() or self.records is None:
             self.refused = dict.fromkeys(self.expected(), None)
             return
-        seen = {}
+        self.boxes, seen = boxes, {}
         for name, entry in boxes.items():
             if not (name == askrestart.SENDER and entry.get("send_only")):
                 seen.update(self.look_at(name, entry))
@@ -5848,10 +5849,12 @@ class FactoryLook:
         kept = {ident: kept[ident] for ident in self.still_kept({ident: one["seen"] for ident, one in kept.items()})}
         self.windows, warn = dict(kept), int(self.s["CONTEXT_WARN"])
         figures = Figures(self.s["SESSION_CHECK"], self.env, int(self.s["CONTEXT_WINDOW"]), warn)
-        asked = KeptFigures(figures, self.sight.place, self.s["FIGURES"]) if self.facts else None
-        for name, one in sorted(self.facts.items()):
+        projects = [name for name in self.expected() if name in self.there]
+        asked = KeptFigures(figures, self.sight.place, self.s["FIGURES"]) if projects else None
+        for name in projects:
             self.full[name] = []
-            for session in factorycheck.present(one):
+            for session in self.those_at_hand(name, self.boxes[name]):
+                figures.why = None                      # the reason of this session's own figure
                 figure = asked.of(session["id"], session["pid"])
                 percent, key = figure and figure["percent"], session["id"] or f"process {session['pid']}"
                 self.full[name].append({"session": session["id"], "percent": percent})
@@ -5863,6 +5866,17 @@ class FactoryLook:
             why = asked.keep(all_asked=False)           # conduct status asks of more sessions than a look does
             if why:
                 self.failed(4, why)
+
+    def those_at_hand(self, name, entry):
+        """The sessions of a project expected whose windows are looked at, also where its mail cannot be read: none once it has handed over."""
+        there = [] if handed_over(entry) else self.there[name]
+        if len(there) < 2:
+            return there
+        began = []
+        for session in there:           # not by its process alone, which the app starts again whenever it opens
+            seen = stat_of(self.sight.store_of(session["id"]), session["id"])
+            began.append((session, succession.when(seen and startups.began(seen["path"])) or succession.started_at(session)))
+        return filling.counted(began, succession.when((entry.get("duty") or {}).get("since")))
 
     def window_words(self, name, session, figure, entry, why):
         """{"what", "words"}: what bernstein is told of a session's window, short and in full."""
@@ -6115,8 +6129,8 @@ class FactoryLook:
                               "words": f"Would send to bernstein, as {askrestart.SENDER}, subject \"{subject}\":\n\n{body}"})
         for ones, _words, urgent in self.window_mails():
             for one in ones:
-                self.done.append({"project": one["project"], "do": "tell", "words": f"Would tell bernstein{', marked urgent,' if urgent else ''} that "
-                                                                                    f"{one['project']} {one['what']}: {one['words']}"})
+                self.done.append({"project": one["project"], "do": "tell",
+                                  "words": f"Would tell bernstein{', marked urgent,' if urgent else ''} of {one['project']}: {one['words']}"})
         for ones, what in ((self.over, "started over budget"), (self.fast, "is growing fast")):
             for one in ones:
                 lead = "Would say here only that" if one["project"] == "bernstein" else "Would tell bernstein that"

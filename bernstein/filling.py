@@ -22,15 +22,28 @@ def level(percent, warn):
     return max((at for at in range(warn, max(100, warn + 1), STEP) if at <= percent), default=None)
 
 
+def counted(there, since):
+    """Those of a project's sessions whose windows are looked at. there: [(a session alive, when it began, or None)]; since: when its mail duty was taken, or
+    None. Of several, an older one has been followed by the newest, and may still be open: it counts only where the duty is from before the newest began,
+    or where it is not known which is the newest."""
+    sessions, began = [session for session, _when in there], [when for _session, when in there]
+    if len(there) < 2 or None in began:
+        return sessions
+    newest = max(range(len(there)), key=lambda n: (began[n], n))
+    return [sessions[newest]] if since is None or since >= began[newest] else sessions
+
+
 def seen(before, percent, now, gap):
-    """What is kept of a session after this look. What was last said falls with the figure, so that after a compaction the levels are said again. gap:
-    whether so long has gone by since the last look that every wait begins again."""
+    """What is kept of a session after this look. Where the figure has fallen by more than a dip, as after a compaction, what was last said falls to it, so
+    that the levels are said again. gap: whether so long has gone by since the last look that every wait begins again."""
     said, lost = (before["told"], before["lost"]) if before else (None, None)
     if percent is None:
         if lost is None or (gap and not lost["told"]):
             lost = {"since": stamp(now), "told": False}
         return {"seen": stamp(now), "told": said, "lost": lost}
-    return {"seen": stamp(now), "told": said and dict(said, percent=min(said["percent"], percent + DIP)), "lost": None}
+    if said and percent < said["percent"] - DIP:
+        said = dict(said, percent=percent)
+    return {"seen": stamp(now), "told": said, "lost": None}
 
 
 def due(entry, percent, warn, now):
