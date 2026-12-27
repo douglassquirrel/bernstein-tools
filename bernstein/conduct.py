@@ -20,6 +20,7 @@ import os
 import re
 import shlex
 import subprocess
+import textwrap
 import urllib.parse
 from time import monotonic
 from types import SimpleNamespace
@@ -240,10 +241,26 @@ def finish_message(today):
             "Squirrel moves the folder to not-current/ himself when he has read the reply.\n")
 
 
-def stop_message(today):
-    """The body of the Stop message: hand over at the next safe point, then archive the session."""
+# What a session is asked to do to its rules before it hands over for good (Request 160): every reply of the next one reads them again.
+SHORTER_RULES = ("Before you hand over, take out of your CLAUDE.md what a new session does not need to act: history, answered questions, a rule said "
+                 "twice. Move it to the diary, or leave it to git. Take out no rule that still holds. Say in your handover, in a line each, what you "
+                 "took out. If nothing can go, or your window is at 80% or over, leave it.")
+
+
+def asked_to_shorten(name, s):
+    """Whether a project is asked for that: not a conductor or a feeler, nor one of which it is not known what it is."""
+    try:
+        found = find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"])
+        return found is not None and read_conf_file(os.path.join(found[0], "lobster.conf")).get("KIND", found[2]) in ("code", "non-code")
+    except (ProjectRefused, UnicodeDecodeError, OSError):
+        return False
+
+
+def stop_message(today, shorten=False):
+    """The body of the Stop message: hand over at the next safe point, then archive the session. shorten: ask for a shorter CLAUDE.md first."""
+    first = f"\n\n{textwrap.fill(SHORTER_RULES, 90)}\n\n" if shorten else " "
     return (f"Stop (from bernstein, {day(today)}).\n\n"
-            "Squirrel has asked this session to hand over and stop. At the next safe point (nothing\n"
+            f"Squirrel has asked this session to hand over and stop.{first}At the next safe point (nothing\n"
             "half-edited, nothing half-committed): bring the record up to date, send the handover with\n"
             "lobster-mail handover, stop watching mail and stop the check-in chain, tell Squirrel in\n"
             "chat that bernstein asked you to hand over, and do nothing more unless he says.\n\n"
@@ -455,16 +472,19 @@ DREAM_ENDS = {
 }
 
 
-def dream_message(project, now, minutes, then, watch=None):
+def dream_message(project, now, minutes, then, watch=None, shorten=False):
     """The body of the Dream message: the whole routine, so a project whose rules predate dreaming can follow it.
-    watch is the quiet watch for a session on the Mac: a dream that ends dormant there ends with it."""
+    watch is the quiet watch for a session on the Mac: a dream that ends dormant there ends with it. shorten: ask for a shorter CLAUDE.md
+    before the handover, where the dream ends in one."""
     end = now + datetime.timedelta(minutes=minutes)
     fields = {"until": until(now, minutes), "minutes": minutes, "project": project, "date": f"{now:%Y-%m-%d}",
               "stamp": f"{end:%Y-%m-%dT%H:%M:%SZ}", "watch": watch}
     if then == "work":          # the dream that breaks off for real work (Settled 248): its own watch, and no quiet one
         return f"Dream (from bernstein, {day(now)}).\n\n" + DREAM_WORK_BODY.format(**fields)
     ending = "dormant on the Mac" if watch and then == "dormant" else then
-    return f"Dream (from bernstein, {day(now)}).\n\n" + (DREAM_BODY + DREAM_ENDS[ending]).format(**fields)
+    over = ("the dream is over, and its\n   rule to change nothing else with it:\n\n"
+            + textwrap.fill(SHORTER_RULES, 100, initial_indent="   ", subsequent_indent="   ") + "\n\n   Then ") if shorten and then == "stop" else ""
+    return f"Dream (from bernstein, {day(now)}).\n\n" + (DREAM_BODY + over + DREAM_ENDS[ending]).format(**fields)
 
 
 def subfolders(base):
@@ -3323,13 +3343,13 @@ def stop(a, s, env, today, out, err, sleep):
         else:
             targets, passed = [a.project], ""
     a.sent = list(targets)
-    body = stop_message(today)
+    bodies = {name: stop_message(today, asked_to_shorten(name, s)) for name in targets}
     note = jobs_note(targets, bells, s, env, today, "A STOP ASKS ITS SESSION TO HAND OVER AND END, AND THAT MAY END THESE JOBS.", boxes) if targets else ""
     out.write(note)                    # before anything is sent, and in the dry run too (Request 100)
     if a.dry_run:
         a.told = targets
-        if targets:
-            out.write(f"Would send to {', '.join(targets)}, as bernstein, subject \"Stop: hand over\":\n\n{body}\n")
+        for body in dict.fromkeys(bodies.values()):
+            out.write(f"Would send to {', '.join(name for name in targets if bodies[name] == body)}, as bernstein, subject \"Stop: hand over\":\n\n{body}\n")
         for name in targets:
             bells.would(name, boxes[name], out)
             ends.choose(name, out)
@@ -3344,7 +3364,7 @@ def stop(a, s, env, today, out, err, sleep):
     prints.last_look(err)
     for name in targets:
         try:
-            send(s, env, name, "Stop: hand over", body, err)
+            send(s, env, name, "Stop: hand over", bodies[name], err)
         except Stop as stopped:
             if not a.all:
                 raise
@@ -3843,6 +3863,9 @@ def dream(a, s, env, now, out, err, sleep):
     subject = dream_subject(now, a.minutes)
     ends = Endings(s, env, sleep, a.then != "stop")
 
+    def body_for(name):
+        return dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells), shorten=asked_to_shorten(name, s))
+
     def later(name):
         """dream --then stop hands over long after this command has gone: the line that then ends a background session."""
         there = None if ends.keep else ends.there(name)[0]
@@ -3853,7 +3876,7 @@ def dream(a, s, env, now, out, err, sleep):
         a.told = found
         for name in found:
             out.write(f"Would send to {name}, as bernstein, subject \"{subject}\":\n\n"
-                      f"{dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells))}\n")
+                      f"{body_for(name)}\n")
             bells.would(name, boxes[name], out)
             later(name)
         out.write("Dry run: nothing was sent.\n" + passed_over(found))
@@ -3862,7 +3885,7 @@ def dream(a, s, env, now, out, err, sleep):
     after = {"dormant": "then dormant", "stop": "then hand over and stop",
              "work": "breaking off for real work, then back to its ordinary work"}[a.then]
     for name in found:
-        body = dream_message(name, now, a.minutes, a.then, watch=watch_of(name, boxes[name], s, bells))
+        body = body_for(name)
         if not bells.attempt(a.all, f"{name} was sent no Dream", functools.partial(send, s, env, name, subject, body, err)):
             continue
         a.told.append(name)

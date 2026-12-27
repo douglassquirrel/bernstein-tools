@@ -29,7 +29,6 @@ def factory(world):
 WHO = {"recipes": 1, "recipes-tools": 1, "video-tools": 1, "agents": 0, "nowhere": 0}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("verb", [("stop",), ("dream", "--then", "stop")])
 def test_a_run_for_all_asks_each_project_once_and_never_a_feeler(world, verb):
     factory(world)
@@ -37,7 +36,6 @@ def test_a_run_for_all_asks_each_project_once_and_never_a_feeler(world, verb):
     assert asked(world) == WHO
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("name", ["recipes", "video-tools"])
 def test_a_stop_of_one_project_asks_it_and_its_dry_run_shows_it_once(world, name):
     factory(world)
@@ -46,7 +44,6 @@ def test_a_stop_of_one_project_asks_it_and_its_dry_run_shows_it_once(world, name
     assert world.conduct("stop", name)[0] == 0 and sent(world)[0]["stdin"] in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_for_all_shows_each_wording_with_those_it_goes_to(world):
     factory(world)
     code, out, err = world.conduct("stop", "--all", "--dry-run")
@@ -58,7 +55,6 @@ def test_the_dry_run_for_all_shows_each_wording_with_those_it_goes_to(world):
     assert out.endswith("Dry run: nothing was sent.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_of_a_dream_shows_it_only_where_it_ends_in_a_stop(world):
     factory(world)
     shown = {then: " ".join(world.conduct("dream", "recipes", "--dry-run", "--then", then)[1].split()).count(ASKS) for then in ("stop", "dormant")}
@@ -66,7 +62,6 @@ def test_the_dry_run_of_a_dream_shows_it_only_where_it_ends_in_a_stop(world):
     assert ASKS not in " ".join(world.conduct("dream", "recipes", "--dry-run", "--until-work")[1].split())
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_asks_a_project_and_not_a_feeler(world):
     from test_conduct_restart import soups
     soups(world)
@@ -80,10 +75,12 @@ def test_a_project_whose_settings_cannot_be_read_or_that_is_in_two_places_is_not
     factory(world)
     with open(os.path.join(world.non_code, "recipes", "lobster.conf"), "wb") as f:
         f.write(b"KIND=\xff\n")
-    world.project("recipes-tools", "code", under="old")
-    for name in ("recipes", "recipes-tools"):
+    for kind in ("code", "non-code"):
+        world.project("menus", kind, sister="")
+    world.duty(dict.fromkeys(("recipes", "menus"), "fresh"))
+    for name in ("recipes", "menus"):
         assert world.conduct("stop", name)[0] == 0
-    assert asked(world) == {"recipes": 0, "recipes-tools": 0}
+    assert asked(world) == {"recipes": 0, "menus": 0}
 
 
 def test_a_conductor_is_not_asked_and_finish_is_as_it_was(world):

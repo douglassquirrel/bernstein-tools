@@ -973,7 +973,9 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   ```
 - **`stop`** mails a Stop message: hand over at the next safe point, then stop, and last of all archive
   the session so that it leaves your list (in Claude Code in the desktop app the session does this with
-  the app's archive tool, which you approve on a card; a session with no such tool says so instead). `--all` asks every
+  the app's archive tool, which you approve on a card; a session with no such tool says so instead). Before the handover it asks the
+  session to take out of its CLAUDE.md what a new session does not need to act, and to say in the handover what it took out: every reply reads that
+  file again. A feeler and a conductor are not asked, nor a project whose `lobster.conf` cannot be read; `dream --then stop` asks as `stop` does. `--all` asks every
   session on duty except bernstein's. `--wait SECONDS` waits for each handover, looking every 10
   seconds. A dormant session on the Mac keeps a quiet watch (see `dormant`), so its duty is fresh and a
   Stop reaches it like any other. A session that reports itself dormant and whose duty is stale is not
@@ -2911,6 +2913,8 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 27 December 2026 (Request 160): **the Stop message asks for a shorter CLAUDE.md before the handover,** as does a Dream with `--then stop`; not of a feeler or a conductor. A restart's Stop is the
+  same message. The handover may take a few minutes longer for it, so give `--wait` some room. The dry run of `stop --all` shows both wordings, each with the projects it goes to.
 - 27 December 2026 (Request 159): **`set-conf` sets `KEEP_OUTPUT` (`yes` or `no`), and takes several projects in one run:** `set-conf KEEP_OUTPUT=yes PROJECT PROJECT ...`, for any setting it
   knows. One that is refused, as with somebody on duty, is passed over and named, the others are done, and the exit code is 3. `set-conf PROJECT KEY=VALUE` is as it was.
 - 27 December 2026 (Request 158): **`conduct check` tells bernstein when a session's context window is filling:** at `CONTEXT_WARN` (60%) and each 10 above it, once for each level and
