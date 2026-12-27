@@ -30,7 +30,8 @@ class Factory:
         self.world, self.boxes, self.sessions, self.watches, self.pids, self.jobs = world, {}, {}, {}, {}, {}
         os.makedirs(os.path.join(world.mail, "podium"))
 
-    def has(self, name, *statuses, duty="fresh", watch=True, since="2026-10-18T09:00:00Z", folder=None, started=None, **how):
+    def has(self, name, *statuses, duty="fresh", watch=True, since="2026-10-18T09:00:00Z", folder=None, started=None, window=10, **how):
+        """window: how full the window of each of its sessions is, in percent; None: session-check cannot tell."""
         if name not in self.pids:
             self.pids[name] = (4000 + 10 * len(self.pids), folder or self.world.project(name, "code", sister=""))
         pid, where = self.pids[name]
@@ -42,6 +43,8 @@ class Factory:
                                 "sessionId": f"{pid + n:08d}-0000-4000-8000-000000000000", "name": f"{name} {n}", "status": status}
                                for n, status in enumerate(statuses)]
         self.watches[name] = watch and bool(statuses)
+        for session in self.sessions[name] if window is not None else ():
+            self.world.figure(session["sessionId"], percent=window)
         return self
 
     def ident(self, name, n=0):
@@ -134,8 +137,8 @@ def test_the_first_look_puts_every_project_seen_at_work_on_the_list_and_does_not
     code, out, err = factory.look(0)
     assert (code, err, factory.did()) == (0, "", [])
     assert out == ("2026-10-18T09:40Z: 2 expected at work, 2 awake.\n"
-                   "soups-tools: awake (idle, its mail watch running)\n"
-                   "stews-tools: awake (busy)\n")
+                   "soups-tools: awake (idle, its mail watch running), 10%\n"
+                   "stews-tools: awake (busy), 10%\n")
     assert factory.state()["projects"] == {name: {"on": True, "since": "2026-10-18T09:40:00Z", "why": "its session was up and on duty",
                                                   "opening": False} for name in (SOUPS, STEWS)}
     assert factory.log() == ""
@@ -295,7 +298,7 @@ def test_alive_idle_relaxed_with_mail_unread_is_set_to_normal_and_rung_once_and_
     out = factory.look(3)[1]
     assert factory.did() == [("pace", SOUPS, "normal"), ("ring", "soups-tools 0")]
     assert out == ('2026-10-18T09:43Z: 1 expected at work, 0 awake.\n'
-                   'soups-tools: WRONG PACE since 09:41Z: its mail pace is relaxed\n'
+                   'soups-tools: WRONG PACE since 09:41Z: its mail pace is relaxed, 10%\n'
                    'soups-tools: ASLEEP since 09:41Z: idle, with no mail watch running\n'
                    'Set the pace of soups-tools to normal.\n'
                    'Rang soups-tools\'s session ("soups-tools 0", idle).\n')
@@ -572,8 +575,10 @@ def test_json_gives_each_project_and_is_kept_for_podium(factory):
         "looked": iso(2), "expected": 2, "awake": 1, "blind": [], "dry_run": False}
     assert said["projects"] == [
         {"project": STEWS, "awake": False, "says": "idle, with no mail watch running", "since": iso(0), "on_since": iso(0),
-         "faults": [{"kind": "asleep", "what": "idle, with no mail watch running", "since": iso(0), "lasting": True, "acted": iso(2), "told": None}]},
-        {"project": SOUPS, "awake": True, "says": "idle, its mail watch running", "since": None, "on_since": iso(0), "faults": []}]
+         "faults": [{"kind": "asleep", "what": "idle, with no mail watch running", "since": iso(0), "lasting": True, "acted": iso(2), "told": None}],
+         "windows": [{"session": factory.ident(STEWS), "percent": 10}]},
+        {"project": SOUPS, "awake": True, "says": "idle, its mail watch running", "since": None, "on_since": iso(0), "faults": [],
+         "windows": [{"session": factory.ident(SOUPS), "percent": 10}]}]
     assert said["not_expected"] == [] and said["done"] == [{"project": STEWS, "do": "ring", "words": "Rang stews-tools's session (\"stews-tools 0\", idle)."}]
     assert factory.state("check-state.json")["look"] == said
 
@@ -638,7 +643,7 @@ def test_once_it_can_be_read_it_is_expected_like_any_other(factory):
     factory.look(0)
     with open(path, "w", encoding="utf-8") as f:
         f.write("KIND=code\nMODEL=opus\nEFFORT=high\n")
-    assert factory.look(1)[:2] == (0, "2026-10-18T09:41Z: 1 expected at work, 1 awake.\nstews-tools: awake (idle, its mail watch running)\n")
+    assert factory.look(1)[:2] == (0, "2026-10-18T09:41Z: 1 expected at work, 1 awake.\nstews-tools: awake (idle, its mail watch running), 10%\n")
 
 
 @pytest.mark.parametrize("duty", ["stale", None])
@@ -728,7 +733,7 @@ def test_an_idle_session_whose_own_command_still_runs_is_not_called_asleep(facto
     outs = [factory.look(minutes)[1] for minutes in range(1, 9)]
     assert factory.did() == []
     assert outs[-1] == ("2026-10-18T09:48Z: 1 expected at work, 1 awake.\n"
-                        'soups-tools: awake (idle, with a command of its own running ("the whole suite", for 2 minutes))\n')
+                        'soups-tools: awake (idle, with a command of its own running ("the whole suite", for 2 minutes)), 10%\n')
 
 
 def test_mail_unread_for_a_few_minutes_rings_nobody_while_the_processes_cannot_be_read(factory):
@@ -747,7 +752,7 @@ def test_a_helper_agent_that_writes_keeps_its_session_awake(factory):
     for minutes in (0, 1, 2, 3):
         os.utime(path, (at(minutes).timestamp(),) * 2)
         out = factory.look(minutes)[1]
-    assert factory.did() == [] and "soups-tools: awake (idle, with a helper agent at work)\n" in out
+    assert factory.did() == [] and "soups-tools: awake (idle, with a helper agent at work), 10%\n" in out
 
 
 @pytest.mark.parametrize("job", [(60, "a server", "/x/serve"), (2, "keep the cache warm", "/x/keep-warm")])
@@ -834,7 +839,7 @@ def test_a_second_look_that_cannot_be_read_is_said_as_that(factory, broken):
 def test_a_session_whose_watch_gathers_is_not_rung_for_the_mail_it_gathers(factory):
     factory.has(SOUPS, "idle").mail(SOUPS, (2, "stews", "Pies")).gathers(SOUPS, 8)
     outs = [factory.look(minutes)[1] for minutes in range(9)]
-    assert factory.did() == [] and "soups-tools: awake (idle, its mail watch running)\n" in outs[-1]
+    assert factory.did() == [] and "soups-tools: awake (idle, its mail watch running), 10%\n" in outs[-1]
 
 
 @pytest.mark.parametrize("sign", [{"until": 1}, {"until": "soon"}, {"until": 30, "urgent": True}])
@@ -855,9 +860,9 @@ def test_a_session_in_a_state_we_do_not_know_is_not_counted_awake_and_its_state_
     code, out, err = factory.look(0)
     assert (code, err, factory.did()) == (0, "", [])
     assert out == ("2026-10-18T09:40Z: 3 expected at work, 1 awake.\n"
-                   "pies-tools: in a state that is not known (the app gives none)\n"
-                   f"soups-tools: {ODD}\n"
-                   "stews-tools: awake (idle, its mail watch running)\n")
+                   "pies-tools: in a state that is not known (the app gives none), 10%\n"
+                   f"soups-tools: {ODD}, 10%\n"
+                   "stews-tools: awake (idle, its mail watch running), 10%\n")
     said = json.loads(factory.look(1, "--json")[1])
     assert said["awake"] == 1 and [(row["project"], row["awake"], row["faults"]) for row in said["projects"]] == [
         ("pies-tools", None, []), (SOUPS, None, []), (STEWS, True, [])]

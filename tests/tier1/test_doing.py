@@ -283,3 +283,14 @@ def test_calls_of_an_earlier_turn_are_not_this_turns_even_when_a_plan_was_moved_
 def test_a_status_that_waits_for_someone_is_not_work_whatever_its_words(tmp_path):
     said = {"status": "blocked on the card", "set": "2026-10-18T09:35:00Z", "waiting_for": ["bernstein"]}
     assert doing_of(tmp_path, TURN, bash(at(32), "Run the tests"), reported=said)["kind"] == "call"
+
+
+def test_when_the_turn_under_way_began_or_none_where_that_cannot_be_told(tmp_path):
+    path = tmp_path / "one.jsonl"
+    assert doing.turn_began(str(path)) is None
+    talk = [{"type": "user", "timestamp": f"2026-10-18T09:0{n}:00.000Z", "message": {"role": "user", "content": text}}
+            for n, text in enumerate(("go", "and on"))]
+    path.write_text("".join(json.dumps(row) + "\n" for row in talk), encoding="utf-8")
+    assert doing.turn_began(str(path)) == "2026-10-18T09:01:00Z"
+    path.write_text(json.dumps(dict(talk[0], message={"role": "user", "content": "Keep-warm check"})) + "\n", encoding="utf-8")
+    assert doing.turn_began(str(path)) is None

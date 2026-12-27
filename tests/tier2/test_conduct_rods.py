@@ -216,7 +216,7 @@ def test_a_relaxed_pace_is_left_alone_and_a_missing_mail_watch_is_no_fault(quiet
         code, out, err = quiet.look(minutes)
         assert (code, err) == (0, "") and out == (f"{at(minutes):%Y-%m-%dT%H:%MZ}: 1 expected at work, 1 awake.\n"
                                                   "The rods are in since 09:40Z: a relaxed pace is left alone (1 project).\n"
-                                                  "soups-tools: awake (idle at the relaxed pace, the rods in)\n")
+                                                  "soups-tools: awake (idle at the relaxed pace, the rods in), 10%\n")
     assert quiet.did() == before
 
 

@@ -242,6 +242,12 @@ def test_watch_says_once_that_an_account_cannot_be_read_and_forgets_nothing_it_s
 def factory(world):
     """A Factory whose stews-tools is on the account second: what has() gives it is listed there."""
     class TwoAccounts(Factory):
+        def has(self, name, *statuses, window=10, **how):
+            super().has(name, *statuses, window=window, **how)
+            for session in self.sessions[name] if name == STEWS and window is not None else ():
+                world.figure(session["sessionId"], percent=window, account="second")
+            return self
+
         def lay(self):
             super().lay()
             world.live([one for name, there in self.sessions.items() for one in there if name != STEWS])
@@ -258,7 +264,7 @@ def factory(world):
 def test_check_sees_a_project_on_the_second_account_awake_and_puts_it_on_the_list(factory):
     code, out, err = factory.look(0)
     assert (code, err, factory.did()) == (0, "", [])
-    assert f"{STEWS}: awake (idle, its mail watch running)\n" in out and f"{SOUPS}: awake (idle, its mail watch running)\n" in out
+    assert f"{STEWS}: awake (idle, its mail watch running), 10%\n" in out and f"{SOUPS}: awake (idle, its mail watch running), 10%\n" in out
     assert factory.state()["projects"][STEWS]["on"] is True
 
 
@@ -272,6 +278,7 @@ def test_check_does_not_ring_a_session_that_is_on_another_account_than_its_proje
         lay()
         factory.world.live(factory.sessions[STEWS] + [alive(factory.pids[SOUPS][1], C, "soups 1", pid=4777)], "second")
     factory.lay = astray
+    factory.world.figure(C, percent=10, account="second")
     for minutes in range(5, 40, 5):
         factory.look(minutes)
     assert [one[0] for one in factory.did()] == ["send"] and "its session is on another Claude account than the project" in factory.did()[0][4]

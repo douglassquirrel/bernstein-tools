@@ -34,7 +34,6 @@ def asked(factory):
     return [c["args"][c["args"].index("--transcript") + 1] for c in factory.world.calls() if c["prog"] == "session-check"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_window_at_60_is_told_once_with_all_that_bernstein_needs_to_act(factory):
     factory.has(SOUPS, "idle")
     goes(factory, SOUPS, (50, 6_100))
@@ -50,7 +49,6 @@ def test_a_window_at_60_is_told_once_with_all_that_bernstein_needs_to_act(factor
     assert len(sent(factory)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_59_is_not_said_and_a_level_already_said_is_not_said_again(factory):
     factory.has(SOUPS, "busy")
     said = []
@@ -62,7 +60,6 @@ def test_59_is_not_said_and_a_level_already_said_is_not_said_again(factory):
         ("Window at 60%: soups-tools", False), ("Window at 70%: soups-tools", False), ("Window at 81%: soups-tools", True)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_from_80_it_is_said_again_every_30_minutes_until_it_has_handed_over(factory):
     full(factory.has(SOUPS, "idle"), SOUPS, 80)
     for minutes in range(0, 64, 3):
@@ -74,7 +71,6 @@ def test_from_80_it_is_said_again_every_30_minutes_until_it_has_handed_over(fact
     assert [subject for subject, _body, _urgent in sent(factory) if "Window" in subject] == ["Window at 80%: soups-tools"] * 3
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_new_session_of_the_same_project_starts_afresh(factory):
     full(factory.has(SOUPS, "busy"), SOUPS, 72).look(0)
     factory.pids[SOUPS] = (7000, factory.pids[SOUPS][1])
@@ -82,7 +78,6 @@ def test_a_new_session_of_the_same_project_starts_afresh(factory):
     assert [subject for subject, _body, _urgent in sent(factory)] == ["Window at 72%: soups-tools", "Window at 61%: soups-tools"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_busy_session_is_said_with_when_its_turn_began(factory):
     factory.has(SOUPS, "busy")
     path = path_of(factory, SOUPS)
@@ -96,7 +91,6 @@ def test_a_busy_session_is_said_with_when_its_turn_began(factory):
     assert "; busy since 09:01Z; it has not handed over.\n" in body and "how fast it grows is not known (" in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_cannot_be_read_of_it_is_said_and_the_level_is_told_all_the_same(factory):
     full(factory.has(SOUPS, "waiting"), SOUPS, 65).look(0)
     ((_subject, body, _urgent),) = sent(factory)
@@ -104,7 +98,6 @@ def test_what_cannot_be_read_of_it_is_said_and_the_level_is_told_all_the_same(fa
             ) in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_several_are_told_in_one_mail_the_fullest_first_urgent_when_one_of_them_is(factory):
     full(full(factory.has(SOUPS, "busy", "idle").has(STEWS, "busy"), SOUPS, 61), SOUPS, 12, n=1)
     out = full(factory, STEWS, 88).look(0)[1]
@@ -116,7 +109,6 @@ def test_several_are_told_in_one_mail_the_fullest_first_urgent_when_one_of_them_
     assert "soups-tools: awake (busy), 61% and 12%\n" in out and "stews-tools: awake (busy), 88%\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_levels_go_by_the_setting(factory):
     factory.world.write_conf("CONTEXT_WARN=75\n")
     full(factory.has(SOUPS, "busy"), SOUPS, 74).look(0)
@@ -125,7 +117,6 @@ def test_the_levels_go_by_the_setting(factory):
     assert "Each is said once at 75% and at each 10 above it; " in sent(factory)[0][1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_bernstein_s_own_session_is_told_to_bernstein_like_the_others(factory):
     factory.has(SOUPS, "idle").has("bernstein", "busy", folder=factory.world.conductor("bernstein", claw=SOUPS))
     out = full(full(factory, SOUPS, 10), "bernstein", 82).look(0)[1]
@@ -133,7 +124,6 @@ def test_bernstein_s_own_session_is_told_to_bernstein_like_the_others(factory):
     assert [(subject, urgent) for subject, _body, urgent in sent(factory)] == [("Window at 82%: bernstein", True)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_on_the_second_account_is_looked_at_like_the_others(two_accounts):  # noqa: F811
     factory = two_accounts.has(STEWS, "busy")
     factory.world.figure(factory.ident(STEWS), percent=71, account="second")
@@ -141,9 +131,8 @@ def test_a_session_on_the_second_account_is_looked_at_like_the_others(two_accoun
     assert "stews-tools: awake (busy), 71%\n" in out and sent(factory)[0][0] == "Window at 71%: stews-tools"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_figure_that_cannot_be_read_is_never_taken_for_not_full_and_is_told_once_after_10_minutes(factory):
-    factory.has(SOUPS, "busy")
+    factory.has(SOUPS, "busy", window=None)
     assert "soups-tools: awake (busy), window not known\n" in factory.look(0)[1]
     for minutes in range(3, 40, 3):
         factory.look(minutes)
@@ -156,7 +145,6 @@ def test_a_figure_that_cannot_be_read_is_never_taken_for_not_full_and_is_told_on
     assert factory.look(40)[1].splitlines()[1] == "soups-tools: awake (busy), 66%" and len(sent(factory)) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_why_session_check_gave_nothing_is_in_that_mail(factory):
     factory.has(SOUPS, "busy")
     factory.world.figure(factory.ident(SOUPS), text="no figure", code=2)
@@ -166,7 +154,6 @@ def test_why_session_check_gave_nothing_is_in_that_mail(factory):
     assert f"since 09:40Z: {os.path.join(factory.world.bin, 'session-check')} context failed (exit 2).\n" in body
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_dry_run_says_each_percentage_and_what_would_be_told_and_keeps_nothing(factory):
     factory.has(SOUPS, "idle").has(STEWS, "busy")
     factory.look(0)
@@ -181,15 +168,13 @@ def test_a_dry_run_says_each_percentage_and_what_would_be_told_and_keeps_nothing
     assert sent(factory) == [] and {name: factory.state(name) for name in before} == before and os.path.exists(figures) == kept
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_json_and_what_podium_reads_have_the_percentages(factory):
-    full(factory.has(SOUPS, "busy", "idle"), SOUPS, 41)
+    full(factory.has(SOUPS, "busy", "idle", window=None), SOUPS, 41)
     row = json.loads(factory.look(0, "--json")[1])["projects"][0]
     assert row["windows"] == [{"session": factory.ident(SOUPS), "percent": 41}, {"session": factory.ident(SOUPS, 1), "percent": None}]
     assert factory.state("check-state.json")["look"]["projects"][0]["windows"] == row["windows"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_mail_that_could_not_be_sent_is_tried_at_the_next_look(factory):
     full(factory.has(SOUPS, "busy"), SOUPS, 60)
     factory.world.fail("lobster-mail:send")
@@ -201,7 +186,6 @@ def test_a_mail_that_could_not_be_sent_is_tried_at_the_next_look(factory):
     assert len(sent(factory)) == before + 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_transcript_that_has_not_changed_is_not_read_again(factory):
     factory.has(SOUPS, "idle")
     goes(factory, SOUPS, (50, 100))
@@ -220,7 +204,6 @@ def test_a_project_not_expected_is_not_asked_about(factory):
     assert asked(factory) == [] and sent(factory) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_an_earlier_version_kept_is_read(factory):
     full(factory.has(SOUPS, "busy"), SOUPS, 60)
     factory.look(0)
@@ -234,7 +217,6 @@ def test_what_an_earlier_version_kept_is_read(factory):
                                                                                                                     "percent": 60}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("entry", [{"told": None, "lost": None}, {"seen": "2026-10-18T09:40:00Z", "told": {"when": "2026-10-18T09:40:00Z"}, "lost": None},
                                    {"seen": "2026-10-18T09:40:00Z", "told": {"when": "2026-10-18T09:40:00Z", "percent": "60"}, "lost": None},
                                    {"seen": "2026-10-18T09:40:00Z", "told": None, "lost": {"since": "then", "told": False}}])
@@ -248,7 +230,6 @@ def test_an_odd_entry_is_a_file_that_cannot_be_read_and_the_look_goes_on(factory
     assert code == 0 and "what earlier looks saw is forgotten" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_asleep_is_rung_before_any_window_is_looked_at(factory):
     factory.has(SOUPS, "idle", watch=False)
     full(factory, SOUPS, 60)
@@ -256,3 +237,21 @@ def test_a_session_asleep_is_rung_before_any_window_is_looked_at(factory):
     factory.look(3)
     programs = [c["prog"] for c in factory.world.calls() if c["prog"] == "session-check" or c["prog"] == "claude" and c["args"][0] == "-p"]
     assert programs == ["session-check", "claude", "session-check"]
+
+
+def test_a_state_that_is_not_known_is_given_no_time(factory):
+    factory.has(SOUPS, "compacting")
+    goes(factory, SOUPS, (50, 100))
+    full(factory, SOUPS, 65).look(0)
+    assert "; in a state that is not known, since when is not known; it has not handed over.\n" in sent(factory)[0][1]
+
+
+def test_figures_that_cannot_be_kept_are_said_and_the_mail_goes_all_the_same(factory):
+    kept = os.path.join(factory.world.home, "a folder")
+    os.makedirs(kept)
+    factory.world.write_conf(f"FIGURES={kept}\n")
+    factory.has(SOUPS, "idle")
+    goes(factory, SOUPS, (50, 100))
+    code, _out, err = full(factory, SOUPS, 65).look(0)
+    assert code == 4 and err.startswith(f"conduct check: the context figures could not be kept in {kept} (")
+    assert len(sent(factory)) == 1 and factory.look(1)[0] == 4 and len(sent(factory)) == 1

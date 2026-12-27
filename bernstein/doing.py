@@ -134,6 +134,15 @@ def read(path, block, look_back):
     return start, calls[::-1], plans[::-1]
 
 
+def turn_began(path):
+    """When the turn under way in the transcript at path began, or None where that cannot be told."""
+    try:
+        found = read(path, BLOCK, LOOK_BACK)
+    except OSError:
+        return None
+    return found and found[0]
+
+
 def plan_of(plans):
     """(the task, the steps) the plan calls come to, or None: nothing counts that was not made or moved on in this turn."""
     if not any(here for _inputs, here in plans):

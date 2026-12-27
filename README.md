@@ -1593,9 +1593,9 @@ project's folder. It is made to be run about once a minute.
 ```
 $ ./conduct check
 2026-10-18T09:43Z: 3 expected at work, 1 awake.
-soups-tools: ASLEEP since 09:41Z: idle, with no mail watch running
+soups-tools: ASLEEP since 09:41Z: idle, with no mail watch running, 41%
 stews-tools: GONE since 09:39Z: no session is alive in its folder
-pies-tools: awake (busy)
+pies-tools: awake (busy), 58%
 Rang soups-tools's session ("soups-tools · 18 October", idle).
 Told bernstein that stews-tools is gone.
 ```
@@ -1634,7 +1634,18 @@ it, since its session cannot be seen from the Mac.
 - **Limits:** one ring for each spell, and three rings, or three settings of the pace, in an hour. After that bernstein is told instead.
 - **The message** comes from the mailbox `podium` (made once for `conduct ask-restart`), says each fault once for as long as it lasts, and puts all that is
   new at one look in one message. Of mail it says the sender and the subject, never the words. bernstein itself is on the list and is rung when it is
-  asleep, but is never mailed about itself.
+  asleep, but is never mailed about itself, save for its own window (next).
+- **A window that is filling** (Request 158). A project's line ends with how full the context window of each of its sessions is (`, 63%`; `, 63% and 12%` for two),
+  by lobster-tools' `session-check context`. bernstein is told when a session of a project expected at work reaches `CONTEXT_WARN` (60%) and each 10 above it: once for each
+  level and session, and of a jump only the highest. From 80% the mail is marked urgent, and comes again every 30 minutes until the session has handed over or ended. The
+  mail (`Window at 63%: PROJECT`, or `2 windows are filling`, the fullest first) has the percentage and the tokens, how many tokens a reply it grew by over its last
+  `GROWTH_STRETCH` replies, whether it is busy, idle or at a question and since when, and that it has not handed over; nothing is done to the session. One that has handed
+  over is not looked at, though it may still be open. Sessions on a further Claude account count like the others, and so does bernstein's own, which is mailed about itself here.
+  - After a compaction the levels are said again as it climbs; a figure that dips by up to 5 points says no level twice. A new session starts afresh.
+  - **A figure that is not known is never taken for "not full":** the line ends with `, window not known`, and once that has lasted 10 minutes bernstein is told, once for as long as it
+    lasts (`Window not known: PROJECT`), with why. A session that has only just begun has no figure until its first reply.
+  - A mail that could not be sent is tried at the next look. `session-check` is run only for a transcript that has changed since a look, or `conduct status`, last asked: the figures are
+    kept in `FIGURES`, which both use. That it cannot be written is said, exit 4.
 - **A session that started over a token budget** (Request 148) is told to bernstein once, in a mail of its own: with `FIXED_LOAD_BUDGET` or `STARTUP_BUDGET` set, each
   session of a project expected at work is judged once, at the first look after its start-up is over (see "conduct startup"), and never again, whatever the
   budgets become. The mail (`Started over budget: PROJECT`, or `3 sessions started over budget`) has both figures against their budgets and the three largest
@@ -1656,7 +1667,7 @@ it, since its session cannot be seen from the Mac.
 - **`--dry-run`** says how everything is and what would be done, now or at what time, and writes, sets, rings and sends nothing. Its looks are not
   remembered.
 - **`--json`** gives `looked`, `last_look`, `expected`, `awake`, `projects` (each with `project`, `awake`, `says`, `since`, `on_since` (null for one on duty that
-  could not be read, and so is not on the list) and `faults`), `not_expected`, `blind`,
+  could not be read, and so is not on the list), `faults` and `windows`, `[{"session": its id, "percent"}]`, null for one that is not known), `not_expected`, `blind`,
   `done` and `dry_run`. The last look is kept in `CHECK_STATE` under `look`; what was done goes in `CHECK_LOG`, a line each.
 
 **podium runs it for you, and shows it.** Set `CHECK_EVERY=1` in `~/.bernstein.conf` and restart podium: it then runs `conduct check` at once and a
@@ -2882,6 +2893,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026, to 18:00Z, are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 27 December 2026 (Request 158): **`conduct check` tells bernstein when a session's context window is filling:** at `CONTEXT_WARN` (60%) and each 10 above it, once for each level and
+  session, and from 80% as an urgent mail every 30 minutes until the session has handed over or ended. It also tells once of a window that has not been known for 10 minutes. Each project's line
+  now ends with the percentage (`soups-tools: awake (busy), 63%`, or `, window not known`), and its `--json` has `windows`. **bernstein is mailed about its own window too.** The first look
+  tells at once of everybody at 60% or over. No setting to make, and podium, which runs the check, needs no restart.
 - 26 December 2026 (gardener's reading): **where `conduct` cannot tell whether the turn of a session in the background is over, it says so in place of "busy", and `conduct stop` names what
   still runs also of a session that is not idle.** `conduct check` says `claude lists it as busy, and its transcript cannot tell whether its turn is over`, and no longer counts such a
   one as awake (in its `--json`: `awake` null), so podium lists it too; nothing is done to it. `stop --dry-run` says `Would end … once its turn is seen to be over (…)` for it. After

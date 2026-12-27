@@ -90,7 +90,7 @@ def test_check_says_where_it_cannot_tell_whether_one_is_at_work(factory):
     factory.look(0)
     behind(factory, SOUPS, [])
     _code, out, _ = factory.look(5)
-    assert f"\n{SOUPS}: claude lists it as busy, and its transcript cannot tell whether its turn is over\n" in out and acts(factory.world) == []
+    assert f"\n{SOUPS}: claude lists it as busy, and its transcript cannot tell whether its turn is over, 10%\n" in out and acts(factory.world) == []
 
 
 # --- the end of a Stop ---
