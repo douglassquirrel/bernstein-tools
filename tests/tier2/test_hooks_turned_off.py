@@ -31,7 +31,6 @@ def message(rel):
             "that line as it is. Tell Squirrel, who decides whether it goes.\n\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("own, local, rel", [
     (True, None, REL), (False, OFF, LOCAL), (None, OFF, LOCAL), (True, OFF, LOCAL), (True, "not json\n", REL), (True, "[1]\n", REL)])
 def test_a_start_says_that_no_hook_runs_and_leaves_the_line_alone(world, own, local, rel):
@@ -53,7 +52,6 @@ def test_nothing_is_said_where_the_hooks_run(world, own, local):
     assert (code, err) == (0, "") and "disableAllHooks" not in out + calls(world, "send")[0]["stdin"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_tools_project_is_told_too_and_one_in_claude_cowork_is_not(world):
     folder = ganglion(world)
     write_tree(folder, {REL: with_hook(world, disableAllHooks=True)})
@@ -64,7 +62,6 @@ def test_a_tools_project_is_told_too_and_one_in_claude_cowork_is_not(world):
     assert code == 0 and "disableAllHooks" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_hooks_that_a_start_puts_in_beside_that_line_are_said_not_to_run(world):
     folder, _hook = on_the_mac(world, OFF)
     code, out, err = world.conduct("start", "recipes")
@@ -83,7 +80,6 @@ def allowing(world, own):
     return os.path.join(folder, REL)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_allow_lines_that_go_in_with_the_hooks_are_named(world):
     path = allowing(world, {"permissions": {"allow": ["Bash(ls:*)"]}})
     code, out, err = world.conduct("start", "--dry-run", "recipes")
@@ -102,10 +98,9 @@ def test_nothing_is_said_of_permissions_where_none_went_in(world, own):
 
 # --- conform ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("own, local, rel", [(True, None, REL), (False, OFF, LOCAL)])
 def test_conform_lists_a_project_whose_hooks_are_turned_off(world, own, local, rel):
     folder = ganglion(world, "SESSION=code")
     write_tree(folder, {REL: with_hook(world, disableAllHooks=own), **({LOCAL: local} if local else {})})
-    code, out, _err = world.conform("recipes-tools")
+    code, out, _err = world.conform("recipes", "recipes-tools")
     assert code == 1 and f'hooks that run: "disableAllHooks" is true in {rel}, so none does' in out

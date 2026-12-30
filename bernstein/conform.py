@@ -177,8 +177,13 @@ def global_gaps(rendered, folder):
 
 
 def hook_gaps(folder, s):
-    """What the lobster-mail start hook in a folder's .claude/settings.json lacks: asked of every half of a pair,
-    and of a feeler whose session is a Claude Code one on the Mac."""
+    """What the lobster-mail start hook in a folder's .claude/settings.json lacks, and whether the project has turned every hook off: asked of every
+    half of a pair, and of a feeler whose session is a Claude Code one on the Mac."""
+    off = hook.turned_off(folder)
+    return start_hook_gaps(folder, s) + ([f'hooks that run: "disableAllHooks" is true in {off}, so none does'] if off else [])
+
+
+def start_hook_gaps(folder, s):
     settings_file = os.path.join(folder, hook.REL)
     if not os.path.isfile(settings_file):
         return [".claude/settings.json (the lobster-mail start hook)"]

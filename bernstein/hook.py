@@ -37,6 +37,23 @@ def right(text, root):
     return has_start(text) and has_root(text, root)
 
 
+LOCAL = os.path.join(".claude", "settings.local.json")
+
+
+def turned_off(folder):
+    """The settings file of a project, as its path in the folder, whose "disableAllHooks" turns off every hook there, or None. Claude Code goes by
+    settings.local.json before settings.json; a file that cannot be read, or is no settings, says nothing to it either."""
+    for rel in (LOCAL, REL):
+        try:
+            with open(os.path.join(folder, rel), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and "disableAllHooks" in data:
+            return rel if data["disableAllHooks"] is True else None
+    return None
+
+
 class NotAFile(Exception):
     """A project's .claude/settings.json is a folder or a link; the message says which."""
 
@@ -187,6 +204,14 @@ def with_allowed(text, template_text):
         return text
     data["permissions"] = dict(own, allow=allowed + [line for line in wanted if line not in allowed])
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def allow_added(before, after):
+    """The permissions.allow lines of a settings file's text that the text before it had not."""
+    own = json.loads(before).get("permissions", {})
+    had = own.get("allow", []) if isinstance(own, dict) else []
+    now = json.loads(after).get("permissions", {})
+    return [line for line in now.get("allow", []) if line not in had] if isinstance(now, dict) else []
 
 
 def with_mail(text, template_text):

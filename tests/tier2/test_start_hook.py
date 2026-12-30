@@ -81,7 +81,8 @@ def test_the_templates_hooks_go_in_beside_what_a_settings_file_holds(world, own,
     code, out, err = world.conduct("start", "recipes")
     assert (code, err) == (0, "")
     assert out.startswith(f"Put the template's hooks in {path}, which had no lobster-mail start hook for {world.mail}, beside what it held (the file as it was "
-                          f"is in {kept}).\nSent the Start message to recipes.\n")
+                          f"is in {kept}).\n")
+    assert "Sent the Start message to recipes.\n" in out
     found = tree(folder)
     want = json.loads(json.dumps(after).replace("ROOT", json.dumps(shlex.quote(world.mail))[1:-1]))
     assert json.loads(found.pop(REL)) == want and found.pop(KEPT) == settings.encode()
@@ -89,7 +90,7 @@ def test_the_templates_hooks_go_in_beside_what_a_settings_file_holds(world, own,
     assert found == before
     assert ("bernstein put the template's hooks in .claude/settings.json just before this session started, keeping every\n"
             "other setting in it: it had no lobster-mail start hook for this mail root. The file as it was is\n"
-            "_to_delete/before-hook-2026-10-18-0940/.claude/settings.json. Say so in the diary, and commit it with your next commit.\n\n"
+            "_to_delete/before-hook-2026-10-18-0940/.claude/settings.json. Say so in the diary, and commit it with your next commit.\n"
             ) in calls(world, "send")[0]["stdin"]
     code, out, err = world.conduct("start", "recipes")                    # and the next start finds all of it right
     assert (code, err) == (0, "") and out.startswith("Sent the Start message") and tree(folder)[REL] and json.loads(tree(folder)[REL]) == want

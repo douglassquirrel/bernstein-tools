@@ -508,7 +508,8 @@ such a project:
   is left alone, whatever else it holds. With no file, the template's is written. A file without the hook
   is copied whole to the project's `_to_delete/before-hook-<stamp>/.claude/settings.json`, and **the template's hooks go in
   beside what it holds** (since 30 December 2026; the whole file was replaced before): every hook of the template's that it lacks or
-  has in older words, and the template's `permissions.allow` lines; the project's own settings, hooks and `deny` lines stay. Only a file that no hook can be
+  has in older words, and the template's `permissions.allow` lines, which the dry run, the output and the Start message name (`Added to permissions.allow in …`);
+  the project's own settings, hooks and `deny` lines stay. Only a file that no hook can be
   put in (not JSON, say, so that nothing in it is in force) is replaced whole. The Start message tells the session where the old file is.
   The dry run says what it found and writes nothing. `start` stops (exit 3)
   if the file is a folder, a link or unreadable, and (exit 4) if the template has no
@@ -2893,6 +2894,10 @@ real ones.
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md), [30 December, the morning](docs/NOTES-FOR-USERS-to-2026-12-30.md).
 
 - 30 December 2026 (Request 163): **`set-conf` sets `bashOutputMaxChars` in `.claude/settings.json`,** or takes it out with an empty value. `conduct start` and `conform` leave it.
+- 30 December 2026 (gardener's reading): **a project that has turned its hooks off is named.** Where `.claude/settings.local.json`, or else `.claude/settings.json`, has
+  `"disableAllHooks": true`, no mail hook and no guard runs, and `conduct start` said that all was well. Now it says `BEWARE: "disableAllHooks" is true in …`, in the dry
+  run too, the Start message tells the session, and `conform` lists `hooks that run`. The line is never changed and the start goes on (exit 0). A start that puts the
+  template's hooks in also names the `permissions.allow` lines it adds. Not seen: the same key in your own `~/.claude/settings.json`.
 - 30 December 2026 (gardener's reading): **`conduct stop --all` is held back by no single mailbox, and misses none unsaid.** A duty that kept changing in one mailbox
   ended the run (exit 4) before anybody was sent a Stop; a mailbox that lobster-mail cannot read, or passes over, was taken for one with nobody on duty (exit 0). Now
   everybody else is sent the Stop, that one is named with why, and the exit code is 4: run it again, or look in the app. `conduct stop NAME` minds only the duty of NAME.
