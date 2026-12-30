@@ -87,7 +87,6 @@ def test_a_cowork_project_is_started_without_reading_it(world):
     assert world.conduct("start", "recipes")[0] == 0 and ran(world, "claude") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("broken, why", [("not found", "claude was not found"),
                                          ("fails", "claude agents --json failed (exit 1)")])
 def test_where_the_listing_cannot_be_read_no_form_is_opened_until_somebody_has_looked(world, broken, why):

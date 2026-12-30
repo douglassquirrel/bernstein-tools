@@ -360,6 +360,11 @@ def test_nobody_on_duty_for_a_project_whose_sessions_cannot_be_seen_from_the_mac
     assert world.conduct("stop", "recipes") == (0, "Nobody is on duty for recipes: nothing to stop.\n", "")
 
 
+def unsure(name):
+    return (f"conduct: a handover waits for {name}, and whether a session opened since is at work there is not known (claude agents --json failed (exit 1)): "
+            "no Stop was sent. Run this again, or look in the app\n")
+
+
 def test_all_with_the_listing_unread_says_it_once_for_all_who_have_nobody_on_duty(world):
     for name in ("soups-tools", "stews-tools", "pies-tools", "jams-tools"):
         world.project(name, "code", sister="")
@@ -367,8 +372,8 @@ def test_all_with_the_listing_unread_says_it_once_for_all_who_have_nobody_on_dut
     world.fail("claude:agents")
     code, _out, err = world.conduct("stop", "--all")
     assert code == 6 and sent(world) == [("pies-tools", "Stop")]
-    assert err == (f"conduct: nobody is on duty for 2 projects (soups-tools, stews-tools), and whether a session is alive there is not known ({UNREAD}), "
-                   "so no Stop was sent and nothing was rung\n")
+    assert err == (f"{unsure('jams-tools')}conduct: nobody is on duty for 2 projects (soups-tools, stews-tools), and whether a session is alive there is not "
+                   f"known ({UNREAD}), so no Stop was sent and nothing was rung\n")
     world.listing([entry("soups-tools", None), entry("bernstein", "fresh")])
     code, out, _err = world.conduct("stop", "--all")
     assert code == 6 and "nothing to stop" not in out
@@ -401,7 +406,7 @@ def test_all_with_the_listing_unread_names_each_stale_duty_once(world):
     world.fail("claude:agents")
     code, _out, err = world.conduct("stop", "--all")
     assert code == 6 and sent(world) == [("pies-tools", "Stop")]
-    assert err == (f"conduct: whether a session is alive for soups-tools is not known ({UNREAD}), so no Stop was sent and "
+    assert err == (f"{unsure('stews-tools')}conduct: whether a session is alive for soups-tools is not known ({UNREAD}), so no Stop was sent and "
                    "nothing was rung\n")
 
 

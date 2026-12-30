@@ -100,7 +100,7 @@ def test_the_look_just_before_the_ending_may_fail_too_and_what_is_open_is_then_s
     monkeypatch.setattr(conduct, "still_runs", then_broken)
     code, _out, err = world.conduct("stop", "soups-tools")
     assert code == 5 and asked and stopped(world) == []
-    assert (f"after 120 seconds, soups-tools's background session {ID} is still open: whether it has handed over is not known (the duty listing could not "
+    assert (f"after 120 seconds, soups-tools's background session {ID} is still open: whether it has handed over is not known (the duty listing or its mail could not "
             "be read). To end it once it has: conduct stop soups-tools") in err
 
 

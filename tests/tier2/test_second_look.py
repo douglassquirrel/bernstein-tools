@@ -117,8 +117,8 @@ def test_a_ring_that_fails_then_is_a_failure_as_ever(world):
 
 @pytest.mark.parametrize("how, why", [
     ("gone", "no session is alive in its folder"),
-    ("duty", "whether it has handed over is not known (the duty listing could not be read)"),
-    ("no entry", "whether it has handed over is not known (the duty listing could not be read)")])
+    ("duty", "whether it has handed over is not known (the duty listing or its mail could not be read)"),
+    ("no entry", "whether it has handed over is not known (the duty listing or its mail could not be read)")])
 def test_nobody_is_rung_who_is_gone_or_of_whom_it_is_not_known_whether_it_has_handed_over(world, how, why):
     kept_from_being_rung(world, how, why)
 

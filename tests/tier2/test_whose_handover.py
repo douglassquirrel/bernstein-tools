@@ -209,7 +209,6 @@ def test_the_mail_is_read_only_where_a_handover_waits_and_a_session_is_alive(wor
 UNSURE = {"claude:agents": "claude agents --json failed (exit 1)", "lobster-mail:check": f"lobster-mail check for {NAME} failed (exit 1)"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("failing", UNSURE)
 @pytest.mark.parametrize("argv", [("--all",), (NAME,), (NAME, "--dry-run"), ("--all", "--dry-run"), ("--all", "--no-ring")])
 def test_a_stop_that_cannot_tell_whose_the_handover_is_says_so_and_does_not_end_well(world, argv, failing):
@@ -221,7 +220,6 @@ def test_a_stop_that_cannot_tell_whose_the_handover_is_says_so_and_does_not_end_
                    "no Stop was sent. Run this again, or look in the app\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_all_of_whom_the_listing_says_nothing_are_named_in_one_line_and_the_others_are_stopped(world):
     opened_at(world, AFTER)
     world.project("pies-tools", "code", sister="")
@@ -233,7 +231,6 @@ def test_all_of_whom_the_listing_says_nothing_are_named_in_one_line_and_the_othe
     assert f"a handover waits for 2 projects ({NAME}, pies-tools), and whether a session opened since is at work there is not known (" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_cancel_that_cannot_tell_whose_the_handover_is_ends_and_sends_nothing(world):
     opened_at(world, AFTER)
     world.fail("lobster-mail:check")
@@ -243,7 +240,6 @@ def test_a_cancel_that_cannot_tell_whose_the_handover_is_ends_and_sends_nothing(
                    "ended or sent. Run this again, or look with conduct status\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ring_that_cannot_tell_whose_the_handover_is_rings_nobody_and_says_so(world):
     opened_at(world, AFTER)
     world.boxed("new", [("m9", "bernstein", "Notice: soup")])

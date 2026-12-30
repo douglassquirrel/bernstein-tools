@@ -595,13 +595,12 @@ def test_both_lines_keep_what_was_given_where_the_listing_could_not_be_read(worl
 LOST = "claude agents --json gave no answer in 5 seconds"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_whose_last_look_alone_fails_opens_no_form_and_gives_the_line_to_run(world, monkeypatch):
     folder = soups(world)
     monkeypatch.setattr(conduct, "folder_free", lambda *_a, **_how: LOST)
     code, out, err = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder, then_new=False))
     assert code == 4 and subjects(world) == ["Stop: hand over"] and opened(world) == []
-    assert err.startswith(f"conduct: the listing of live sessions could not be read ({LOST}), so whether a session is alive in its folder is not known: nothing was "
+    assert err.startswith(f"conduct: {UNOPENED}the listing of live sessions could not be read ({LOST}), so whether a session is alive in its folder is not known: nothing was "
                           "sent or opened. Run this again; if it says the same, let Squirrel look in the app, and where no session of soups-tools is open "
-                          "there, run conduct start soups-tools with --looked\n")
-    assert f"{UNOPENED}" in err and "as you have looked" not in out
+                          "there, run conduct start soups-tools with --looked")
+    assert "as you have looked" not in out

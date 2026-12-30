@@ -2884,6 +2884,10 @@ real ones.
 
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md), [30 December, the morning](docs/NOTES-FOR-USERS-to-2026-12-30.md).
 
+- 30 December 2026 (Request 131, what was left of it): **a look that failed is no longer taken for "it has handed over".** Where a handover waits and the sessions, or
+  that mailbox, cannot be read, `conduct stop` now says so of the project, or of all of them in one line, and ends with 6, where it passed them over with 0. So `conduct
+  stop --all` while `claude agents` fails names everybody who has handed over: run it again. `conduct cancel` ends with 4 there and does nothing; `ring` rings nobody and says
+  so. **`conduct restart`** opens no form where its last look, just before it, fails: exit 4, with the line to run.
 - 30 December 2026 (Request 134, second piece): **podium says when it is old, and waits for no usage figures.** The page asks for one refresh at a time, gives it
   up after 30 seconds, and its red line now says since when what you see is old. The usage figures are asked for in the background: a page may say for some
   seconds after podium's start that they have not come yet, and later "figures of 09:12Z" where newer ones fail. A `USAGE_SOURCE` that leaves a figure out counts as
