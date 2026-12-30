@@ -88,12 +88,52 @@ def test_a_background_session_is_not_ended_where_its_mail_does_not_show_whose_th
     assert code == 5 and stopped(world) == [] and "is still open: " in err
 
 
-def test_with_an_old_session_and_one_opened_since_which_to_ring_is_not_clear_and_that_is_said(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("argv", [("--all",), (NAME,), ("--all", "--dry-run")])
+def test_with_an_old_session_and_one_opened_since_which_to_ring_is_not_clear_and_the_exit_says_that_one_was_left(world, argv):
     folder = opened_at(world, AFTER)
     world.live([listed(folder, started=BEFORE, name="the old"), listed(folder, started=AFTER, name="the new", sid="n" * 8)])
-    code, out, err = world.conduct("stop", "--all")
-    assert (code, err) == (0, "") and sent(world) == []
-    assert f"Nobody is on duty for {NAME} and 2 sessions are alive in its folder" in out and "which to ring is not clear" in out
+    code, out, err = world.conduct("stop", *argv)
+    assert code == 6 and sent(world) == [] and "nothing to stop" not in out
+    assert err.startswith(f"conduct: Nobody is on duty for {NAME} and 2 sessions are alive in its folder") and "which to ring is not clear" in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("whom", ["--all", NAME])
+def test_with_no_ring_the_session_opened_since_is_named_and_sent_nothing(world, whom):
+    opened_at(world, AFTER)
+    code, out, err = world.conduct("stop", whom, "--no-ring")
+    assert (code, err) == (0, "") and sent(world) == [] and "nothing to stop" not in out
+    assert out.startswith(f"{NAME}: a session is alive in its folder (") and out.endswith(
+        "), opened since the handover that waits, which is an earlier session's. It has handed nothing over; with --no-ring it was sent no Stop.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("failing", ["claude:agents", "lobster-mail:check"])
+def test_a_look_at_the_sessions_or_the_mail_that_fails_in_the_wait_makes_the_old_handover_no_answer(world, failing):
+    opened_at(world, AFTER)
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        world.fail(failing if len(waits) == 2 else "")
+    code, out, err = world.conduct("stop", NAME, "--wait", "40", sleep=sleep)
+    assert code == 5 and waits == [10] * 4 and "has handed over" not in out and f"after 40 seconds, still on duty: {NAME}" in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_its_mail_cannot_be_read_at_the_last_look_that_is_said(world):
+    opened_at(world, AFTER)
+    code, out, err = world.conduct("stop", NAME, "--wait", "20", sleep=lambda seconds: world.fail("lobster-mail:check"))
+    assert code == 5 and "has handed over" not in out
+    assert f"whether {NAME} has handed over by now is not known (lobster-mail check for {NAME} failed (exit 1))" in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_was_closed_without_a_handover_is_not_said_to_have_handed_over(world):
+    opened_at(world, AFTER)
+    code, out, err = world.conduct("stop", NAME, "--wait", "20", sleep=lambda seconds: world.live([]))
+    assert code == 5 and "has handed over" not in out and NAME in err
 
 
 @pytest.mark.parametrize("kind", ["interactive", "background"])
