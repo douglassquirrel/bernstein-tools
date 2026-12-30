@@ -123,6 +123,7 @@ def test_figures_with_no_time_of_their_own_or_exactly_at_the_limit_are_the_sourc
     assert panel(world).usage() == (told, None) and conducted(world) == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_when_the_source_and_conduct_usage_both_fail_it_is_not_known_and_both_reasons_are_said(world):
     world.fail("figures::3", "conduct:usage:4")
     p = panel(world)
@@ -130,7 +131,7 @@ def test_when_the_source_and_conduct_usage_both_fail_it_is_not_known_and_both_re
     assert got is None
     assert why.startswith(f"the usage source {source(world)} failed (exit 3) figures: stub failure; and conduct usage failed (exit 4)")
     p.usage()
-    assert len(asked(world)) == 2                                                # a failure is not kept: the next look asks again
+    assert len(asked(world)) == 1                                                # a failure is kept for a minute
 
 
 def test_a_fallen_back_answer_is_kept_for_the_minutes_of_the_cache_like_any_other(world):

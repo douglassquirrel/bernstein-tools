@@ -129,11 +129,15 @@ def test_with_the_cache_at_nought_every_look_asks_and_with_no_setting_podium_nev
     assert conducted(world) == [["usage", "--json"]] * 2
 
 
-def test_a_failure_is_said_and_not_kept_so_the_next_look_asks_again(world):
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_failure_is_said_and_kept_for_a_minute_so_that_not_every_look_asks_again(world):
     world.fail("conduct:usage:4")
-    p = panel(world, lambda: NOW)
+    now = [NOW]
+    p = panel(world, lambda: now[0])
     got, why = p.usage()
     assert got is None and why.startswith("conduct usage failed (exit 4)")
+    assert p.usage() == (got, why) and conducted(world) == [["usage", "--json"]]
+    now[0] = NOW + datetime.timedelta(minutes=1)
     p.usage()
     assert conducted(world) == [["usage", "--json"]] * 2
 
