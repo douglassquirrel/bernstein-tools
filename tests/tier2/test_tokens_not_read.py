@@ -36,7 +36,6 @@ def test_a_session_that_may_not_be_read_is_named_and_the_rest_is_as_it_was(world
     assert (now_total, now_rows) == (total, rows)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_of_which_none_can_be_read_is_not_said_to_have_none(world, request):
     folder = world.project("stews-tools", "code", sister="")
     path, _second = closed(world, request, folder), closed(world, request, folder, "s99")

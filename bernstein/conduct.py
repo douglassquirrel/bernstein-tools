@@ -5607,9 +5607,9 @@ def tokens_report(a, s, env, now, out, err, sleep):
     counted = [row for row in rows if row["counted"]]
     if a.session is not None and not counted:
         raise Stop(3, f"{rows[0]['project']}: {rows[0]['note']}")
-    total = tokens_total(counted, prices)
+    total = tokens_total(rows, prices)
     accounts_counted = list(dict.fromkeys(["", *(row.get("account", "") for row in rows), *(unread or ())]))
-    by_account = [(account, tokens_total([row for row in counted if row.get("account", "") == account], prices)) for account in accounts_counted]
+    by_account = [(account, tokens_total([row for row in rows if row.get("account", "") == account], prices)) for account in accounts_counted]
     if len(by_account) > 1:
         total["whole"] = not unread
         for account, one in by_account:
@@ -5644,13 +5644,14 @@ def tokens_report(a, s, env, now, out, err, sleep):
         raise Stop(4, not_all)
 
 
-def tokens_total(counted, prices):
-    """What the rows that were counted add up to, as --json gives it."""
+def tokens_total(rows, prices):
+    """What the rows that were counted add up to, as --json gives it, with the transcripts that could not be read of them all."""
+    counted = [row for row in rows if row["counted"]]
     total = {"replies": sum(r["replies"] for r in counted), "sessions": sum(r["sessions"] for r in counted),
              "helpers": sum(r["helpers"] for r in counted), "tokens": tokens.nothing(),
              "dollars": None if prices is None else sum(r["dollars"] for r in counted),
              "unpriced": sorted({m for r in counted for m in r["unpriced"]}), "workflows": no_workflows(),
-             "unread_transcripts": sorted({path for r in counted for path in r["unread_transcripts"]})}
+             "unread_transcripts": sorted({path for r in rows for path in r["unread_transcripts"]})}
     apart = total["workflows"]
     apart.update(dollars=None if prices is None else sum(r["workflows"]["dollars"] for r in counted),
                  unpriced=sorted({m for r in counted for m in r["workflows"]["unpriced"]}))

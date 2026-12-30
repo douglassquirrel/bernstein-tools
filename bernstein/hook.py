@@ -220,10 +220,15 @@ def with_others(text, template_text):
 
 def allow_added(before, after):
     """The permissions.allow lines of a settings file's text that the text before it had not."""
-    own = json.loads(before).get("permissions", {})
-    had = own.get("allow", []) if isinstance(own, dict) else []
-    now = json.loads(after).get("permissions", {})
-    return [line for line in now.get("allow", []) if line not in had] if isinstance(now, dict) else []
+    had, now = (allowed_in(json.loads(text)) for text in (before, after))
+    return [line for line in now if line not in had]
+
+
+def allowed_in(data):
+    """The permissions.allow lines of a settings object; none where they are not in Claude Code's form."""
+    own = data.get("permissions")
+    lines = own.get("allow") if isinstance(own, dict) else None
+    return lines if isinstance(lines, list) else []
 
 
 def with_mail(text, template_text):
