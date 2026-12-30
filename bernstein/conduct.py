@@ -43,6 +43,7 @@ from bernstein import (
     hook,
     keeping,
     live,
+    maillist,
     moving,
     noform,
     otheraccounts,
@@ -6023,14 +6024,15 @@ class FactoryLook:
         return {"when": newest["sent"], "says": atwork.carry_on(text)}, None
 
     def mail_of(self, name):
-        """([{"id", "from", "subject", "sent"}] of a project's unread mail, None), or (None, why)."""
+        """([{"id", "from", "subject", "sent", "urgent"}] of a project's unread mail, None), or (None, why). What cannot be read is left out, as
+        lobster-mail's own watch leaves it out: no session could claim it, and each look would ring for it again."""
         messages, why = new_mail_of(self.s, self.env, name)
         if why:
             return None, why
         try:
-            found = [{"id": m["id"] + "", "from": m["from"] + "", "subject": m["subject"] + "", "sent": sent_at(m),
-                      "urgent": m.get("urgent") is True} for m in messages]
-        except (KeyError, TypeError):
+            found = [{"id": m["id"], "from": m["from"], "subject": m["subject"], "sent": sent_at(m), "urgent": m["urgent"]}
+                     for m in maillist.read(messages) if not m["unreadable"]]
+        except ValueError:
             return None, NOT_JSON_MAIL
         return (None, "a message's date cannot be read") if any(m["sent"] is None for m in found) else (found, None)
 

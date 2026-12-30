@@ -11,7 +11,7 @@ import glob
 import json
 import os
 
-from bernstein import keeping, tokenbudget
+from bernstein import keeping, maillist, tokenbudget
 from bernstein.context import BLOCK, TRANSCRIPT_ID, newest_reply, stamp
 
 WAITS_AT = {"AskUserQuestion": "at a question", "ExitPlanMode": "to accept a plan"}
@@ -154,13 +154,9 @@ def question_events(project, sessions, ends, now, wait):
 def mail_events(projects, messages):
     """The events of bernstein's new mail, as `lobster-mail check --json` lists it: one for each message from a named
     project. ValueError when the listing is not the shape expected."""
-    if not isinstance(messages, list) or not all(
-            isinstance(m, dict) and all(isinstance(m.get(k), str) for k in ("id", "from", "subject", "date"))
-            for m in messages):
-        raise ValueError("not the expected listing")
     return [event(f"mail|{m['from']}|{m['id']}", m["from"], "mail",
                   "mail to bernstein: " + json.dumps(m["subject"], ensure_ascii=False), m["date"], ["mail"])
-            for m in messages if m["from"] in projects]
+            for m in maillist.read(messages) if m["from"] in projects]
 
 
 def stale_event(project, beat):
@@ -181,10 +177,7 @@ def unread_events(project, messages, pace, warn, now):
     """The events of a watched project's new mail, as `lobster-mail check --json` lists it (Settled 205): each message
     unread for more than the limit by the mailbox's pace (warn minutes at normal or no pace, half at eager, none at
     relaxed). ValueError when the listing is not the shape expected."""
-    if not isinstance(messages, list) or not all(
-            isinstance(m, dict) and all(isinstance(m.get(k), str) for k in ("id", "from", "subject", "date"))
-            for m in messages):
-        raise ValueError("not the expected listing")
+    messages = maillist.read(messages)
     if pace == "relaxed":
         return []
     limit = datetime.timedelta(minutes=warn / 2 if pace == "eager" else warn)

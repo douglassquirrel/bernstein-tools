@@ -1685,6 +1685,8 @@ it, since its session cannot be seen from the Mac.
   never called gone, or awake, on a listing that could not be read.
 - **After more than 5 minutes without a look** (the Mac slept, or nobody ran it) every wait begins again and old mail counts from that look on. So a
   single look by hand mends nothing: it takes a second one 2 to 5 minutes later.
+- **A plain file put in a mailbox by hand** is unread mail like any other, `from no sender`. What cannot be read there (a folder, say) wakes nobody, as it
+  wakes no mail watch: no session could claim it.
 - **`--dry-run`** says how everything is and what would be done, now or at what time, and writes, sets, rings and sends nothing. Its looks are not
   remembered.
 - **`--json`** gives `looked`, `last_look`, `expected`, `awake`, `projects` (each with `project`, `awake`, `says`, `since`, `on_since` (null for one on duty that
@@ -2046,7 +2048,7 @@ each project named, these are the events, each said in one line, `PROJECT: what 
   normal, nor dormant). Once for each spell.
 - **unread**: a message has waited unread in its own mailbox (`lobster-mail check --as PROJECT --json`, which only
   reads) for more than `MAIL_UNREAD_WARN` minutes (default 10) by its Date, at the normal pace; half that at eager; never
-  at relaxed: `mail waits unread for N minutes: "SUBJECT" from SENDER`. Once for each message.
+  at relaxed: `mail waits unread for N minutes: "SUBJECT" from SENDER`. Once for each message. One put there by hand is `from no sender`.
 - **context**: a session alive there has reached a level of its context window, from `session-check context` as `conduct
   status` gets it (one program run for each live session at each look; if it cannot be run, one line says so, once, and
   nothing is said of the figure): `its session "NAME" is at N% of its context window`, once at `CONTEXT_WARN` (60) and once at each 10
@@ -2882,6 +2884,10 @@ real ones.
 
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md).
 
+- 30 December 2026 (Request 111, point 1): **a file or a folder put in a mailbox by hand no longer hides the rest of its mail.** lobster-mail lists it with no
+  sender, and `conduct cancel`, `ring`, `waiting`, `check`, `watch`, `ask-restart` and the restart of a feeler then ended with "did not print the expected JSON"
+  or saw nothing of that project. They go on now, and call it "no sender". In `conduct waiting` what lies so in bernstein's own mailbox has a block of its own,
+  `no sender (put in the mailbox by hand, or not to be read)`, and in `--json` a project named `no sender`. `conduct check` wakes nobody for what cannot be read.
 - 30 December 2026 (Request 130, first piece): **what one stray file, one shut file or one passer-by could spoil.** A `.DS_Store` in the template is passed over, and a
   template file that is no text is named. **`conform --all`** goes on past a project with a file that cannot be read ("cannot be checked"), where it blamed the template and
   stopped. **`local-history`** run again on a history that was only begun goes on with it. **`rename-lobster` and `promote-lobster`** hold the project's start lock, refuse while a

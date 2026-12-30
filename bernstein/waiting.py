@@ -7,7 +7,7 @@ PLAN.md ("`conduct waiting`") is the specification. Everything here is a pure fu
 import json
 import re
 
-from bernstein import papers
+from bernstein import maillist, papers
 
 
 def counted(n, one, many=None):
@@ -54,19 +54,8 @@ def repository_line(repo):
 
 def messages(listed, state):
     """[(sender, {"id", "subject", "sent", "state"})] for what `lobster-mail list --json` printed, in its
-    order. ValueError if it is not a list of messages."""
-    found = []
-    try:
-        if not isinstance(listed, list):
-            raise TypeError
-        for m in listed:
-            sender, entry = m["from"], {"id": m["id"], "subject": m["subject"], "sent": m["date"], "state": state}
-            if not all(isinstance(v, str) for v in (sender, *entry.values())):
-                raise TypeError
-            found.append((sender, entry))
-    except (KeyError, TypeError):
-        raise ValueError("not what lobster-mail list --json prints")
-    return found
+    order; the sender is maillist.NO_SENDER where there is none. ValueError if it is not a list of messages."""
+    return [(m["from"], {"id": m["id"], "subject": m["subject"], "sent": m["date"], "state": state}) for m in maillist.read(listed)]
 
 
 def project(name, folders, mailbox, repositories, from_bernstein=(), to_bernstein=()):
@@ -110,7 +99,9 @@ STATES = {"unread": "unread", "claimed": "claimed and not closed"}
 def block(p):
     """The lines of one project's block."""
     note = ""
-    if not p["folders"]:
+    if p["name"] == maillist.NO_SENDER:
+        note = " (put in the mailbox by hand, or not to be read)"
+    elif not p["folders"]:
         note = " (a mailbox with no project folder)" if p["mailbox"] else " (no project folder and no mailbox)"
     elif not p["mailbox"]:
         note = " (no mailbox)"

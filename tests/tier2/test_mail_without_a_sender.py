@@ -28,7 +28,6 @@ def in_box(world, box, *strays):
     lists(world, box, BOX, [*strays, *before])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("box", ["new", "open", "done"])
 def test_cancel_takes_a_stop_back_beside_them(world, signals, box):  # noqa: F811
     claw(world, "fresh", pace="relaxed")
@@ -42,7 +41,6 @@ def test_cancel_takes_a_stop_back_beside_them(world, signals, box):  # noqa: F81
     assert len(sends(world)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_ring_all_rings_the_projects_after_the_one_that_has_them(world):
     names = ["pies-tools", "soups-tools", "stews-tools"]
     folders = {name: world.project(name, "code", sister="") for name in names}
@@ -59,7 +57,6 @@ def test_ring_all_rings_the_projects_after_the_one_that_has_them(world):
     assert len(ran(world, "-p")) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_waiting_reports_every_project_and_lists_what_bernstein_was_left(world):
     world.repo(world.project("recipes-tools", "code", sister=""))
     world.mailboxes(["bernstein", "recipes-tools"])
@@ -91,28 +88,26 @@ def left(factory, *strays):
     factory.boxes[SOUPS]["new"] = len(strays)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_check_counts_a_file_left_unread_as_mail_and_says_it_has_no_sender(world):
     factory = Factory(world).has(SOUPS, "idle")
     factory.look(0)
     left(factory, stray_file(date=iso(-30)))
-    code, out, err = factory.look(4)
+    factory.look(3)
+    code, out, err = factory.look(6)                    # over the five minutes that an idle session's mail may wait
     assert (code, err) == (0, "")
-    assert '1 message unread, for 4 minutes ("note.md" from no sender)' in out
+    assert '1 message unread, for 36 minutes ("note.md" from no sender)' in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_check_wakes_nobody_for_what_nobody_can_claim(world):
     factory = Factory(world).has(SOUPS, "idle")
     factory.look(0)
     left(factory, stray_folder(date=iso(-30)))
     for minutes in (4, 8, 12, 16, 20, 24, 28):
-        assert factory.look(minutes) == (0, f"{at(minutes):%Y-%m-%dT%H:%MZ}: 1 expected at work, 1 awake.\n"
-                                            "soups-tools: awake (idle, its mail watch running), 10%\n", "")
+        assert factory.look(minutes) == (0, (f"{at(minutes):%Y-%m-%dT%H:%MZ}: 1 expected at work, 1 awake.\n"
+                                            "soups-tools: awake (idle, its mail watch running), 10%\n"), "")
     assert factory.did() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_watch_says_what_waits_unread_in_a_project_s_mailbox(world):
     soups(world)
     world.new_mail(BOX, json.dumps([stray_file(date=minutes_ago(11)), stray_folder(date=minutes_ago(12))]))
@@ -122,7 +117,6 @@ def test_watch_says_what_waits_unread_in_a_project_s_mailbox(world):
     assert 'soups-tools: mail waits unread for 12 minutes: "folder cannot be read: Is a directory" from no sender' in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_watch_reads_bernstein_s_mail_beside_them(world):
     soups(world)
     world.new_mail("bernstein", json.dumps([*BOTH, {"id": "m1", "from": BOX, "date": f"{NOW:%Y-%m-%dT%H:%M:%SZ}", "subject": "Re: Request 7",
