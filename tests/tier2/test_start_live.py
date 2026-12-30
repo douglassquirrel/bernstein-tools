@@ -87,19 +87,54 @@ def test_a_cowork_project_is_started_without_reading_it(world):
     assert world.conduct("start", "recipes")[0] == 0 and ran(world, "claude") == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("broken, why", [("not found", "claude was not found"),
                                          ("fails", "claude agents --json failed (exit 1)")])
-def test_a_listing_that_cannot_be_read_is_said_and_the_start_goes_on(world, broken, why):
+def test_where_the_listing_cannot_be_read_no_form_is_opened_until_somebody_has_looked(world, broken, why):
     claw(world)
     if broken == "not found":
         os.remove(os.path.join(world.bin, "claude"))
     else:
         world.fail("claude")
-    code, out, err = world.conduct("start", "soups-tools")
+    for flags in ((), ("--dry-run",), ("--again",), ("--no-form",)):
+        code, out, err = world.conduct("start", "soups-tools", *flags)
+        assert (code, out) == (4, "") and ran(world, "open") == sent(world) == []
+        assert err == (f"conduct: the listing of live sessions could not be read ({why}), so whether a session is alive in its folder is not known: nothing was "
+                       "sent or opened. Run this again; if it says the same, look in the app, and where no session of soups-tools is open there, run it "
+                       "with --looked\n")
+    code, out, err = world.conduct("start", "soups-tools", "--looked")
     assert (code, err) == (0, "") and len(ran(world, "open")) == len(sent(world)) == 1
     assert out.startswith(f"The listing of live sessions could not be read ({why}): whether a session is alive in its "
-                          "folder is not known.\n")
-    assert world.conduct("start", "soups-tools", "--dry-run")[1].startswith("The listing of live sessions could not")
+                          "folder is not known; going on, as you have looked (--looked).\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_it_is_asked_three_times_before_that_is_said(world, monkeypatch):
+    from bernstein import live
+    claw(world)
+    real, asked = live.read, []
+
+    def read(*argv, **more):
+        asked.append(1)
+        return real(*argv, **more) if len(asked) == 3 else (None, "claude agents --json gave no answer in 5 seconds")
+    monkeypatch.setattr(live, "read", read)
+    code, out, err = world.conduct("start", "soups-tools")
+    assert (code, err) == (0, "") and len(asked) == 3 and len(ran(world, "open")) == 1 and "could not be read" not in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_seen_alive_is_never_passed_by_for_having_looked(world):
+    claw(world, ("soups · é", "idle", None))
+    code, _out, err = world.conduct("start", "soups-tools", "--looked")
+    assert code == 3 and "is never started there" in err and ran(world, "open") == sent(world) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("flag", ["--background", "--beside"])
+def test_looked_is_for_a_form_beside_which_nobody_is_known_to_be(world, flag):
+    claw(world)
+    assert world.conduct("start", "soups-tools", "--looked", flag) == (
+        2, "", f"conduct: --looked is not for {flag}, which starts nothing where it cannot see who is there\n")
 
 
 # Request 77 (Settled 208): a session that has just handed over is waited for, up to RESTART_GONE_WAIT, never opened beside
