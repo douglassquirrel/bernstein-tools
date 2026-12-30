@@ -578,16 +578,18 @@ def test_no_verb_names_all_nine_verbs(world):
                                "(conduct --help shows the form)\n"))
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_start_names_the_session_for_the_project_and_the_day_in_the_message_the_link_and_its_report(world):
     world.project("recipes-tools", "code")
     world.duty({"recipes-tools": None})
     code, out, err = world.conduct("start", "recipes-tools")
     assert code == 0, err
     assert "This session's name is \"recipes-tools · 18 October\"." in sent(world)[0]["stdin"]
-    assert "&q=Session%20title%3A%20recipes-tools%20%C2%B7%2018%20October.%20This%20session%20must%20work%20in" in opened(world)[0][0]
+    assert "&q=Before%20you%20press%20send%3A%20set%20the%20model%20to%20Opus%20and%20the%20effort%20to%20High.%20Session%20title%3A%20recipes-tools%20%C2%B7%2018%20October.%20This%20session%20must%20work%20in" in opened(world)[0][0]
     assert "The session is to be named: recipes-tools · 18 October\n" in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_start_takes_a_name_as_data_with_quotes_dollars_and_accents(world):
     world.project("recipes-tools", "code")
     world.duty({"recipes-tools": None})
@@ -596,7 +598,7 @@ def test_start_takes_a_name_as_data_with_quotes_dollars_and_accents(world):
     assert code == 0, err
     assert f"This session's name is \"{name}\"." in sent(world)[0]["stdin"]
     assert opened(world)[0][0].split("&q=")[1].startswith(
-        "Session%20title%3A%20Fix%20%22oven%22%20%24HOME%20%3C%2Fscript%3E%20%C3%A9%5C.%20This%20session")
+        "Before%20you%20press%20send%3A%20set%20the%20model%20to%20Opus%20and%20the%20effort%20to%20High.%20Session%20title%3A%20Fix%20%22oven%22%20%24HOME%20%3C%2Fscript%3E%20%C3%A9%5C.%20This%20session")
     assert f"The session is to be named: {name}\n" in out
 
 

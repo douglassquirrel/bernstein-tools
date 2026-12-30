@@ -11,6 +11,7 @@ from test_conduct_status import COWORK, SID, app_store, entry
 from test_session_setting import calls, ganglion
 
 NAME = "recipes · 18 October"
+SAYS = "The form will say: Before you press send: set the model to Opus and the effort to High.\n"
 MAC = "A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.\n"
 
 
@@ -27,7 +28,7 @@ def asked(link):
 
 
 def first_line(folder, name=NAME):
-    return (f"Session title: {name}. This session must work in {folder}. If your working folder is anything else, "
+    return (f"Before you press send: set the model to Opus and the effort to High. Session title: {name}. This session must work in {folder}. If your working folder is anything else, "
             "say \"the app opened me in the wrong folder\" and stop. Otherwise read START-HERE.txt there and do what "
             "it says, starting with its step 0 before anything else.")
 
@@ -47,6 +48,7 @@ def test_a_ganglion_that_says_cowork_or_nothing_starts_exactly_as_one_with_no_su
     assert "A Claude Cowork session has no tool for naming a session" in calls(world, "send")[0]["stdin"]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_of_a_ganglion_on_the_mac_shows_a_claude_code_session_in_its_folder(world):
     folder = ganglion(world, "SESSION=code")
     before = tree(folder)
@@ -57,11 +59,12 @@ def test_the_dry_run_of_a_ganglion_on_the_mac_shows_a_claude_code_session_in_its
     assert "cowork" not in link and "~/mnt" not in out
     assert out.startswith('Would send to recipes, as bernstein, subject "Start: recipes":\n\nStart (from bernstein, ')
     assert "If you have a tool that names or renames a\nsession" in out and "Claude Cowork" not in out
-    assert out.endswith(f"Would open:\n  {link}\n{MAC}Would name the session: {NAME}\n"
+    assert out.endswith(f"Would open:\n  {link}\n{SAYS}{MAC}Would name the session: {NAME}\n"
                         "Dry run: nothing was sent or opened.\n")
     assert calls(world, "send") == [] and calls(world, "open") == [] and tree(folder) == before
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_start_opens_a_claude_code_session_for_a_ganglion_on_the_mac_and_says_who_sets_its_model(world):
     folder = ganglion(world, "SESSION=code")
     code, out, err = world.conduct("start", "recipes")
@@ -81,6 +84,7 @@ def test_start_opens_a_claude_code_session_for_a_ganglion_on_the_mac_and_says_wh
                    "Ask a bernstein session in the desktop app to set its model and effort to opus, high.\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ganglion_on_the_mac_keeps_its_name_brief_and_pace(world, tmp_path):
     folder = ganglion(world, "SESSION=code")
     brief = tmp_path / "brief.md"

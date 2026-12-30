@@ -166,6 +166,7 @@ def test_render_into_renders_a_feeler_for_the_mac_with_each_claw_where_it_is(wor
 # conduct, for a feeler on the Mac (step 2).
 
 NAME = "agents · 18 October"
+SAYS = "The form will say: Before you press send: set the model to Opus and the effort to High.\n"
 MAC = "A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.\n"
 REL = ".claude/settings.json"
 
@@ -184,7 +185,7 @@ def asked(link):
 
 
 def first_line(folder, name=NAME):
-    return (f"Session title: {name}. This session must work in {folder}. If your working folder is anything else, "
+    return (f"Before you press send: set the model to Opus and the effort to High. Session title: {name}. This session must work in {folder}. If your working folder is anything else, "
             "say \"the app opened me in the wrong folder\" and stop. Otherwise read START-HERE.txt there and do what "
             "it says, starting with its step 0 before anything else.")
 
@@ -200,6 +201,7 @@ def mac_feeler(world, settings=None, line="SESSION=code"):
     return folder, HOOK.replace("ROOT", "'" + world.mail + "'")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_of_a_feeler_on_the_mac_shows_a_claude_code_session_and_the_hook_it_would_put(world):
     folder, _hook = mac_feeler(world)
     before = tree(folder)
@@ -210,11 +212,12 @@ def test_the_dry_run_of_a_feeler_on_the_mac_shows_a_claude_code_session_and_the_
     assert "cowork" not in link and "~/mnt" not in out and "Claude Cowork" not in out
     assert "If you have a tool that names or renames a\nsession" in out
     assert out.endswith(f"Would put the lobster-mail start hook in {os.path.join(folder, REL)}, which is not there.\n"
-                        f"Would open:\n  {link}\n{MAC}Would name the session: {NAME}\n"
+                        f"Would open:\n  {link}\n{SAYS}{MAC}Would name the session: {NAME}\n"
                         "Dry run: nothing was sent or opened.\n")
     assert calls(world, "send") == [] and calls(world, "open") == [] and tree(folder) == before
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_start_puts_the_hook_in_a_feeler_on_the_mac_and_opens_a_claude_code_session_in_its_folder(world):
     folder, hook = mac_feeler(world)
     before = tree(folder)

@@ -123,12 +123,13 @@ def test_the_link_for_a_non_code_project_connects_its_four_folders(tmp_path):
                                   "is not there, say \"the app opened me without the recipes folder\" and stop."))
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_link_for_a_tools_project_opens_claude_code_in_its_folder(tmp_path):
     make(tmp_path, "code/recipes-tools", "code", "recipes")
     q = find_project("recipes-tools", str(tmp_path / "non-code"), str(tmp_path / "code"))
     assert link_for(q, "/m/mail", "/l/lobster-tools", "Fix the \"oven\" & more") == (
         "claude://code/new?folder=" + quote(q.folder) + "&q=" + quote(
-            "Session title: Fix the \"oven\" & more. This session must work in " + q.folder + ". If your working folder is anything else, say \"the app "
+            "Before you press send: set the model to Opus and the effort to High. Session title: Fix the \"oven\" & more. This session must work in " + q.folder + ". If your working folder is anything else, say \"the app "
             "opened me in the wrong folder\" and stop. Otherwise read START-HERE.txt there and do what it says, "
             "starting with its step 0 before anything else."))
 
