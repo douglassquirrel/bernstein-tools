@@ -22,7 +22,7 @@ from bernstein import conduct, localhistory, newlobster
 
 @pytest.mark.parametrize("after, code, ends", [
     (None, 0, "and gave up the duty of mac (last beat 2026-10-18T09:30:00Z).\nrecipes is reset: conduct start recipes will start it afresh.\n"),
-    pytest.param("stale", 3, "Left a note for recipes's next session.\n", marks=pytest.mark.xfail(strict=True, reason="waiting for the code"))])
+    ("stale", 3, "Left a note for recipes's next session.\n")])
 def test_other_words_of_lobster_mails_are_not_taken_for_a_duty_given_up(world, monkeypatch, after, code, ends):
     lost(world)
     answers(world, "The duty of recipes was looked at.")
@@ -35,7 +35,6 @@ def test_other_words_of_lobster_mails_are_not_taken_for_a_duty_given_up(world, m
 
 # --- S3: no answer to the note ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_no_answer_came_to_the_note_it_is_not_said_that_none_was_left(world, monkeypatch):
     lost(world)
     real = subprocess.run
@@ -55,7 +54,6 @@ def test_where_no_answer_came_to_the_note_it_is_not_said_that_none_was_left(worl
 
 # --- I5: a handover on an account that cannot be looked at ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 def test_stop_all_names_last_who_has_handed_over_where_a_session_opened_since_would_not_be_seen(world, dry):
     both(world)
@@ -69,7 +67,6 @@ def test_stop_all_names_last_who_has_handed_over_where_a_session_opened_since_wo
 
 # --- S2: Ctrl-C while GitHub is asked ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_rename_on_github_cut_short_says_that_it_may_have_happened(world, monkeypatch):
     folder = voice(world)
     hub(world)
@@ -89,9 +86,8 @@ def test_a_rename_on_github_cut_short_says_that_it_may_have_happened(world, monk
 
 # --- S4: local-history cut short, and every hook of the template's ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("what, code, words", [(KeyboardInterrupt(), 130, "stopped by Ctrl-C"),
-                                               (OSError(28, "No space left on device"), 5, "a file could not be written (No space left on device)")])
+                                               (OSError(28, "No space left on device"), 5, "a file could not be read or written (No space left on device)")])
 def test_a_history_cut_short_says_what_stands_and_who_was_not_reached(world, monkeypatch, what, code, words):
     folders = [world.outer("pat"), world.outer("sam")]
     world.duty({"pat": None, "sam": None})
@@ -100,7 +96,6 @@ def test_a_history_cut_short_says_what_stands_and_who_was_not_reached(world, mon
     assert got == code and err == (f"local-history: {words}\nAlready made, and left as it is: {folders[0]}/.git\nNot attempted: {folders[1]}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_history_cut_short_before_anything_is_made_says_so(world, monkeypatch):
     folder = world.outer("pat")
     world.duty({"pat": None})
@@ -109,7 +104,6 @@ def test_a_history_cut_short_before_anything_is_made_says_so(world, monkeypatch)
     assert told(lambda: world.local_history(folder)) == (130, "", "local-history: stopped by Ctrl-C; nothing was made\n") and tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_every_hook_of_the_templates_goes_in_also_one_that_conduct_has_no_name_for(world):
     bell = {"hooks": [{"type": "command", "command": "/l/ring-bell"}]}
     template = dict(FULL, hooks=dict(FULL["hooks"], Stop=[bell], PreToolUse=[*FULL["hooks"]["PreToolUse"], bell]))

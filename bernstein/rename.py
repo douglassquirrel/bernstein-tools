@@ -466,6 +466,8 @@ def run(a, s, env, today, out):
             status, answer = r.hub.call("PATCH", f"repos/{OWNER}/{old}", [], data={"name": new})
         except newlobster.Stop as stopped:
             raise Stop(stopped.code, f"{stopped.message}; {unknown}")
+        except KeyboardInterrupt:
+            raise Stop(newlobster.CTRL_C, f"stopped by Ctrl-C; {unknown}")
         if status >= 500:
             raise Stop(5, f"GitHub failed at renaming {OWNER}/{old} ({status}{r.hub.said(answer)}); {unknown}")
         if status != 200:

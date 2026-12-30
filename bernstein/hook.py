@@ -206,6 +206,18 @@ def with_allowed(text, template_text):
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def with_others(text, template_text):
+    """The settings file's text with the template's hooks that are none of the three known here and that it has not, each after the event's own."""
+    data, theirs = json.loads(text), json.loads(template_text)["hooks"]
+    for event, entries in theirs.items():
+        own = data["hooks"].get(event, [])
+        if isinstance(entries, list) and isinstance(own, list):
+            others = [entry for entry in entries if entry not in own and not any(runs(entry, word) for word in (MAIL_WORD, GUARD_WORD, COMPACT_WORD))]
+            if others:
+                data["hooks"][event] = own + others
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
 def allow_added(before, after):
     """The permissions.allow lines of a settings file's text that the text before it had not."""
     own = json.loads(before).get("permissions", {})
@@ -224,7 +236,7 @@ def with_mail(text, template_text):
         for state_in, put_in in ((guard_state, with_guard), (compact_state, with_compact)):
             if state_in(text, template_text) in ("absent", "older"):
                 text = put_in(text, template_text)
-        return with_allowed(text, template_text)
+        return with_allowed(with_others(text, template_text), template_text)
     except NotSettings:
         return None
 

@@ -4,13 +4,14 @@ PLAN.md ("A local history for the folder around a public checkout") is the speci
 (or a dry run), 2 bad arguments or settings or a folder that is not there, 3 refused, 5 a program it ran failed.
 """
 
+import argparse
 import os
 import subprocess
 import time
 
 from bernstein import conduct
 from bernstein.lobsterconf import read_conf_file
-from bernstein.newlobster import Stop, run_program
+from bernstein.newlobster import CTRL_C, Stop, already, run_program
 from bernstein.settings import Parser, SettingsRefused, settings_of
 
 MESSAGE = "Start of this folder's local history (no remote)"
@@ -243,14 +244,10 @@ def run(a, env, out):
                 raise Stop(3, f"a session is on duty for {found['mailbox']} ({holder.get('holder', '?')}): its "
                               f"folder {folder} is not changed while it works. Ask it to hand over first "
                               f"(conduct stop {found['mailbox']}).{NOTHING}")
-    made = []
     for at, (folder, found) in enumerate(looked):
         if not a.dry_run:
-            try:
-                start(folder, found, env, made)
-            except Stop as stopped:
-                rest = ", ".join(each for each, _found in looked[at + 1:])
-                raise Stop(stopped.code, stopped.message + (f"\nNot attempted: {rest}" if rest else ""))
+            a.rest = [each for each, _found in looked[at + 1:]]
+            start(folder, found, env, a.made)
         describe(folder, found, a.dry_run, out)
     if a.dry_run:
         out.write("Dry run: nothing was made.\n")
@@ -261,9 +258,15 @@ def main(argv, env, out, err):
     if "-h" in argv or "--help" in argv:
         out.write(parser().format_help())
         return 0
+    given = argparse.Namespace(made=[], rest=[])            # the histories made so far, and the folders not begun on
     try:
-        run(parser().parse_args(argv), env, out)
+        run(parser().parse_args(argv, given), env, out)
+        return 0
     except Stop as stop:
-        err.write(f"local-history: {stop.message}\n")
-        return stop.code
-    return 0
+        code, words = stop.code, stop.message
+    except KeyboardInterrupt:
+        code, words = CTRL_C, "stopped by Ctrl-C" + (already(given.made) or "; nothing was made")
+    except OSError as why:
+        code, words = 5, f"{why.filename or 'a file'} could not be read or written ({why.strerror})" + (already(given.made) or "; nothing was made")
+    err.write(f"local-history: {words}\n" + (f"Not attempted: {', '.join(given.rest)}\n" if given.rest else ""))
+    return code

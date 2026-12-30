@@ -1026,7 +1026,8 @@ def run(argv, env, what, stdin=None, also_fine=(), cwd=None):
     except OSError as why:
         raise Stop(4, f"{what} could not be run ({why.strerror})")
     except subprocess.TimeoutExpired:
-        raise Stop(4, f"{what} gave no answer in {RUN_LIMIT} seconds" + ("" if stdin is None else ": whether it arrived is not known"))
+        silent = f"{what} gave no answer in {RUN_LIMIT} seconds"
+        raise Stop(4, silent) if stdin is None else PerhapsArrived(4, f"{silent}: whether it arrived is not known")
     detail = (done.stderr or done.stdout).strip()
     if done.returncode in also_fine:
         return done.returncode, detail
@@ -1044,6 +1045,10 @@ def read_listing(s, env):
         return {m["mailbox"]: m for m in listed["mailboxes"]}, list(listed.get("skipped") or [])
     except (ValueError, KeyError, TypeError, AttributeError):
         raise Stop(4, "lobster-mail duty status --all --json did not print the expected JSON")
+
+
+class PerhapsArrived(Stop):
+    """No answer came to a program that was given a message to deliver."""
 
 
 class Changing(Stop):
@@ -2574,6 +2579,9 @@ def say_elsewhere(names, verb, s, env, out, only_alive=False):
 TELL_EVERYBODY = {"stop": "Stop", "dormant": "Dormant", "wake": "Wake", "dream": "Dream"}        # the verbs that send every project a message, and which
 
 
+NO_ACCOUNT = "on a Claude account that is not known, not set up or could not be listed"
+
+
 def last_words(a, s, env, out):
     """The last words of a verb that tells everybody: the projects on duty whose session could not be looked for, each with whether it was sent the message;
     and for a Stop those whose session is on another account than their own. A SCRAM is over only when they are stopped too, and the lines at the top are
@@ -2592,8 +2600,10 @@ def last_words(a, s, env, out):
     if unseen:
         would = "would be " if a.dry_run else ""
         said = ", ".join(f"{name} ({would}sent {f'a {TELL_EVERYBODY[a.verb]}' if name in a.told else 'none'})" for name in unseen)
-        out.write(f"{'WOULD NOT BE SEEN' if a.dry_run else 'NOT SEEN'}, on a Claude account that is not known, not set up or could not be listed: {said}: "
-                  f"look at {'it' if len(unseen) == 1 else 'them'} by hand.\n")
+        out.write(f"{'WOULD NOT BE SEEN' if a.dry_run else 'NOT SEEN'}, {NO_ACCOUNT}: {said}: look at {'it' if len(unseen) == 1 else 'them'} by hand.\n")
+    gone = [name for name, entry in sorted((boxes or {}).items()) if a.verb == "stop" and handed_over(entry) and not own(name, s) and out_of_sight(name)]
+    if gone:
+        out.write(f"HANDED OVER, {NO_ACCOUNT}: {', '.join(gone)}: a session opened there since would not be seen.\n")
     return bool(unseen or a.beyond or a.untold)
 
 
@@ -3803,17 +3813,22 @@ def not_gone(name, duty, s, env):
 
 
 NOT_GIVEN_UP = re.compile(r"^Nothing released: (.*)$", re.MULTILINE)
+GIVEN_UP = re.compile(r"^Duty for \S+ released by ", re.MULTILINE)
 
 
 def given_up(said, name, s, env, err, sleep):
     """What became of the duty once lobster-mail's handover had delivered its note: (True, None) given up; (False, None) it had ended by then;
     (False, why) somebody holds it, or may. said: what run gave: its words, or (DELIVERED, detail) where the note's own copy could not be kept, which
-    says nothing of the duty, so that it is read again."""
-    if not isinstance(said, tuple):
+    says nothing of the duty. Where that is so, or the words are none that are known here, the duty is read again."""
+    if isinstance(said, tuple):
+        err.write(f"conduct: the note reached {name}, but the copy in its sent/ could not be kept (lobster-mail exit {DELIVERED}); it was not left again\n"
+                  f"  {said[1]}\n")
+    else:
         kept = NOT_GIVEN_UP.search(said)
-        return kept is None, None if kept is None or kept[1].startswith("nobody is on duty") else kept[1]
-    err.write(f"conduct: the note reached {name}, but the copy in its sent/ could not be kept (lobster-mail exit {DELIVERED}); it was not left again\n"
-              f"  {said[1]}\n")
+        if kept:
+            return False, None if kept[1].startswith("nobody is on duty") else kept[1]
+        if GIVEN_UP.search(said):
+            return True, None
     entry = duty_now(name, s, env, sleep)
     if entry is None:
         raise Stop(4, f"whether {name} is reset is not known: the note is left, and the duties could not be read again. Look with conduct status")
@@ -3920,8 +3935,12 @@ def reset(a, s, env, today, out, err, sleep):
         said = run([s["LOBSTER_MAIL"], "handover", "--as", a.project, "--session", holder, "--root", s["MAIL_ROOT"], "-"],
                    env, f"lobster-mail handover for {a.project}", stdin=reset_note(today, closed, duty, note), also_fine=(DELIVERED,))
     except Stop as stopped:
-        were = ("Nothing was closed and" if not closed else
-                f"{len(closed)} message{' was' if len(closed) == 1 else 's were'} closed, but")
+        count = f"{len(closed) or 'No'} message{' was' if len(closed) == 1 else 's were'} closed"
+        if isinstance(stopped, PerhapsArrived):
+            raise Stop(stopped.code, f"{stopped.message}\n  {count}. Look in {os.path.join(s['MAIL_ROOT'], a.project, 'new')} before you run conduct reset "
+                                     f"{a.project} again: where a handover of now lies there the note was left, and a second reset would leave a second one"
+                                     + (f"; conduct status says whether the duty of {holder} was given up" if duty else ""))
+        were = "Nothing was closed and" if not closed else f"{count}, but"
         stands = f"; the duty of {holder} stands" if duty else ""
         raise Stop(stopped.code, f"{stopped.message}\n  {were} no note was left{stands}. Run conduct reset "
                                  f"{a.project} again when the cause is mended")
@@ -6025,6 +6044,7 @@ class FactoryLook:
         self.sight, self.there, self.accounts = None, {}, {}         # who is alive, on every account; and by project: its sessions, and its account
         self.on = Accounts({**s, "EVERY_ACCOUNT": True}, env)        # what each project's session is rung with
         self.facts, self.refused = {}, {}         # by project expected: what was seen of it, or why it could not be seen
+        self.strays = {}                          # {project: how many things in its new mail cannot be read}
         self.off_list = set()                     # those on duty that cannot be read, and so were never put on the list
         self.done, self.steps, self.spells, self.last = [], [], {}, None
         self.alive = set()                        # the ids of every session alive
@@ -6139,10 +6159,11 @@ class FactoryLook:
         if why:
             return None, why
         try:
-            found = [{"id": m["id"], "from": m["from"], "subject": m["subject"], "sent": sent_at(m), "urgent": m["urgent"]}
-                     for m in maillist.read(messages) if not m["unreadable"]]
+            listed = maillist.read(messages)
         except ValueError:
             return None, NOT_JSON_MAIL
+        found = [{"id": m["id"], "from": m["from"], "subject": m["subject"], "sent": sent_at(m), "urgent": m["urgent"]} for m in listed if not m["unreadable"]]
+        self.strays[name] = len(listed) - len(found)
         return (None, "a message's date cannot be read") if any(m["sent"] is None for m in found) else (found, None)
 
     def facts_of(self, name, entry, processes):
@@ -6553,7 +6574,7 @@ class FactoryLook:
             rows.append({"project": name, "awake": factorycheck.awake(one, lasting is not None) if known else None,
                          "says": lasting["what"] if lasting else factorycheck.well(one, self.now) if known else "not known at this look",
                          "since": lasting["since"] if lasting else None, "on_since": None if name in self.off_list else self.records[name]["since"],
-                         "faults": faults, "windows": self.full.get(name, [])})
+                         "faults": faults, "windows": self.full.get(name, []), **({"unreadable": self.strays[name]} if self.strays.get(name) else {})})
         return sorted(rows, key=lambda row: row["awake"] is True)
 
     def result(self):
@@ -6600,6 +6621,10 @@ class FactoryLook:
     def row_lines(self, row):
         """A project's lines, the first of which ends with how full its sessions' windows are."""
         first, *more = self.state_lines(row)
+        name, strays = row["project"], row.get("unreadable")
+        if strays:
+            more.append(f"{name}: {factorycheck.plural(strays, 'thing')} in its mailbox cannot be read, so nobody is told of it: look in "
+                        f"{os.path.join(self.s['MAIL_ROOT'], name, 'new')}\n")
         return [first.rstrip("\n") + filling.line_words(row["windows"]) + "\n", *more]
 
     def state_lines(self, row):

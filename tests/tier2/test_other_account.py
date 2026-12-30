@@ -187,7 +187,7 @@ def test_stop_all_says_it_last_with_nobody_to_stop_and_where_the_stop_fails(worl
     world.listing([entry(STEWS, None, handover=True), entry(SOUPS)])
     world.live([])
     code, out, _ = world.conduct("stop", "--all")
-    assert code == 0 and out.splitlines()[-1] == "Nobody is on duty anywhere but bernstein: nothing to stop."       # it has handed over
+    assert code == 0 and "Nobody is on duty anywhere but bernstein: nothing to stop.\n" in out       # it has handed over
     world.listing([entry(STEWS, "fresh"), entry(SOUPS, "fresh")])
     world.live([session(folder) for folder in folders])
     code, out, _ = world.conduct("stop", "--all", "--wait", "10")

@@ -2894,6 +2894,13 @@ real ones.
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md), [30 December, the morning](docs/NOTES-FOR-USERS-to-2026-12-30.md).
 
 - 30 December 2026 (Request 163): **`set-conf` sets `bashOutputMaxChars` in `.claude/settings.json`,** or takes it out with an empty value. `conduct start` and `conform` leave it.
+- 30 December 2026 (gardener's reading): **what is not known, or was not done, is said.** `conduct reset` reads the duty again where lobster-mail's words are none it knows,
+  and where no answer came to its note it says to look for it before a second reset. `conduct stop --all` ends with `HANDED OVER, on a Claude account that …: NAME` for one
+  that handed over where a session opened since would not be seen (the exit code is as it was). `conduct check` has a line for a mailbox in which something cannot be read, and
+  `unreadable`, how many, in that row of `--json`; it still wakes nobody for it. `rename-lobster --github` stopped by Ctrl-C while it asks GitHub (exit 130) says that the
+  repository may be renamed. `local-history` stopped by Ctrl-C (130) or a full disk (5) says what was made and which folders it did not reach. A start that puts the
+  template's hooks in brings all of them, not only the three it knows. **`conduct restart`:** a note of this day said that it opens no form where its last look at the live
+  sessions fails. That is so where an earlier look had answered; where none did, it says so and opens the form, as before.
 - 30 December 2026 (gardener's reading): **a project that has turned its hooks off is named.** Where `.claude/settings.local.json`, or else `.claude/settings.json`, has
   `"disableAllHooks": true`, no mail hook and no guard runs, and `conduct start` said that all was well. Now it says `BEWARE: "disableAllHooks" is true in …`, in the dry
   run too, the Start message tells the session, and `conform` lists `hooks that run`. The line is never changed and the start goes on (exit 0). A start that puts the

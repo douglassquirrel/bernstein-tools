@@ -104,11 +104,11 @@ def test_check_wakes_nobody_for_what_nobody_can_claim(world):
     left(factory, stray_folder(date=iso(-30)))
     for minutes in (4, 8, 12, 16, 20, 24, 28):
         assert factory.look(minutes) == (0, (f"{at(minutes):%Y-%m-%dT%H:%MZ}: 1 expected at work, 1 awake.\n"
-                                            "soups-tools: awake (idle, its mail watch running), 10%\n"), "")
+                                            "soups-tools: awake (idle, its mail watch running), 10%\nsoups-tools: 1 thing in its mailbox cannot be read, so "
+                                            f"nobody is told of it: look in {world.mail}/soups-tools/new\n"), "")
     assert factory.did() == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("count, words", [(1, "1 thing in its mailbox cannot be read"), (2, "2 things in its mailbox cannot be read")])
 def test_check_says_that_something_there_cannot_be_read_and_wakes_nobody_for_it(world, count, words):
     factory = Factory(world).has(SOUPS, "idle")
