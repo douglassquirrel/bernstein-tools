@@ -129,3 +129,15 @@ def test_a_file_with_words_of_the_projects_own_is_still_left_alone(world, named)
     put(folder, "RULES.md", b"Our own rules.\n")
     assert "RULES.md, a file of the project's own" in world.conform("soups-tools")[1]
     assert world.conduct("start", "soups-tools")[0] == 0 and tree(folder)["RULES.md"] == b"Our own rules.\n"
+
+
+@SHUT
+def test_promote_lobster_names_the_feelers_file_that_cannot_be_read_and_changes_nothing(world):
+    folder = a_feeler(world)
+    path = os.path.join(folder, "START-HERE.txt")
+    os.chmod(path, 0)
+    try:
+        code, out, err = world.promote("trial", "trial")
+    finally:
+        os.chmod(path, 0o644)
+    assert (code, out) == (4, "") and err == f"promote-lobster: {path} cannot be read (Permission denied): check its permissions; nothing was changed\n"

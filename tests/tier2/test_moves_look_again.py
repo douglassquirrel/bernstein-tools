@@ -122,3 +122,23 @@ def test_whoever_came_since_the_first_look_is_seen_before_a_claw_is_renamed(worl
     before = tree(folder)
     code, out, err = world.rename(*RENAME)
     assert (code, out) == (3, "") and words[0] in err and err.endswith("nothing was changed\n") and tree(folder) == before
+
+
+def test_duties_that_cannot_be_read_just_before_the_move_are_not_taken_for_nobody(world, monkeypatch):
+    folder, real = voice(world), rename.left_lines
+
+    def meanwhile(*given):
+        world.fail("lobster-mail:duty")
+        return real(*given)
+    monkeypatch.setattr(rename, "left_lines", meanwhile)
+    before = tree(folder)
+    code, out, err = world.rename(*RENAME)
+    assert (code, out) == (5, "") and "lobster-mail duty status --all" in err and err.endswith("nothing was changed\n") and tree(folder) == before
+
+
+def test_a_name_that_is_no_projects_makes_no_lock(world):
+    voice(world)
+    for run in (lambda: world.rename("../voice-tools", "cast-tools"), lambda: world.conduct("start", "../voice-tools")):
+        code, out, _err = run()
+        assert code in (2, 3) and out == ""
+    assert not os.path.exists(os.path.dirname(lock(world, "x")))

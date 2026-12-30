@@ -1,6 +1,7 @@
 """SESSION=code in a feeler's lobster.conf: a feeler may run as a Claude Code session on the Mac, as a ganglion
 may (PLAN.md, "A feeler on the Mac: SESSION=code", Settled 176)."""
 
+import json
 import os
 
 import pytest
@@ -235,19 +236,21 @@ def test_start_puts_the_hook_in_a_feeler_on_the_mac_and_opens_a_claude_code_sess
     assert (code, err) == (0, "") and "start hook" not in out and tree(folder) == dict(before, **{REL: hook.encode()})
 
 
-def test_a_feelers_settings_file_without_the_hook_is_replaced_whole_and_kept_as_it_was(world):
+def test_the_templates_hooks_go_in_beside_a_feelers_own_settings_and_the_file_is_kept_as_it_was(world):
     own = '{"env": {"HETZNER_HOST": "gpu-1"}}\n'
     folder, hook = mac_feeler(world, own)
     before = tree(folder)
     kept = "_to_delete/before-hook-2026-10-18-0940/.claude/settings.json"
     code, out, err = world.conduct("start", "--dry-run", "agents")
     assert (code, err) == (0, "")
-    assert (f"Would replace {os.path.join(folder, REL)}, which has no lobster-mail start hook for {world.mail}, with "
-            f"the template's, keeping the file as it is in {os.path.join(folder, kept)}\n") in out
+    assert (f"Would put the template's hooks in {os.path.join(folder, REL)}, which has no lobster-mail start hook for {world.mail}, beside what it holds, "
+            f"keeping the file as it is in {os.path.join(folder, kept)}\n") in out
     assert tree(folder) == before
     code, out, err = world.conduct("start", "agents")
     assert (code, err) == (0, "")
-    assert tree(folder) == dict(before, **{REL: hook.encode(), kept: own.encode()})
+    after = tree(folder)
+    assert json.loads(after.pop(REL)) == dict(json.loads(hook), **json.loads(own)) and after.pop(kept) == own.encode()
+    assert after == {rel: held for rel, held in before.items() if rel != REL}
 
 
 @pytest.mark.parametrize("template_hook, why", [
