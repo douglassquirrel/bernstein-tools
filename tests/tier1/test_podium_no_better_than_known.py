@@ -19,7 +19,6 @@ def foot(usage):
 
 # --- the week used, at the foot of Now and By result ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how, said", [
     ({"weekly": 42, "estimate": {"low": 70.0, "high": 72.0}}, "about 71% of the week used"),
     ({"weekly": 42, "estimate": {"low": 70.0, "high": 72.0}, "age": 22, "stale": True}, "about 71% of the week used (reading 22 h old)"),
@@ -39,7 +38,6 @@ def test_the_foot_gives_a_new_reading_as_it_is(how, said):
 
 # --- models with no price ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_models_with_no_price_are_named_on_the_fuel_page_and_in_the_block():
     usage = found(unpriced=["claude-new-1", "claude-<b>"])
     said = unescape(podium.usage_strip(usage, NOW))
@@ -58,7 +56,6 @@ def test_nothing_is_said_of_prices_where_every_model_has_one_or_it_is_not_known(
 
 # --- a session whose state is not known ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("status, said", [(None, "status not known"), (7, "status not known"), ("compacting", "compacting")])
 def test_a_session_in_no_known_state_is_never_called_idle(status, said):
     row = alive("soups", status=status)
@@ -73,28 +70,24 @@ def test_with_no_last_reply_known_either_only_its_state_is_said():
     assert "last reply" not in text(one(view([alive("soups", status=None, last=None)]), "soups"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("how", [{"asked": True}, waits(["user"])])
 def test_one_in_no_known_state_that_waits_for_him_is_under_needs_you_and_in_the_count(how):
     row = alive("soups", status=None, **how)
     assert groups(view([row])) == {"needs": ["soups"]} and nowpage.needs_count([row], NOW) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_in_no_known_state_that_waits_for_a_project_is_there():
     assert groups(view([alive("soups", status="compacting", **waits(["stews"], words="waiting for stews: a tool"))])) == {"project": ["soups"]}
 
 
 # --- a time a little later than the page's own ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_sent_while_the_page_waited_has_waited_under_a_minute():
     row = dict(without("soups"), start_waiting={"sent": iso(NOW.replace(second=30)), "link": "claude://code/new?q=x"})
     line = text(one(view([row]), "soups"))
     assert "under a minute" in line and "unknown" not in line
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("minutes", [None, -3])
 def test_a_length_of_time_is_never_cut_off(minutes):
     assert podium.span(minutes) == "under a minute"

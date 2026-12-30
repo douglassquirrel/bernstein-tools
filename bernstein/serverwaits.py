@@ -65,7 +65,7 @@ def kind(command):
         return None
     at = program(words, "after-job")
     if at is not None:
-        rest = words[at + 1:]
+        rest = " ".join(words[at + 1:]).replace("--card-job=", "--card-job ").split()
         if "--card-job" in rest:
             given = rest.index("--card-job") + 1
             return wait("card", number(rest[given] if given < len(rest) else None), "after-job", rest)

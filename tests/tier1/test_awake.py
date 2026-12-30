@@ -135,7 +135,6 @@ def test_of_bernstein_rung_it_says_that_it_was_rung():
     assert said(look(row("bernstein", ASLEEP)))[1].endswith("bernstein asleep · 4 min idle, with no mail watch running; it was rung")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("strip", [False, True])
 def test_a_look_of_a_time_still_to_come_is_no_look_of_just_now(strip):
     trouble, html = said(look(row("soups"), ago=-30), strip=strip)              # the Mac's clock was set back

@@ -3686,10 +3686,10 @@ def cancel(a, s, env, today, out, err, sleep):
         closed = ", which its session had closed already," if stop.closed else ""
         out.write(f"Sent the withdrawal of the Stop of {stop.at:%H:%M}Z ({stop.id}){closed} to {name}.\n")
         bells.ring(name, entry, out)
-        bells.finish()
-    if text is None:
-        raise Stop(4, f"the processes on this Mac could not be listed ({why}), so nothing was ended: if a conduct stop or restart for "
-                      f"{name} is still running, end it yourself")
+    if text is None:            # said first, and with its own code: a ring that failed as well is the smaller matter
+        bells.undone.insert(0, f"the processes on this Mac could not be listed ({why}), so nothing was ended: if a conduct stop or restart for "
+                               f"{name} is still running, end it yourself")
+    bells.finish()
 
 
 def not_gone(name, duty, s, env):

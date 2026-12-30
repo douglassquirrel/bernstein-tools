@@ -3,6 +3,8 @@ as one quiet line when everyone expected at work is awake, and otherwise as who 
 never looked, is said as plainly as a project that is gone: it must not look like a quiet factory. Only text is made here; nothing is read or run.
 """
 
+import datetime
+
 from bernstein import factorycheck, succession
 from bernstein.atwork import when_of
 from bernstein.podium import e, span
@@ -30,6 +32,9 @@ def in_order(rows, order):
     """bernstein first, then as the order has them, then the rest by name."""
     places = {name: place for place, name in enumerate(["bernstein", *order])}
     return sorted(rows, key=lambda row: (places.get(row["project"], len(places)), row["project"]))
+
+
+WHILE_WAITING = datetime.timedelta(minutes=2)          # a look may be made while the page waits for conduct, and is then later than the page's time
 
 
 def since_words(when, now):
@@ -65,6 +70,9 @@ def stopped_words(told, look, now):
     if look is None:
         said = f"Nobody looks whether those expected at work are awake: {NOT_RUN}." if told["every"] == 0 else (
             "Nobody has looked yet whether those expected at work are awake.")
+    elif now - when_of(look["looked"]) < -WHILE_WAITING:
+        said = f"{STOPPED}: its last look is of a time still to come, {succession.said(look['looked'], now)}." + (
+            f" {NOT_RUN}." if told["every"] == 0 else "")
     elif not now - when_of(look["looked"]) <= factorycheck.GAP:
         said = f"{STOPPED}: it last looked {since_words(look['looked'], now)} ago." + (f" {NOT_RUN}." if told["every"] == 0 else "")
     if told["why"]:

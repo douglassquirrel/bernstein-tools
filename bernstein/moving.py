@@ -117,6 +117,9 @@ def step(jobs, cpu, net, state, now, limits):
             said["cpu"] = cpu_rose * scale
             said["bytes"] = None if bytes_rose is None else int(bytes_rose * scale)
             said["moving"] = round(said["cpu"], 4) >= limits["cpu"] or (said["bytes"] is not None and said["bytes"] >= limits["bytes"])
+            first = before["procs"].get(str(one["pid"]))
+            if not said["moving"] and gap > REFERENCE and not (isinstance(first, dict) and first.get("cmd") == one["commands"].get(one["pid"], "")):
+                said["moving"] = None          # begun since that look: what it did in its own short time was spread over the whole gap
             again = kept.get(str(one["pid"]))
             if isinstance(again, dict) and isinstance(again.get("moving"), bool):
                 said.update(moving=again["moving"], cpu=again.get("cpu"), bytes=again.get("bytes"))

@@ -113,7 +113,6 @@ def test_a_listing_that_cannot_be_read_gives_the_reason(ran, why):
     assert serverwaits.read("/bin/ps", {}, run=ran) == (None, why)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_card_job_given_with_equals_is_a_wait_for_the_card():
     found = serverwaits.kind("/x/after-job aws --card-job=241 --who=soups")
     assert (found["what"], found["job"], found["who"]) == ("card", 241, "soups")

@@ -433,8 +433,9 @@ def tokens_item(row):
 
 
 def span(minutes):
-    """A length of time in whole minutes, as the page says it."""
-    if minutes == 0:
+    """A length of time in whole minutes, as the page says it. A time a little later than the page's own, which is taken before conduct is asked,
+    gives none (nowpage.minutes_since) or fewer than nought."""
+    if minutes is None or minutes <= 0:
         return "under a minute"
     return ago(minutes)[: -len(" ago")]
 
@@ -964,6 +965,8 @@ def usage_strip(found, now):
         said.append(f"Fable bar {fuel.g(fable['used'])}% used.")
     said.append(f"Last 3 h {per_hour(rates['3h'])}, last 24 h {per_hour(rates['24h'])}." if rates
                 else "no dollar figures (no prices file, or no transcripts to count).")
+    if fuel.unpriced_note(found)[0]:
+        said.append(fuel.unpriced_note(found)[0])
     if line and not ahead:
         said.append(f"Budget line ${line['low']:.2f} to ${line['high']:.2f} an hour.")
     if rate_note(found):

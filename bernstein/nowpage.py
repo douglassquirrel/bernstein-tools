@@ -99,13 +99,14 @@ def session_of(row, now):
     reported = row.get("reported") if isinstance(row.get("reported"), dict) else {}
     words = text_of(reported, "status") if waiting else None
     last, status = text_of(live, "last_reply"), live.get("status")
+    resting = status not in ("waiting", "busy")          # idle, or in no state known here: it may wait for him as an idle one does
     said_since = text_of(row, "waiting_since")
     record = app_record(row)
     app = record.get("summary") if (isinstance(record.get("summary"), dict) and record["summary"].get("newest") is True
                                     and record["summary"].get("passed_over") is not True) else {}      # Request 107: not about a keep-warm turn
     wanted = text_of(app, "needs_action") or ""
     app_asks = bool(app) and (app.get("asks_user") is True or (app.get("category") == "blocked" and wanted != ""))     # Request 102
-    if status == "waiting" or (status == "idle" and (live.get("asked") is True or user or (app_asks and not others))):
+    if status == "waiting" or (resting and (live.get("asked") is True or user or (app_asks and not others))):
         group = "needs"
         begun = [w for w in ((said_since if user else None), last) if stamp(w)]
         since = min(begun, key=stamp) if begun else None
@@ -116,9 +117,9 @@ def session_of(row, now):
             why = wanted
         else:
             why = "its last reply ends in a question" if live.get("asked") is True else "waiting for you"
-    elif status == "idle" and others:
+    elif resting and others:
         group, why, since = "project", "waiting for " + ", ".join(others), said_since or last
-    elif status == "idle" and stamp(last) and stamp(record.get("focused")) and stamp(last) > stamp(record["focused"]):
+    elif resting and stamp(last) and stamp(record.get("focused")) and stamp(last) > stamp(record["focused"]):
         group, since = "new", last     # a real reply he has not opened since (Request 102)
         why = text_of(app, "detail") or "has a reply for you"
     elif status == "busy":
@@ -126,7 +127,7 @@ def session_of(row, now):
     elif background_of(live) is not None:
         group, why, since = "working", "in the background", None        # Request 100: no tokens, but something is being done
     else:
-        group, why, since = "idle", "idle", last
+        group, why, since = "idle", status if isinstance(status, str) else "status not known", last
     return {"row": row, "group": group, "since": since, "words": words if words and group != "idle" else None,
             "why": why, "others": others, "last": last, "live": live,
             "background": background_of(live) if status != "busy" else None, "doing": doing_of(live, group)}
@@ -286,7 +287,9 @@ def session_html(found, by_name, now):
         said = e(found["doing"]["words"]) if found["doing"] else "working"
     else:
         replied = minutes_since(found["last"], now)
-        said = "idle" + (f" {span(replied)}" if replied is not None else "")
+        said = e(found["why"])
+        if replied is not None:
+            said += f" {span(replied)}" if found["why"] == "idle" else f"; last reply {span(replied)} ago"
     small = ""
     if group == "working" and found["words"]:
         small = f'<span class="small">{e(found["words"])}</span>'
@@ -321,11 +324,9 @@ def foot(rows, top, usage, token, now):
     up = server.get("up") if isinstance(server, dict) else None
     if isinstance(up, dict) and up.get("state") in ("up", "not answering"):
         parts.append("server " + up["state"])
-    newest = usage.get("newest") if isinstance(usage, dict) else None
-    ends = newest.get("resets_in_hours") if isinstance(newest, dict) else None
-    if (isinstance(newest, dict) and isinstance(newest.get("weekly"), (int, float))
-            and isinstance(ends, (int, float)) and not isinstance(ends, bool) and ends > 0):      # a week that has ended has no figure
-        parts.append(f"{newest['weekly']}% of the week used")
+    used = fuel.used_words(usage)
+    if used:
+        parts.append(used)
     html = f'<p class="foot">{e("; ".join(parts))}</p>' if parts else ""
     wrong = ([unread] if unread else []) + podium.accounts_said(top)
     named = [f"{r['mailbox']}: {r['live_note']}" for r in rows if isinstance(r.get("live_note"), str) and r["live_note"]]
@@ -488,8 +489,8 @@ def strip_words(found, now):
     if group == "working":
         return (found["doing"]["words"] if found["doing"] else "working"), ""
     if group == "idle":
-        replied = minutes_since(found["last"], now)
-        return "idle", (f" {span(replied)}" if replied is not None else "")
+        replied = minutes_since(found["last"], now) if found["why"] == "idle" else None        # how long it is in another state is not known
+        return found["why"], (f" {span(replied)}" if replied is not None else "")
     said = (GROUP_SAYS.sub("", found["words"]) if found["words"] else "") or (found["why"] if group in ("needs", "new") else "")
     if group == "project":
         said = "waiting for " + ", ".join(found["others"]) + (f": {said}" if said else "")

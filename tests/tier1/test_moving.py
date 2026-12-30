@@ -229,7 +229,6 @@ def test_a_job_with_no_kept_verdict_among_those_kept_is_compared_as_it_is():
 
 # --- a job begun since a look that is long ago (Request 134, 9 d) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_job_begun_since_a_look_long_ago_is_not_yet_known_where_it_does_not_show_that_it_moves():
     before = look({200: 0.0, 201: 5.0}, {200: 0, 201: 0})
     new = {"pid": 300, "tree": [300], "command": "render", "commands": {300: "render"}}

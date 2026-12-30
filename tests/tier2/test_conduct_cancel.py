@@ -426,7 +426,6 @@ def test_the_dry_run_says_that_the_processes_could_not_be_listed(world, signals)
     nothing_done(world, signals)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ring_that_fails_does_not_hide_that_nothing_could_be_ended(world, signals):
     claw(world, "fresh", pace="relaxed")
     mail(world, ("m1", 28))

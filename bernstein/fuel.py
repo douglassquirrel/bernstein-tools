@@ -125,6 +125,16 @@ def source_note(usage):
             "usage source not known" if age is None else f"usage source {ago(age)} old")
 
 
+def unpriced_note(usage):
+    """(the sentence, the block's short line) for the models whose replies are not in the dollars because no price is known for them; (None, None)
+    where there are none or it is not said."""
+    names = usage.get("unpriced") if isinstance(usage, dict) else None
+    if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):
+        return None, None
+    return (f"Not in the dollars, having no price: {', '.join(names)}.",
+            "1 model has no price" if len(names) == 1 else f"{len(names)} models have no price")
+
+
 def minute_of(text):
     """A time of quartermaster-tools' forecast (`lasts_to`, `reaches`: YYYY-MM-DDTHH:MMZ), or None."""
     try:
@@ -427,7 +437,8 @@ def model(usage, now):
         return None
     got = {"state": "none", "why": None, "why_short": None, "stale": None, "stale_short": None, "gauge": None, "burn": None, "burn_why": None,
            "burn_why_short": None, "road": None, "down": None, "credits": None, "credits_short": None, "title": "",
-           "rate_note": None, "rate_note_short": None, "source_note": None, "source_note_short": None, "fable": None, "forecast": None}
+           "rate_note": None, "rate_note_short": None, "source_note": None, "source_note_short": None, "unpriced": None, "unpriced_short": None,
+           "fable": None, "forecast": None}
     if isinstance(usage, str):
         got["why"] = got["why_short"] = "not known: " + " ".join(usage.split())
         got["title"] = got["why"]
@@ -435,6 +446,7 @@ def model(usage, now):
     if not isinstance(usage, dict):
         usage = {}
     got["source_note"], got["source_note_short"] = source_note(usage)
+    got["unpriced"], got["unpriced_short"] = unpriced_note(usage)
     got["burn"], got["burn_why"] = burn_of(usage)
     if got["burn_why"]:
         got["burn_why_short"] = "no dollar figures" if got["burn_why"] == NO_FIGURES else "no hourly figures"
@@ -509,6 +521,19 @@ def fable_words(fable, meant=None):
             + (f"; quartermaster-tools' forecast for it: {', '.join(told)}." if told else "."))
 
 
+def used_words(usage):
+    """"about 71% of the week used (reading 22 h old)", for a page with no gauge: what the gauge goes by, and the reading's age once it is old; None
+    where there is no figure for now."""
+    newest = usage.get("newest") if isinstance(usage, dict) else None
+    gauge = gauge_of(newest, usage.get("estimate")) if isinstance(newest, dict) else None
+    if gauge is None:
+        return None
+    weekly, used = num(newest["weekly"]), 100.0 - gauge["left"]
+    said = f"{g(weekly)}%" if abs(used - weekly) < 0.5 or weekly >= 100 else f"about {whole(used)}%"
+    age = num(newest.get("age_hours")) if newest.get("stale") is True else None
+    return f"{said} of the week used" + (f" (reading {ago(age)} old)" if age is not None else "")
+
+
 def hover(got, usage, newest):
     """Each picture's figures in words, that the dollars are list prices, and which clock the times are in."""
     gauge, burn, road = got["gauge"], got["burn"], got["road"]
@@ -538,10 +563,7 @@ def hover(got, usage, newest):
     else:
         said.append(road["words"] + (" at the last 24 hours' rate" if road["ends"] else "") + (f"; {road['small']}" if road["small"] else "")
                     + ". Times are UTC.")
-    if got["rate_note"]:
-        said.append(got["rate_note"])
-    if got["source_note"]:
-        said.append(got["source_note"])
+    said.extend(got[key] for key in ("unpriced", "rate_note", "source_note") if got[key])
     if got["stale"]:
         said.append(got["stale"][0].upper() + got["stale"][1:] + ".")
     if got["credits"]:
@@ -633,6 +655,8 @@ def html(usage, now, token=""):
         inside += fable_html(got["fable"])
     if got["burn"] or got["burn_why"]:
         inside += burn_html(got["burn"], got["burn_why_short"])
+    if got["unpriced_short"]:
+        inside += f'<span class="fnote">{e(got["unpriced_short"])}</span>'
     if got["down"]:
         inside += down_html(got["down"])
     if got["rate_note_short"]:
