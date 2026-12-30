@@ -828,7 +828,9 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   command ends, however it ends, so a file left there hinders nobody. A dry run takes none. Where the folder cannot be made or written: exit 4, nothing sent.
 - **`start`** refuses if a session is already on duty for the project, or if one is alive in its folder (`claude agents
   --json`; a Claude Code session on the Mac only), since a second is never started there: exit 3. Where the listing
-  cannot be read, it says so and goes on. One exception (Settled 208): when nobody is on duty and the project's own
+  cannot be read, it is asked for three times, and then nothing is sent or opened: exit 4. Look in the app then, and where no session of the project is open
+  there, run it with **`--looked`**, which opens the form all the same (one that is seen alive is still refused; not with `--background` or `--beside`; podium's
+  Start has no such button: run it in Terminal). One exception (Settled 208): when nobody is on duty and the project's own
   handover in its mailbox is less than ten minutes old, the session alive there is probably still closing, so `start`
   first waits up to `RESTART_GONE_WAIT` seconds (default 120), every 10, for it to go (`A session is alive in its folder
   and PROJECT handed over at HH:MMZ: waiting up to N seconds for it to go.`, then `It has gone, after N seconds.`), and
@@ -2925,6 +2927,9 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 30 December 2026 (Request 131, point 2): **`conduct start` opens no form where it could not see whether a session of the project is alive:** where the listing of live sessions cannot be read in
+  three looks it ends with 4, and nothing is sent or opened (until now it said so and went on). **New flag `--looked`:** you have looked in the app, no session of the project is open there, and the
+  form is to be opened all the same. podium's Start says the same and has no such button. `restart` is as it was.
 - 30 December 2026 (gardener's four points on the notes below): `conduct stop` now **ends with 6 where it passes over a session known not to have handed over** (an old one and one opened since in the
   same folder), no longer with 0, and with `--no-ring` names one opened since. In a wait, a look that fails does not make an old handover an answer, and a session closed without a handover is not said
   to have handed over (exit 5). `conduct restart` refused because another session was opened meanwhile says so, and gives no line that would stop that one; a form that cannot be opened a second time

@@ -87,7 +87,6 @@ def test_a_cowork_project_is_started_without_reading_it(world):
     assert world.conduct("start", "recipes")[0] == 0 and ran(world, "claude") == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("broken, why", [("not found", "claude was not found"),
                                          ("fails", "claude agents --json failed (exit 1)")])
 def test_where_the_listing_cannot_be_read_no_form_is_opened_until_somebody_has_looked(world, broken, why):
@@ -108,7 +107,6 @@ def test_where_the_listing_cannot_be_read_no_form_is_opened_until_somebody_has_l
                           "folder is not known; going on, as you have looked (--looked).\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_is_asked_three_times_before_that_is_said(world, monkeypatch):
     from bernstein import live
     claw(world)
@@ -122,14 +120,12 @@ def test_it_is_asked_three_times_before_that_is_said(world, monkeypatch):
     assert (code, err) == (0, "") and len(asked) == 3 and len(ran(world, "open")) == 1 and "could not be read" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_seen_alive_is_never_passed_by_for_having_looked(world):
     claw(world, ("soups · é", "idle", None))
     code, _out, err = world.conduct("start", "soups-tools", "--looked")
     assert code == 3 and "is never started there" in err and ran(world, "open") == sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("flag", ["--background", "--beside"])
 def test_looked_is_for_a_form_beside_which_nobody_is_known_to_be(world, flag):
     claw(world)

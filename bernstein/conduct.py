@@ -807,7 +807,7 @@ NO_FORM_HELP = ("open no form: print what the session that runs this is to pass 
 def parser():
     p = Parser(prog="conduct", description="Start a lobster project's session, or ask a running one to "
                "hand over and stop, by mail as bernstein.",
-               epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--beside [--keep-old WHY]] [--dry-run]\n"
+               epilog="conduct start <project> [--brief FILE] [--pace LEVEL] [--name TEXT] [--again] [--looked] [--beside [--keep-old WHY]] [--dry-run]\n"
                       "                [--no-form] [--background [--permission-mode MODE] [--isolation HOW]]\n"
                       "conduct stop <project> | --all [--wait SECONDS] [--keep] [--no-ring] [--dry-run]\n"
                       "conduct finish <feeler> [--dry-run]\n"
@@ -849,6 +849,8 @@ def parser():
                    "running, open the next one at once beside it, in place of waiting for it to go")
     s.add_argument("--keep-old", metavar="WHY", help="with --beside: the new session is told to leave the old one open, and why (one line), in "
                    "place of archiving it")
+    s.add_argument("--looked", action="store_true", help="where the listing of live sessions cannot be read: open the form all the same, since "
+                   "you have looked in the app and no session of the project is open there")
     s.add_argument("--no-form", action="store_true", help=NO_FORM_HELP)
     s.add_argument("--background", action="store_true", help="start the session with claude --bg, in place of opening "
                    "it in the app, so that nobody need be at the Mac")
@@ -1590,11 +1592,14 @@ def compaction_hook(project, s, env, today, hook_found, guard_found, guard_text)
 def folder_free(project, s, env, undone, allowed=(), out=None):
     """Stop if a session is alive in this project's folder, on duty or not, on whatever Claude account; undone is what was not done ("opened" or
     "started"). allowed: the ids of sessions that may be (conduct restart's own, which have handed over). out: where each timed run passed over is said,
-    and an account that could not be looked at. Returns why the listing of the project's own account could not be read, or None: then it is known that
-    none other is."""
-    sight = Sight(s, env, claude_accounts.folders(s, env["HOME"]))
+    and an account that could not be looked at. Returns why the listing of the project's own account could not be read in LISTING_TRIES looks, or None:
+    then it is known that none other is."""
+    for _ in range(LISTING_TRIES):
+        sight = Sight(s, env, claude_accounts.folders(s, env["HOME"]))
+        every, why = sight.of(project.folder, claude_accounts.of_run(s))
+        if why is None:
+            break
     refuse_elsewhere(project.name, project.folder, s, env, f"nothing was sent or {undone}", out, sight)
-    every, why = sight.of(project.folder, claude_accounts.of_run(s))
     there = [session for session in every if session["id"] not in allowed]
     if there:
         one = len(there) == 1
@@ -1979,6 +1984,10 @@ def start(a, s, env, today, out, err, sleep):
     """conduct start. True where the opening is left to the app's start_session (--no-form): no form was opened."""
     if a.no_form and a.background:
         raise Stop(2, "--no-form is not for --background, which opens no form")
+    looked = getattr(a, "looked", True)         # conduct restart gives none: it has looked by itself
+    for flag, given in (("--background", a.background), ("--beside", getattr(a, "beside", False))):
+        if getattr(a, "looked", False) and given:
+            raise Stop(2, f"--looked is not for {flag}, which starts nothing where it cannot see who is there")
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, facts.refusal(a.facts_to))
     if a.name is not None and name_refusal(a.name):
@@ -2079,9 +2088,12 @@ def start(a, s, env, today, out, err, sleep):
         elif restarting is None and entry.get("duty") is None and entry.get("handover_waiting"):
             allowed |= gone_since_handover(a, project, s, env, today, out, sleep)
         why = folder_free(project, s, env, "opened", allowed, out)
+        if why and not looked:
+            raise Stop(4, f"the listing of live sessions could not be read ({why}), so whether a session is alive in its folder is not known: nothing was sent or "
+                          f"opened. Run this again; if it says the same, look in the app, and where no session of {a.project} is open there, run it with --looked")
         if why:
             out.write(f"The listing of live sessions could not be read ({why}): whether a session is alive in its folder "
-                      "is not known.\n")
+                      f"is not known{'; going on, as you have looked (--looked)' if hasattr(a, 'looked') else ''}.\n")
     if old:
         out.write(beside.out_line(old, old_at, keep))
     elif keep:
