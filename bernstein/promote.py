@@ -16,12 +16,10 @@ import subprocess
 from types import SimpleNamespace
 
 from bernstein import (
-    claude_accounts,
     conduct,
     conform,
     facts,
     globalfiles,
-    live,
     newlobster,
     rename,
     setconf,
@@ -138,18 +136,7 @@ def plan(a, s, env, today):
         boxes = conduct.listing(s, env, lambda seconds: None)
     except conduct.Stop as stopped:
         raise Stop(5, f"{stopped.message}; {NOTHING}")
-    duty = (boxes.get(old) or {}).get("duty")
-    if duty is not None:
-        raise Stop(3, f"{would}{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with "
-                      f"conduct stop first; {NOTHING}")
-    rename.look_at_other_accounts(old, folder, s, env)
-    alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
-    if alive is None:
-        raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its "
-                      f"folder is not known; {NOTHING}")
-    there = live.there(alive, folder)
-    if there:
-        raise Stop(3, f"{would}{conduct.sessions_alive(there)}: stop it first (conduct stop {old}); {NOTHING}")
+    rename.nobody_there(old, (folder,), s, env, today, would=would)
     others = [] if in_place else rename.others_naming(old, new, folder, new_folder, s, boxes, home)
     further = list(project.claw_names)
     claw_paths = {name: pair[0] for name, pair in zip(further, project.claws)}
@@ -310,7 +297,7 @@ def run(a, s, env, today, out):
 
     def failed(code, what):
         rest = steps[len(done):]
-        raise Stop(code, f"{what}. Done: {' '.join(done) if done else 'nothing'}. Left: "
+        raise Stop(code, f"{what}. Done: {' '.join(done) or 'nothing.'} Left: "
                          f"{rename.joined(rest + ['what its own session does'])}.")
 
     try:
@@ -318,6 +305,10 @@ def run(a, s, env, today, out):
     except newlobster.Stop as stopped:
         raise Stop(stopped.code, stopped.message)
     done.append(f"the claw {r.claw} made.")
+    try:                    # once more, just before the feeler is touched: making the claw's .venv takes a minute, and somebody may have come
+        rename.nobody_there(old, (r.folder,), s, env, today, undone=f"{old} was left as it is")
+    except Stop as stopped:
+        failed(stopped.code, stopped.message)
     if not r.in_place:
         move_all(r, history, nothing_to_move, out, done, failed)
     kept = rename.kept_place(r.new_folder, stamp, "promote")
@@ -373,7 +364,8 @@ def main(argv, env, today, out, err, sleep):
             a = parser().parse_args(argv)
         except SettingsRefused as why:
             raise Stop(2, f"{why} ({FORM})")
-        run(a, s, env, today, out)
+        with rename.start_lock(a.feeler, s, a.dry_run):
+            run(a, s, env, today, out)
     except Stop as stopped:
         err.write(f"promote-lobster: {stopped.message}\n")
         return stopped.code

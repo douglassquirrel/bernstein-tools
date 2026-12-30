@@ -824,7 +824,8 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
 
 - **One start of a project at a time** (since 25 December 2026). From its first look until the form is opened or the new session is listed, `start` and `restart` (a conductor's own too)
   hold a lock for the project: an empty file `NAME.lock` in the folder `STARTS` names. A second one meanwhile, from a Terminal, podium or another session, is refused at once: exit 3,
-  `another conduct is starting or restarting NAME at this moment: nothing was sent or opened`. Every other verb goes on as ever, `cancel` first of all. The system lets the lock go when the
+  `another conduct is starting or restarting NAME at this moment, or another command is moving it: nothing was sent or opened` (`rename-lobster` and
+  `promote-lobster` hold the same lock since 30 December 2026). Every other verb goes on as ever, `cancel` first of all. The system lets the lock go when the
   command ends, however it ends, so a file left there hinders nobody. A dry run takes none. Where the folder cannot be made or written: exit 4, nothing sent.
 - **`start`** refuses if a session is already on duty for the project, or if one is alive in its folder (`claude agents
   --json`; a Claude Code session on the Mac only), since a second is never started there: exit 3. Where the listing
@@ -2405,7 +2406,9 @@ rename-lobster OLD NEW [--github] [--facts-to FILE] [--dry-run]
 It renames a lone claw (`SISTER` empty) or a ganglion, never one half of a pair (`NAME` and `NAME-tools`), a feeler or a
 conductor. Every check comes first, and nothing is changed if any fails: NEW a good name and free as a folder, a mailbox
 and a project; OLD with a mailbox; every other project's `lobster.conf` readable (exit 4 where one that may name OLD is not); nobody on duty for it, nor for any project whose `lobster.conf` would change; no session
-alive in its folder. Then, in order:
+alive in its folder; no Start of the last ten minutes that waits unread in its mailbox, whose session may be opening. All this is looked at **once more just
+before anything moves** (since 30 December 2026), and while it runs it holds the project's start lock, so that no `conduct start` begins meanwhile (exit 3 where one
+is under way). Then, in order:
 
 1. with `--github`, its repository on GitHub, by its name alone (`PATCH repos/OWNER/OLD`), with `GITHUB_TOKEN` from
    lobster-tools' `secrets run github --need GITHUB_TOKEN -- …`, so that nothing on the Mac moves if GitHub refuses. Where its
@@ -2452,9 +2455,10 @@ promote-lobster [--public] [--facts-to FILE] [--dry-run] FEELER NEW-NAME
 It turns any feeler that runs in a Claude Code session on the Mac (`SESSION=code`) into a ganglion (a non-code project) whose home claw
 is a new tools project `NEW-NAME-tools`, **in place**: the feeler's folder, git history, files and results stay where they are. It
 refuses anything but a feeler, a Cowork feeler, a feeler with uncommitted changes in git (commit first) or no mailbox, a name taken
-as a folder, a mailbox, a project or Claude Code history (for NEW-NAME and for NEW-NAME-tools), nobody-on-duty and no-session-alive
+as a folder, a mailbox, a project or Claude Code history (for NEW-NAME and for NEW-NAME-tools), a Start that waits unread, nobody-on-duty and no-session-alive
 failures (for the feeler and for any project whose `lobster.conf` would change), and a claw its `CLAWS` names that is not there. Every
-check comes first, and nothing is changed if any fails. Then, in order:
+check comes first, and nothing is changed if any fails; the lock is held as by `rename-lobster`. Making the claw takes a minute, so **who is there is looked at once
+more before the feeler is touched**: where somebody came meanwhile it stops (exit 3), the claw made and the feeler as it was, and says what is left. In order:
 
 1. **the claw** `NEW-NAME-tools`, as `new-lobster` makes the claw half of a pair: its folder (`CODE_DIR/NEW-NAME-tools`, or with
    `--public` `NEW-NAME-tools-code/` with the checkout inside), the template's code half with `SISTER=NEW-NAME`, `git init`, its

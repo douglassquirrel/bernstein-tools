@@ -8,6 +8,7 @@ its package, its .venv) is listed, not touched.
 """
 
 import argparse
+import contextlib
 import os
 import re
 import subprocess
@@ -95,12 +96,52 @@ def line_changes(text, values):
     return text, said
 
 
-def look_at_other_accounts(name, folder, s, env):
+def look_at_other_accounts(name, folder, s, env, undone):
     """Stops where a session of the project is, or may be, alive on another Claude account than the first."""
     try:
-        conduct.refuse_elsewhere(name, folder, s, env, NOTHING)
+        conduct.refuse_elsewhere(name, folder, s, env, undone)
     except conduct.Stop as stopped:
         raise Stop(stopped.code, stopped.message)
+
+
+@contextlib.contextmanager
+def start_lock(name, s, dry_run):
+    """Hold the project's start lock (conduct.start_lock) while it is moved. A dry run writes nothing, so it takes none."""
+    if dry_run:
+        yield
+        return
+    try:
+        with conduct.start_lock(name, s, NOTHING):
+            yield
+    except conduct.Stop as stopped:
+        raise Stop(stopped.code, stopped.message)
+
+
+def nobody_there(name, folders, s, env, now, undone=NOTHING, would="", on_the_mac=True):
+    """Stops where somebody is at work in a project that is to be moved, or may be about to be: on duty, with a Start that waits unread, or with a session
+    alive in one of its folders (asked only of one whose sessions are Claude Code's). undone says what was not done."""
+    try:
+        duty = (conduct.listing(s, env, lambda seconds: None).get(name) or {}).get("duty")
+    except conduct.Stop as stopped:
+        raise Stop(5, f"{stopped.message}; {undone}")
+    if duty is not None:
+        raise Stop(3, f"{would}{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): stop it with conduct stop first; {undone}")
+    try:
+        sent = conduct.waiting_start(s, env, name, now)
+    except conduct.Stop as stopped:
+        raise Stop(stopped.code, f"{stopped.message}; {undone}")
+    if sent is not None:
+        raise Stop(3, f"{would}a Start sent to {name} at {sent:%H:%M}Z waits unread in its mailbox, so its session may be opening now: stop it once it is up "
+                      f"(conduct stop {name}), or, if none opened, run this again after {sent + conduct.START_WAIT:%H:%M}Z; {undone}")
+    if not on_the_mac:
+        return
+    look_at_other_accounts(name, folders[0], s, env, undone)
+    alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
+    if alive is None:
+        raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its folder is not known; {undone}")
+    there = [session for folder in dict.fromkeys(folders) for session in live.there(alive, folder)]
+    if there:
+        raise Stop(3, f"{would}{conduct.sessions_alive(there)}: stop it first (conduct stop {name}); {undone}")
 
 
 def lines_naming(conf_text, old, new, old_folder, new_folder, home):
@@ -181,7 +222,7 @@ def refuse_other_account(project, command):
                       f"{project.name} ACCOUNT= first; {NOTHING}")
 
 
-def plan(a, s, env):
+def plan(a, s, env, now):
     """Every check, in order; the rename as it would be made. Stop when any fails, with nothing changed."""
     old, new, home = a.old, a.new, env["HOME"]
     if a.facts_to and facts.refusal(a.facts_to):
@@ -238,19 +279,7 @@ def plan(a, s, env):
         boxes = conduct.listing(s, env, lambda seconds: None)
     except conduct.Stop as stopped:
         raise Stop(5, f"{stopped.message}; {NOTHING}")
-    duty = (boxes.get(old) or {}).get("duty")
-    if duty is not None:
-        raise Stop(3, f"{duty['holder']} is on duty for {old} (last beat {duty['last_beat']}): stop it with conduct stop "
-                      f"first; {NOTHING}")
-    if project.session == "code":
-        look_at_other_accounts(old, folder, s, env)
-        alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
-        if alive is None:
-            raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its "
-                          f"folder is not known; {NOTHING}")
-        there = live.there(alive, folder) + (live.there(alive, checkout) if checkout != folder else [])
-        if there:
-            raise Stop(3, f"{conduct.sessions_alive(there)}: stop it first (conduct stop {old}); {NOTHING}")
+    nobody_there(old, (folder, checkout), s, env, now, on_the_mac=project.session == "code")
     others = others_naming(old, new, folder, new_folder, s, boxes, home)
     origin = git_origin(checkout, env)
     hub = None
@@ -324,7 +353,7 @@ def left_lines(r, old, new, home):
 
 def run(a, s, env, today, out):
     old, new, home = a.old, a.new, env["HOME"]
-    r = plan(a, s, env)
+    r = plan(a, s, env, today)
     stamp = f"{today:%Y-%m-%d-%H%M}"
     self_conf = os.path.join(r.new_folder, "lobster.conf")
     data = read_text(os.path.join(r.folder, "lobster.conf"))
@@ -360,6 +389,7 @@ def run(a, s, env, today, out):
         raise Stop(code, f"{what}. Done: {' '.join([*done, *half]) or 'nothing.'} Left: "
                          f"{joined(rest + ['what its own session does'])}.")
 
+    nobody_there(old, (r.folder, r.checkout), s, env, today, on_the_mac=r.project.session == "code")          # once more, just before anything moves
     if a.github:
         unknown = (f"whether {OWNER}/{old} was renamed is not known: look at https://github.com/{OWNER}/{new}. Nothing on this Mac was changed. If it was "
                    "renamed, run this again without --github, then set the origin as it says; if not, run it again as it was")
@@ -463,7 +493,8 @@ def main(argv, env, today, out, err, sleep):
         except SettingsRefused as why:
             raise Stop(2, f"{why} ({FORM})")
         a.token = token
-        run(a, s, env, today, out)
+        with start_lock(a.old, s, a.dry_run):
+            run(a, s, env, today, out)
     except Stop as stopped:
         err.write(f"rename-lobster: {stopped.message}\n")
         return stopped.code

@@ -1966,17 +1966,27 @@ def one_start(a, s):
     """Hold the lock of the project conduct start or restart is about, from its first look until its form is opened or its session listed: between
     the look at who is alive and the opening there may be minutes, and two runs that both looked would both open one. A second run is refused at
     once. A dry run writes nothing, so it takes no lock. The system lets a lock go when its process ends, so conduct cancel needs none."""
-    if a.dry_run or not PROJECT_NAME.fullmatch(a.project or ""):          # any other name is refused by what follows, and never makes a file
+    if a.dry_run:
+        yield
+        return
+    with start_lock(a.project, s, UNSENT):
+        yield
+
+
+@contextlib.contextmanager
+def start_lock(name, s, undone):
+    """Hold that lock, for whatever else must not run beside a start (rename-lobster and promote-lobster move the project); undone says what was not done."""
+    if not PROJECT_NAME.fullmatch(name or ""):          # any other name is refused by what follows, and never makes a file
         yield
         return
     with contextlib.ExitStack() as held:
         try:
-            got = held.enter_context(keeping.locked(os.path.join(s["STARTS"], a.project), wait=0))
+            got = held.enter_context(keeping.locked(os.path.join(s["STARTS"], name), wait=0))
         except OSError as why:
-            raise Stop(4, f"whether another conduct is starting {a.project} cannot be told ({s['STARTS']}: {why.strerror}): nothing was sent or opened")
+            raise Stop(4, f"whether another conduct is starting {name} cannot be told ({s['STARTS']}: {why.strerror}): {undone}")
         if not got:
-            raise Stop(3, f"another conduct is starting or restarting {a.project} at this moment: nothing was sent or opened. Run this again once that one "
-                          "has ended (conduct status shows what is alive)")
+            raise Stop(3, f"another conduct is starting or restarting {name} at this moment, or another command is moving it: {undone}. Run this again once "
+                          "that one has ended (conduct status shows what is alive)")
         yield
 
 

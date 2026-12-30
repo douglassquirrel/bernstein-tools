@@ -147,7 +147,7 @@ def test_a_lobster_conf_that_cannot_be_kept_first_says_the_claw_was_made_and_not
     code, _out, err = world.promote("trial", "trial")
     assert code == 4 and err.startswith("promote-lobster: ")
     done, left = err.split(" Done: ")[1].split(" Left: ")
-    assert done == "the claw trial-tools made.." and left == "its lobster.conf, and what its own session does.\n"
+    assert done == "the claw trial-tools made." and left == "its lobster.conf, and what its own session does.\n"
     assert conf(folder).startswith("KIND=feeler\n")                                  # the file was not touched
     assert os.path.isdir(os.path.join(world.code, CLAW))
 

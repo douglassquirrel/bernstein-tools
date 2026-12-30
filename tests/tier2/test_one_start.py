@@ -13,8 +13,8 @@ from test_conduct_status import entry
 
 from bernstein.settings import read_settings
 
-SAID = ("conduct: another conduct is starting or restarting soups-tools at this moment: nothing was sent or opened. Run this again once that one has ended "
-        "(conduct status shows what is alive)\n")
+SAID = ("conduct: another conduct is starting or restarting soups-tools at this moment, or another command is moving it: nothing was sent or opened. Run this "
+        "again once that one has ended (conduct status shows what is alive)\n")
 
 
 def lock(world, name="soups-tools"):
