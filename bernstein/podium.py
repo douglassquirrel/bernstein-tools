@@ -1966,7 +1966,8 @@ def command_for(action, names):
 CANCEL = "cancel"                   # the strip's third verb (Request 116): it ends a Shut down or a Restart under way, and is no Panel action of its own
 CANCELLED = "cancelled"             # what an entry and the log say of a conduct that was ended by SIGTERM, whoever sent it
 CANCELLING = "cancelling, telling its session"
-UNRUNG = "cancelled, and its session could not be rung"          # conduct cancel's exit 6: it ended the action and sent the withdrawal
+UNRUNG = "cancelled, and its session could not be rung"          # conduct cancel's exit 6, where it says that it ended the action (CANCEL_ENDED)
+CANCEL_ENDED = re.compile(r"^Ended conduct (stop|restart) ")
 ASK_WAIT = 900                      # seconds the conductor's Restart waits for the handover, and conduct as long again for the next session
 LATER = ("stop", "restart")        # the verbs the strip sends (Request 104), each in a thread of its own
 STOP_WAIT = 600                     # seconds the strip's Shut down waits for the handover (conduct stop --wait), as conduct restart's own wait: a session in the
@@ -2423,7 +2424,7 @@ class Panel:
             why = "cancel failed" + (f" (exit {code})" if code is not None else "") + f": {last_said(lines, error)}"
             with self.guard:
                 said = self.said.get(project)
-                if code == 6:
+                if code == 6 and any(CANCEL_ENDED.match(line) for line in lines):
                     if said and said["text"] in (CANCELLING, CANCELLED):            # else he has sent something new since
                         said.update(text=UNRUNG, done=True, at=self.clock())
                     return

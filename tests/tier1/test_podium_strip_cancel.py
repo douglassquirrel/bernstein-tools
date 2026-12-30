@@ -239,7 +239,6 @@ def test_a_cancel_whose_ring_failed_is_said_to_have_worked_whichever_of_the_two_
     assert panel.says()["soups"] == {"verb": "stop", "text": "cancelled, and its session could not be rung", "failed": False, "done": True}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_cancel_that_ended_nothing_and_whose_ring_failed_leaves_the_stop_that_goes_on_its_words(panel, popens, conduct):
     proc = stopping(panel, popens)                              # the processes could not be listed: exit 6 says the ring alone
     cancel_ends(panel, popens, conduct, 6, "conduct: soups could not be rung\n")
