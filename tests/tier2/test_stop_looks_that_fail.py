@@ -43,7 +43,6 @@ def mended(world, *still):
     return step
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_look_that_fails_ends_no_wait(world):
     three(world)
     sleep = looks(world, broken(world), mended(world))
@@ -52,7 +51,6 @@ def test_one_look_that_fails_ends_no_wait(world):
     assert out.endswith("".join(f"{name} has handed over.\n" for name in NAMES))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_who_was_still_on_duty_is_said_where_the_last_look_failed_and_that_it_did(world):
     three(world)
     sleep = looks(world, mended(world, "soups-tools"), broken(world))
@@ -62,7 +60,6 @@ def test_who_was_still_on_duty_is_said_where_the_last_look_failed_and_that_it_di
                    f"({FAILED})\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_no_look_could_be_made_everybody_asked_is_named(world):
     three(world)
     sent = []
@@ -79,7 +76,6 @@ def test_where_no_look_could_be_made_everybody_asked_is_named(world):
     assert "conduct: after 20 seconds, still on duty: pies-tools, soups-tools, stews-tools, when the duties were last read: they cannot" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_background_session_is_left_open_while_the_duties_cannot_be_read_and_ended_once_they_can(world):
     claw(world)
     gone(world)
@@ -92,7 +88,6 @@ def test_a_background_session_is_left_open_while_the_duties_cannot_be_read_and_e
     assert (code, err) == (0, "") and stopped(world) == [["stop", ID]] and f"Ended soups-tools's background session {ID}" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_look_just_before_the_ending_may_fail_too_and_what_is_open_is_then_said_with_the_line_to_run_again(world, monkeypatch):
     folder = claw(world, duty=None, handover=True)
     world.live([one(folder)])
@@ -109,7 +104,6 @@ def test_the_look_just_before_the_ending_may_fail_too_and_what_is_open_is_then_s
             "be read). To end it once it has: conduct stop soups-tools") in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argv, what", [
     (("status",), "lobster-mail duty status --all"), (("start", "soups-tools"), "open")])
 def test_a_program_that_hangs_is_given_up_after_a_minute(world, monkeypatch, argv, what):

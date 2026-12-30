@@ -222,8 +222,8 @@ def test_a_lobster_mail_that_hangs_is_given_up_after_a_time(world, monkeypatch):
         return real(argv, **how)
     monkeypatch.setattr(subprocess, "run", run)
     code, _, err = world.conduct("stop", "--all", "--keep")
-    assert code == 4 and limits == [conduct.SEND_LIMIT] * 2
-    assert f"{SOUPS} was sent no Stop: lobster-mail send to {SOUPS} gave no answer in {conduct.SEND_LIMIT} seconds: whether it arrived is not known" in err
+    assert code == 4 and limits == [conduct.RUN_LIMIT] * 2
+    assert f"{SOUPS} was sent no Stop: lobster-mail send to {SOUPS} gave no answer in {conduct.RUN_LIMIT} seconds: whether it arrived is not known" in err
 
 
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])

@@ -57,7 +57,6 @@ def test_an_entry_that_is_not_a_session_with_a_folder_is_passed_over(entry, tmp_
     assert live.sessions(text) == {os.path.realpath(str(tmp_path)): [a_session()]}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("entries", [[{"folder": "/a", "name": "soups"}, {"folder": "/b"}], [{"cwd": None}], [7], [{}]])
 def test_a_listing_of_which_no_entry_has_a_folder_is_one_that_cannot_be_read_and_not_that_nobody_is_alive(entries):
     text = json.dumps(entries)

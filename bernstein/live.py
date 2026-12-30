@@ -39,7 +39,8 @@ def words(entry, key):
 
 def sessions(text):
     """{real folder: its sessions, oldest first} from what `claude agents --json` printed. ValueError when
-    that is not a JSON array; an entry that is not an object with a folder is passed over."""
+    that is not a JSON array, or one of which no entry has a folder: a later claude may call it something else, and that
+    says nothing of who is alive. An entry that is not an object with a folder is passed over beside one that is."""
     listed = json.loads(text)
     if not isinstance(listed, list):
         raise ValueError("not an array")        # noqa: TRY004 (one error for every listing that cannot be read)
@@ -53,6 +54,8 @@ def sessions(text):
             "pid": pid if isinstance(pid, int) and not isinstance(pid, bool) else None,
             "started": started(entry.get("startedAt")), "id": words(entry, "sessionId"),
             "short": words(entry, "id")})      # a background session's: what `claude stop` takes
+    if listed and not found:
+        raise ValueError("no folder in any entry")
     for there in found.values():
         there.sort(key=lambda session: session["started"] or "")
     return found

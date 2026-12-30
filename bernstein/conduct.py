@@ -1003,17 +1003,17 @@ def parser():
     return p
 
 
-SEND_LIMIT = 60     # seconds for lobster-mail to deliver a message, which it does at once
+RUN_LIMIT = 60      # seconds for a program that is run for its answer, or to deliver a message: each does it at once
 
 
-def run(argv, env, what, stdin=None, also_fine=(), cwd=None, limit=None):
-    """Run a program; its standard output, or (exit code, detail) for an exit code in also_fine. limit: the seconds it is given."""
+def run(argv, env, what, stdin=None, also_fine=(), cwd=None):
+    """Run a program; its standard output, or (exit code, detail) for an exit code in also_fine. One that hangs is given up after RUN_LIMIT."""
     try:
-        done = subprocess.run(argv, input=stdin, env=env, capture_output=True, text=True, check=False, cwd=cwd, timeout=limit)
+        done = subprocess.run(argv, input=stdin, env=env, capture_output=True, text=True, check=False, cwd=cwd, timeout=RUN_LIMIT)
     except OSError as why:
         raise Stop(4, f"{what} could not be run ({why.strerror})")
     except subprocess.TimeoutExpired:
-        raise Stop(4, f"{what} gave no answer in {limit} seconds: whether it arrived is not known")
+        raise Stop(4, f"{what} gave no answer in {RUN_LIMIT} seconds" + ("" if stdin is None else ": whether it arrived is not known"))
     detail = (done.stderr or done.stdout).strip()
     if done.returncode in also_fine:
         return done.returncode, detail
@@ -1447,8 +1447,7 @@ def send(s, env, to, subject, body, err, urgent=True):
     """Send as bernstein, marked urgent, so that a mail watch that gathers mail hands it over at once (Settled 260). lobster-mail's exit 7 means delivered without bernstein's sent copy: it counts
     as sent, is said on standard error, and is never sent again."""
     done = run([s["LOBSTER_MAIL"], "send", "--as", "bernstein", "--to", to, "--subject", subject,
-                *(["--urgent"] if urgent else []), "--root", s["MAIL_ROOT"], "-"], env, f"lobster-mail send to {to}", stdin=body, also_fine=(DELIVERED,),
-               limit=SEND_LIMIT)
+                *(["--urgent"] if urgent else []), "--root", s["MAIL_ROOT"], "-"], env, f"lobster-mail send to {to}", stdin=body, also_fine=(DELIVERED,))
     if isinstance(done, tuple):
         kind = subject.split(":")[0]
         err.write(f"conduct: the {kind} message reached {to}, but bernstein's own copy of it could not be kept "
@@ -3004,6 +3003,7 @@ def handed_over(entry):
     return entry is not None and entry.get("duty") is None and bool(entry.get("handover_waiting"))
 
 
+NOT_HANDED = "it has not handed over"
 LIES = "a message or a notice lies there that claude has not taken up"
 WAITS = "it is waiting for an answer"       # Squirrel, 29 November 2026: a session waiting for an answer is not idle
 
@@ -3086,7 +3086,7 @@ class Endings:
                           f"it. {claude_accounts.lead(self.on.of(name)[1])}claude agents shows it.\n")
             else:
                 self.open[name] = there[0]["short"]
-                self.why[name] = "it has not handed over"
+                self.why[name] = NOT_HANDED
 
     def alone(self, name):
         """The words for a session alive after its handover that is not a background one, or ""."""
@@ -3155,9 +3155,9 @@ class Endings:
         if self.why[name]:
             self.at_work.add(name)
             return
-        again = listing(self.s, self.env, self.sleep).get(name)
+        again = duty_now(name, self.s, self.env, self.sleep)
         if not handed_over(again):            # taken up again since it was read
-            self.why[name] = "it has not handed over"
+            self.why[name] = NOT_KNOWN_HANDED if again is None else NOT_HANDED
             return
         session = self.idle_one(name, again, out)
         if session is None:
@@ -3207,7 +3207,7 @@ class Endings:
             if work:
                 why = f"{why}; {work}"
                 self.at_work.add(name)
-            how = (f"To end it once it has: conduct stop {name}" if why == "it has not handed over" else
+            how = (f"To end it once it has: conduct stop {name}" if why in (NOT_HANDED, NOT_KNOWN_HANDED) else
                    f"Answer it, then: conduct stop {name}" if why == WAITS else
                    f"To end it once that is over: conduct stop {name}; to end it now, with whatever it runs:\n"
                    f"  {self.by_hand(name, ident)}" if name in self.at_work else f"To end it:\n  {self.by_hand(name, ident)}")
@@ -3406,18 +3406,23 @@ def stop(a, s, env, today, out, err, sleep):
     waiting, waited = END_WAIT if a.wait is None else a.wait, 0
     watched = a.told if a.wait is not None else []
     while True:
-        boxes = listing(s, env, sleep)
+        try:
+            boxes, unread = listing(s, env, sleep), None
+        except Stop as stopped:             # a look that failed ends no wait: the next one may not
+            unread = stopped.message
         left = [n for n in watched if not handed_over(boxes.get(n))]
         if bells.later:
             bells.look_again(sleep, out)
-        ends.look(boxes, out)
+        if unread is None:
+            ends.look(boxes, out)
         if not left and not ends.open:
             for name in watched:
                 out.write(f"{name} has handed over.\n")
             finish()
             return
         if waited >= waiting:
-            late = [f"after {waiting} seconds, still on duty: {', '.join(left)}"] if left else []
+            late = [f"after {waiting} seconds, still on duty: {', '.join(left)}"
+                    + (f", when the duties were last read: they cannot be read now ({unread})" if unread else "")] if left else []
             finish([*late, *ends.still_open(waiting)])
         sleep(WAIT_STEP)
         waited += WAIT_STEP

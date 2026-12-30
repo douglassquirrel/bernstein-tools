@@ -2922,6 +2922,9 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 30 December 2026 (Request 131, points 3 and 4): **`conduct stop --wait` goes on where one look at the duties fails,** and one that ends without an answer says who was still on duty when they were
+  last read, and which background sessions are open (exit 5). No program that `conduct` runs for its answer is waited for longer than 60 seconds (exit 4: "gave no answer in 60 seconds"). A listing
+  of live sessions in which no entry has a folder, as from a later Claude Code that calls it something else, is one that cannot be read, no longer "nobody is alive".
 - 30 December 2026 (Request 162): **the form that `conduct start` and `conduct restart` open for a Claude Code session begins with the model and effort to set in it,**
   from the project's `lobster.conf`: `Before you press send: set the model to Sonnet and the effort to High. Session title: …`. The app's form keeps those picked last.
   The dry run has a new line under the link, `The form will say: …`. With `--no-form` the link has the sentence and `prompt` has not. podium needs no restart. Nothing else
