@@ -190,9 +190,10 @@ def test_one_that_hands_over_while_another_is_rung_is_passed_over(world, monkeyp
     assert (code, rung) == (0, ["j"]) and "Passed over: soups-tools: it has handed over" in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_that_cannot_be_read_it_is_not_rung_and_that_is_a_failure(world, monkeypatch):
     soups(world)
     monkeypatch.setattr(conduct, "duty_now", lambda *_: None)
     code, _, err = world.conduct("ring", "soups-tools")
     assert code == 6 and ran(world, "-p") == []
-    assert err == "conduct: whether soups-tools has handed over is not known (the duty listing could not be read), so nothing was rung\n"
+    assert err == "conduct: whether soups-tools has handed over is not known (the duty listing or its mail could not be read), so nothing was rung\n"

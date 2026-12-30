@@ -53,10 +53,11 @@ def test_one_that_hands_over_while_others_are_rung_is_not_rung(asleep):
     assert asleep.log().endswith("stews-tools: idle, with no mail watch running: not rung, it has handed over\n")
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_duties_cannot_be_read_then_nobody_else_is_rung_and_that_is_said(asleep):
     asleep.ring(lambda n: asleep.world.fail("lobster-mail:duty"))
     code, out, err = look(asleep)
-    why = "whether it has handed over is not known (the duty listing could not be read)"
+    why = "whether it has handed over is not known (the duty listing or its mail could not be read)"
     assert code == 4 and asleep.rung == ["pies-tools"]
     for name in NAMES[1:]:
         assert f"Did not ring {name}: {why}.\n" in out and f"conduct check: {name} was not rung: {why}\n" in err

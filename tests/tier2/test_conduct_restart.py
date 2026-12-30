@@ -11,6 +11,8 @@ from test_conduct import opened, sent
 from test_conduct_status import entry
 from test_stop_leaves_work import helper
 
+from bernstein import conduct
+
 OLD = "00000000-0000-4000-8000-000000000000"
 NEW = "22222222-2222-4222-8222-222222222222"
 CARRY_ON = ("Written by bernstein's conduct restart at Squirrel's word.\nThis session follows a restart. Carry on from your "
@@ -586,3 +588,20 @@ def test_both_lines_keep_what_was_given_where_the_listing_could_not_be_read(worl
     code, _out, err = world.conduct("restart", "soups-tools", "--wait", "900", "--brief", str(brief),
                                     sleep=steps(world, lambda: world.live("not json")))
     assert (code, err) == (5, NOT_SEEN + f"conduct restart soups-tools --wait 900 --brief '{brief}'" + OR_START.format(f" --brief '{brief}'"))
+
+
+# --- the last look, just before the form, fails alone (gardener's I2, 30 December) ---
+
+LOST = "claude agents --json gave no answer in 5 seconds"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_restart_whose_last_look_alone_fails_opens_no_form_and_gives_the_line_to_run(world, monkeypatch):
+    folder = soups(world)
+    monkeypatch.setattr(conduct, "folder_free", lambda *_a, **_how: LOST)
+    code, out, err = world.conduct("restart", "soups-tools", sleep=handing_over(world, folder, then_new=False))
+    assert code == 4 and subjects(world) == ["Stop: hand over"] and opened(world) == []
+    assert err.startswith(f"conduct: the listing of live sessions could not be read ({LOST}), so whether a session is alive in its folder is not known: nothing was "
+                          "sent or opened. Run this again; if it says the same, let Squirrel look in the app, and where no session of soups-tools is open "
+                          "there, run conduct start soups-tools with --looked\n")
+    assert f"{UNOPENED}" in err and "as you have looked" not in out

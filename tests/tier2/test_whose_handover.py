@@ -202,3 +202,60 @@ def test_the_mail_is_read_only_where_a_handover_waits_and_a_session_is_alive(wor
     world.live([listed(folder)])
     assert world.conduct("status")[0] == 0
     assert [c for c in world.calls() if c["prog"] == "lobster-mail" and c["args"][0] == "check"] == []
+
+
+# --- whose the handover is cannot be told (gardener's I1, 30 December) ---
+
+UNSURE = {"claude:agents": "claude agents --json failed (exit 1)", "lobster-mail:check": f"lobster-mail check for {NAME} failed (exit 1)"}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("failing", UNSURE)
+@pytest.mark.parametrize("argv", [("--all",), (NAME,), (NAME, "--dry-run"), ("--all", "--dry-run"), ("--all", "--no-ring")])
+def test_a_stop_that_cannot_tell_whose_the_handover_is_says_so_and_does_not_end_well(world, argv, failing):
+    opened_at(world, AFTER)
+    world.fail(failing)
+    code, out, err = world.conduct("stop", *argv)
+    assert code == 6 and sent(world) == rung(world) == [] and "nothing to stop" not in out
+    assert err == (f"conduct: a handover waits for {NAME}, and whether a session opened since is at work there is not known ({UNSURE[failing]}): "
+                   "no Stop was sent. Run this again, or look in the app\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_all_of_whom_the_listing_says_nothing_are_named_in_one_line_and_the_others_are_stopped(world):
+    opened_at(world, AFTER)
+    world.project("pies-tools", "code", sister="")
+    world.listing([entry("jams-tools", "fresh"), entry(NAME, None, handover=True), entry("pies-tools", None, handover=True)])
+    world.project("jams-tools", "code", sister="")
+    world.fail("claude:agents")
+    code, _out, err = world.conduct("stop", "--all")
+    assert code == 6 and sent(world) == ["jams-tools"]
+    assert f"a handover waits for 2 projects ({NAME}, pies-tools), and whether a session opened since is at work there is not known (" in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_cancel_that_cannot_tell_whose_the_handover_is_ends_and_sends_nothing(world):
+    opened_at(world, AFTER)
+    world.fail("lobster-mail:check")
+    code, out, err = world.conduct("cancel", NAME)
+    assert (code, out) == (4, "") and sent(world) == rung(world) == []
+    assert err == (f"conduct: a handover waits for {NAME}, and whether it is that of its session now is not known ({UNSURE['lobster-mail:check']}): nothing was "
+                   "ended or sent. Run this again, or look with conduct status\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_ring_that_cannot_tell_whose_the_handover_is_rings_nobody_and_says_so(world):
+    opened_at(world, AFTER)
+    world.boxed("new", [("m9", "bernstein", "Notice: soup")])
+    world.fail("lobster-mail:check")
+    code, _out, err = world.conduct("ring", NAME)
+    assert code == 6 and rung(world) == []
+    assert err == (f"conduct: whether {NAME} has handed over is not known (the duty listing or its mail could not be read), so nothing was rung\n")
+
+
+def test_status_says_what_it_said_where_whose_the_handover_is_cannot_be_told(world):
+    opened_at(world, AFTER)
+    world.fail("lobster-mail:check")
+    code, out, _err = world.conduct("status", "--json")
+    (row,) = json.loads(out)["mailboxes"]
+    assert code == 0 and row["handover_waiting"] is True and "unsure" not in row

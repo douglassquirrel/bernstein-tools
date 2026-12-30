@@ -87,6 +87,7 @@ def test_a_cowork_project_is_started_without_reading_it(world):
     assert world.conduct("start", "recipes")[0] == 0 and ran(world, "claude") == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("broken, why", [("not found", "claude was not found"),
                                          ("fails", "claude agents --json failed (exit 1)")])
 def test_where_the_listing_cannot_be_read_no_form_is_opened_until_somebody_has_looked(world, broken, why):
@@ -99,8 +100,8 @@ def test_where_the_listing_cannot_be_read_no_form_is_opened_until_somebody_has_l
         code, out, err = world.conduct("start", "soups-tools", *flags)
         assert (code, out) == (4, "") and ran(world, "open") == sent(world) == []
         assert err == (f"conduct: the listing of live sessions could not be read ({why}), so whether a session is alive in its folder is not known: nothing was "
-                       "sent or opened. Run this again; if it says the same, look in the app, and where no session of soups-tools is open there, run it "
-                       "with --looked\n")
+                       "sent or opened. Run this again; if it says the same, let Squirrel look in the app, and where no session of soups-tools is open there, "
+                       "run conduct start soups-tools with --looked\n")
     code, out, err = world.conduct("start", "soups-tools", "--looked")
     assert (code, err) == (0, "") and len(ran(world, "open")) == len(sent(world)) == 1
     assert out.startswith(f"The listing of live sessions could not be read ({why}): whether a session is alive in its "
