@@ -54,6 +54,25 @@ def test_nothing_is_said_of_prices_where_every_model_has_one_or_it_is_not_known(
     assert "price:" not in podium.usage_strip(usage, NOW) and "no price<" not in fuel.html(usage, NOW)
 
 
+# --- transcripts that may not be read ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("paths, said, short", [
+    (["/t/<a>.jsonl"], "The dollars may be too low: 1 transcript cannot be read (/t/<a>.jsonl).", "1 transcript not read"),
+    (["/t/a.jsonl", "/t/b.jsonl", "/t/c.jsonl"], "The dollars may be too low: 3 transcripts cannot be read (/t/a.jsonl and 2 more).", "3 transcripts not read")])
+def test_transcripts_that_may_not_be_read_are_told_on_the_fuel_page_and_in_the_block(paths, said, short):
+    usage = found(unread_transcripts=paths)
+    assert said in unescape(podium.usage_strip(usage, NOW)) and "<a>" not in podium.usage_strip(usage, NOW)
+    block = fuel.html(usage, NOW)
+    assert said in unescape(block) and f">{short}<" in block and "<a>" not in block
+
+
+@pytest.mark.parametrize("paths", [[], None, "/t/a.jsonl", 3, [4], {"a": 1}])
+def test_nothing_is_said_of_transcripts_where_all_were_read_or_it_is_not_known(paths):
+    usage = found(unread_transcripts=paths)
+    assert "may be too low" not in podium.usage_strip(usage, NOW) and "not read<" not in fuel.html(usage, NOW)
+
+
 # --- a session whose state is not known ---
 
 @pytest.mark.parametrize("status, said", [(None, "status not known"), (7, "status not known"), ("compacting", "compacting")])
