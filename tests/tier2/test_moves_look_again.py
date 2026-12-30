@@ -10,6 +10,7 @@ from test_conduct_live import listed
 from test_conduct_status import entry
 from test_promote_lobster import NEW, a_feeler
 from test_rename_lobster import voice
+from test_stop_reaches_everybody import troubled
 
 from bernstein import live, newlobster, rename
 
@@ -237,3 +238,27 @@ def test_the_listing_of_sessions_is_asked_three_times_before_a_move_is_refused(w
 def test_a_listing_that_gives_no_answer_three_times_refuses_the_move(world, move, monkeypatch):
     listing_fails(monkeypatch, 3)
     assert move[2]("--dry-run")[0] == 4
+
+
+# --- a mailbox of which it cannot be told who is on duty there ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@troubled
+def test_a_project_is_not_moved_while_it_cannot_be_told_who_is_on_duty_there(world, move, trouble, skipped, why):
+    world.listing([entry("bernstein"), *([dict(trouble[0], mailbox=move[0])] if trouble else [])], skipped=[move[0]] if skipped else [])
+    refused(world, move, f"whether a session is on duty for {move[0]} is not known: {why}; nothing was changed", code=5)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@troubled
+def test_nor_while_that_cannot_be_told_of_another_whose_settings_would_change(world, move, trouble, skipped, why):
+    world.project("film", "non-code", claws=(move[0],))
+    world.listing([entry("bernstein"), entry(move[0]), *([dict(trouble[0], mailbox="film")] if trouble else [])], skipped=["film"] if skipped else [])
+    refused(world, move, f"whether a session is on duty for film, whose lobster.conf would change, is not known: {why}; nothing was changed", code=5)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_changing_duty_of_a_project_that_a_move_does_not_touch_holds_nothing_back(world, move):
+    world.listing([entry("bernstein"), entry(move[0]), entry("lobster-tools"), entry("pies-tools", changing=True)])
+    code, _out, err = move[2]()
+    assert (code, err) == (0, "")
