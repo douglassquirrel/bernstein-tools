@@ -2,6 +2,12 @@
 
 The dated notes of bernstein's `README.md`, "Notes for users", from the morning of 30 December 2026, moved here whole and unchanged (newest first, as they were). Newer notes are in the README.
 
+- 30 December 2026 (Request 130, second piece): **a command that writes says what stands when it is cut short.** Ctrl-C (exit 130) or a full disk in `new-lobster` and
+  `promote-lobster` names what was made; in `rename-lobster` and `promote-lobster` what is done and left, with the projects whose lines were changed, whose facts are then in
+  `--facts-to`. **`notice`** passes over the blocks for others in the facts file and says so, so that a run again may name only those not sent; a block for a name with no
+  mailbox is refused as before. **`rename-lobster`** says where `OPUS_ONLY` or the outer history still has the old name, and **`set-model`** lowers no model (exit 3) while
+  `OPUS_ONLY` names what is no project. `drop-backlog` refuses a `backlog/` it cannot look into (exit 4); it and `local-history` name whom they did not reach. `conform --sizes`
+  finds the memory of a project on a further account. `manifest save` leaves no part of a file.
 - 30 December 2026 (Request 131, what was left of it): **a look that failed is no longer taken for "it has handed over".** Where a handover waits and the sessions, or
   that mailbox, cannot be read, `conduct stop` now says so of the project, or of all of them in one line, and ends with 6, where it passed them over with 0. So `conduct
   stop --all` while `claude agents` fails names everybody who has handed over: run it again. `conduct cancel` ends with 4 there and does nothing; `ring` rings nobody and says

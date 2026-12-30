@@ -1096,6 +1096,15 @@ def listing_of_each(s, env, sleep):
     return {n: m for n, m in boxes.items() if n not in hidden}, hidden
 
 
+def listing_about(names, s, env, sleep):
+    """The duty listing for a command about these projects alone. Stop where it cannot be told who is on duty for one of them."""
+    boxes, hidden = listing_of_each(s, env, sleep)
+    for name in names:
+        if name in hidden:
+            raise Stop(4, f"whether a session is on duty for {name} is not known: {hidden[name]}")
+    return boxes
+
+
 def sent_at(message):
     """When a listed message was sent, or None when its date cannot be read."""
     try:
@@ -3175,13 +3184,14 @@ def ring_verb(a, s, env, today, out, err, sleep):
     for name in a.projects:
         if a.projects.count(name) > 1:
             raise Stop(2, f"{name} is named twice")
-    boxes = listing(s, env, sleep)
-    names = a.projects or [name for name in boxes if not own(name, s)]
+    boxes, hidden = listing_of_each(s, env, sleep)
+    names = a.projects or [name for name in [*boxes, *hidden] if not own(name, s)]
     for name in names:
-        if name not in boxes:
+        if name not in boxes and name not in hidden:
             raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}: nothing was rung")
     ringer = Ringer(s, env, sleep, err=err, beyond=a.beyond)
-    ringer.go(names, a.dry_run, out)
+    ringer.failures += [f"{name} {'would not be' if a.dry_run else 'was not'} rung: {hidden[name]}" for name in names if name in hidden]
+    ringer.go([name for name in names if name not in hidden], a.dry_run, out)
     if a.dry_run:
         out.write("Dry run: nothing was rung.\n")
     ringer.finish()
@@ -3699,7 +3709,7 @@ def end_running(name, found, entry, bells, s, env, out, sleep):
         return entry
     sleep(1)                # a lobster-mail it had begun goes on without it, and is given time to deliver
     try:
-        boxes = listing(s, env, sleep)
+        boxes = listing_about([name], s, env, sleep)
     except Stop as stopped:
         raise not_known_withdrawn(name, stopped)
     entry = bells.counts(name, boxes.get(name) or entry)
@@ -3717,7 +3727,10 @@ def cancel(a, s, env, today, out, err, sleep):
     (a Stop cannot be taken back then), and where nothing was sent in the last hour and nothing runs. The processes are ended first and the duties and
     the mail read after that: until then a Stop may still go out."""
     name = a.project
-    boxes = listing(s, env, sleep)
+    try:
+        boxes = listing_about([name], s, env, sleep)
+    except Stop as stopped:
+        raise Stop(stopped.code, f"{stopped.message}; nothing was ended or sent")
     if own(name, s):
         raise Stop(3, f"{NEVER}: there is nothing to cancel")
     if name not in boxes:

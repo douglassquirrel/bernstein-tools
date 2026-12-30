@@ -25,7 +25,6 @@ def not_known(name, why):
     return f"whether a session is on duty for {name} is not known: {why}; "
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_cancel_ends_and_sends_nothing(world, signals, trouble, skipped, why):  # noqa: F811
     claw(world)
@@ -36,7 +35,6 @@ def test_cancel_ends_and_sends_nothing(world, signals, trouble, skipped, why):  
     nothing_done(world, signals)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_cancel_says_that_no_withdrawal_was_sent_where_it_cannot_be_told_after_a_process_was_ended(world, signals):  # noqa: F811
     claw(world)
     mail(world, ("m1", 28))
@@ -46,7 +44,6 @@ def test_cancel_says_that_no_withdrawal_was_sent_where_it_cannot_be_told_after_a
     assert err.startswith(f"conduct: {not_known(SOUPS, CHANGED)}".rstrip("; ")) and "no withdrawal was sent: run conduct cancel soups-tools again" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_cancel_goes_on_beside_anothers_changing_duty(world, signals):  # noqa: F811
     claw(world)
     mail(world, ("m1", 28))
@@ -65,7 +62,6 @@ def rung_three(world, trouble, skipped):
         lists(world, "new", name, NOTICE)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 @pytest.mark.parametrize("whom", [("--all",), (PIES, SOUPS, STEWS)])
 def test_ring_rings_the_others_and_names_the_one_in_doubt(world, trouble, skipped, why, whom):
@@ -75,7 +71,6 @@ def test_ring_rings_the_others_and_names_the_one_in_doubt(world, trouble, skippe
     assert f"Rang {PIES}'s session" in out and f"Rang {STEWS}'s session" in out and SOUPS not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_set_conf_changes_nothing(world, trouble, skipped, why):
     folder = pair(world)
@@ -86,7 +81,6 @@ def test_set_conf_changes_nothing(world, trouble, skipped, why):
     assert tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_drop_backlog_moves_nothing(world, trouble, skipped, why):
     folder = unused(world, "recipes", "non-code")
@@ -97,7 +91,6 @@ def test_drop_backlog_moves_nothing(world, trouble, skipped, why):
     assert (code, out) == (4, "") and err.startswith(f"drop-backlog: {not_known('recipes-tools', why)}") and tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_both_go_on_beside_anothers_changing_duty(world):
     pair(world)
     world.listing([entry("recipes"), entry(PIES, changing=True)])

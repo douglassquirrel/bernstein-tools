@@ -2896,6 +2896,8 @@ Older notes are in files of their own, moved there whole; this section keeps the
 - 30 December 2026 (Request 163): **`set-conf` sets `bashOutputMaxChars` in `.claude/settings.json`,** or takes it out with an empty value. `conduct start` and `conform` leave it.
 - 30 December 2026 (after gardener's reading): **`conduct dormant`, `wake` and `dream` with `--all` are held back by no single mailbox either.** As with `stop --all`: everybody
   else is told, the one in doubt is named (`NAME was sent no Dormant: …`), exit 4, in the dry run too. Before, one duty that kept changing ended them before anybody was told.
+  **`conduct cancel`, `set-conf` and `drop-backlog`** refuse (exit 4) while it cannot be told who is on duty for the project they are about, where a mailbox that cannot be
+  read passed for nobody; **`conduct ring`** rings the others and names it (6). The changing duty of another project holds none of them back.
 - 30 December 2026 (gardener's reading): **what is not known, or was not done, is said.** `conduct reset` reads the duty again where lobster-mail's words are none it knows,
   and where no answer came to its note it says to look for it before a second reset. `conduct stop --all` ends with `HANDED OVER, on a Claude account that …: NAME` for one
   that handed over where a session opened since would not be seen (the exit code is as it was). `conduct check` has a line for a mailbox in which something cannot be read, and
@@ -2919,12 +2921,6 @@ Older notes are in files of their own, moved there whole; this section keeps the
   take for one, under "Left", with the line that reads it. **`conduct reset`** says that it gave up the duty only where lobster-mail did; where somebody holds it by then it
   ends with 3 and the project is not reset. A note delivered without its own copy (lobster-mail's 7) counts as left, where a second one was asked for. **`local-history`**
   looks again at a duty that is changing, and refuses (exit 5) where it cannot be told, or where lobster-mail passed over the mailbox.
-- 30 December 2026 (Request 130, second piece): **a command that writes says what stands when it is cut short.** Ctrl-C (exit 130) or a full disk in `new-lobster` and
-  `promote-lobster` names what was made; in `rename-lobster` and `promote-lobster` what is done and left, with the projects whose lines were changed, whose facts are then in
-  `--facts-to`. **`notice`** passes over the blocks for others in the facts file and says so, so that a run again may name only those not sent; a block for a name with no
-  mailbox is refused as before. **`rename-lobster`** says where `OPUS_ONLY` or the outer history still has the old name, and **`set-model`** lowers no model (exit 3) while
-  `OPUS_ONLY` names what is no project. `drop-backlog` refuses a `backlog/` it cannot look into (exit 4); it and `local-history` name whom they did not reach. `conform --sizes`
-  finds the memory of a project on a further account. `manifest save` leaves no part of a file.
 
 ## Contributing
 

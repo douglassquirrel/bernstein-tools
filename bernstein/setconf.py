@@ -303,11 +303,9 @@ def text_of(path):
 def refuse_on_duty(name, s, env, sleep):
     """Stop while anybody is on duty for the project, and where that cannot be told."""
     try:
-        boxes, hidden = conduct.listing_of_each(s, env, sleep)
+        boxes = conduct.listing_about([name], s, env, sleep)
     except conduct.Stop as stopped:
         raise Stop(stopped.code, f"{stopped.message}\n  {NOTHING}")
-    if name in hidden:
-        raise Stop(4, f"whether a session is on duty for {name} is not known: {hidden[name]}\n  {NOTHING}")
     duty = boxes.get(name, {}).get("duty")
     if duty is not None:
         raise Stop(3, f"{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): a project's files "

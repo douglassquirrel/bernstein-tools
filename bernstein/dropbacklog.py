@@ -55,9 +55,9 @@ def run(a, s, env, today, out, sleep):
     if a.facts_to and facts.refusal(a.facts_to):
         raise Stop(2, facts.refusal(a.facts_to))
     try:
-        boxes = conduct.listing(s, env, sleep)
+        boxes = conduct.listing_about(a.projects, s, env, sleep)
     except conduct.Stop as stopped:
-        raise Stop(stopped.code, stopped.message)
+        raise Stop(stopped.code, f"{stopped.message}; {NONE_MOVED}")
     moving, passed_over = [], []
     for name in a.projects:
         try:
