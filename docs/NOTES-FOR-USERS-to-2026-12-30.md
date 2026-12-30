@@ -1,7 +1,18 @@
-# Notes for users of 30 December 2026, to 10:00Z
+# Notes for users of 30 December 2026, to 11:00Z
 
 The dated notes of bernstein's `README.md`, "Notes for users", from the morning of 30 December 2026, moved here whole and unchanged (newest first, as they were). Newer notes are in the README.
 
+- 30 December 2026 (Request 131, what was left of it): **a look that failed is no longer taken for "it has handed over".** Where a handover waits and the sessions, or
+  that mailbox, cannot be read, `conduct stop` now says so of the project, or of all of them in one line, and ends with 6, where it passed them over with 0. So `conduct
+  stop --all` while `claude agents` fails names everybody who has handed over: run it again. `conduct cancel` ends with 4 there and does nothing; `ring` rings nobody and says
+  so. **`conduct restart`** opens no form where its last look, just before it, fails: exit 4, with the line to run.
+- 30 December 2026 (Request 134, second piece): **podium says when it is old, and waits for no usage figures.** The page asks for one refresh at a time, gives it
+  up after 30 seconds, and its red line now says since when what you see is old. The usage figures are asked for in the background: a page may say for some
+  seconds after podium's start that they have not come yet, and later "figures of 09:12Z" where newer ones fail. A `USAGE_SOURCE` that leaves a figure out counts as
+  one that failed, where the page Fuel and server was lost. The foot of Now gives the week used by the estimate of now ("about 71% …"); models with no price are
+  named; a session in a state podium does not know is no longer called idle. Restart podium to have it. **`conduct cancel`** ends with 4, not 6, where the
+  processes could not be listed and the ring failed too, and says both. **`conduct stop`** without podium running says NOT YET KNOWN, not nothing, of a job begun
+  since a look long ago.
 - 30 December 2026 (Request 111, point 1): **a file or a folder put in a mailbox by hand no longer hides the rest of its mail.** lobster-mail lists it with no
   sender, and `conduct cancel`, `ring`, `waiting`, `check`, `watch`, `ask-restart` and the restart of a feeler then ended with "did not print the expected JSON"
   or saw nothing of that project. They go on now, and call it "no sender". In `conduct waiting` what lies so in bernstein's own mailbox has a block of its own,

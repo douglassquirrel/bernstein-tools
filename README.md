@@ -2915,17 +2915,6 @@ Older notes are in files of their own, moved there whole; this section keeps the
   mailbox is refused as before. **`rename-lobster`** says where `OPUS_ONLY` or the outer history still has the old name, and **`set-model`** lowers no model (exit 3) while
   `OPUS_ONLY` names what is no project. `drop-backlog` refuses a `backlog/` it cannot look into (exit 4); it and `local-history` name whom they did not reach. `conform --sizes`
   finds the memory of a project on a further account. `manifest save` leaves no part of a file.
-- 30 December 2026 (Request 131, what was left of it): **a look that failed is no longer taken for "it has handed over".** Where a handover waits and the sessions, or
-  that mailbox, cannot be read, `conduct stop` now says so of the project, or of all of them in one line, and ends with 6, where it passed them over with 0. So `conduct
-  stop --all` while `claude agents` fails names everybody who has handed over: run it again. `conduct cancel` ends with 4 there and does nothing; `ring` rings nobody and says
-  so. **`conduct restart`** opens no form where its last look, just before it, fails: exit 4, with the line to run.
-- 30 December 2026 (Request 134, second piece): **podium says when it is old, and waits for no usage figures.** The page asks for one refresh at a time, gives it
-  up after 30 seconds, and its red line now says since when what you see is old. The usage figures are asked for in the background: a page may say for some
-  seconds after podium's start that they have not come yet, and later "figures of 09:12Z" where newer ones fail. A `USAGE_SOURCE` that leaves a figure out counts as
-  one that failed, where the page Fuel and server was lost. The foot of Now gives the week used by the estimate of now ("about 71% …"); models with no price are
-  named; a session in a state podium does not know is no longer called idle. Restart podium to have it. **`conduct cancel`** ends with 4, not 6, where the
-  processes could not be listed and the ring failed too, and says both. **`conduct stop`** without podium running says NOT YET KNOWN, not nothing, of a job begun
-  since a look long ago.
 
 ## Contributing
 
