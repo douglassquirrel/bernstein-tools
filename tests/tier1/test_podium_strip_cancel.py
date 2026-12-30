@@ -2,6 +2,7 @@
 the signal ended (Request 116, part 1; PLAN.md Settled 238, open question 168). conduct is a stand-in, never run; every name is invented."""
 
 import re
+import subprocess
 
 import pytest
 from test_podium_now import alive
@@ -141,27 +142,122 @@ def test_what_podium_will_not_cancel_is_refused_with_its_reason(panel, conduct, 
     assert not [c for c in conduct.calls if c[1:2] == ["cancel"]]
 
 
-def test_a_cancel_conduct_refuses_is_said_on_the_entry_as_a_failure_in_its_words(panel, popens, conduct, monkeypatch):
-    popens.script = [HOLD]
+ASKED = "asked to stop, waiting up to 10 minutes for the handover"
+
+
+def cancel_ends(panel, popens, conduct, code, words="", first=lambda: None):
+    """Make conduct cancel end with this code and these words on standard error, once first has been called."""
+    def answer(argv, **kwargs):
+        if argv[1:2] == ["cancel"]:
+            first()
+            return subprocess.CompletedProcess(argv, code, "", words)
+        return conduct(argv, **kwargs)
+    panel.run = popens.ordinary = answer
+
+
+def stopping(panel, popens):
+    """The held process of a Shut down of soups whose Stop has been sent."""
+    popens.script = ["Sent the Stop message to soups.\n", HOLD]
     panel.send_later({"verb": "stop", "project": "soups"})
     proc = popens.procs[0]
     assert proc.held.wait(10)
+    return proc
 
-    def refuse(argv, **kwargs):
-        import subprocess
-        if argv[1:2] == ["cancel"]:
-            return subprocess.CompletedProcess(argv, 3, "", "conduct: soups's session has handed over already: a Stop cannot be taken back\n")
-        return conduct(argv, **kwargs)
-    panel.run = popens.ordinary = refuse
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("code, words", [
+    (3, "conduct: soups's session has handed over already: a Stop cannot be taken back"),
+    (4, "conduct: the processes on this Mac could not be listed (it was refused), so nothing was ended"),
+    (5, "conduct: conduct stop soups (process 4000) did not end: nothing was sent; look at it, and cancel again")])
+def test_a_cancel_that_failed_leaves_the_stop_s_own_words_with_the_reason_behind_them_and_its_cancel(panel, popens, conduct, code, words):
+    proc = stopping(panel, popens)
+    cancel_ends(panel, popens, conduct, code, words + "\n")
     assert panel.send_later({"verb": "cancel", "project": "soups"})[0] == 202
     panel.threads[-1].join(10)                        # the Cancel's own thread; the Shut down's is still held
     said = panel.says()["soups"]
-    assert said["verb"] == "cancel" and said["failed"] is True and said["done"] is True
-    assert said["text"] == "cancel failed (exit 3): conduct: soups's session has handed over already: a Stop cannot be taken back"
-    again = panel.send_later({"verb": "cancel", "project": "soups"})                       # the first is let go: this is not "already cancelling"
-    assert again[0] == 409 and again[1]["error"].startswith("nothing of podium's is under way for soups")
+    assert said == {"verb": "stop", "text": f"{ASKED}; the cancel failed (exit {code}): {words}", "failed": False, "done": False,
+                    "since": said["since"]}
+    entry = li(strip([alive("soups")], says=panel.says()), "soups")
+    assert "scancel" in entry and "sact" not in entry and "the cancel failed" in entry
+    cancel_ends(panel, popens, conduct, code, "conduct: again\n")
+    assert panel.send_later({"verb": "cancel", "project": "soups"})[0] == 202                   # and it can be pressed again
+    panel.threads[-1].join(10)
+    assert said_now(panel) == f"{ASKED}; the cancel failed (exit {code}): conduct: again"       # the last reason alone
     proc.release()
     finish(panel)
+
+
+def test_a_cancel_that_failed_after_its_stop_had_ended_is_said_as_a_failure(panel, popens, conduct):
+    proc = stopping(panel, popens)
+
+    def ends():
+        proc.release()
+        panel.threads[0].join(10)
+    cancel_ends(panel, popens, conduct, 3, "conduct: soups's session has handed over meanwhile\n", first=ends)
+    panel.send_later({"verb": "cancel", "project": "soups"})
+    finish(panel)
+    assert panel.says()["soups"] == {"verb": "cancel", "text": "cancel failed (exit 3): conduct: soups's session has handed over meanwhile",
+                                     "failed": True, "done": True}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_what_a_restart_said_while_it_was_being_cancelled_stays_and_after_the_handover_there_is_no_cancel(panel, popens, conduct):
+    popens.script = RESTART
+    panel.send_later({"verb": "restart", "project": "soups"})
+    proc = popens.procs[0]
+    assert proc.held.wait(10)
+
+    def hands_over():
+        proc.release()
+        assert proc.held.wait(10)                      # step 2 of 3: handed over, starting the next
+    cancel_ends(panel, popens, conduct, 3, "conduct: soups's session has handed over already\n", first=hands_over)
+    panel.send_later({"verb": "cancel", "project": "soups"})
+    panel.threads[-1].join(10)
+    assert said_now(panel) == "handed over, starting the next; the cancel failed (exit 3): conduct: soups's session has handed over already"
+    assert "scancel" not in li(strip([alive("soups")], says=panel.says()), "soups")
+    assert "has handed over already: a Stop cannot be taken back" in panel.send_later({"verb": "cancel", "project": "soups"})[1]["error"]
+    assert "there is nothing to cancel" in "".join(panel.going_on())
+    proc.release()
+    proc.release()
+    finish(panel)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("last", ["the cancel", "the stop"])
+def test_a_cancel_whose_ring_failed_is_said_to_have_worked_whichever_of_the_two_ends_last(panel, popens, conduct, last):
+    proc = stopping(panel, popens)
+
+    def ended():
+        proc.code = -15
+        proc.release()
+        panel.threads[0].join(10)
+    cancel_ends(panel, popens, conduct, 6, "conduct: soups could not be rung\n", first=ended if last == "the cancel" else lambda: None)
+    panel.send_later({"verb": "cancel", "project": "soups"})
+    panel.threads[-1].join(10)
+    ended()
+    finish(panel)
+    assert panel.says()["soups"] == {"verb": "stop", "text": "cancelled, and its session could not be rung", "failed": False, "done": True}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_cancel_that_worked_and_could_not_print_all_it_said_is_no_failure(panel, popens, conduct):
+    proc = stopping(panel, popens)
+
+    def ended():
+        proc.code = -15
+        proc.release()
+    cancel_ends(panel, popens, conduct, 9, first=ended)
+    panel.send_later({"verb": "cancel", "project": "soups"})
+    finish(panel)
+    assert panel.says()["soups"]["text"] == "cancelled"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_cancel_of_a_stop_that_was_not_sent_from_the_strip_is_not_refused_with_nothing_is_under_way(panel, conduct):
+    assert panel.take("soups", "stop") is None                   # as the Projects page's own Stop holds it
+    assert panel.send_later({"verb": "cancel", "project": "soups"}) == (409, {"error": "the stop under way for soups is not the strip's to cancel: "
+                                                                                       "conduct cancel soups from Terminal ends it"})
+    assert ["/x/conduct", "cancel", "soups"] not in conduct.calls
 
 
 def test_a_stop_that_failed_for_another_reason_is_logged_with_its_exit(panel, popens):
