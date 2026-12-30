@@ -21,6 +21,7 @@ from bernstein import (
     live,
     lobsterconf,
     localhistory,
+    maillist,
     newlobster,
     replacing,
     setconf,
@@ -350,6 +351,17 @@ def plan(a, s, env, now):
                            new_history=new_history)
 
 
+def handover_lines(old, new, s, env):
+    """What is said of each handover that waits while its project is renamed: lobster-mail knows one by its sender, the mailbox's own name, and mail is
+    never rewritten."""
+    try:
+        waiting = conduct.judged_by_mail(old, s, env, lambda mail: [m["id"] for m in maillist.read(mail) if m["from"] == old])
+    except conduct.Stop as stopped:
+        raise Stop(stopped.code, f"{stopped.message}; {NOTHING}")
+    return [f"the handover that waits in its mailbox ({ident}) is from {old}, so the next start does not take it for one and lists it as mail from somebody "
+            f"else: read it first, with lobster-mail read --as {new} {ident}" for ident in waiting]
+
+
 def read_lines(path):
     """The lines of a file; none where it cannot be read."""
     try:
@@ -406,7 +418,7 @@ def run(a, s, env, today, out):
     data = read_text(os.path.join(r.folder, "lobster.conf"))
     self_text, self_said = line_changes(data.decode("utf-8"), {"SELF": new})
     new_url = f"git@github.com:{OWNER}/{new}.git"
-    left = left_lines(r, old, new, home)
+    left = handover_lines(old, new, s, env) + left_lines(r, old, new, home)
     protected = protected_by_name(s, env, old, new)
     if a.dry_run:
         if a.github:

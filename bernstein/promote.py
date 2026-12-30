@@ -268,7 +268,7 @@ def run(a, s, env, today, out):
     data = rename.read_text(os.path.join(r.folder, "lobster.conf"))
     self_text, self_said = rename.line_changes(data.decode("utf-8"), {"SELF": new, "KIND": "non-code",
                                                                       "SISTER": r.claw})
-    left = left_lines(r, a, s)
+    left = ([] if r.in_place else rename.handover_lines(old, new, s, env)) + left_lines(r, a, s)
     protected = "" if r.in_place else rename.protected_by_name(s, env, old, new)
     history = (f"{r.old_history} -> {r.new_history}" if r.has_history else None)
     nothing_to_move = f"No Claude Code history for {old} under {s['APP_TRANSCRIPTS']}: nothing to move.\n"

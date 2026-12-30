@@ -1041,6 +1041,14 @@ def read_listing(s, env):
         raise Stop(4, "lobster-mail duty status --all --json did not print the expected JSON")
 
 
+class Changing(Stop):
+    """The duty of these mailboxes was being taken or given up at every look."""
+
+    def __init__(self, names):
+        super().__init__(4, f"the duty of {', '.join(names)} kept changing while it was read; run conduct again")
+        self.names = names
+
+
 def listing(s, env, sleep, skipped=None):
     """The duty listing by mailbox, looking again while a duty is caught changing. The folders lobster-mail
     says it skipped are added to the list skipped, when one is given."""
@@ -1052,7 +1060,7 @@ def listing(s, env, sleep, skipped=None):
                 skipped.extend(passed_over)
             return boxes
         if tries == CHANGING_TRIES:
-            raise Stop(4, f"the duty of {', '.join(changing)} kept changing while it was read; run conduct again")
+            raise Changing(changing)
         sleep(1)
     raise AssertionError("unreachable")  # pragma: no cover
 
@@ -3751,6 +3759,25 @@ def not_gone(name, duty, s, env):
     return None
 
 
+NOT_GIVEN_UP = re.compile(r"^Nothing released: (.*)$", re.MULTILINE)
+
+
+def given_up(said, name, s, env, err, sleep):
+    """What became of the duty once lobster-mail's handover had delivered its note: (True, None) given up; (False, None) it had ended by then;
+    (False, why) somebody holds it, or may. said: what run gave: its words, or (DELIVERED, detail) where the note's own copy could not be kept, which
+    says nothing of the duty, so that it is read again."""
+    if not isinstance(said, tuple):
+        kept = NOT_GIVEN_UP.search(said)
+        return kept is None, None if kept is None or kept[1].startswith("nobody is on duty") else kept[1]
+    err.write(f"conduct: the note reached {name}, but the copy in its sent/ could not be kept (lobster-mail exit {DELIVERED}); it was not left again\n"
+              f"  {said[1]}\n")
+    entry = duty_now(name, s, env, sleep)
+    if entry is None:
+        raise Stop(4, f"whether {name} is reset is not known: the note is left, and the duties could not be read again. Look with conduct status")
+    held = entry.get("duty")
+    return held is None, f"{held['holder']} is on duty" if held else None
+
+
 def reset(a, s, env, today, out, err, sleep):
     note = None
     if a.handover is not None:
@@ -3847,20 +3874,26 @@ def reset(a, s, env, today, out, err, sleep):
                 f"lobster-mail done {ident} for {a.project}")
             closed.append((ident, subject))
             out.write(f"Closed in {a.project}'s mailbox: {ident} (\"{subject}\")\n")
-        run([s["LOBSTER_MAIL"], "handover", "--as", a.project, "--session", holder, "--root", s["MAIL_ROOT"], "-"],
-            env, f"lobster-mail handover for {a.project}", stdin=reset_note(today, closed, duty, note))
+        said = run([s["LOBSTER_MAIL"], "handover", "--as", a.project, "--session", holder, "--root", s["MAIL_ROOT"], "-"],
+                   env, f"lobster-mail handover for {a.project}", stdin=reset_note(today, closed, duty, note), also_fine=(DELIVERED,))
     except Stop as stopped:
         were = ("Nothing was closed and" if not closed else
                 f"{len(closed)} message{' was' if len(closed) == 1 else 's were'} closed, but")
         stands = f"; the duty of {holder} stands" if duty else ""
         raise Stop(stopped.code, f"{stopped.message}\n  {were} no note was left{stands}. Run conduct reset "
                                  f"{a.project} again when the cause is mended")
+    gave, why = given_up(said, a.project, s, env, err, sleep)
     left = f"Left a note for {a.project}'s next session"
     if note is not None:
         left += f", with the note from {a.handover}"
-    if duty:
+    if duty and gave:
         left += f"{',' if note is not None else ''} and gave up the duty of {holder} (last beat {duty['last_beat']})"
+    elif duty and not why:
+        left += f"; the duty of {holder} had ended by then"
     out.write(left + ".\n")
+    if why:
+        raise Stop(3, f"{a.project} is not reset: its duty was not given up ({why}). Somebody may have come meanwhile: look with conduct status. The note "
+                      "waits in its mailbox; a second reset would leave a second one")
     if there:
         still, it = ("that session is", "it") if len(there) == 1 else ("those sessions are", "them")
         where = claude_accounts.where(claude_accounts.of_run(s), there)

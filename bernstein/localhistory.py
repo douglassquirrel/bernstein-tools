@@ -4,10 +4,11 @@ PLAN.md ("A local history for the folder around a public checkout") is the speci
 (or a dry run), 2 bad arguments or settings or a folder that is not there, 3 refused, 5 a program it ran failed.
 """
 
-import json
 import os
 import subprocess
+import time
 
+from bernstein import conduct
 from bernstein.lobsterconf import read_conf_file
 from bernstein.newlobster import Stop, run_program
 from bernstein.settings import Parser, SettingsRefused, settings_of
@@ -123,21 +124,20 @@ def mailbox_of(folder):
         raise Stop(3, f"{path} {wrong}, so that it is known whether a session is at work there.{NOTHING}")
 
 
-def duty_listing(s, env):
-    """Who is on duty, by mailbox, as lobster-mail says."""
-    argv = [s["LOBSTER_MAIL"], "duty", "status", "--all", "--json", "--root", s["MAIL_ROOT"]]
-    what = "lobster-mail duty status --all"
+def duty_listing(s, env, names):
+    """Who is on duty, by mailbox, as lobster-mail says: a duty caught changing is looked at again. Stop where that cannot be told of one of these."""
+    skipped = []
     try:
-        done = subprocess.run(argv, env=env, capture_output=True, text=True, check=False)
-    except OSError as why:
-        raise Stop(5, f"{what} could not be run ({why.strerror})")
-    if done.returncode != 0:
-        detail = (done.stderr or done.stdout).strip()
-        raise Stop(5, f"{what} failed (exit {done.returncode})" + ("\n  " + detail if detail else ""))
-    try:
-        return {m["mailbox"]: m.get("duty") for m in json.loads(done.stdout)["mailboxes"]}
-    except (ValueError, KeyError, TypeError, AttributeError):
-        raise Stop(5, f"{what} --json did not print the expected JSON")
+        boxes = conduct.listing(s, env, time.sleep, skipped)
+    except conduct.Changing as changing:
+        raise Stop(5, f"the duty of {', '.join(changing.names)} kept changing while it was read; run this again.{NOTHING}")
+    except conduct.Stop as stopped:
+        raise Stop(5, stopped.message)
+    unread = [name for name in names if name in skipped]
+    if unread:
+        raise Stop(5, f"lobster-mail passed over the mailbox {', '.join(unread)}, which it cannot read, so whether a session is on duty there is not "
+                      f"known.{NOTHING}")
+    return {name: entry.get("duty") for name, entry in boxes.items()}
 
 
 def only_begun(folder, env):
@@ -221,7 +221,7 @@ def run(a, env, out):
         folders.append(folder)
     looked = [(folder, look(folder, env)) for folder in folders]
     if any(found["mailbox"] for _, found in looked):
-        duty = duty_listing(s, env)
+        duty = duty_listing(s, env, [found["mailbox"] for _, found in looked if found["mailbox"]])
         for folder, found in looked:
             holder = duty.get(found["mailbox"]) if found["mailbox"] else None
             if holder:

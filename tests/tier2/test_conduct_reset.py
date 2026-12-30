@@ -248,7 +248,6 @@ def answers(world, line):
         f.write(f"Sent the note to recipes\n{line}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("reason", ["duty for recipes is held by device, not mac", "the duty of recipes is changing just now"])
 def test_a_duty_that_was_not_given_up_is_never_said_to_be(world, reason):
     lost(world)
@@ -260,7 +259,6 @@ def test_a_duty_that_was_not_given_up_is_never_said_to_be(world, reason):
                    "waits in its mailbox; a second reset would leave a second one\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_duty_that_had_ended_by_itself_is_said_so_and_it_is_reset(world):
     lost(world)
     answers(world, "Nothing released: nobody is on duty for recipes")
@@ -274,7 +272,6 @@ KEPT_NOT = ("conduct: the note reached recipes, but the copy in its sent/ could 
             "  lobster-mail: stub failure\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("after, code, ends, more", [
     (None, 0, ("Left a note for recipes's next session and gave up the duty of mac (last beat 2026-10-18T09:30:00Z).\nrecipes is reset: conduct start recipes "
               "will start it afresh.\n"), ""),
@@ -290,7 +287,6 @@ def test_a_note_delivered_without_its_copy_is_left_and_is_not_left_again(world, 
     assert got == code and out.endswith(ends) and err == KEPT_NOT + more and [args[0] for args in writes(world)].count("handover") == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_duties_cannot_be_read_after_that_it_is_said(world, monkeypatch):
     lost(world)
     world.fail("lobster-mail:handover:7")

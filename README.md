@@ -2884,6 +2884,10 @@ real ones.
 
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md), [30 December, the morning](docs/NOTES-FOR-USERS-to-2026-12-30.md).
 
+- 30 December 2026 (Request 111, points 2 to 4): **`rename-lobster`** (and `promote-lobster` with a new name) names the handover that waits, which the next start will not
+  take for one, under "Left", with the line that reads it. **`conduct reset`** says that it gave up the duty only where lobster-mail did; where somebody holds it by then it
+  ends with 3 and the project is not reset. A note delivered without its own copy (lobster-mail's 7) counts as left, where a second one was asked for. **`local-history`**
+  looks again at a duty that is changing, and refuses (exit 5) where it cannot be told, or where lobster-mail passed over the mailbox.
 - 30 December 2026 (Request 130, second piece): **a command that writes says what stands when it is cut short.** Ctrl-C (exit 130) or a full disk in `new-lobster` and
   `promote-lobster` names what was made; in `rename-lobster` and `promote-lobster` what is done and left, with the projects whose lines were changed, whose facts are then in
   `--facts-to`. **`notice`** passes over the blocks for others in the facts file and says so, so that a run again may name only those not sent; a block for a name with no

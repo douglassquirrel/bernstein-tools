@@ -365,7 +365,6 @@ def test_with_no_git_to_ask_a_git_folder_is_refused_as_ever(world):
 
 # --- a duty that cannot be told (gardener's Request 111, point 4) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_duty_that_is_changing_is_looked_at_again_and_never_taken_for_nobody(world, monkeypatch):
     folder, waits = world.outer("pat"), []
     world.duty({"pat": "changing"})
@@ -376,7 +375,6 @@ def test_a_duty_that_is_changing_is_looked_at_again_and_never_taken_for_nobody(w
     assert err == "local-history: the duty of pat kept changing while it was read; run this again. Nothing was made.\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_duty_that_settles_is_gone_by(world, monkeypatch):
     folder = world.outer("pat")
     world.duty({"pat": "changing"})
@@ -384,7 +382,6 @@ def test_a_duty_that_settles_is_gone_by(world, monkeypatch):
     assert world.local_history(folder)[0] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_mailbox_that_lobster_mail_cannot_read_is_not_taken_for_nobody(world):
     folder = world.outer("pat")
     world.listing([], skipped=["pat"])

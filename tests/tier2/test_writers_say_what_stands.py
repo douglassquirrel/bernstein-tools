@@ -284,7 +284,6 @@ def left_line(old, new):
             f"else: read it first, with lobster-mail read --as {new} h1\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 def test_a_rename_says_that_the_waiting_handover_will_not_be_taken_for_one(world, tmp_path, dry):
     voice(world)
@@ -296,7 +295,6 @@ def test_a_rename_says_that_the_waiting_handover_will_not_be_taken_for_one(world
         assert "(h1) is from voice-tools" in json.loads(facts.read_text())["cast-tools"]["LEFT"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_promotion_that_renames_says_so_too_and_one_in_place_does_not(world):
     a_feeler(world)
     world.waiting(json.dumps(waits_for("trial")))
