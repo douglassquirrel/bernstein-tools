@@ -176,7 +176,7 @@ def test_a_start_that_would_bring_files_up_to_date_leaves_them_then(world):
     folder = rolled_out(world)
     before = tree(folder)
     world.fail("claude:agents")                                  # said first: that the listing could not be read
-    assert run(world, Full(), "start", "recipes-tools") == (4, STOPPED + BEFORE)
+    assert run(world, Full(), "start", "recipes-tools", "--looked") == (4, STOPPED + BEFORE)
     assert tree(folder) == before and sent(world) == [] and opened(world) == []
 
 
