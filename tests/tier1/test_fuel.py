@@ -243,11 +243,11 @@ def test_an_odd_shape_is_never_an_error():
 def test_at_100_percent_it_says_credits_are_being_drawn_with_what_is_left_under_the_cap_if_known():
     credits = {"currency": "GBP", "spent": 150.0, "credits": None, "cap": 200.0,
                "left": {"credits": None, "cap_room": 50.0, "binding": "cap", "amount": 42.5, "amount_usd": 56.0}}
-    assert fuel.model(found(weekly=100, credits=credits), NOW)["credits"] == "Credits are being drawn: £43 left under the cap"
+    assert fuel.model(found(weekly=100, credits=credits), NOW)["credits"] == "Credits are being drawn: £43 left under the cap at the reading 30 min ago"
     assert fuel.model(found(weekly=100), NOW)["credits"] == "Credits are being drawn"
     assert fuel.model(found(weekly=99, credits=credits), NOW)["credits"] is None
     other = dict(credits, currency="USD", left=dict(credits["left"], binding="credits", amount=7.0))
-    assert fuel.model(found(weekly=100, credits=other), NOW)["credits"] == "Credits are being drawn: $7 of credits left"
+    assert fuel.model(found(weekly=100, credits=other), NOW)["credits"] == "Credits are being drawn: $7 of credits left at the reading 30 min ago"
 
 
 # --- the week worked out by hand in test_usage.py ---

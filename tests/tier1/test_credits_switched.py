@@ -106,7 +106,8 @@ def test_at_100_percent_with_credits_off_the_fuel_page_says_the_pause_first_and_
 @pytest.mark.parametrize("value", [True, None])
 def test_at_100_percent_with_credits_on_or_not_known_it_is_as_before(value):
     got = fuel.model(switched(value, weekly=100, credits=SPEND), NOW)
-    assert (got["credits"], got["credits_short"]) == ("Credits are being drawn: £43 left under the cap", "Credits: £43 left")
+    assert (got["credits"], got["credits_short"]) == ("Credits are being drawn: £43 left under the cap at the reading 30 min ago",
+                                                      "Credits: £43 left 30 min ago")
     page = strip(switched(value, weekly=100, credits=SPEND))
     assert "Room under the cap £50.00 of £200.00" in page and PAUSE not in page
 

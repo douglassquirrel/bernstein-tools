@@ -43,7 +43,7 @@ conduct usage [--json]
   From the same `conduct usage --json`, one under another: (1) **the per cent left**, the largest thing in the block ("77%" at 32 px, bold, with a smaller
   "left"), and beside it one state: **"under budget"** (more left than an even week would have), **"on budget"** (within 5 points of it) or **"over budget"**
   (less); where the state does not fit beside the figure it goes on a line of its own, and nothing is made smaller; at 100% used it says "Used up" instead,
-  with "Credits: £43 left" (or "Using credits", or "Sessions pause" when the reading says usage credits are switched off); (2) **a gauge** with a mark where an even week would be; (3) **"$24/hr · $316/day"** (the last 3 hours; the
+  with "Credits: £3 left", the estimate of now, or, where there is no estimate, "Credits: £43 left 5 h ago", what the reading said (or "Using credits", or "Sessions pause" when the reading says usage credits are switched off; the hover names both the estimate and the reading); where only the estimate says 100% and no reading does yet, it says "About used up"; (2) **a gauge** with a mark where an even week would be; (3) **"$24/hr · $316/day"** (the last 3 hours; the
   sum of the 24; list prices, not a bill) over **a column for each of the last 24 hours**, the dashed line at the rate that lasts to the reset
   (`budget_line.median`), the columns over it drawn dark with an outline; (4) **a burn-down chart**, 72 points high: across, the week from one reset to the
   next, with **the first letter of each of its seven days** under it ("W T F S S M T" for a week that began on a Wednesday; a day runs from the time of the

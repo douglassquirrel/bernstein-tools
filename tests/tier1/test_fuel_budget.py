@@ -72,9 +72,9 @@ def test_the_credits_line_of_the_block_is_short_and_the_hover_keeps_the_whole_se
     credits = {"currency": "GBP", "spent": 150.0, "credits": None, "cap": 200.0,
                "left": {"credits": None, "cap_room": 50.0, "binding": "cap", "amount": 42.5, "amount_usd": 56.0}}
     got = fuel.model(found(weekly=100, credits=credits), NOW)
-    assert got["credits_short"] == "Credits: £43 left" and "Credits are being drawn: £43 left under the cap." in got["title"]
+    assert got["credits_short"] == "Credits: £43 left 30 min ago" and "Credits are being drawn: £43 left under the cap at the reading 30 min ago." in got["title"]
     other = dict(credits, currency="USD", left=dict(credits["left"], binding="credits", amount=7.0))
-    assert fuel.model(found(weekly=100, credits=other), NOW)["credits_short"] == "Credits: $7 left"
+    assert fuel.model(found(weekly=100, credits=other), NOW)["credits_short"] == "Credits: $7 left 30 min ago"
     assert fuel.model(found(weekly=100), NOW)["credits_short"] == "Using credits"
     assert fuel.model(found(weekly=99, credits=credits), NOW)["credits_short"] is None
 
@@ -487,7 +487,6 @@ SPENT = {"currency": "GBP", "spent": 7.0, "credits": None, "cap": 50.0,
          "estimate": {"spent": 47.0, "left": 3.0, "age_hours": 5.0}}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_credits_left_are_those_estimated_for_now_and_the_hover_names_the_reading_too():
     got = fuel.model(found(weekly=100, age=5.0, credits=SPENT), NOW)
     assert got["credits_short"] == "Credits: £3 left"
@@ -497,14 +496,12 @@ def test_the_credits_left_are_those_estimated_for_now_and_the_hover_names_the_re
             in fuel.model(found(weekly=100, age=5.0, credits=bought), NOW)["title"])
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("estimate", [None, {}, {"left": None}, {"left": "3"}, "3"])
 def test_with_no_estimate_the_credits_left_say_of_when_they_are(estimate):
     got = fuel.model(found(weekly=100, age=5.0, credits=dict(SPENT, estimate=estimate)), NOW)
     assert got["credits_short"] == "Credits: £43 left 5 h ago" and "Credits are being drawn: £43 left under the cap at the reading 5 h ago." in got["title"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_used_up_by_the_estimate_alone_is_said_as_about_used_up():
     thing = found(weekly=92, age=5.0, estimate={"low": 100, "high": 100, "age_hours": 5.0})
     got = fuel.model(thing, NOW)

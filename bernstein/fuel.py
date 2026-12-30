@@ -262,14 +262,17 @@ def gauge_of(newest, estimate, target=None):
         even = max(0.0, min(100.0, 100.0 - target["percent"] * max(0.0, min(WEEK, WEEK - resets_in)) / target["x"]))
     used = left <= 0
     about = "about " if estimate and abs(now_at - weekly) >= 0.5 else ""
+    guessed = used and weekly < 100             # used up by the estimate alone: no reading says 100 yet
     if used:
-        figure, percent, text, words = None, None, "used up", "used up"
+        figure, percent = None, None
+        text = words = "about used up" if guessed else "used up"
     else:
         percent = "under 1%" if left < 1 else f"{whole(left)}%"          # what the block says: never "about"; the hover says when it is an estimate
         figure = percent if left < 1 else about + percent
         text = f"{figure} left"
         words = BUDGET[0] if left - even > EVEN else BUDGET[2] if left - even < -EVEN else BUDGET[1]
-    return {"left": left, "even": even, "figure": figure, "percent": percent, "text": text, "words": words, "used": used, "target": target}
+    return {"left": left, "even": even, "figure": figure, "percent": percent, "text": text, "words": words, "used": used, "guessed": guessed,
+            "target": target}
 
 
 def burn_of(usage):
@@ -318,17 +321,29 @@ def road_of(newest, projection, now):
     return got
 
 
+def credits_left(usage):
+    """(what is left of the credits by the estimate of now, what was left at the reading, how long ago that was in words), each amount with its sign,
+    each None where it is not known."""
+    def part(of, name):
+        return of.get(name) if isinstance(of, dict) else None
+    spend = part(usage, "credits")
+    sign = "£" if part(spend, "currency") == "GBP" else "$"
+    now_left, then = (num(part(part(spend, one), name)) for one, name in (("estimate", "left"), ("left", "amount")))
+    age = num(part(part(usage, "newest"), "age_hours"))
+    return (*(None if x is None else f"{sign}{whole(x)}" for x in (now_left, then)), None if age is None else f"{ago(age)} ago")
+
+
 def credits_short(text, usage):
-    """The block's line for credits: "Credits: £43 left", "Using credits" when how much is left is not known, or "Sessions pause" with credits off
-    (the hover has the whole sentence)."""
-    spend = usage.get("credits") if isinstance(usage, dict) else None
-    left = spend.get("left") if isinstance(spend, dict) else None
-    amount = num(left.get("amount")) if isinstance(left, dict) else None
+    """The block's line for credits: "Credits: £3 left" by the estimate of now, "Credits: £43 left 5 h ago" where there is none, "Using credits" when
+    how much is left is not known, or "Sessions pause" with credits off (the hover has the whole sentence)."""
     if text == PAUSED:
         return "Sessions pause"
     if text is None:
         return None
-    return "Using credits" if amount is None else f"Credits: {'£' if spend.get('currency') == 'GBP' else '$'}{whole(amount)} left"
+    now_left, then, when = credits_left(usage)
+    if now_left:
+        return f"Credits: {now_left} left"
+    return f"Credits: {then} left {when or 'at the reading'}" if then else "Using credits"
 
 
 def carried(elapsed, left, per_hour):
@@ -397,14 +412,12 @@ def credits_of(usage, newest):
         return None
     if paused(newest):
         return PAUSED
-    spend = usage.get("credits")
-    left = spend.get("left") if isinstance(spend, dict) else None
-    amount = num(left.get("amount")) if isinstance(left, dict) else None
-    if amount is None:
+    now_left, then, when = credits_left(usage)
+    if then is None:
         return "Credits are being drawn"
-    sign = "£" if spend.get("currency") == "GBP" else "$"
-    return (f"Credits are being drawn: {sign}{whole(amount)} left under the cap" if left.get("binding") == "cap"
-            else f"Credits are being drawn: {sign}{whole(amount)} of credits left")
+    under = " left under the cap" if usage["credits"]["left"].get("binding") == "cap" else " of credits left"
+    read = " ".join(x for x in ("at the reading", when) if x)
+    return "Credits are being drawn: " + (f"{now_left}{under} by the estimate of now; {then} {read}" if now_left else f"{then}{under} {read}")
 
 
 def model(usage, now):
@@ -452,7 +465,8 @@ def model(usage, now):
     got["down"] = down_of(newest, got["gauge"], usage.get("week"), now, target, recent)
     road = got["road"]
     if got["gauge"]["used"]:
-        road.update(end=None, ends=None, small=None, runs_out=None, words="Used up before the reset")      # nothing is left to run out
+        words = got["gauge"]["words"]
+        road.update(end=None, ends=None, small=None, runs_out=None, words=f"{words[0].upper()}{words[1:]} before the reset")      # nothing is left to run out
         got["state"] = "used"
     elif got["gauge"]["words"] == BUDGET[2]:
         # one rule for the word and the colour: over budget is the warning, and stronger when the average ends it within a day
@@ -500,8 +514,14 @@ def hover(got, usage, newest):
     gauge, burn, road = got["gauge"], got["burn"], got["road"]
     goal = gauge["target"]
     against = (f"the pace to the target ({g(goal['percent'])}% used by {day_time(goal['when'])})" if goal else "an even week")
-    said = ["The week's allowance is used up." if gauge["used"] else
-            f"{gauge['figure']} of the week's allowance is left; {against} would have {whole(gauge['even'])}% left ({gauge['words']})."]
+    if gauge["guessed"]:
+        when = credits_left(usage)[2]
+        said = ["By the estimate of now the week's allowance is about used up; the reading " + (when + " " if when else "")
+                + f"said {g(num(newest['weekly']))}%."]
+    elif gauge["used"]:
+        said = ["The week's allowance is used up."]
+    else:
+        said = [f"{gauge['figure']} of the week's allowance is left; {against} would have {whole(gauge['even'])}% left ({gauge['words']})."]
     if got["fable"]:
         said.append(fable_words(got["fable"], meant_of(usage)))
     if burn:
@@ -538,7 +558,7 @@ def gauge_html(gauge):
     if gauge["used"]:
         bar = (f'<span class="gbar" aria-hidden="true" data-left="0" data-even="{g(gauge["even"])}">'
                f'<span class="gmark" style="{style(left=g(gauge["even"]))}"></span></span>')
-        top = '<span class="fpct"><b class="fnum">Used up</b></span>'
+        top = f'<span class="fpct"><b class="fnum">{"About used up" if gauge["guessed"] else "Used up"}</b></span>'
     else:
         bar = (f'<span class="gbar" aria-hidden="true" data-left="{g(gauge["left"])}" data-even="{g(gauge["even"])}">'
                f'<span class="gfill" style="{style(width=g(gauge["left"]))}"></span>'
