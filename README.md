@@ -2024,51 +2024,7 @@ This section is in a file of its own: [`docs/USAGE.md`](docs/USAGE.md) (moved th
 
 ### Token budgets: what a session reads (Request 90, parts C and D)
 
-What a session reads is the factory's main cost: its start-up reading, and every reply after it, which reads the whole
-conversation again. `conduct` asks lobster-tools' `session-check context --json --measures` for each session it looks at and
-passes on five more whole numbers in the figure (`conduct status --json`'s `context`), from the main conversation only:
-
-- `requests`: how many requests the session has made, each counted once.
-- `latest`: the size of the newest request (input, cache creation and cache read tokens, the app's fixed part included).
-  `read`: every request's total added up, the tokens the session has read in all.
-- `first_turn`: the size of the first request that ended its turn, `null` until one has. Until 25 December 2026 this was called `startup`. For a session
-  told to carry on it is far into its work, so nothing is held against it.
-
-And from the beginning of the session's transcript, as `conduct startup` reads it (about 10 milliseconds a session):
-
-- `fixed_load`: the size of its first request. `startup`: the size of the request that answered its Start, or, with no Start, the first that ended its
-  turn; `null` while the start-up is not over, or where it cannot be told. `growth`: `latest` less `startup`; negative after a compaction, shown as it
-  is; `null` when `startup` is.
-- `start`: how that is known and what was read on the way: `request`, `rule`, `why` (null, or why there is no start-up), `compacted`, `hook`, `read_bytes`,
-  `read_count` and `read`, the ten largest things read (`kind`, `what`, `bytes`, `lines`). No word of a command is in it; `conduct startup --json` has all.
-
-A session whose figure cannot be told, or has no measures, has none of this and is never marked.
-
-**The budgets** are three settings, in tokens: `FIXED_LOAD_BUDGET` (0), `STARTUP_BUDGET` (0) and `REQUEST_BUDGET` (250000), each a whole number from
-1,000 to 100,000,000; the first two may be 0, which is no budget, and are until you set them: what is too much depends on your own rules, tools and files, and
-`conduct startup` shows what your sessions take. (`STARTUP_BUDGET` was 90000 until 25 December 2026, held against the end of the first turn, and marked
-nearly every session.) A fixed load above `FIXED_LOAD_BUDGET` is *over*; a start-up above `STARTUP_BUDGET` is over, and from a fifth more *over by
-20%*; a latest request above `REQUEST_BUDGET` is over; exactly at a budget is not over. Nothing is stopped or sent to a project: it
-is said to bernstein, and by bernstein to Squirrel.
-
-- **`conduct status`** (text and `--json`; the text form now asks `session-check` too, once for each live session) adds to a
-  session's line `  tokens: fixed load 81,374, start-up 143,727, latest 308,744, growth +165,017, read 30,706,507 in 141 requests`, the three largest
-  things read at its start (`  read at its start, in bytes: 31,000 file: PLAN.md; ...`) and, in capitals, such as with a `STARTUP_BUDGET` of 90000,
-  `  FIXED LOAD OVER BUDGET: ...`, `  START-UP OVER BUDGET: 143,727 of 90,000 tokens, OVER BY 20%` and `  REQUEST OVER BUDGET: 308,744 of 250,000 tokens`.
-  `--json` gives the measures in `context` and, with them, `budget`: `{"fixed": 0, "startup": 90000, "request": 250000, "fixed_over": false,
-  "startup_over": true, "startup_over_by_20": true, "request_over": true}`.
-- **`conduct waiting`** reads `claude agents --json` and `session-check` too, and lists the sessions that are over first:
-  `Sessions over their token budget:` and a line for each project, then a blank line. `--json` has `over_budget`, a list (empty when
-  none) of `{project, session, fixed_load, startup, latest, marks}`. A listing of live sessions that cannot be read is said on standard error
-  and the rest of the report is whole.
-- **podium** shows, beside a session's context bar, `95,000 start-up · 120,000 latest`; a session over a budget is red, with a
-  border, and says `FIXED LOAD OVER BUDGET`, `START-UP OVER BUDGET`, `OVER BY 20%` or `REQUEST OVER BUDGET` in capitals, so it is not marked by colour alone.
-- **`conduct watch`** (in `--problems` mode too) says, as a new line the first time, `its session "NAME": START-UP OVER BUDGET:
-  95,000 of 90,000 tokens`, again if the start-up goes over by 20% (`..., OVER BY 20%`), and `REQUEST OVER BUDGET: ...` for a
-  request, which is said again if a compaction brings it back within the budget and it goes over a second time. `--json` gives the
-  kind `budget`.
-
-`new-lobster --check-template` and `conform` hold the template's own files to a size budget: see "Checking the template".
+This section is in a file of its own: [`docs/TOKENS.md`](docs/TOKENS.md) (moved there whole on 30 December 2026).
 
 ### conduct watch: return the moment a task's path needs attention
 
@@ -2913,24 +2869,14 @@ real ones.
   (`CONTEXT_WINDOW`), so a session on a model with a smaller window shows a percentage that is too low
   until the setting says otherwise. Nothing is known of a Claude Cowork session's window.
 
-## Notes for users
+Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md).
 
-Notes from before 14 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-13.md`](docs/NOTES-FOR-USERS-to-2026-12-13.md) (moved there whole; this section keeps the newer ones).
-
-Notes from before 19 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-18.md`](docs/NOTES-FOR-USERS-to-2026-12-18.md) (moved there whole; this section keeps the newer ones).
-
-Notes from before 22 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-21.md`](docs/NOTES-FOR-USERS-to-2026-12-21.md) (moved there whole; this section keeps the newer ones).
-
-Notes from before 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-23.md`](docs/NOTES-FOR-USERS-to-2026-12-23.md) (moved there whole; this section keeps the newer ones).
-
-Notes of 24 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-24.md`](docs/NOTES-FOR-USERS-to-2026-12-24.md) (moved there whole; this section keeps the newer ones).
-
-Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/NOTES-FOR-USERS-to-2026-12-25.md) (moved there whole; this section keeps the newer ones).
-
-Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
-
-Notes of 27 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-27.md`](docs/NOTES-FOR-USERS-to-2026-12-27.md) (moved there whole; this section keeps the newer ones).
-
+- 30 December 2026 (Request 134, first piece): **podium says what became of each press where it was pressed.** Escape no longer closes the dialog of the
+  Projects page while it is sending, and an answer for one project never stands in another's dialog. **Where no answer comes** it says "No answer came (…).
+  It may be under way: look in Activity before you send it again." and has no Send, where it said that podium was not answering. On the strip the button
+  that is pressed is what is sent, whatever became of an earlier press. **Cancel:** one whose ring alone failed says "cancelled, and its session could not be
+  rung"; one that failed leaves the Stop its own words, the reason and its Cancel. **Credits:** the Fuel block gives the estimate of now ("Credits: £3 left"),
+  or says of when the figure is ("Credits: £43 left 5 h ago"), and "About used up" where only the estimate says 100%. Restart podium to have this.
 - 30 December 2026 (Request 131, point 2): **`conduct start` opens no form where it could not see whether a session of the project is alive:** where the listing of live sessions cannot be read in
   three looks it ends with 4, and nothing is sent or opened (until now it said so and went on). **New flag `--looked`:** you have looked in the app, no session of the project is open there, and the
   form is to be opened all the same. podium's Start says the same and has no such button. `restart` is as it was.

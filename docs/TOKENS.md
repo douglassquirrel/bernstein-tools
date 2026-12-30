@@ -153,3 +153,51 @@ figure), `read_bytes` and `read`, as `conduct startup --json` gives them, the se
 
 It only reads, about 50 milliseconds a session, and sends nothing. Exit codes as `conduct startup`.
 
+
+### Token budgets: what a session reads (Request 90, parts C and D)
+
+What a session reads is the factory's main cost: its start-up reading, and every reply after it, which reads the whole
+conversation again. `conduct` asks lobster-tools' `session-check context --json --measures` for each session it looks at and
+passes on five more whole numbers in the figure (`conduct status --json`'s `context`), from the main conversation only:
+
+- `requests`: how many requests the session has made, each counted once.
+- `latest`: the size of the newest request (input, cache creation and cache read tokens, the app's fixed part included).
+  `read`: every request's total added up, the tokens the session has read in all.
+- `first_turn`: the size of the first request that ended its turn, `null` until one has. Until 25 December 2026 this was called `startup`. For a session
+  told to carry on it is far into its work, so nothing is held against it.
+
+And from the beginning of the session's transcript, as `conduct startup` reads it (about 10 milliseconds a session):
+
+- `fixed_load`: the size of its first request. `startup`: the size of the request that answered its Start, or, with no Start, the first that ended its
+  turn; `null` while the start-up is not over, or where it cannot be told. `growth`: `latest` less `startup`; negative after a compaction, shown as it
+  is; `null` when `startup` is.
+- `start`: how that is known and what was read on the way: `request`, `rule`, `why` (null, or why there is no start-up), `compacted`, `hook`, `read_bytes`,
+  `read_count` and `read`, the ten largest things read (`kind`, `what`, `bytes`, `lines`). No word of a command is in it; `conduct startup --json` has all.
+
+A session whose figure cannot be told, or has no measures, has none of this and is never marked.
+
+**The budgets** are three settings, in tokens: `FIXED_LOAD_BUDGET` (0), `STARTUP_BUDGET` (0) and `REQUEST_BUDGET` (250000), each a whole number from
+1,000 to 100,000,000; the first two may be 0, which is no budget, and are until you set them: what is too much depends on your own rules, tools and files, and
+`conduct startup` shows what your sessions take. (`STARTUP_BUDGET` was 90000 until 25 December 2026, held against the end of the first turn, and marked
+nearly every session.) A fixed load above `FIXED_LOAD_BUDGET` is *over*; a start-up above `STARTUP_BUDGET` is over, and from a fifth more *over by
+20%*; a latest request above `REQUEST_BUDGET` is over; exactly at a budget is not over. Nothing is stopped or sent to a project: it
+is said to bernstein, and by bernstein to Squirrel.
+
+- **`conduct status`** (text and `--json`; the text form now asks `session-check` too, once for each live session) adds to a
+  session's line `  tokens: fixed load 81,374, start-up 143,727, latest 308,744, growth +165,017, read 30,706,507 in 141 requests`, the three largest
+  things read at its start (`  read at its start, in bytes: 31,000 file: PLAN.md; ...`) and, in capitals, such as with a `STARTUP_BUDGET` of 90000,
+  `  FIXED LOAD OVER BUDGET: ...`, `  START-UP OVER BUDGET: 143,727 of 90,000 tokens, OVER BY 20%` and `  REQUEST OVER BUDGET: 308,744 of 250,000 tokens`.
+  `--json` gives the measures in `context` and, with them, `budget`: `{"fixed": 0, "startup": 90000, "request": 250000, "fixed_over": false,
+  "startup_over": true, "startup_over_by_20": true, "request_over": true}`.
+- **`conduct waiting`** reads `claude agents --json` and `session-check` too, and lists the sessions that are over first:
+  `Sessions over their token budget:` and a line for each project, then a blank line. `--json` has `over_budget`, a list (empty when
+  none) of `{project, session, fixed_load, startup, latest, marks}`. A listing of live sessions that cannot be read is said on standard error
+  and the rest of the report is whole.
+- **podium** shows, beside a session's context bar, `95,000 start-up · 120,000 latest`; a session over a budget is red, with a
+  border, and says `FIXED LOAD OVER BUDGET`, `START-UP OVER BUDGET`, `OVER BY 20%` or `REQUEST OVER BUDGET` in capitals, so it is not marked by colour alone.
+- **`conduct watch`** (in `--problems` mode too) says, as a new line the first time, `its session "NAME": START-UP OVER BUDGET:
+  95,000 of 90,000 tokens`, again if the start-up goes over by 20% (`..., OVER BY 20%`), and `REQUEST OVER BUDGET: ...` for a
+  request, which is said again if a compaction brings it back within the budget and it goes over a second time. `--json` gives the
+  kind `budget`.
+
+`new-lobster --check-template` and `conform` hold the template's own files to a size budget: see "Checking the template".
