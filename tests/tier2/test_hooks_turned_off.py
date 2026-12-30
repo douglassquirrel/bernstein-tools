@@ -89,7 +89,8 @@ def test_the_allow_lines_that_go_in_with_the_hooks_are_named(world):
     assert (f"It also added this to permissions.allow, so that it runs unasked:\n{ADDED}\n") in calls(world, "send")[0]["stdin"]
 
 
-@pytest.mark.parametrize("own", [{"permissions": {"allow": [ADDED]}}, {"permissions": "odd"}])
+@pytest.mark.parametrize("own", [{"permissions": {"allow": [ADDED]}}, {"permissions": "odd"}, pytest.param({"permissions": {"allow": None}}, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), {"permissions": {"allow": "odd"}},
+                                 {"permissions": None}])
 def test_nothing_is_said_of_permissions_where_none_went_in(world, own):
     allowing(world, own)
     code, out, err = world.conduct("start", "recipes")

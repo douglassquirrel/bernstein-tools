@@ -36,12 +36,14 @@ def test_a_session_that_may_not_be_read_is_named_and_the_rest_is_as_it_was(world
     assert (now_total, now_rows) == (total, rows)
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_of_which_none_can_be_read_is_not_said_to_have_none(world, request):
     folder = world.project("stews-tools", "code", sister="")
     path, _second = closed(world, request, folder), closed(world, request, folder, "s99")
     assert tokens(world, "stews-tools").splitlines()[1:] == [
         f"stews-tools: 2 transcripts that cannot be read were not counted, so its figures may be too low: {path} and 1 more."]
-    assert total_and_rows(world, "stews-tools")[1]["stews-tools"]["counted"] is False
+    total, rows = total_and_rows(world, "stews-tools")
+    assert rows["stews-tools"]["counted"] is False and len(total["unread_transcripts"]) == 2 and path in total["unread_transcripts"]
 
 
 def test_one_last_changed_before_the_period_is_not_named(world, request):
