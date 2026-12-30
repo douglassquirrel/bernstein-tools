@@ -2918,13 +2918,6 @@ Older notes are in files of their own, moved there whole; this section keeps the
   ended the run (exit 4) before anybody was sent a Stop; a mailbox that lobster-mail cannot read, or passes over, was taken for one with nobody on duty (exit 0). Now
   everybody else is sent the Stop, that one is named with why, and the exit code is 4: run it again, or look in the app. `conduct stop NAME` minds only the duty of NAME.
   **`rename-lobster` and `promote-lobster`** refuse (exit 5) where that cannot be told of the project, or of one whose settings they would change; they moved it before.
-- 30 December 2026 (gardener's two points on the notes below): **`local-history`** refuses a `.git` that ever had a commit, also where git counts none because the
-  branch is lost (exit 3). **`promote-lobster`** refused or stopped once its claw is made goes on with that claw when the same line is run again, and makes its `.venv`
-  again; a claw left without its mailbox or first commit is named, with what to move away. Both moves ask three times who is alive before they refuse.
-- 30 December 2026 (Request 111, points 2 to 4): **`rename-lobster`** (and `promote-lobster` with a new name) names the handover that waits, which the next start will not
-  take for one, under "Left", with the line that reads it. **`conduct reset`** says that it gave up the duty only where lobster-mail did; where somebody holds it by then it
-  ends with 3 and the project is not reset. A note delivered without its own copy (lobster-mail's 7) counts as left, where a second one was asked for. **`local-history`**
-  looks again at a duty that is changing, and refuses (exit 5) where it cannot be told, or where lobster-mail passed over the mailbox.
 
 ## Contributing
 

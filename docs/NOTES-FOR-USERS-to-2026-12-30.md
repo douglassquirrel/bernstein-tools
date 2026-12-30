@@ -1,7 +1,14 @@
-# Notes for users of 30 December 2026, to 11:00Z
+# Notes for users of 30 December 2026, to 11:40Z
 
 The dated notes of bernstein's `README.md`, "Notes for users", from the morning of 30 December 2026, moved here whole and unchanged (newest first, as they were). Newer notes are in the README.
 
+- 30 December 2026 (gardener's two points on the notes below): **`local-history`** refuses a `.git` that ever had a commit, also where git counts none because the
+  branch is lost (exit 3). **`promote-lobster`** refused or stopped once its claw is made goes on with that claw when the same line is run again, and makes its `.venv`
+  again; a claw left without its mailbox or first commit is named, with what to move away. Both moves ask three times who is alive before they refuse.
+- 30 December 2026 (Request 111, points 2 to 4): **`rename-lobster`** (and `promote-lobster` with a new name) names the handover that waits, which the next start will not
+  take for one, under "Left", with the line that reads it. **`conduct reset`** says that it gave up the duty only where lobster-mail did; where somebody holds it by then it
+  ends with 3 and the project is not reset. A note delivered without its own copy (lobster-mail's 7) counts as left, where a second one was asked for. **`local-history`**
+  looks again at a duty that is changing, and refuses (exit 5) where it cannot be told, or where lobster-mail passed over the mailbox.
 - 30 December 2026 (Request 130, second piece): **a command that writes says what stands when it is cut short.** Ctrl-C (exit 130) or a full disk in `new-lobster` and
   `promote-lobster` names what was made; in `rename-lobster` and `promote-lobster` what is done and left, with the projects whose lines were changed, whose facts are then in
   `--facts-to`. **`notice`** passes over the blocks for others in the facts file and says so, so that a run again may name only those not sent; a block for a name with no
