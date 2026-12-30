@@ -2927,6 +2927,8 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+Notes of 27 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-27.md`](docs/NOTES-FOR-USERS-to-2026-12-27.md) (moved there whole; this section keeps the newer ones).
+
 - 30 December 2026 (Request 131, point 2): **`conduct start` opens no form where it could not see whether a session of the project is alive:** where the listing of live sessions cannot be read in
   three looks it ends with 4, and nothing is sent or opened (until now it said so and went on). **New flag `--looked`:** you have looked in the app, no session of the project is open there, and the
   form is to be opened all the same. podium's Start says the same and has no such button. `restart` is as it was.
@@ -2952,15 +2954,6 @@ Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/
   from the project's `lobster.conf`: `Before you press send: set the model to Sonnet and the effort to High. Session title: …`. The app's form keeps those picked last.
   The dry run has a new line under the link, `The form will say: …`. With `--no-form` the link has the sentence and `prompt` has not. podium needs no restart. Nothing else
   changed: a project with no MODEL or EFFORT line is refused (exit 3), as before.
-- 27 December 2026: `conduct check` looks at the window of an older session beside a newer one too, where the older one's own mail watch runs, and at both of two that began in the same second.
-- 27 December 2026 (Request 160): **the Stop message asks for a shorter CLAUDE.md before the handover,** as does a Dream with `--then stop`; not of a feeler or a conductor. A restart's Stop is the
-  same message. The handover may take a few minutes longer for it, so give `--wait` some room. The dry run of `stop --all` shows both wordings, each with the projects it goes to.
-- 27 December 2026 (Request 159): **`set-conf` sets `KEEP_OUTPUT` (`yes` or `no`), and takes several projects in one run:** `set-conf KEEP_OUTPUT=yes PROJECT PROJECT ...`, for any setting it
-  knows. One that is refused, as with somebody on duty, is passed over and named, the others are done, and the exit code is 3. `set-conf PROJECT KEY=VALUE` is as it was.
-- 27 December 2026 (Request 158): **`conduct check` tells bernstein when a session's context window is filling:** at `CONTEXT_WARN` (60%) and each 10 above it, once for each level and
-  session, and from 80% as an urgent mail every 30 minutes until the session has handed over or ended. It also tells once of a window that has not been known for 10 minutes. Each project's line
-  now ends with the percentage (`soups-tools: awake (busy), 63%`, or `, window not known`), and its `--json` has `windows`. **bernstein is mailed about its own window too.** The first look
-  tells at once of everybody at 60% or over. No setting to make, and podium, which runs the check, needs no restart.
 
 ## Contributing
 
