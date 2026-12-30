@@ -1310,7 +1310,7 @@ def waiting_for(reported):
 
 
 def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, context=None, alive=None,
-                looked=None, reply=None, links=None, finished=None, seen=None, cannot=None):
+                looked=None, reply=None, links=None, finished=None, seen=None, cannot=None, counts=None):
     """One row per mailbox in the duty listing, joined with what lookup(name) says of its project.
     lookup gives what find_project gives, or raises ProjectRefused as conduct start would; folder_of
     then gives the folder alone, if there is one. sessions is what app_sessions found, by folder, and
@@ -1326,7 +1326,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
     or cowork. finished(name) gives why the feeler of that name is not to be restarted because of a Finish to it, or None; without it
     that is not known, and a feeler is offered no Restart. seen(folder, account) is otheraccounts.seen_in where further Claude accounts were looked at:
     alive then holds what was read of any of them, and a row of whose account that is not all has `live_unread`, why. cannot(account) gives why nothing
-    can be done on a further account, or None: such a row has it as `account_unusable`; one with a session on another account has `astray`."""
+    can be done on a further account, or None: such a row has it as `account_unusable`; one with a session on another account has `astray`.
+    counts(name, entry, there) is as_it_counts: what is offered and noted goes by it, and the row's own words of the mailbox stay the listing's."""
     rows = []
     for name, entry in boxes.items():
         if name == askrestart.SENDER and entry.get("send_only"):
@@ -1365,6 +1366,8 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
                     row["live_unread"] = unread
             elif not unread:
                 there = live.there(alive, row["folder"])
+            if counts:
+                entry = counts(name, entry, there)
             # what a Stop and a Restart would do (Request 105)
             row["offers"] = offers_for(entry, name, row["kind"], None if unread else there, bool(unread), finished)
             why = cannot(account) if account and cannot else None
@@ -1381,7 +1384,7 @@ def status_rows(boxes, lookup, sessions=None, folder_of=None, cowork=None, conte
             row["live"] = live.of(alive, row["folder"], links)
             if row["live"] is not None:
                 row["live"].update(reply(row["live"]["id"]) if reply else NO_REPLY)
-            row["live_note"] = "; ".join(filter(None, (live.note(row["state"], row["duty"], row["handover_waiting"], len(there)),
+            row["live_note"] = "; ".join(filter(None, (live.note(row["state"], row["duty"], bool(entry.get("handover_waiting")), len(there)),
                                                        live.astray(there, account)))) or None
             if looked is not None:
                 looked[name] = there
@@ -1843,11 +1846,46 @@ def after_handover(name, s, env, now):
         raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}: {beside.UNDONE}")
 
 
+def as_it_began(session, s):
+    """A listed session, with the time its transcript began where that is before the start of its process: the app starts a session it has put to sleep
+    again when it is opened, so that an old one may have a new process."""
+    seen = stat_of(s["APP_TRANSCRIPTS"], session["id"])
+    began, listed = succession.when(seen and startups.began(seen["path"])), succession.started_at(session)
+    return {**session, "started": f"{began:{succession.STAMP}}"} if began and listed and began < listed else session
+
+
+def judged_by_mail(name, s, env, judge):
+    """What judge(the project's new mail) gives; Stop where that mail cannot be read."""
+    text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
+    try:
+        return judge(json.loads(text))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}")
+
+
+def as_it_counts(name, entry, there, s, env):
+    """The entry of a project in the duty listing, as it counts for the sessions alive in its folder (`there`; None where they are not known). The listing
+    says only that nobody is on duty and that a handover waits, not whose it is: where a session there is known to have been opened since, that one has
+    handed nothing over, and the entry is given as that of a project whose handover does not wait. Where the mail cannot be read, the entry stands."""
+    if not there or not handed_over(entry):
+        return entry
+    try:
+        since = judged_by_mail(name, s, env, lambda mail: any(beside.opened_since(as_it_began(session, s), mail, name) for session in there))
+    except Stop:
+        return entry
+    return {**entry, "handover_waiting": False} if since else entry
+
+
 def quiet_beside(project, there, waited, lines, s, env, now):
     """What the Start says of the old sessions of a restart that are still there when its wait has run out (Settled 264). Stops where one of them is
     still at work, or may be: nothing is opened beside it. lines: as left_unopened takes them."""
     name = project.name
     for old in there:
+        began = as_it_began(old, s)
+        why = judged_by_mail(name, s, env, lambda mail, began=began: beside.not_over(began, mail, name))
+        if why:
+            raise left_unopened(name, f"the session in its folder, {beside.named(old)}, is not known to be the one that did so ({why})",
+                                "once that one has handed over too", lines)
         why = beside.at_work(old, own_work(old, name, s, env), card_of(old, s))
         if why:
             raise left_unopened(name, f"its old session, {beside.named(old)}, is still at work after {waited} seconds ({why})",
@@ -1875,15 +1913,13 @@ def old_beside(project, entry, s, env, now):
     if entry.get("duty") is not None:
         raise Stop(3, f"{sessions_alive(there)}, and its duty is still held (last beat {entry['duty'].get('last_beat')}): it has not "
                       f"handed over; {beside.UNDONE}")
-    text = run([s["LOBSTER_MAIL"], "check", "--as", name, "--json", "--root", s["MAIL_ROOT"]], env, f"lobster-mail check for {name}")
-    try:
-        mail = json.loads(text)
-        tool = card_of(old, s)
-        why = beside.refusal(old, mail, name, own_work(old, name, s, env), tool)
-        if why is None:
-            return old, beside.handed_over_at(old, mail, name, now)
-    except (ValueError, KeyError, TypeError, AttributeError):
-        raise Stop(4, f"lobster-mail check --json did not print the expected JSON for {name}")
+
+    def judge(mail):
+        why = beside.refusal(old, mail, name, own_work(old, name, s, env), card_of(old, s))
+        return why, None if why else beside.handed_over_at(old, mail, name, now)
+    why, at = judged_by_mail(name, s, env, judge)
+    if why is None:
+        return old, at
     raise Stop(3, f"{sessions_alive(there)}, and the next one is not opened beside it: {why}; {beside.UNDONE}")
 
 
@@ -2685,9 +2721,15 @@ class Bells:
             self.looked[name] = self._look(name, entry)
         return self.looked[name]
 
-    def _look(self, name, entry, alive=None):
+    def counts(self, name, entry, alive=None):
+        """as_it_counts, of the sessions that `alive` (this run's own look, unless given) shows in the project's folder."""
         alive = alive or self.alive
-        what, there = look_for(entry, own(name, self.s) and not self.conductor, self.off, lambda: (alive.there(name), alive.unread),
+        return as_it_counts(name, entry, alive.there(name), *alive.on.of(name)) if handed_over(entry) else entry
+
+    def _look(self, name, entry, alive=None):
+        alive, mine = alive or self.alive, own(name, self.s) and not self.conductor
+        entry = entry if mine or self.off else self.counts(name, entry, alive)
+        what, there = look_for(entry, mine, self.off, lambda: (alive.there(name), alive.unread),
                                lambda: self.waits(name), lambda session: self.at_rest(name, session))
         return (PLAIN if what == LATER and not self.again else what), there
 
@@ -2797,11 +2839,12 @@ class Bells:
         if now is None:
             self.later[name] = NOT_KNOWN_HANDED
             return
-        if handed_over(now):
+        if self.rang:
+            alive, self.processes = Alive(self.s, self.env), None
+        if handed_over(self.counts(name, now, alive)):
             out.write(f"{name} has handed over by now: it was not rung.\n")
             return
         if self.rang:
-            alive, self.processes = Alive(self.s, self.env), None
             what, there = self._look(name, now, alive)
         if what == RING:
             self.ring_one(name, there, alive, out)
@@ -2844,7 +2887,7 @@ class Bells:
                 continue
             there = alive.there(name)
             why = self.kept(name, there, alive.unread) if unread else "whether it was read is not known (its mailbox could not be listed)"
-            handed = handed_over_now(name, self.s, self.env, sleep)
+            handed = handed_over_now(name, self.s, self.env, sleep, there)
             if handed:
                 out.write(f"{name} has handed over by now: it was not rung.\n")
                 del self.later[name]
@@ -2932,7 +2975,7 @@ class Ringer:
             return None, "no session is alive in its folder: the mail waits for its next session"
         if len(there) > 1:
             return None, f"{sessions_alive(there)}: which to ring is not clear"
-        handed = handed_over_now(name, self.s, self.env, self.sleep)            # the line would make it check in, and so take its duty back
+        handed = handed_over_now(name, self.s, self.env, self.sleep, there)            # the line would make it check in, and so take its duty back
         if handed is None:
             self.failures.append(f"whether {name} has handed over is not known (the duty listing could not be read), so nothing was rung")
             return None, None
@@ -3141,12 +3184,25 @@ class Endings:
             self.not_idle[name] = there[0]
         return None
 
+    def not_its_own(self, name, session):
+        """Why the handover that waits is not known to be this session's, or None."""
+        s, env = self.on.of(name)
+        session = as_it_began(session, s)
+        try:
+            since, why = judged_by_mail(name, s, env, lambda mail: (beside.opened_since(session, mail, name), beside.not_over(session, mail, name)))
+        except Stop as stopped:
+            since, why = False, first_line(stopped)
+        return NOT_HANDED if since else why and f"whether the handover that waits is its own is not known ({why})"
+
     def _end(self, name, entry, out):
         """End it, if it is idle and runs nothing. What it runs is read first and whether it is in a turn last: the end of a job of its own begins a turn,
         so one that ends between the two is seen by its turn. A turn that began and ended between them may have started another job: the transcript has
         grown then, and it is looked at again."""
         ident, session = self.open[name], self.idle_one(name, entry, out)
         if session is None:
+            return
+        self.why[name] = self.not_its_own(name, session)
+        if self.why[name]:
             return
         store = self.on.of(name)[0]["APP_TRANSCRIPTS"]
         before = stat_of(store, session["id"])
@@ -3324,6 +3380,9 @@ def stop(a, s, env, today, out, err, sleep):
         a.untold += [name] if why == IN_COWORK else []
         return not_known_words(name, entry, why, "Stop")
 
+    listed = boxes
+    boxes = {n: bells.counts(n, m) if (a.all or n == a.project) and not own(n, s) else m for n, m in listed.items()}
+    since = [n for n in boxes if boxes[n] is not listed[n]]         # a session there was opened since the handover that waits: that one is no answer
     over = []
     a.boxes, a.alive = boxes, bells.alive
     if a.all:
@@ -3407,7 +3466,8 @@ def stop(a, s, env, today, out, err, sleep):
     watched = a.told if a.wait is not None else []
     while True:
         try:
-            boxes, unread = listing(s, env, sleep), None
+            boxes, unread, now = listing(s, env, sleep), None, Alive(s, env)
+            boxes.update({n: bells.counts(n, boxes[n], now) for n in since if n in boxes})
         except Stop as stopped:             # a look that failed ends no wait: the next one may not
             unread = stopped.message
         left = [n for n in watched if not handed_over(boxes.get(n))]
@@ -3428,10 +3488,10 @@ def stop(a, s, env, today, out, err, sleep):
         waited += WAIT_STEP
 
 
-def handed_over_now(name, s, env, sleep):
-    """Whether a mailbox's session has handed over, read now; None where that is not known."""
+def handed_over_now(name, s, env, sleep, there=()):
+    """Whether a mailbox's session has handed over, read now, as it counts for the sessions alive there; None where that is not known."""
     entry = duty_now(name, s, env, sleep)
-    return None if entry is None else handed_over(entry)
+    return None if entry is None else handed_over(as_it_counts(name, entry, there, s, env))
 
 
 def duty_now(name, s, env, sleep):
@@ -4026,6 +4086,8 @@ def status(a, s, env, now, out, err, sleep):
                        sessions=app_sessions(s["APP_SESSIONS"], sight.store_of, names), folder_of=folder_of,
                        seen=(lambda folder, account: otheraccounts.seen_in(sight, folder, account)) if sight.accounts else None,
                        cannot=lambda account: next((why for why, surely in [unusable(account, s, env)] if surely), None),
+                       counts=lambda name, entry, there: as_it_counts(
+                           name, entry, there, {**s, "APP_TRANSCRIPTS": sight.store_of(there[0]["id"])} if there else s, env),
                        cowork=cowork_sessions(s["APP_COWORK_SESSIONS"]),
                        context=context_of,
                        alive=alive, looked=looked, links=background.known(s["BACKGROUND_LINKS"]),
@@ -4573,6 +4635,14 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                           "its session has not read it yet. Nothing was sent or opened. Send the first line in that form, or open it again with "
                           f"this link:\n  {link}\nWhere you know that there is neither, run {lines[1]} --again, which does not tell its session to "
                           "carry on")
+    counted = as_it_counts(a.project, entry, live.there(found or {}, project.folder), s, env)
+    opened_since, entry = counted is not entry, counted
+
+    def has_handed_over():
+        """Whether the project has handed over by now. Where its session was opened since an earlier handover, that one does not count."""
+        now = listing(s, env, napping).get(a.project)
+        there = live.there(read_live(s, env)[0] or {}, project.folder) if opened_since else ()
+        return handed_over(as_it_counts(a.project, now, there, s, env))
     if a.dry_run:
         if on_the_mac and not old_known:          # looked for again, as the run does after the handover
             found, _ = read_live(s, env)
@@ -4602,7 +4672,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         try:
             stop(stopping, s, env, today, out, err, napping)
         except Stop as stopped:
-            if not handed_over(listing(s, env, napping).get(a.project)):
+            if not has_handed_over():
                 raise Stop(stopped.code, f"{stopped.message}\nconduct: the Stop was sent and the handover has not come: nothing was started")
             found, unread = read_live(s, env) if on_the_mac else (None, IN_COWORK)
             left, known = old_session(None if found is None else live.there(found, project.folder), unread, old if old_known else None)
@@ -4610,7 +4680,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                 raise left_unopened(a.project, known, None if found is None else "once the old one has ended", lines, stopped.code, f"{stopped.message}\nconduct: ")
             err.write(f"conduct: {stopped.message}\n")
             say("It has handed over all the same: going on.")
-        if not handed_over(listing(s, env, napping).get(a.project)):         # stop returns too where it sent nothing (Request 146)
+        if not has_handed_over():         # stop returns too where it sent nothing (Request 146)
             raise Stop(5, f"{a.project}: " + ("the Stop was sent, and no handover of its is waiting" if stopping.sent
                                               else "no Stop was sent and it has not handed over") + ": nothing was started")
     say("Step 2 of 3: start the next session.")

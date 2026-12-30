@@ -245,8 +245,9 @@ class World:
         with open(os.path.join(self.bin, "duty.json"), "w") as f:
             json.dump({"root": self.mail, "mailboxes": entries, "skipped": list(skipped)}, f)
         left = [entry["mailbox"] for entry in entries if entry.get("handover_waiting")]
-        if left and not os.path.exists(os.path.join(self.bin, "check.json")):
+        if left and not self.mail_set:
             self.waiting([(name, "2026-10-18T09:20:00Z", "Handover 2026-10-18 09:20Z") for name in left])
+            self.mail_set = False
 
     def account(self, name="second", signed_in=True):
         """An invented folder of a further Claude account, as `claude` leaves one that was signed in to there once; its path. signed_in: whether
@@ -332,6 +333,8 @@ class World:
         """Where conduct keeps the last look at the jobs (the setting LOOKS, by default under the home folder)."""
         return os.path.join(self.home, ".bernstein", "looks.json")
 
+    mail_set = False        # whether the test has set the new mail itself
+
     def waiting(self, messages):
         """Set the new mail `lobster-mail check --json` lists: (sender, date, subject) each, or the raw text."""
         text = messages if isinstance(messages, str) else json.dumps(
@@ -339,6 +342,7 @@ class World:
              for i, (who, date, subject) in enumerate(messages)])
         with open(os.path.join(self.bin, "check.json"), "w") as f:
             f.write(text)
+        self.mail_set = True
 
     def new_mail(self, mailbox, messages):
         """Set what `lobster-mail check --as MAILBOX --json` prints: (id, sender, date, subject) each, or the raw text."""

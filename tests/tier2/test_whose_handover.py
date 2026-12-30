@@ -96,7 +96,6 @@ def test_with_an_old_session_and_one_opened_since_which_to_ring_is_not_clear_and
     assert f"Nobody is on duty for {NAME} and 2 sessions are alive in its folder" in out and "which to ring is not clear" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("kind", ["interactive", "background"])
 def test_an_old_session_that_the_app_has_started_again_since_is_still_the_one_that_left_the_handover(world, kind):
     opened_at(world, AFTER, kind=kind)                              # its process is new, and its transcript began before the handover

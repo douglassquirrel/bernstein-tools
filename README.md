@@ -1461,7 +1461,7 @@ until you next talk to it.
   | stale, otherwise | yes | `alive, not watching mail` |
   | stale | no | `no session alive: it ended without a handover` |
   | nobody on duty, a handover waiting | yes | `alive after its handover: not archived` |
-  | nobody on duty, no handover waiting | yes | `alive, not on duty` |
+  | nobody on duty, no handover waiting, or one sent before that session was opened | yes | `alive, not on duty` |
   | nobody on duty | no | `no session alive` |
 
   With more than one session in the folder it says `2 sessions alive in its folder`, after the sentence
@@ -2922,6 +2922,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 30 December 2026 (Request 131, point 1): **a handover that waits is no longer taken for that of whoever is alive now.** Where a session was opened since the handover was sent, by hand say, and has
+  not run `lobster-mail start` yet, nobody is on duty and the old handover still waits; that session has handed nothing over. `conduct stop` (`--all` too) now sends it the Stop and rings it, and
+  waits for a handover of its own; `restart` does the same and opens nothing before that; a background one is not ended without it; `ring`, `dormant`, `wake` and `dream` reach it; `status` and
+  podium say "alive, not on duty", no longer "not archived". An old session that the app has only started again counts by when its transcript began. No new flag and no new exit code.
 - 30 December 2026 (Request 131, points 3 and 4): **`conduct stop --wait` goes on where one look at the duties fails,** and one that ends without an answer says who was still on duty when they were
   last read, and which background sessions are open (exit 5). No program that `conduct` runs for its answer is waited for longer than 60 seconds (exit 4: "gave no answer in 60 seconds"). A listing
   of live sessions in which no entry has a folder, as from a later Claude Code that calls it something else, is one that cannot be read, no longer "nobody is alive".

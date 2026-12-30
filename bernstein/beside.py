@@ -51,14 +51,20 @@ def at_a_card(tool):
     return f"it waits at a card that is not its archive card ({tool}), and goes on with its work once that is answered"
 
 
+def opened_since(session, mail, project):
+    """Whether a session is known to have started after the newest handover that waits, which is then an earlier session's. mail: the mailbox's new
+    messages."""
+    began = succession.started_at(session)
+    return began is not None and succession.handover(mail, project, began)[0] is None and succession.handover(mail, project, None)[0] is not None
+
+
 def not_over(session, mail, project):
     """Why a session is not known to be the one that left the newest handover waiting, or None. mail: the mailbox's new messages."""
-    began = succession.started_at(session)
     if succession.handover(mail, project, None) == (None, None):
         return "no handover of its own waits in its mailbox"
-    if began is None:
+    if succession.started_at(session) is None:
         return "when it started is not known, so it may be the new one"
-    if succession.handover(mail, project, began)[0] is None:
+    if opened_since(session, mail, project):
         return "it started after the newest handover, so it is the new one"
     return None
 
