@@ -9,9 +9,7 @@ import os
 import re
 from collections import namedtuple
 
-from bernstein.hook import NotSettings
-
-LOCAL = os.path.join(".claude", "settings.local.json")
+from bernstein.hook import LOCAL, NotSettings
 
 # The settings that can be set, each a whole number with its bounds, as Claude Code's documentation gives them (read 30 December 2026)
 LIMITS = {"bashOutputMaxChars": (4_000, 128_000)}
