@@ -717,7 +717,7 @@ SCRIPT = podium.page("x", current="now", token="s", strip=True)
 
 
 def test_the_page_posts_a_strip_action_to_strip_and_remembers_only_which_project_and_verb_is_asked():
-    assert 'post("/strip", {action: {verb: asking.verb, project: asking.project}})' in SCRIPT
+    assert 'post("/strip", {action: {verb: verb, project: project}})' in SCRIPT      # the pressed button's own (test_podium_script.py runs it)
     assert "var asking = null;" in SCRIPT
     assert "closest(\"button.sact\")" in SCRIPT and "closest(\"button.askgo\")" in SCRIPT and "closest(\"button.askno\")" in SCRIPT
 

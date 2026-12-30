@@ -62,6 +62,11 @@ line under **Just now** at the foot is a card of its own, with an edge and tint 
   makes the question again at every refresh and keeps only which project and verb is open, so the refresh neither closes it nor moves it to
   another entry, and the focus stays on the same button. If the session has gone by then, a line at the top says "NAME: its session has
   gone: nothing was sent." Nothing is refused because something is running: it is your choice.
+- **What became of a press is said where it was pressed** (Request 134, 30 December 2026). The button that is pressed is what is sent, whatever came of an
+  earlier press; a refusal that comes once another question is open is said at the top ("NAME: …"). In the Projects page's dialog Escape does nothing
+  while it is sending, and an answer for one project is never put in a dialog opened since for another: Activity has it. **No answer is not "nothing was
+  run"**: a browser may give up while `conduct` works on, so it says "No answer came (…). It may be under way: look in Activity before you send it again.",
+  and there is no Send. The page's script is `bernstein/page.js`; `tests/tier1/test_podium_script.py` runs it, with macOS's own `osascript`.
 - **A conductor's own Restart (Request 136).** Where `conduct status --json` offers it (`offers.ask_restart`: one session of the conductor's alive and no
   handover waiting), its entry on the strip has the Restart symbol, and its line on the Projects page a **Restart** button. Both ask first: "It will hand
   over and open its next session; a form will then open for you to set the model and press send", and, where it waits at a question to you, that it will

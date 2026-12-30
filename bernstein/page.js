@@ -43,6 +43,7 @@
       } else {
         found.hidden = false;
         if (asking.problem) { add(found, "p", asking.problem, {"class": "askproblem", role: "alert"}); }
+        if (asking.unknown) { found.querySelector("button.askgo").hidden = true; }      // it may be under way: not to be sent again from here
       }
     }
     if (focusKey) {
@@ -88,16 +89,19 @@
   }
 
   function post(path, body) {
+    // {ok, said, unknown}: unknown where no answer came, or one that does not say whether anything was run. It is never said that nothing was
+    var look = "It may be under way: look in Activity before you send it again.";
     body.t = token;
     return fetch(path, {method: "POST", cache: "no-store", headers: {"Content-Type": "application/json"},
                         body: JSON.stringify(body)}).then(function (answer) {
       return answer.text().then(function (text) {
         var said;
         try { said = JSON.parse(text); } catch (notJson) { said = {error: text.trim() || "podium answered " + answer.status}; }
-        return {ok: answer.ok, said: said};
+        if (answer.status >= 500) { said.error = (said.error || "podium answered " + answer.status) + " " + look; }
+        return {ok: answer.ok, said: said, unknown: answer.status >= 500};
       });
-    }, function (why) {
-      return {ok: false, said: {error: "podium is not answering (" + why.message + "). Is its Terminal command still running?"}};
+    }).catch(function (why) {
+      return {ok: false, said: {error: "No answer came (" + why.message + "). " + look}, unknown: true};
     });
   }
 
@@ -213,12 +217,14 @@
 
   function send() {
     var action = actionNow();
+    var mine = asked;                    // the dialog this is sent from: what becomes of it is said there or, once that is closed, in Activity alone
     working("Sending: " + title.textContent +
             (action.wait ? " (it waits up to " + action.wait + " s for the handover)" : ""));
     trouble("");
     post("/run", {action: action}).then(function (got) {
+      if (asked !== mine) { return; }
       working("");
-      if (!got.ok) {                     // podium refused it, or is busy: nothing was run, so it can be put right
+      if (!got.ok && !got.unknown) {     // podium refused it, or is busy: nothing was run, so it can be put right
         trouble(got.said.error || "podium refused that");
         return;
       }
@@ -227,6 +233,7 @@
       options.hidden = true;
       go.hidden = true;
       cancel.textContent = "Close";
+      if (got.unknown) { trouble(got.said.error); return; }
       show(got.said);
       if (got.said.exit === 0) {
         note.textContent = "Done." + (got.said.reminder ? " " + got.said.reminder : "");
@@ -274,17 +281,21 @@
   }
 
   function sendAsk(pressed) {
-    var sent = asking;
-    var buttons = pressed.closest(".ask").querySelectorAll("button");
-    Array.prototype.forEach.call(buttons, function (each) { each.disabled = true; });
-    post("/strip", {action: {verb: asking.verb, project: asking.project}}).then(function (got) {
-      if (!got.ok) {                    // refused, or busy with that project: nothing was started, the question stays with the reason
-        asking = sent;
-        asking.problem = got.said.error || "podium refused that";
-        refresh();
-        return;
+    // what is sent is what the pressed button's own question says; another question that he has opened by the time of the answer is left as it is
+    var question = pressed.closest(".ask");
+    var verb = question.dataset.verb, project = question.dataset.project;
+    Array.prototype.forEach.call(question.querySelectorAll("button"), function (each) { each.disabled = true; });
+    post("/strip", {action: {verb: verb, project: project}}).then(function (got) {
+      var still = asking && asking.verb === verb && asking.project === project;
+      var why = got.ok ? "" : got.said.error || "podium refused that";
+      if (still && why) {               // refused, or not known: the question stays with the reason
+        asking.problem = why;
+        asking.unknown = got.unknown;
+      } else if (why) {
+        say(project + ": " + why);
+      } else if (still) {
+        asking = null;
       }
-      asking = null;
       refresh();                        // the entry now says what is being done
     });
   }
@@ -305,7 +316,7 @@
     var symbol = event.target.closest("button.sact");
     if (symbol) { askHere(symbol.dataset.verb, symbol.dataset.project); return; }
     var sure = event.target.closest("button.askgo");
-    if (sure && asking) { sendAsk(sure); return; }
+    if (sure) { sendAsk(sure); return; }
     if (event.target.closest("button.askno")) {
       var was = asking;
       closeAsk();
@@ -318,7 +329,8 @@
   });
   go.addEventListener("click", function () { if (step === "options") { send(); } });
   cancel.addEventListener("click", function () { dialog.close(); });
-  dialog.addEventListener("close", function () { refresh(); });
+  dialog.addEventListener("cancel", function (event) { if (ticking !== null) { event.preventDefault(); } });     // Escape, while it is sending
+  dialog.addEventListener("close", function () { asked = null; refresh(); });
   var again = document.getElementById("refresh");
   if (again) { again.addEventListener("click", refresh); }
   document.getElementById("view").addEventListener("click", function (event) {

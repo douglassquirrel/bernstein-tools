@@ -69,13 +69,11 @@ def test_a_refusal_is_said_and_can_be_put_right_and_sent_again(tmp_path):
     assert got[3:] == ["podium is busy", "pressed", 2]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_escape_closes_the_dialog_before_it_is_sent_and_after_and_not_while_it_is_sending(tmp_path):
     got = play(tmp_path, button("stop", "soups"), "escape()", button("stop", "soups"), SEND, "escape()", answer("/run", 200, WELL), "escape()")
     assert (got[1], got[4], got[6]) == (False, True, False)              # whether the dialog is open then
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("late", [answer("/run", 200, WELL), answer("/run", 200, dict(WELL, exit=5)), answer("/run", 409, {"error": "busy"}),
                                   'unanswered("/run")'])
 def test_what_became_of_one_project_s_action_is_never_said_in_another_s_dialog(tmp_path, late):
@@ -85,20 +83,17 @@ def test_what_became_of_one_project_s_action_is_never_said_in_another_s_dialog(t
     assert got[9:] == ["pressed", [{"verb": "stop", "project": "soups"}, {"verb": "stop", "project": "stews"}]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_that_went_well_late_does_not_close_the_dialog_he_has_opened_since(tmp_path):
     got = play(tmp_path, button("start", "salads"), SEND, "escape(true)", button("stop", "stews"), answer("/run", 200, WELL), TITLE)
     assert got[-1] == "Stop stews"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_late_answer_does_not_end_the_wait_of_what_is_being_sent_now(tmp_path):
     got = play(tmp_path, button("stop", "soups"), SEND, "escape(true)", button("stop", "stews"), SEND, answer("/run", 200, WELL), 'words("#act-progress")', SEND,
                answer("/run", 200, WELL), NOTE)
     assert got[6:] == ["Sending: Stop stews… 0 s", "disabled", None, "Done."]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("ends, said", [
     ('unanswered("/run")', NO_ANSWER), ('cut("/run")', NO_ANSWER.replace("Load failed", "The network connection was lost")),
     (answer("/run", 500, "podium: something went wrong inside podium"),
@@ -127,7 +122,6 @@ def test_a_refusal_stays_with_its_question(tmp_path):
     assert got[4:] == ["Restart soups? I", "podium is already working on soups", None]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("late, said", [(answer("/strip", 409, {"error": "podium is busy"}), "soups: podium is busy"),
                                         ('unanswered("/strip")', "soups: " + NO_ANSWER), (answer("/strip", 202, {"started": "restart"}), None)])
 def test_the_button_that_is_pressed_is_what_is_sent_whatever_came_of_an_earlier_one(tmp_path, late, said):
@@ -135,17 +129,18 @@ def test_the_button_that_is_pressed_is_what_is_sent_whatever_came_of_an_earlier_
     assert got[4:] == [said, "pressed", [SOUPS, STEWS]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_refusal_that_comes_late_leaves_the_question_he_has_opened_since(tmp_path):
     got = on_strip(tmp_path, ASK["soups"], SURE["soups"], ASK["stews"], answer("/strip", 409, {"error": "podium is busy"}), 'view("same")', QUESTION,
                    'words(".askproblem")', SURE["stews"], 'sent("/strip")')
     assert got[5:] == ["Shut down stews?", None, "pressed", [SOUPS, STEWS]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
-def test_no_answer_on_the_strip_closes_the_question_and_says_so_at_the_top(tmp_path):
-    got = on_strip(tmp_path, ASK["soups"], SURE["soups"], 'unanswered("/strip")', 'view("same")', 'words(".ask")', STRIPNOTE)
-    assert got[4:] == [None, "soups: " + NO_ANSWER]
+@pytest.mark.parametrize("page, narrow", [("now", True), ("projects", False)])       # with a line for notes at the top, and without one
+def test_no_answer_to_a_question_is_said_in_it_and_it_cannot_be_sent_again_from_there(tmp_path, page, narrow):
+    got = play(tmp_path, ASK["soups"], SURE["soups"], 'unanswered("/strip")', 'view("same")', 'words(".askproblem")', 'words("button.askgo")',
+               'press("button.askno")', 'words(".ask")', "tick()", 'view("same")', ASK["soups"], 'words("button.askgo")', 'words(".askproblem")',
+               html=podium.page(STRIP, current=page, token="secret", strip=narrow), views={"same": STRIP})
+    assert got[4:8] == [NO_ANSWER, None, "pressed", None] and got[10:] == ["pressed", "Restart", None]
 
 
 def test_escape_takes_the_strip_s_question_away_and_nothing_is_sent(tmp_path):
