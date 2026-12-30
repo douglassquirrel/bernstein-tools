@@ -2,6 +2,7 @@
 in a SESSION=code project that lacks the hook, keeping any file it replaces (PLAN.md, "A ganglion on the Mac:
 SESSION=code", step 5; Settled 168). Nothing else in the project is touched, and no other project's file is."""
 
+import json
 import os
 import shlex
 
@@ -49,17 +50,54 @@ def test_a_ganglion_on_the_mac_with_no_settings_file_is_given_the_templates_hook
     assert tree(folder) == dict(before, **{REL: hook.encode()})
 
 
-OWN = '{"env": {"WHISPER": "/opt/whisper"}, "permissions": {"allow": ["Bash(ls:*)"]}}\n'
+FULL = {"hooks": {"SessionStart": [json.loads(HOOK)["hooks"]["SessionStart"][0],
+                                   {"matcher": "compact", "hooks": [{"type": "command", "command": "/l/session-check compacted"}]}],
+                  "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/l/script-guard"}]}]},
+        "permissions": {"allow": ["Bash(/l/lobster-mail:*)"]}}
+CHECK = {"type": "command", "command": "/own/check"}
 
 
-@pytest.mark.parametrize("settings", [
-    "{}\n", "", "not json at all\n", OWN,
-    HOOK.replace("ROOT", "/another/mail"),                                    # the hook, for another mail root
-    HOOK.replace(" --root ROOT", ""),                                         # the hook, with no mail root
-    '{"command": "lobster-mail check --project x --root ROOT"}\n',            # lobster-mail, but not its start
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("own, after", [
+    ({}, FULL),
+    ({"env": {"WHISPER": "/opt/é"}, "permissions": {"deny": ["Bash(rm:*)"], "allow": ["Bash(ls:*)"]}},
+     dict(FULL, env={"WHISPER": "/opt/é"}, permissions={"deny": ["Bash(rm:*)"], "allow": ["Bash(ls:*)", "Bash(/l/lobster-mail:*)"]})),
+    ({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "/old/lobster-mail start --project x --root /another/mail"}, CHECK]}],
+                "PreToolUse": [{"matcher": "Bash|Edit", "hooks": [CHECK, {"type": "command", "command": "/old/script-guard"}]}],
+                "Stop": [{"hooks": [CHECK]}]}},
+     dict(FULL, hooks={"SessionStart": [FULL["hooks"]["SessionStart"][0], {"hooks": [CHECK]}, FULL["hooks"]["SessionStart"][1]],
+                       "PreToolUse": [FULL["hooks"]["PreToolUse"][0], {"matcher": "Bash|Edit", "hooks": [CHECK]}], "Stop": [{"hooks": [CHECK]}]})),
+    ({"hooks": {}, "permissions": "odd"}, dict(FULL, permissions="odd")),
 ])
-def test_a_settings_file_without_the_hook_is_replaced_whole_and_kept_as_it_was(world, settings):
-    settings = settings.replace("ROOT", shlex.quote(world.mail))
+def test_the_templates_hooks_go_in_beside_what_a_settings_file_holds(world, own, after):
+    settings = json.dumps(own, ensure_ascii=False) + "\n"
+    folder, _hook = on_the_mac(world, settings)
+    write_tree(world.template, {"non-code/" + REL: json.dumps(FULL).replace("ROOT", "{{MAIL_ROOT_SHELL}}")})
+    path, kept = os.path.join(folder, REL), os.path.join(folder, KEPT)
+    before = tree(folder)
+    code, out, err = world.conduct("start", "--dry-run", "recipes")
+    assert (code, err) == (0, "") and tree(folder) == before
+    assert (f"Would put the template's hooks in {path}, which has no lobster-mail start hook for {world.mail}, beside what it holds, keeping the file as it "
+            f"is in {kept}\n") in out
+    code, out, err = world.conduct("start", "recipes")
+    assert (code, err) == (0, "")
+    assert out.startswith(f"Put the template's hooks in {path}, which had no lobster-mail start hook for {world.mail}, beside what it held (the file as it was "
+                          f"is in {kept}).\nSent the Start message to recipes.\n")
+    found = tree(folder)
+    want = json.loads(json.dumps(after).replace("ROOT", json.dumps(shlex.quote(world.mail))[1:-1]))
+    assert json.loads(found.pop(REL)) == want and found.pop(KEPT) == settings.encode()
+    before.pop(REL)
+    assert found == before
+    assert ("bernstein put the template's hooks in .claude/settings.json just before this session started, keeping every\n"
+            "other setting in it: it had no lobster-mail start hook for this mail root. The file as it was is\n"
+            "_to_delete/before-hook-2026-10-18-0940/.claude/settings.json. Say so in the diary, and commit it with your next commit.\n\n"
+            ) in calls(world, "send")[0]["stdin"]
+    code, out, err = world.conduct("start", "recipes")                    # and the next start finds all of it right
+    assert (code, err) == (0, "") and out.startswith("Sent the Start message") and tree(folder)[REL] and json.loads(tree(folder)[REL]) == want
+
+
+@pytest.mark.parametrize("settings", ["", "not json at all\n", "[1]\n", '{"hooks": {"SessionStart": {}}}\n'])        # nothing in it is in force
+def test_a_settings_file_that_no_hook_can_be_put_in_is_replaced_whole_and_kept_as_it_was(world, settings):
     folder, hook = on_the_mac(world, settings)
     path, kept = os.path.join(folder, REL), os.path.join(folder, KEPT)
     before = tree(folder)
@@ -94,14 +132,29 @@ def test_a_settings_file_that_has_the_hook_is_left_alone_whatever_else_it_holds(
         assert tree(folder) == before and os.stat(path).st_mtime_ns == stamp
 
 
+@pytest.mark.parametrize("settings", [HOOK.replace("ROOT", "/another/mail"), HOOK.replace(" --root ROOT", ""), "{}\n"])
+def test_a_hook_for_another_mail_root_or_for_none_is_brought_up_to_date_where_it_was(world, settings):
+    folder, hook = on_the_mac(world, settings)
+    assert world.conduct("start", "recipes")[0] == 0
+    assert json.loads(tree(folder)[REL]) == json.loads(hook) and tree(folder)[KEPT] == settings.encode()
+
+
+def test_a_settings_file_with_bytes_that_are_no_text_is_replaced_whole_and_never_written_with_other_ones(world):
+    folder, hook = on_the_mac(world, "x")
+    with open(os.path.join(folder, REL), "wb") as f:
+        f.write(b'{"env": {"X": "caf\xe9"}}')
+    assert world.conduct("start", "recipes")[0] == 0
+    assert tree(folder)[REL] == hook.encode() and tree(folder)[KEPT] == b'{"env": {"X": "caf\xe9"}}'
+
+
 def test_a_second_copy_kept_in_the_same_minute_goes_beside_the_first(world):
-    folder, hook = on_the_mac(world, "{}\n")
+    folder, hook = on_the_mac(world, "no json\n")
     write_tree(folder, {KEPT: "an earlier one\n"})
     code, out, err = world.conduct("start", "recipes")
     assert (code, err) == (0, "")
     files = tree(folder)
     second = KEPT.replace("0940", "0940-2")
-    assert (files[KEPT], files[second], files[REL]) == (b"an earlier one\n", b"{}\n", hook.encode())
+    assert (files[KEPT], files[second], files[REL]) == (b"an earlier one\n", b"no json\n", hook.encode())
     assert f"(the file as it was is in {os.path.join(folder, second)})" in out
     assert "_to_delete/before-hook-2026-10-18-0940-2/.claude/settings.json" in calls(world, "send")[0]["stdin"]
 
