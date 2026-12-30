@@ -4018,7 +4018,16 @@ def targets_for(a, s, env, sleep, what, bells, stale_too=False):
     is nothing to do, the listing). Those whose session is to be rung are among them."""
     if a.all == (a.project is not None):
         raise Stop(2, "name one project, or give --all")
-    boxes = listing(s, env, sleep)
+    try:
+        boxes, hidden = listing_of_each(s, env, sleep)
+    except Stop as stopped:
+        if not a.all:
+            raise
+        raise Stop(stopped.code, f"{stopped.message}\nconduct: no {bells.kind} was sent to anybody. Run this again")
+    if a.project in hidden:
+        raise Stop(4, f"{a.project} was sent no {bells.kind}: {hidden[a.project]}")
+    doubted = [f"{n} {'would be' if a.dry_run else 'was'} sent no {bells.kind}: {why}" for n, why in hidden.items() if a.all and not own(n, s)]
+    bells.undone += doubted
     a.boxes, a.alive, a.told, a.untold = boxes, bells.alive, [], []         # for last_words; told: who was sent the message, or would be
 
     def on_duty(entry):
@@ -4027,7 +4036,8 @@ def targets_for(a, s, env, sleep, what, bells, stale_too=False):
     if a.all:
         found = [n for n, m in boxes.items() if not own(n, s) and bells.wants(n, m, on_duty(m))]
         if not found:
-            return None, f"Nobody is on duty anywhere but bernstein: nothing to {what}.\n", boxes
+            nobody = "Nobody else is known to be on duty" if doubted else "Nobody is on duty"
+            return None, f"{nobody} anywhere but bernstein: nothing to {what}.\n", boxes
         return found, None, boxes
     if a.project not in boxes:
         raise Stop(3, f"there is no mailbox {a.project} in {s['MAIL_ROOT']}")
@@ -4151,6 +4161,8 @@ def wake(a, s, env, today, out, err, sleep):
                 out.write(waits.strip() + "\n")
             bells.would(name, boxes[name], out)
         out.write("Dry run: nothing was sent or set.\n" + bells.refused_of_all(a, boxes, found, "wake it"))
+        if bells.undone:
+            bells.finish()
         return
     for name in found:
         now, set_it, waits = plan(name)

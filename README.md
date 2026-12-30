@@ -2894,6 +2894,8 @@ real ones.
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md), [30 December, the morning](docs/NOTES-FOR-USERS-to-2026-12-30.md).
 
 - 30 December 2026 (Request 163): **`set-conf` sets `bashOutputMaxChars` in `.claude/settings.json`,** or takes it out with an empty value. `conduct start` and `conform` leave it.
+- 30 December 2026 (after gardener's reading): **`conduct dormant`, `wake` and `dream` with `--all` are held back by no single mailbox either.** As with `stop --all`: everybody
+  else is told, the one in doubt is named (`NAME was sent no Dormant: …`), exit 4, in the dry run too. Before, one duty that kept changing ended them before anybody was told.
 - 30 December 2026 (gardener's reading): **what is not known, or was not done, is said.** `conduct reset` reads the duty again where lobster-mail's words are none it knows,
   and where no answer came to its note it says to look for it before a second reset. `conduct stop --all` ends with `HANDED OVER, on a Claude account that …: NAME` for one
   that handed over where a session opened since would not be seen (the exit code is as it was). `conduct check` has a line for a mailbox in which something cannot be read, and
