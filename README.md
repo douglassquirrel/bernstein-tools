@@ -2312,7 +2312,7 @@ set-conf: other-tools was passed over: mac is on duty for other-tools (last beat
 
 **A setting of Claude Code's own** (since 30 December 2026): `bashOutputMaxChars`, from 4000 to 128000, no other, in the project's `.claude/settings.json`. `./set-conf
 bashOutputMaxChars=10000 demo-tools other-tools` sets it, as the file's first line, and an empty value takes it out; every other byte stays, and the file as it was is
-kept in `_to_delete/before-setting-<date>-<time>/`. Refused as below, and where that file is not there, is a link or no settings, or where it cannot be told who is on duty (4).
+kept in `_to_delete/before-setting-<date>-<time>/`. Claude Code takes it up at once, in a session that is running too. Refused as below, and where that file is not there, is a link or no settings, or where it cannot be told who is on duty (4).
 
 What it changes, and what it leaves:
 

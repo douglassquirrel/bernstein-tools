@@ -262,7 +262,8 @@ def each(a, projects, s, env, today, out, sleep):
         if done:
             changed.append(name)
     if changed:
-        out.write(owed_words(changed, a.dry_run) + (facts_words(a.facts_to, a.dry_run) if a.facts_to else ""))
+        out.write(owed_words(changed, a.dry_run) + (facts_words(a.facts_to, a.dry_run) if a.facts_to else "")
+                  + (AT_ONCE if setting(a.setting)[0] in claudesettings.LIMITS else ""))
     if wrong:
         raise Stop(code, "\nset-conf: ".join(wrong))
 
@@ -327,6 +328,9 @@ def finish(a, done, changed, today, out, owed, words, before=""):
     return done
 
 
+AT_ONCE = "Claude Code takes the change up at once, in a session that is running too.\n"          # seen 30 December 2026, Claude Code 2.1.352
+
+
 def run_claude(a, key, value, folder, s, env, today, out, sleep, owed, words):
     """run, for one of Claude Code's own settings, in the project's .claude/settings.json."""
     name, conf = a.project, os.path.join(folder, hook.REL)
@@ -340,17 +344,21 @@ def run_claude(a, key, value, folder, s, env, today, out, sleep, owed, words):
         found = claudesettings.change(text, key, wanted)
     except hook.NotSettings as why:
         raise Stop(3, f"{conf} is no settings file ({why}): it is left alone; {NOTHING}")
+    except claudesettings.TooMuch:
+        raise Stop(4, f"the new text of {conf} would have changed more than {key}: a fault of set-conf's own, to be told to bernstein-tools; {NOTHING}")
+    beware = claudesettings.goes_before(folder, key)
     if found is None:
-        out.write(f"{name}: {key} is {f'already {wanted}' if wanted else 'not set'} in {conf}: nothing to change\n")
+        out.write(f"{beware}{name}: {key} is {f'already {wanted}' if wanted else 'not set'} in {conf}: nothing to change\n")
         return None
     refuse_on_duty(name, s, env, sleep)
     changed = Change(*found, [], "first")
     done = Done(name, key, changed.was, changed.now, hook.kept_place(folder, f"{today:%Y-%m-%d-%H%M}", "setting"), conf)
     if not a.dry_run:
         write(conf, None, done.kept, was, changed.text.encode("utf-8"))
-    beware = (f"BEWARE: {os.path.join(folder, claudesettings.LOCAL)} sets {key} too, and Claude Code goes by that one.\n"
-              if claudesettings.set_locally(folder, key) else "")
-    return finish(a, done, changed, today, out, owed, words, beware)
+    finish(a, done, changed, today, out, owed, words, beware)
+    if owed:
+        out.write(AT_ONCE)
+    return done
 
 
 def run(a, s, env, today, out, sleep, owed=True, words=in_full):

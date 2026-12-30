@@ -27,7 +27,6 @@ def project(world, text=OWN):
     return folder
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_is_one_line_more_and_everything_else_and_the_old_file_are_kept(world):
     folder = project(world)
     before, path = tree(folder), os.path.join(folder, REL)
@@ -63,7 +62,6 @@ def test_the_same_value_changes_nothing_and_says_so(world):
     assert tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_of_several_the_one_on_duty_is_passed_over_and_named_and_the_facts_are_written(world, tmp_path):
     folder = project(world)
     tools = os.path.join(world.code, "recipes-tools")
@@ -155,9 +153,7 @@ LOCALLY = [('{"bashOutputMaxChars": 50000}\n', "BEWARE: {} sets bashOutputMaxCha
 
 @pytest.mark.parametrize("local, said", LOCALLY)
 @pytest.mark.parametrize("before, given", [(OWN, SET), (OWN, OUT), ("{\n  " + LINE + "," + OWN[1:], SET)], ids=["set", "not set", "set already"])
-def test_it_is_said_where_the_projects_local_settings_go_before(world, local, said, before, given, request):
-    if said and not (before == OWN and given == SET and "50000" in local):
-        request.applymarker(pytest.mark.xfail(strict=True, reason="waiting for the code"))
+def test_it_is_said_where_the_projects_local_settings_go_before(world, local, said, before, given):
     folder = project(world, before)
     write_tree(folder, {LOCAL: local})
     code, out, err = setconf(world, "recipes", given)
@@ -165,7 +161,6 @@ def test_it_is_said_where_the_projects_local_settings_go_before(world, local, sa
     assert out.startswith(said.format(f"{folder}/{LOCAL}")) if said else "BEWARE" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_local_settings_that_may_not_be_read_are_not_taken_for_none(world, request):
     folder = project(world)
     write_tree(folder, {LOCAL: "{}\n"})
@@ -175,7 +170,6 @@ def test_local_settings_that_may_not_be_read_are_not_taken_for_none(world, reque
     assert out.startswith(f"BEWARE: {folder}/{LOCAL} cannot be read (Permission denied), so whether it sets bashOutputMaxChars too")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_text_that_would_say_more_than_the_change_is_never_written(world, monkeypatch):
     folder = project(world)
     before = tree(folder)

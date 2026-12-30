@@ -63,6 +63,18 @@ def change(text, name, value):
         raise NotSettings("it is not valid JSON")
     if not isinstance(data, dict):
         raise NotSettings("it is not a JSON object")
+    found = edited(text, name, value)
+    if found is not None and json.loads(found.text) != {**{key: kept for key, kept in data.items() if key != name}, **({} if value is None else {name: value})}:
+        raise TooMuch()
+    return found
+
+
+class TooMuch(Exception):
+    """The new text says something else than the old one with the one setting changed: it is never to be written."""
+
+
+def edited(text, name, value):
+    """change, of a text that is known to be a JSON object."""
     inside, found = members(text)
     ours = [n for n, member in enumerate(found) if member.name == name]
     if len(ours) > 1:
@@ -94,11 +106,16 @@ def without(text, found, at):
     return text[:found[at - 1].end] + text[found[at].end:]
 
 
-def set_locally(folder, name):
-    """Whether the project's settings.local.json sets it too, which Claude Code goes by first. A file that is no settings says nothing to it either."""
+def goes_before(folder, name):
+    """The line that says that the project's settings.local.json, by which Claude Code goes first, sets it too, or that this is not known; "" where it
+    does not, or there is no such file."""
+    path = os.path.join(folder, LOCAL)
     try:
-        with open(os.path.join(folder, LOCAL), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, ValueError):
-        return False
-    return isinstance(data, dict) and name in data
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError) as why:
+        return (f"BEWARE: {path} cannot be read ({getattr(why, 'strerror', None) or 'it is not valid JSON'}), so whether it sets {name} too, by which Claude "
+                "Code would go, is not known.\n")
+    return f"BEWARE: {path} sets {name} too, and Claude Code goes by that one.\n" if isinstance(data, dict) and name in data else ""
