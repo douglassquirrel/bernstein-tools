@@ -246,13 +246,8 @@ def each(a, projects, s, env, today, out, sleep):
         raise Stop(code, "\nset-conf: ".join(wrong))
 
 
-def run(a, s, env, today, out, sleep, owed=True, words=in_full):
-    """Change the file as set-conf does. With owed False the closing lines, that a notice is owed and where its facts are, are left to the
-    caller; a Done is returned for a change made or, in a dry run, planned, else None. words: how the change is said."""
-    if a.facts_to and facts.refusal(a.facts_to):
-        raise Stop(2, facts.refusal(a.facts_to))
-    key, value = setting(a.setting)
-    name = a.project
+def place_of(name, s):
+    """What conduct.find_folder gives for a project whose settings may be set here; Stop for any other."""
     try:
         found = conduct.find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"])
     except conduct.ProjectRefused as why:
@@ -262,23 +257,64 @@ def run(a, s, env, today, out, sleep, owed=True, words=in_full):
                       f"either; {NOTHING}")
     if conduct.conductor_folder(name, s["CODE_DIR"]):
         raise Stop(3, f"{name} is a conductor: its lobster.conf is its own, and is changed there by hand; {NOTHING}")
+    if not os.path.lexists(os.path.join(found[0], "lobster.conf")):
+        raise Stop(3, f"{found[0]} has no lobster.conf, so it is not a lobster project whose settings can be set; "
+                      f"{NOTHING}")
+    return found
+
+
+def text_of(path):
+    """(the bytes of a settings file, their text); Stop for what is no plain file or no UTF-8."""
+    if os.path.islink(path) or not os.path.isfile(path):
+        what = "link" if os.path.islink(path) else "folder"
+        raise Stop(3, f"{path} is a {what}, not a file: it is left alone; {NOTHING}")
+    try:
+        with open(path, "rb") as f:
+            was = f.read()
+        return was, was.decode("utf-8")
+    except OSError as why:
+        raise Stop(3, f"{path} cannot be read ({why.strerror}): check its permissions; {NOTHING}")
+    except UnicodeDecodeError:
+        raise Stop(3, f"{path} is not plain UTF-8 text: save it again as UTF-8; {NOTHING}")
+
+
+def refuse_on_duty(name, s, env, sleep):
+    """Stop while anybody is on duty for the project."""
+    try:
+        boxes = conduct.listing(s, env, sleep)
+    except conduct.Stop as stopped:
+        raise Stop(stopped.code, f"{stopped.message}\n  {NOTHING}")
+    duty = boxes.get(name, {}).get("duty")
+    if duty is not None:
+        raise Stop(3, f"{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): a project's files "
+                      "are not changed under a session. Stop it with conduct stop, or conduct reset if it is gone; "
+                      f"{NOTHING}")
+
+
+def finish(a, done, changed, today, out, owed, words, before=""):
+    """What follows a change made, or planned in a dry run: it is said, after `before`, and its facts are written."""
+    out.write(before + words(done, changed, a.dry_run) + (owed_words([done.name], a.dry_run) if owed else ""))
+    if a.facts_to and not a.dry_run:
+        why = facts.unwritten(a.facts_to, done.name, {"KEPT": done.kept, "KEY": done.key, "WAS": done.was or "",
+                                                      "NOW": done.now, "WHEN": facts.when(today)})
+        if why:
+            raise Stop(4, why)
+    if a.facts_to and owed:
+        out.write(facts_words(a.facts_to, a.dry_run))
+    return done
+
+
+def run(a, s, env, today, out, sleep, owed=True, words=in_full):
+    """Change the file as set-conf does. With owed False the closing lines, that a notice is owed and where its facts are, are left to the
+    caller; a Done is returned for a change made or, in a dry run, planned, else None. words: how the change is said."""
+    if a.facts_to and facts.refusal(a.facts_to):
+        raise Stop(2, facts.refusal(a.facts_to))
+    key, value = setting(a.setting)
+    name = a.project
+    found = place_of(name, s)
     folder = found[0]
     conf = os.path.join(folder, "lobster.conf")
-    if not os.path.lexists(conf):
-        raise Stop(3, f"{folder} has no lobster.conf, so it is not a lobster project whose settings can be set; "
-                      f"{NOTHING}")
-    if os.path.islink(conf) or not os.path.isfile(conf):
-        what = "link" if os.path.islink(conf) else "folder"
-        raise Stop(3, f"{conf} is a {what}, not a file: it is left alone; {NOTHING}")
-    try:
-        with open(conf, "rb") as f:
-            was = f.read()
-    except OSError as why:
-        raise Stop(3, f"{conf} cannot be read ({why.strerror}): check its permissions; {NOTHING}")
-    try:
-        text = was.decode("utf-8")
-    except UnicodeDecodeError:
-        raise Stop(3, f"{conf} is not plain UTF-8 text: save it again as UTF-8; {NOTHING}")
+    was, text = text_of(conf)
     changed = change(text, key, value)
     if changed is None:
         how = value if value else "empty"
@@ -299,15 +335,7 @@ def run(a, s, env, today, out, sleep, owed=True, words=in_full):
     why = claude_accounts.unknown(value, s, env["HOME"], conf_path(env)) if key == "ACCOUNT" and value else None
     if why:
         raise Stop(3, f"with {key}={value} the file would not do: {why}; {NOTHING}")
-    try:
-        boxes = conduct.listing(s, env, sleep)
-    except conduct.Stop as stopped:
-        raise Stop(stopped.code, f"{stopped.message}\n  {NOTHING}")
-    duty = boxes.get(name, {}).get("duty")
-    if duty is not None:
-        raise Stop(3, f"{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): a project's files "
-                      "are not changed under a session. Stop it with conduct stop, or conduct reset if it is gone; "
-                      f"{NOTHING}")
+    refuse_on_duty(name, s, env, sleep)
     not_looked = ""
     if key == "ACCOUNT":
         not_looked = refuse_left_behind(name, folder, lobsterconf.conf_settings(line for line, _end in lines_of(text)).get("ACCOUNT", ""), s, env)
@@ -319,15 +347,7 @@ def run(a, s, env, today, out, sleep, owed=True, words=in_full):
     done = Done(name, key, changed.was, changed.now, kept, conf)
     if not a.dry_run:
         write(conf, temp, kept, was, changed.text.encode("utf-8"))
-    out.write(not_looked + words(done, changed, a.dry_run) + (owed_words([name], a.dry_run) if owed else ""))
-    if a.facts_to and not a.dry_run:
-        why = facts.unwritten(a.facts_to, name, {"KEPT": kept, "KEY": key, "WAS": changed.was or "",
-                                                 "NOW": changed.now, "WHEN": facts.when(today)})
-        if why:
-            raise Stop(4, why)
-    if a.facts_to and owed:
-        out.write(facts_words(a.facts_to, a.dry_run))
-    return done
+    return finish(a, done, changed, today, out, owed, words, not_looked)
 
 
 def main(argv, env, today, out, err, sleep):
