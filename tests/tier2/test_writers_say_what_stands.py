@@ -270,3 +270,42 @@ def test_a_name_that_must_stay_on_opus_and_is_in_two_places_is_a_project(world):
     pair(world, opus_only="stonework")
     world.project("stonework", "non-code", under="art")
     assert setmodel(world, "--as", "provisioner", "recipes-tools", "MODEL=sonnet")[0] == 0
+
+
+# --- the handover that waits while a project is renamed (gardener's Request 111, point 2) ---
+
+def waits_for(name):
+    return [{"id": "h1", "from": name, "date": "2026-10-18T09:00:00Z", "subject": "Handover 2026-10-18 09:00Z", "box": "new"},
+            {"id": "m2", "from": "bernstein", "date": "2026-10-18T09:10:00Z", "subject": "Notice: rules", "box": "new"}]
+
+
+def left_line(old, new):
+    return (f"  the handover that waits in its mailbox (h1) is from {old}, so the next start does not take it for one and lists it as mail from somebody "
+            f"else: read it first, with lobster-mail read --as {new} h1\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("dry", [(), ("--dry-run",)])
+def test_a_rename_says_that_the_waiting_handover_will_not_be_taken_for_one(world, tmp_path, dry):
+    voice(world)
+    world.waiting(json.dumps(waits_for("voice-tools")))
+    facts = tmp_path / "facts.json"
+    code, out, err = world.rename("voice-tools", "cast-tools", "--facts-to", str(facts), *dry)
+    assert (code, err) == (0, "") and left_line("voice-tools", "cast-tools") in out
+    if not dry:
+        assert "(h1) is from voice-tools" in json.loads(facts.read_text())["cast-tools"]["LEFT"]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_promotion_that_renames_says_so_too_and_one_in_place_does_not(world):
+    a_feeler(world)
+    world.waiting(json.dumps(waits_for("trial")))
+    assert left_line("trial", "qiang") in world.promote("trial", "qiang", "--dry-run")[1]
+    in_place = world.promote("trial", "trial", "--dry-run")
+    assert in_place[0] == 0 and "(h1)" not in in_place[1]
+
+
+def test_with_no_handover_waiting_nothing_is_said_of_one(world):
+    voice(world)
+    world.waiting(json.dumps(waits_for("voice-tools")[1:]))
+    assert "the handover that waits" not in world.rename("voice-tools", "cast-tools", "--dry-run")[1]

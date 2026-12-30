@@ -282,6 +282,8 @@ class Call:
             self.show_one_of(box + b"-" + self.mailbox + b".json", box + b".json")
         elif verb == b"send" and self.json:
             self.print(b'{"id": "2026-10-18-0940-bernstein-to-' + self.to + b'", "to": "' + self.to + b'"}\n')
+        elif verb == b"handover":
+            self.show(b"handover.txt", b"Duty released")
         elif verb == b"read":
             self.put(b"read-" + self.last + b".txt")
 

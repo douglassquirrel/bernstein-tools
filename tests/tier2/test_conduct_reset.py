@@ -3,6 +3,7 @@
 import pytest
 from conftest import NOW
 
+from bernstein import conduct
 from bernstein.conduct import reset_note
 
 STALE = {"mailbox": "recipes", "holder": "mac", "since": "2026-10-18T09:00:00Z",
@@ -237,3 +238,62 @@ def test_help_names_reset_and_its_options(world):
     assert code == 0 and "conduct reset <project> [--handover FILE] [--dry-run]\n" in out
     code, out, _err = world.conduct("reset", "--help")
     assert code == 0 and "--handover FILE" in out and "--dry-run" in out
+
+
+# --- what lobster-mail's handover answered (gardener's Request 111, point 3) ---
+
+def answers(world, line):
+    """What `lobster-mail handover` prints after the note was delivered, as the real one does (seen 30 December 2026)."""
+    with open(f"{world.bin}/handover.txt", "w", encoding="utf-8") as f:
+        f.write(f"Sent the note to recipes\n{line}\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("reason", ["duty for recipes is held by device, not mac", "the duty of recipes is changing just now"])
+def test_a_duty_that_was_not_given_up_is_never_said_to_be(world, reason):
+    lost(world)
+    answers(world, f"Nothing released: {reason}")
+    code, out, err = world.conduct("reset", "recipes")
+    assert code == 3 and "gave up" not in out and "is reset" not in out
+    assert out.endswith("Left a note for recipes's next session.\n")
+    assert err == (f"conduct: recipes is not reset: its duty was not given up ({reason}). Somebody may have come meanwhile: look with conduct status. The note "
+                   "waits in its mailbox; a second reset would leave a second one\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_duty_that_had_ended_by_itself_is_said_so_and_it_is_reset(world):
+    lost(world)
+    answers(world, "Nothing released: nobody is on duty for recipes")
+    code, out, err = world.conduct("reset", "recipes")
+    assert (code, err) == (0, "")
+    assert out.endswith("Left a note for recipes's next session; the duty of mac had ended by then.\nrecipes is reset: conduct start recipes will start it "
+                        "afresh.\n")
+
+
+KEPT_NOT = ("conduct: the note reached recipes, but the copy in its sent/ could not be kept (lobster-mail exit 7); it was not left again\n"
+            "  lobster-mail: stub failure\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("after, code, ends, more", [
+    (None, 0, ("Left a note for recipes's next session and gave up the duty of mac (last beat 2026-10-18T09:30:00Z).\nrecipes is reset: conduct start recipes "
+              "will start it afresh.\n"), ""),
+    ("stale", 3, "Left a note for recipes's next session.\n",
+     ("conduct: recipes is not reset: its duty was not given up (mac is on duty). Somebody may have come meanwhile: look with conduct status. The note waits in "
+     "its mailbox; a second reset would leave a second one\n"))])
+def test_a_note_delivered_without_its_copy_is_left_and_is_not_left_again(world, monkeypatch, after, code, ends, more):
+    lost(world)
+    world.fail("lobster-mail:handover:7")
+    real = conduct.duty_now
+    monkeypatch.setattr(conduct, "duty_now", lambda *given: (world.duty({"recipes": after}), real(*given))[1])
+    got, out, err = world.conduct("reset", "recipes")
+    assert got == code and out.endswith(ends) and err == KEPT_NOT + more and [args[0] for args in writes(world)].count("handover") == 1
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_where_the_duties_cannot_be_read_after_that_it_is_said(world, monkeypatch):
+    lost(world)
+    world.fail("lobster-mail:handover:7")
+    monkeypatch.setattr(conduct, "duty_now", lambda *_given: None)
+    code, _out, err = world.conduct("reset", "recipes")
+    assert code == 4 and "conduct: whether recipes is reset is not known: the note is left, and the duties could not be read again. Look with conduct status" in err

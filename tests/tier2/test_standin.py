@@ -85,7 +85,7 @@ def the_calls(w, work, other):
         ["lobster-mail", "list", "--as", "soups", "--new"], ["lobster-mail", "list", "--as", "soups", "--open"],
         ["lobster-mail", "list", "--open", "--as", "other"], ["lobster-mail", "list", "--done", "--as", "other"], ["lobster-mail", "list", "--done", "--as", "soups"], ["lobster-mail", "list"], ["lobster-mail", "list", "--as"],
         ["lobster-mail", "send", "--to", "soups", "--json"], ["lobster-mail", "send", "--to", ODD, "--json"],
-        ["lobster-mail", "read", "m1"], ["lobster-mail", "read", "m2"], ["lobster-mail", "read"], ["lobster-mail", "pace"],
+        ["lobster-mail", "handover", "--as", "soups"], ["lobster-mail", "read", "m1"], ["lobster-mail", "read", "m2"], ["lobster-mail", "read"], ["lobster-mail", "pace"],
         ["lobster-mail"],
         ["conduct", "status", "--json"], ["conduct", "usage"], ["conduct", "start", ODD], ["conduct", "x"], ["conduct"],
         ["conduct", "start", "x", "--brief", "BRIEF"], ["conduct", "start", "--brief"], ["conduct", "--brief", "BRIEF", "--brief"],

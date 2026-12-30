@@ -361,3 +361,36 @@ def test_with_no_git_to_ask_a_git_folder_is_refused_as_ever(world):
     os.remove(os.path.join(world.bin, "git"))
     code, out, err = world.local_history(folder, path=world.bin)
     assert (code, out) == (3, "") and "already has a .git" in err
+
+
+# --- a duty that cannot be told (gardener's Request 111, point 4) ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_duty_that_is_changing_is_looked_at_again_and_never_taken_for_nobody(world, monkeypatch):
+    folder, waits = world.outer("pat"), []
+    world.duty({"pat": "changing"})
+    monkeypatch.setattr(localhistory.time, "sleep", waits.append)
+    before = tree(folder)
+    code, out, err = world.local_history(folder)
+    assert (code, out) == (5, "") and waits and tree(folder) == before
+    assert err == "local-history: the duty of pat kept changing while it was read; run this again. Nothing was made.\n"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_duty_that_settles_is_gone_by(world, monkeypatch):
+    folder = world.outer("pat")
+    world.duty({"pat": "changing"})
+    monkeypatch.setattr(localhistory.time, "sleep", lambda _seconds: world.duty({"pat": None}))
+    assert world.local_history(folder)[0] == 0
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_mailbox_that_lobster_mail_cannot_read_is_not_taken_for_nobody(world):
+    folder = world.outer("pat")
+    world.listing([], skipped=["pat"])
+    before = tree(folder)
+    code, out, err = world.local_history(folder)
+    assert (code, out) == (5, "") and tree(folder) == before
+    assert err == ("local-history: lobster-mail passed over the mailbox pat, which it cannot read, so whether a session is on duty there is not known. Nothing "
+                   "was made.\n")
+    assert world.local_history("--dry-run", world.outer("quinn"))[0] == 0                      # another's trouble is not this one's
