@@ -27,7 +27,6 @@ def listed_with(world, trouble, skipped, others="fresh"):
     world.listing([entry(PIES, others), *trouble, entry(STEWS, others)], skipped=skipped)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_everybody_else_is_sent_the_stop_and_the_one_in_doubt_is_named(world, trouble, skipped, why):
     listed_with(world, trouble, skipped)
@@ -37,7 +36,6 @@ def test_everybody_else_is_sent_the_stop_and_the_one_in_doubt_is_named(world, tr
     assert (code, err) == (4, f"conduct: {SOUPS} was sent no Stop: {why}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_the_dry_run_names_it_too_and_sends_nothing(world, trouble, skipped, why):
     listed_with(world, trouble, skipped)
@@ -46,7 +44,6 @@ def test_the_dry_run_names_it_too_and_sends_nothing(world, trouble, skipped, why
     assert (code, err) == (4, f"conduct: {SOUPS} would be sent no Stop: {why}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_with_nobody_else_on_duty_it_is_not_said_that_nobody_is(world, trouble, skipped, why):
     listed_with(world, trouble, skipped, others=None)
@@ -61,7 +58,6 @@ def test_a_duty_that_settles_at_a_later_look_is_sent_its_stop(world):
     assert (code, err) == (0, "") and sent(world) == [PIES, SOUPS, STEWS] and sleep.waits == [1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_several_in_doubt_are_each_named(world):
     three(world)
     world.listing([entry(PIES, "fresh"), entry(SOUPS, changing=True)], skipped=[STEWS])
@@ -70,7 +66,6 @@ def test_several_in_doubt_are_each_named(world):
     assert (code, err) == (4, f"conduct: {SOUPS} was sent no Stop: {CHANGED}\nconduct: {STEWS} was sent no Stop: {PASSED_OVER}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_folder_of_the_mail_root_that_is_no_projects_and_a_conductors_mailbox_are_not_named(world):
     three(world)
     world.listing([entry("bernstein", changing=True), *(entry(name, "fresh") for name in (PIES, SOUPS, STEWS))], skipped=["old-letters"])
@@ -78,14 +73,12 @@ def test_a_folder_of_the_mail_root_that_is_no_projects_and_a_conductors_mailbox_
     assert (code, err) == (0, "") and sent(world) == [PIES, SOUPS, STEWS]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_project_is_stopped_whatever_becomes_of_anothers_duty(world):
     listed_with(world, [entry(SOUPS, changing=True)], ())
     code, out, err = world.conduct("stop", PIES, "--no-ring")
     assert (code, out, err) == (0, f"Sent the Stop message to {PIES}.\n", "")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_a_stop_for_the_one_in_doubt_alone_is_refused_with_the_reason(world, trouble, skipped, why):
     listed_with(world, trouble, skipped)
@@ -93,7 +86,6 @@ def test_a_stop_for_the_one_in_doubt_alone_is_refused_with_the_reason(world, tro
     assert (code, out, err) == (4, "", f"conduct: {SOUPS} was sent no Stop: {why}\n") and sent(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_wait_sees_the_others_hand_over_and_says_of_whom_it_is_not_known(world):
     three(world)
     late = [entry(PIES, None, handover=True), entry(SOUPS, changing=True), entry(STEWS, "fresh")]
@@ -103,7 +95,6 @@ def test_a_wait_sees_the_others_hand_over_and_says_of_whom_it_is_not_known(world
                                 f"{CHANGED}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_no_duty_can_be_read_at_all_it_is_said_that_nobody_was_sent_a_stop(world):
     three(world)
     world.fail("lobster-mail:duty")

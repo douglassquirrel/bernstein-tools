@@ -44,14 +44,14 @@ def test_a_stale_duty_and_two_sessions_alive_no_stop_is_sent_and_nothing_is_star
 def test_a_handover_that_came_meanwhile_is_enough_though_no_stop_was_sent(world, monkeypatch):
     folder = soups(world, duty="stale")
     world.live([session(folder), session(folder, sid=NEW, name="soups-tools · two")])
-    plain, looks = conduct.listing, []
+    plain, looks = conduct.read_listing, []
 
     def listing(*a, **k):
         looks.append(1)
         if len(looks) == 3:                 # restart's own, stop's, and then the one that looks for the handover
             world.listing([entry("soups-tools", None, handover=True)])
         return plain(*a, **k)
-    monkeypatch.setattr(conduct, "listing", listing)
+    monkeypatch.setattr(conduct, "read_listing", listing)
     world.write_conf("RESTART_OPEN_WAIT=20\n")
     code, out, _err = world.conduct("restart", "soups-tools")
     assert code == 8 and "Step 2 of 3" in out and subjects(world) == ["Start: soups-tools"]

@@ -1049,20 +1049,41 @@ class Changing(Stop):
         self.names = names
 
 
-def listing(s, env, sleep, skipped=None):
-    """The duty listing by mailbox, looking again while a duty is caught changing. The folders lobster-mail
-    says it skipped are added to the list skipped, when one is given."""
+def settled_listing(s, env, sleep):
+    """(the duty listing by mailbox, the folders lobster-mail skipped, the mailboxes whose duty was changing at the last look too), looking again
+    while a duty is caught changing."""
     for tries in range(CHANGING_TRIES + 1):
+        if tries:
+            sleep(1)
         boxes, passed_over = read_listing(s, env)
         changing = [n for n, m in boxes.items() if m.get("duty_changing")]
         if not changing:
-            if skipped is not None:
-                skipped.extend(passed_over)
-            return boxes
-        if tries == CHANGING_TRIES:
-            raise Changing(changing)
-        sleep(1)
-    raise AssertionError("unreachable")  # pragma: no cover
+            break
+    return boxes, passed_over, changing
+
+
+def listing(s, env, sleep, skipped=None):
+    """The duty listing by mailbox; Changing where a duty does not settle. The folders lobster-mail says it skipped are added to the list skipped,
+    when one is given."""
+    boxes, passed_over, changing = settled_listing(s, env, sleep)
+    if changing:
+        raise Changing(changing)
+    if skipped is not None:
+        skipped.extend(passed_over)
+    return boxes
+
+
+def listing_of_each(s, env, sleep):
+    """(the duty listing by mailbox, {project: why it cannot be told who is on duty there}): one mailbox's trouble hides nobody else, and the one in
+    trouble is left out of the listing, where it would pass for one with nobody on duty."""
+    boxes, passed_over, changing = settled_listing(s, env, sleep)
+    hidden = dict.fromkeys(changing, "its duty kept changing while it was read, so its session is starting or ending just now. Run this again, or look in "
+                                     "the app")
+    hidden.update({n: f"its mailbox cannot be read ({m['cannot_read']}). Look in the app" for n, m in boxes.items() if m.get("cannot_read")})
+    projects = discovered(s) if passed_over else ()             # another folder in the mail root is nobody's mailbox
+    hidden.update({n: "lobster-mail passed over its folder in the mail root, which is no whole mailbox. Look in the app"
+                   for n in passed_over if n in projects})
+    return {n: m for n, m in boxes.items() if n not in hidden}, hidden
 
 
 def sent_at(message):
@@ -3449,8 +3470,15 @@ def stop(a, s, env, today, out, err, sleep):
         raise Stop(2, "name one project, or give --all")
     a.sent = []                 # whom a Stop is sent, or would be: conduct restart asks
     a.told, a.untold = [], []   # who was sent one, or would be; those with a duty of whom nothing else says why they were sent none
-    refused = {}                # {project: why its Stop could not be sent}
-    boxes = listing(s, env, sleep)
+    try:
+        boxes, hidden = listing_of_each(s, env, sleep)
+    except Stop as stopped:
+        if not a.all:
+            raise
+        raise Stop(stopped.code, f"{stopped.message}\nconduct: no Stop was sent to anybody. Run this again; if it fails again, stop each session in the app")
+    if a.project in hidden:
+        raise Stop(4, f"{a.project} was sent no Stop: {hidden[a.project]}")
+    refused = {n: why for n, why in hidden.items() if a.all and not own(n, s)}          # {project: why it is sent no Stop}
     bells = Bells(s, env, "Stop", a.no_ring, beyond=getattr(a, "beyond", ()), again=True)         # conduct restart gives none: it has refused by then
     ends = Endings(s, env, sleep, a.keep)
 
@@ -3458,7 +3486,8 @@ def stop(a, s, env, today, out, err, sleep):
         """Stop with whatever went wrong: a wait that ran out, an ending that failed, a ring that failed, or nothing."""
         if not late:
             bells.settle(sleep, out)
-        said = [*(f"{name} was sent no Stop: {why}" for name, why in refused.items()), *late, *ends.failures, *bells.failures]
+        would = "would be" if a.dry_run else "was"
+        said = [*(f"{name} {would} sent no Stop: {why}" for name, why in refused.items()), *late, *ends.failures, *bells.failures]
         if said:
             raise Stop(4 if refused else 5 if late else NOT_ENDED if ends.failures else NOT_RUNG, "\nconduct: ".join(said))
 
@@ -3510,7 +3539,8 @@ def stop(a, s, env, today, out, err, sleep):
             for name in over:
                 ends.choose(name, out)
         if not targets and not ends.open:
-            out.write(passed + ("" if bells.unseen or a.untold or since or unsure else "Nobody is on duty anywhere but bernstein: nothing to stop.\n"))
+            out.write(passed + ("" if bells.unseen or a.untold or since or unsure or refused else
+                                "Nobody is on duty anywhere but bernstein: nothing to stop.\n"))
             finish()
             return
     else:
@@ -3546,7 +3576,7 @@ def stop(a, s, env, today, out, err, sleep):
         for name in ends.open:
             ends.would(name, boxes[name], out)
         out.write(f"Dry run: nothing was sent{'' if targets else ' or ended'}.\n" + passed)
-        bells.finish()
+        finish()
         return
     prints.last_look(err)
     for name in targets:
@@ -3583,11 +3613,11 @@ def stop(a, s, env, today, out, err, sleep):
     watched = a.told if a.wait is not None else []
     while True:
         try:
-            boxes, unread = listing(s, env, sleep), None
+            (boxes, hidden), unread = listing_of_each(s, env, sleep), None
         except Stop as stopped:             # a look that failed ends no wait: the next one may not
-            unread = stopped.message
+            hidden, unread = {}, stopped.message
         not_known = []                      # of those opened since: whose mail did not say whether the handover that waits is a new one
-        for n in since if unread is None else ():
+        for n in [n for n in since if n not in hidden] if unread is None else ():
             try:
                 answered = handed_over_since(n, boxes.get(n), earlier[n], *bells.alive.on.of(n))
             except Stop as stopped:
@@ -3606,8 +3636,10 @@ def stop(a, s, env, today, out, err, sleep):
             finish()
             return
         if waited >= waiting:
-            late = [f"after {waiting} seconds, still on duty: {', '.join(left)}"
-                    + (f", when the duties were last read: they cannot be read now ({unread})" if unread else "")] if left else []
+            on_duty = [n for n in left if n not in hidden]
+            late = [f"after {waiting} seconds, still on duty: {', '.join(on_duty)}"
+                    + (f", when the duties were last read: they cannot be read now ({unread})" if unread else "")] if on_duty else []
+            late += [f"after {waiting} seconds, whether {n} has handed over is not known: {hidden[n]}" for n in left if n in hidden]
             finish([*late, *not_known, *ends.still_open(waiting)])
         sleep(WAIT_STEP)
         waited += WAIT_STEP
@@ -3623,7 +3655,7 @@ def handed_over_now(name, s, env, sleep, there=()):
 def duty_now(name, s, env, sleep):
     """The entry of a mailbox in the duty listing, read again; None where that cannot be read now."""
     try:
-        return listing(s, env, sleep).get(name)
+        return listing_of_each(s, env, sleep)[0].get(name)
     except Stop:
         return None
 

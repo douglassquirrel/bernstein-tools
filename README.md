@@ -687,6 +687,10 @@ line of the first step while the session is at work.**
 since mail needs no `claude`; then each is rung, and ended after its handover, on its own account. Whoever has handed over before its ring is not rung.
 
 - **A Stop that could not be sent keeps none from the others:** `NAME was sent no Stop: ...`, one for each, and the exit code is 4. A message is given 60 seconds.
+- **Nor does a mailbox of which it cannot be told who is on duty there** (since 30 December 2026): one whose duty changes at each of four looks, one that lobster-mail
+  cannot read, and a project's that it passes over. Everybody else is sent the Stop; that one is named in the same words, with why, and the exit code is 4, in the dry run
+  too (`would be sent no Stop`). With `--wait`, one like that at the last look is named too: `whether NAME has handed over is not known`. Where the duties cannot be read
+  at all, it says `no Stop was sent to anybody`. Another folder in the mail root, which is no project's, is not named.
 - **Whoever is on duty and could not be looked for is named last,** with whether it was sent the Stop: `NOT SEEN, on a Claude account that is not known, not set up or
   could not be listed: NAME (sent a Stop), NAME (sent none): look at them by hand.` The exit code is then 6, unless something worse has one, and so it is where a
   session is on another account than its project's (`NOT ENDED, ...`). **Exit 0: everybody on duty was told; whoever was sent nothing is named, with why.**
@@ -2884,6 +2888,9 @@ real ones.
 
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md), [30 December, the morning](docs/NOTES-FOR-USERS-to-2026-12-30.md).
 
+- 30 December 2026 (gardener's reading): **`conduct stop --all` is held back by no single mailbox, and misses none unsaid.** A duty that kept changing in one mailbox
+  ended the run (exit 4) before anybody was sent a Stop; a mailbox that lobster-mail cannot read, or passes over, was taken for one with nobody on duty (exit 0). Now
+  everybody else is sent the Stop, that one is named with why, and the exit code is 4: run it again, or look in the app. `conduct stop NAME` minds only the duty of NAME.
 - 30 December 2026 (gardener's two points on the notes below): **`local-history`** refuses a `.git` that ever had a commit, also where git counts none because the
   branch is lost (exit 3). **`promote-lobster`** refused or stopped once its claw is made goes on with that claw when the same line is run again, and makes its `.venv`
   again; a claw left without its mailbox or first commit is named, with what to move away. Both moves ask three times who is alive before they refuse.

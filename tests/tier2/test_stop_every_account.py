@@ -264,7 +264,7 @@ def test_a_stale_duty_where_nobody_is_to_be_rung_is_named_with_why_no_stop_was_s
             "expected JSON): no Stop was sent.\n") in out
 
 
-def test_the_last_line_says_of_each_whether_it_was_sent_one(world, monkeypatch):
+def test_the_last_line_says_of_each_whether_it_was_sent_one(world):
     account = both(world)
     trouble(world, "never set up", account)
     claw(world, PIES, "second")
@@ -272,7 +272,7 @@ def test_the_last_line_says_of_each_whether_it_was_sent_one(world, monkeypatch):
     code, out, _ = world.conduct("stop", "--all", "--keep")
     assert code == 6 and out.splitlines()[-1] == ("NOT SEEN, on a Claude account that is not known, not set up or could not be listed: pies-tools (sent a Stop), "
                                                   "stews-tools (sent none): look at them by hand.")
-    monkeypatch.setattr(conduct, "listing", lambda *_: (_ for _ in ()).throw(conduct.Stop(4, "no listing")))
+    world.fail("lobster-mail:duty")
     code, out, _ = world.conduct("stop", "--all")
     assert code == 4 and out.splitlines()[-1].count("(sent none)") == 2
 

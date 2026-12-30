@@ -229,7 +229,7 @@ def test_an_unreadable_listing_or_a_missing_lobster_mail_is_exit_4(world):
     with open(os.path.join(world.bin, "duty.json"), "w") as f:
         f.write("[")
     code, _out, err = world.conduct("stop", "--all")
-    assert code == 4 and err == "conduct: lobster-mail duty status --all --json did not print the expected JSON\n"
+    assert code == 4 and err.startswith("conduct: lobster-mail duty status --all --json did not print the expected JSON\nconduct: no Stop was sent to anybody.")
     os.remove(os.path.join(world.bin, "lobster-mail"))
     code, _out, err = world.conduct("stop", "--all")
     assert code == 4 and err.startswith("conduct: lobster-mail duty status --all could not be run")
