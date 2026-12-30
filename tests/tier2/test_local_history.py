@@ -183,7 +183,8 @@ def test_git_add_failing_once_then_the_same_line_again_makes_the_history(world):
 @pytest.mark.parametrize("files", [
     dict(BEGUN, **{".git/stub-remote": "origin\n"}),                             # somebody's checkout, not fetched yet
     dict(BEGUN, **{".git/stub-rev-list": "", ".git/stub-rev-list-exit": "128\n"}),       # git cannot say
-    {".git": "gitdir: /somewhere/else\n"}])
+    {".git": "gitdir: /somewhere/else\n"},
+])
 def test_a_git_folder_that_may_be_somebody_elses_is_refused_as_ever(world, files):
     folder = world.outer("solo", lobster=False, files=files)
     before = tree(folder)
@@ -391,3 +392,30 @@ def test_a_mailbox_that_lobster_mail_cannot_read_is_not_taken_for_nobody(world):
     assert err == ("local-history: lobster-mail passed over the mailbox pat, which it cannot read, so whether a session is on duty there is not known. Nothing "
                    "was made.\n")
     assert world.local_history("--dry-run", world.outer("quinn"))[0] == 0                      # another's trouble is not this one's
+
+
+# --- a real history that has lost its branch (gardener's M1, 30 December: seen with the real git, which then counts no commit and ends with 0) ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("trace", [{".git/logs/HEAD": "0000 1111 Claude <c> 1 +0000\tcommit (initial): Start\n"}, {".git/packed-refs": "1111 refs/heads/main\n"},
+                                   {".git/refs/heads/main": ""}, {".git/refs/heads/sub/main": "1111\n"}])
+def test_a_history_that_has_lost_its_branch_is_never_begun_again(world, trace):
+    folder = world.outer("solo", lobster=False, files=dict(BEGUN, **trace))
+    before = tree(folder)
+    code, out, err = world.local_history(folder)
+    assert (code, out) == (3, "") and tree(folder) == before
+    assert err == (f"local-history: {folder} already has a .git: it has a history, or is itself a checkout. Nothing was made.\n")
+
+
+def test_what_git_init_and_git_pack_refs_leave_in_an_empty_one_is_no_trace_of_a_history(world):
+    folder = world.outer("solo", lobster=False, files=dict(BEGUN, **{".git/packed-refs": "# pack-refs with: peeled fully-peeled sorted \n"}))
+    os.makedirs(os.path.join(folder, ".git", "refs", "heads"))
+    assert world.local_history("--dry-run", folder)[0] == 0
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_begun_git_folder_is_not_said_to_have_been_made_by_this_run(world):
+    folder = world.outer("solo", lobster=False, files=BEGUN)
+    world.fail("git:commit")
+    code, _out, err = world.local_history(folder)
+    assert code == 5 and err == f"local-history: git commit failed (exit 1) in {folder}\n  git: stub failure\n"
