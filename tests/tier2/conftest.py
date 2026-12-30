@@ -237,13 +237,16 @@ class World:
                 listing[-1]["pace"] = pace
             if reported:
                 listing[-1]["reported"] = reported
-        with open(os.path.join(self.bin, "duty.json"), "w") as f:
-            json.dump({"root": self.mail, "mailboxes": listing, "skipped": []}, f)
+        self.listing(listing)
 
     def listing(self, entries, skipped=()):
-        """Set the duty listing to these mailbox entries, as lobster-mail would print them."""
+        """Set the duty listing to these mailbox entries, as lobster-mail would print them. A handover that waits is in the new mail too, unless the
+        test has set that itself: one of 09:20."""
         with open(os.path.join(self.bin, "duty.json"), "w") as f:
             json.dump({"root": self.mail, "mailboxes": entries, "skipped": list(skipped)}, f)
+        left = [entry["mailbox"] for entry in entries if entry.get("handover_waiting")]
+        if left and not os.path.exists(os.path.join(self.bin, "check.json")):
+            self.waiting([(name, "2026-10-18T09:20:00Z", "Handover 2026-10-18 09:20Z") for name in left])
 
     def account(self, name="second", signed_in=True):
         """An invented folder of a further Claude account, as `claude` leaves one that was signed in to there once; its path. signed_in: whether

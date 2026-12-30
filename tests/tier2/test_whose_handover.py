@@ -1,0 +1,163 @@
+"""A handover that waits is not taken for that of whoever is alive now (PLAN.md, Request 131, point 1). One session hands over and goes; another is
+opened by hand in the same folder and has not run `lobster-mail start` yet: nobody is on duty, the old handover waits, and this one has handed
+nothing over. Everything is invented."""
+
+import json
+
+import pytest
+from conftest import CLAUDE
+from test_conduct import opened
+from test_conduct_live import listed
+from test_conduct_status import entry
+from test_stop_background import ID, gone, one, ran, sent, stopped
+
+NAME = "soups-tools"
+NINE = ((NAME, "2026-10-18T09:00:00Z", "Handover 2026-10-18 09:00Z"),)
+AGAIN = (*NINE, (NAME, "2026-10-18T09:38:00Z", "Handover 2026-10-18 09:38Z"))
+BEFORE, AFTER = 1792310400000, 1792315800000            # 08:00Z and 09:30Z, on 18 October 2026
+
+
+def opened_at(world, when, kind="interactive", mail=NINE):
+    """soups-tools with a handover of 09:00 and one session, idle, that began at this time; its folder."""
+    folder = world.project(NAME, "code", sister="")
+    world.listing([entry(NAME, None, handover=True)])
+    world.waiting(list(mail))
+    world.live([dict(one(folder, kind=kind), startedAt=when) if kind == "background" else listed(folder, started=when)])
+    world.processes(CLAUDE)
+    return folder
+
+
+def rung(world):
+    return ran(world, "-p")
+
+
+# --- stop ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("whom", ["--all", NAME])
+def test_a_session_opened_since_the_handover_is_sent_the_stop_and_rung(world, whom):
+    opened_at(world, AFTER)
+    code, dry, err = world.conduct("stop", whom, "--dry-run")
+    assert (code, err) == (0, "") and f"Would send to {NAME}, as bernstein" in dry and f"Would ring {NAME}'s session" in dry
+    code, out, err = world.conduct("stop", whom)
+    assert (code, err) == (0, "") and sent(world) == [NAME] and len(rung(world)) == 1
+    assert f"Sent the Stop message to {NAME}.\n" in out and "handed over already" not in out
+
+
+@pytest.mark.parametrize("whom", ["--all", NAME])
+def test_one_that_left_the_handover_itself_is_sent_none_as_before(world, whom):
+    opened_at(world, BEFORE)
+    code, _out, err = world.conduct("stop", whom)
+    assert (code, err) == (0, "") and sent(world) == rung(world) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_wait_is_for_its_own_handover_and_not_ended_by_the_old_one(world):
+    opened_at(world, AFTER)
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        if len(waits) == 3:
+            world.waiting(list(AGAIN))
+    code, out, err = world.conduct("stop", NAME, "--wait", "60", sleep=sleep)
+    assert (code, err) == (0, "") and waits == [10, 10, 10] and out.endswith(f"{NAME} has handed over.\n")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_wait_in_which_only_the_old_handover_waits_runs_out(world):
+    opened_at(world, AFTER)
+    code, out, err = world.conduct("stop", NAME, "--wait", "30")
+    assert code == 5 and f"after 30 seconds, still on duty: {NAME}" in err and "has handed over" not in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_background_session_opened_since_is_ended_only_after_its_own_handover(world):
+    opened_at(world, AFTER, kind="background")
+    code, _out, err = world.conduct("stop", NAME)
+    assert code == 5 and stopped(world) == [] and sent(world) == [NAME]
+    assert (f"after 120 seconds, {NAME}'s background session {ID} is still open: it has not handed over. To end it once it has: conduct stop {NAME}") in err
+    gone(world)
+    world.waiting(list(AGAIN))
+    code, out, err = world.conduct("stop", NAME)
+    assert (code, err) == (0, "") and stopped(world) == [["stop", ID]] and sent(world) == [NAME]
+    assert f"{NAME} has handed over already: no Stop was sent.\n" in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("mail", ["not json {", []])
+def test_a_background_session_is_not_ended_where_its_mail_does_not_show_whose_the_handover_is(world, mail):
+    opened_at(world, BEFORE, kind="background")
+    world.waiting(mail)
+    code, _out, err = world.conduct("stop", NAME)
+    assert code == 5 and stopped(world) == [] and "is still open: " in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_with_an_old_session_and_one_opened_since_which_to_ring_is_not_clear_and_that_is_said(world):
+    folder = opened_at(world, AFTER)
+    world.live([listed(folder, started=BEFORE, name="the old"), listed(folder, started=AFTER, name="the new", sid="n" * 8)])
+    code, out, err = world.conduct("stop", "--all")
+    assert (code, err) == (0, "") and sent(world) == []
+    assert f"Nobody is on duty for {NAME} and 2 sessions are alive in its folder" in out and "which to ring is not clear" in out
+
+
+# --- the other verbs that ring ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_ring_reaches_a_session_opened_since_and_passes_over_the_one_that_left_the_handover(world):
+    opened_at(world, AFTER)
+    world.boxed("new", [("m9", "bernstein", "Notice: soup")])
+    code, out, err = world.conduct("ring", NAME)
+    assert (code, err) == (0, "") and len(rung(world)) == 1 and f"Rang {NAME}'s session" in out
+    opened_at(world, BEFORE)
+    code, out, err = world.conduct("ring", NAME)
+    assert (code, err) == (0, "") and len(rung(world)) == 1
+    assert f"Passed over: {NAME}: it has handed over: the mail waits for its next session.\n" in out
+
+
+# --- restart ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_restart_stops_a_session_opened_since_and_opens_nothing_until_it_has_handed_over_itself(world):
+    opened_at(world, AFTER)
+    code, _out, err = world.conduct("restart", NAME, "--wait", "30")
+    assert code == 5 and sent(world) == [NAME] and opened(world) == []
+    assert f"after 30 seconds, still on duty: {NAME}" in err and "the handover has not come: nothing was started" in err
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_restart_never_says_of_a_session_opened_since_that_it_handed_over(world):
+    folder = opened_at(world, BEFORE)
+    waits = []
+
+    def sleep(seconds):                 # the old session's place is taken, in the wait for it to go, by one that has its id but began since
+        waits.append(seconds)
+        world.live([listed(folder, started=AFTER)])
+    code, _out, err = world.conduct("restart", NAME, sleep=sleep)
+    assert code == 5 and sent(world) == opened(world) == [] and "it started after the newest handover, so it is the new one" in err
+
+
+# --- status ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("when, note, stop", [
+    (AFTER, "alive, not on duty", {"ok": True, "why": None}),
+    (BEFORE, "alive after its handover: not archived", {"ok": False, "why": "its session has handed over already: there is nothing to stop"})])
+def test_status_asks_nobody_to_archive_a_session_opened_since(world, when, note, stop):
+    opened_at(world, when)
+    code, out, err = world.conduct("status", "--json")
+    assert (code, err) == (0, "")
+    (row,) = [r for r in json.loads(out)["mailboxes"] if r["mailbox"] == NAME]
+    assert row["live_note"] == note and row["offers"]["stop"] == stop
+    assert row["handover_waiting"] is True and row["state"] == "handed-over"           # what the mailbox holds is said as ever
+
+
+def test_the_mail_is_read_only_where_a_handover_waits_and_a_session_is_alive(world):
+    folder = opened_at(world, AFTER)
+    world.live([])
+    assert world.conduct("status")[0] == 0
+    world.listing([entry(NAME, None)])
+    world.live([listed(folder)])
+    assert world.conduct("status")[0] == 0
+    assert [c for c in world.calls() if c["prog"] == "lobster-mail" and c["args"][0] == "check"] == []
