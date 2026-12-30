@@ -478,3 +478,43 @@ def test_the_dot_is_round_the_same_blue_as_the_line_with_an_edge_in_the_cards_co
 @pytest.mark.parametrize("kw", [{"weekly": 70}, {"weekly": 22}, {"weekly": 100}, {"weekly": 30, "resets_in": 160.0}])
 def test_the_hover_says_what_the_shading_and_the_dot_are(kw):
     assert "The shading is what was really left so far, and the dot is now." in fuel.model(found(**kw), NOW)["title"]
+
+
+# --- the money and "used up" say what they rest on (gardener's Request 134, point 5) ---
+
+SPENT = {"currency": "GBP", "spent": 7.0, "credits": None, "cap": 50.0,
+         "left": {"credits": None, "cap_room": 43.0, "binding": "cap", "amount": 43.0, "amount_usd": 57.0},
+         "estimate": {"spent": 47.0, "left": 3.0, "age_hours": 5.0}}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_the_credits_left_are_those_estimated_for_now_and_the_hover_names_the_reading_too():
+    got = fuel.model(found(weekly=100, age=5.0, credits=SPENT), NOW)
+    assert got["credits_short"] == "Credits: £3 left"
+    assert "Credits are being drawn: £3 left under the cap by the estimate of now; £43 at the reading 5 h ago." in got["title"]
+    bought = dict(SPENT, currency="USD", left=dict(SPENT["left"], binding="credits"))
+    assert ("Credits are being drawn: $3 of credits left by the estimate of now; $43 at the reading 5 h ago."
+            in fuel.model(found(weekly=100, age=5.0, credits=bought), NOW)["title"])
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("estimate", [None, {}, {"left": None}, {"left": "3"}, "3"])
+def test_with_no_estimate_the_credits_left_say_of_when_they_are(estimate):
+    got = fuel.model(found(weekly=100, age=5.0, credits=dict(SPENT, estimate=estimate)), NOW)
+    assert got["credits_short"] == "Credits: £43 left 5 h ago" and "Credits are being drawn: £43 left under the cap at the reading 5 h ago." in got["title"]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_used_up_by_the_estimate_alone_is_said_as_about_used_up():
+    thing = found(weekly=92, age=5.0, estimate={"low": 100, "high": 100, "age_hours": 5.0})
+    got = fuel.model(thing, NOW)
+    assert '<b class="fnum">About used up</b>' in fuel.html(thing, NOW, "t") and got["state"] == "used"
+    assert got["title"].startswith("By the estimate of now the week's allowance is about used up; the reading 5 h ago said 92%.")
+    assert "About used up before the reset. Times are UTC." in got["title"] and "is used up." not in got["title"]
+
+
+def test_used_up_by_a_reading_is_said_as_before():
+    thing = found(weekly=100, age=5.0, estimate={"low": 100.0, "high": 100.0, "age_hours": 5.0})
+    assert '<b class="fnum">Used up</b>' in fuel.html(thing, NOW, "t")
+    title = fuel.model(thing, NOW)["title"]
+    assert title.startswith("The week's allowance is used up.") and "Used up before the reset. Times are UTC." in title
