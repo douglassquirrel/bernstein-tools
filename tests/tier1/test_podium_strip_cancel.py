@@ -145,12 +145,15 @@ def test_what_podium_will_not_cancel_is_refused_with_its_reason(panel, conduct, 
 ASKED = "asked to stop, waiting up to 10 minutes for the handover"
 
 
-def cancel_ends(panel, popens, conduct, code, words="", first=lambda: None):
-    """Make conduct cancel end with this code and these words on standard error, once first has been called."""
+ENDED = "Ended conduct stop soups (process 4000).\n"
+
+
+def cancel_ends(panel, popens, conduct, code, words="", first=lambda: None, out=""):
+    """Make conduct cancel print out, and end with this code and these words on standard error, once first has been called."""
     def answer(argv, **kwargs):
         if argv[1:2] == ["cancel"]:
             first()
-            return subprocess.CompletedProcess(argv, code, "", words)
+            return subprocess.CompletedProcess(argv, code, out, words)
         return conduct(argv, **kwargs)
     panel.run = popens.ordinary = answer
 
@@ -228,12 +231,40 @@ def test_a_cancel_whose_ring_failed_is_said_to_have_worked_whichever_of_the_two_
         proc.code = -15
         proc.release()
         panel.threads[0].join(10)
-    cancel_ends(panel, popens, conduct, 6, "conduct: soups could not be rung\n", first=ended if last == "the cancel" else lambda: None)
+    cancel_ends(panel, popens, conduct, 6, "conduct: soups could not be rung\n", first=ended if last == "the cancel" else lambda: None, out=ENDED)
     panel.send_later({"verb": "cancel", "project": "soups"})
     panel.threads[-1].join(10)
     ended()
     finish(panel)
     assert panel.says()["soups"] == {"verb": "stop", "text": "cancelled, and its session could not be rung", "failed": False, "done": True}
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_cancel_that_ended_nothing_and_whose_ring_failed_leaves_the_stop_that_goes_on_its_words(panel, popens, conduct):
+    proc = stopping(panel, popens)                              # the processes could not be listed: exit 6 says the ring alone
+    cancel_ends(panel, popens, conduct, 6, "conduct: soups could not be rung\n")
+    panel.send_later({"verb": "cancel", "project": "soups"})
+    panel.threads[-1].join(10)
+    assert said_now(panel) == f"{ASKED}; the cancel failed (exit 6): conduct: soups could not be rung"
+    proc.release()
+    finish(panel)
+
+
+def test_a_cancel_whose_ring_failed_leaves_what_was_sent_since_alone(panel, popens, conduct):
+    proc = stopping(panel, popens)
+
+    def sent_again():
+        proc.code = -15
+        proc.release()
+        panel.threads[0].join(10)
+        popens.script = [HOLD]
+        assert panel.send_later({"verb": "stop", "project": "soups"})[0] == 202
+    cancel_ends(panel, popens, conduct, 6, "conduct: soups could not be rung\n", first=sent_again, out=ENDED)
+    panel.send_later({"verb": "cancel", "project": "soups"})
+    panel.threads[1].join(10)
+    assert said_now(panel) == "sending the Stop"
+    popens.procs[1].release()
+    finish(panel)
 
 
 def test_a_cancel_that_worked_and_could_not_print_all_it_said_is_no_failure(panel, popens, conduct):
