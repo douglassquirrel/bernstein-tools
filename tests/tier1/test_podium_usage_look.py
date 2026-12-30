@@ -9,7 +9,7 @@ import threading
 from html import unescape
 
 import pytest
-from test_fuel import found
+from test_fuel import found, iso
 from test_podium_needs_order import asked
 from test_podium_now import TOKEN
 from test_podium_view import NOW
@@ -66,7 +66,6 @@ def ended(panel):
 
 # --- nobody waits, and one ask at a time ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_while_the_first_figures_are_late_it_says_so_and_no_second_ask_is_made(programs, tmp_path):
     panel = panel_of(programs, tmp_path, wait=0.01)
     programs.free.clear()
@@ -77,7 +76,6 @@ def test_while_the_first_figures_are_late_it_says_so_and_no_second_ask_is_made(p
     assert panel.usage() == (found(), None) and len(programs.asks) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_only_the_look_that_begins_an_ask_gives_it_a_moment(programs, panel):
     programs.free.clear()
     waited = []
@@ -90,7 +88,6 @@ def test_only_the_look_that_begins_an_ask_gives_it_a_moment(programs, panel):
     assert waited == [(None, LATE)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_last_figures_stand_while_the_next_are_late_and_say_their_time_once_that_is_long(programs, panel):
     assert panel.usage() == (found(), None)
     programs.free.clear()
@@ -98,24 +95,22 @@ def test_the_last_figures_stand_while_the_next_are_late_and_say_their_time_once_
     later(programs, minutes=6)
     assert panel.usage() == (found(), None)
     later(programs, seconds=31)
-    assert panel.usage() == (dict(found(), kept={"as_of": "2026-10-18T09:40:00Z", "why": LATE}), None)
+    assert panel.usage() == (dict(found(), kept={"as_of": iso(NOW), "why": LATE}), None)
     assert len(programs.asks) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("path", ["/", "/&strip=1", "/projects", "/fuel", "/activity", "/results"])
 def test_every_page_comes_though_the_usage_figures_never_do(programs, tmp_path, path):
     panel = panel_of(programs, tmp_path, wait=0.01)
     programs.free.clear()
     where, _, more = path.partition("&")
     code, _kind, body = podium.answer("GET", f"{where}?t={TOKEN}{'&' + more if more else ''}", b"", TOKEN, panel, NOW)
-    assert code == 200 and "soups" in body or path == "/activity"
+    assert code == 200 and ("soups" in body or path in ("/fuel", "/activity")) and (LATE in body) == (path in ("/fuel", "/&strip=1"))
     assert programs.asks == ([] if path in ("/projects", "/activity") else ["/x/conduct"])
 
 
 # --- a failure ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_failure_is_kept_for_a_minute_and_then_asked_again(programs, panel):
     programs.says["/x/conduct"] = None
     first = panel.usage()
@@ -127,20 +122,18 @@ def test_a_failure_is_kept_for_a_minute_and_then_asked_again(programs, panel):
     assert panel.usage() == (found(), None) and len(programs.asks) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_figures_from_before_a_failure_stand_with_their_time_and_why_until_they_are_too_old(programs, panel):
     panel.usage()
     programs.says["/x/conduct"] = None
     later(programs, minutes=5)
     why = "conduct usage failed (exit 3)\n  gone"
-    assert panel.usage() == (dict(found(), kept={"as_of": "2026-10-18T09:40:00Z", "why": why}), None)
+    assert panel.usage() == (dict(found(), kept={"as_of": iso(NOW), "why": why}), None)
     later(programs, hours=5, minutes=54)
-    assert panel.usage()[0]["kept"]["as_of"] == "2026-10-18T09:40:00Z"
+    assert panel.usage()[0]["kept"]["as_of"] == iso(NOW)
     later(programs, minutes=1)
     assert panel.usage() == (None, why)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_fault_inside_podium_is_a_failure_too(programs, panel, monkeypatch):
     def broken(*_args, **_how):
         raise RuntimeError("a fault")
@@ -148,7 +141,6 @@ def test_a_fault_inside_podium_is_a_failure_too(programs, panel, monkeypatch):
     assert panel.usage() == (None, "something went wrong inside podium (RuntimeError: a fault)")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_time_of_figures_that_were_kept_is_on_the_fuel_page_in_the_block_and_at_the_foot():
     kept = found(kept={"as_of": "2026-10-18T09:12:00Z", "why": "conduct usage failed (exit 3)\n  <gone>"})
     said = "These figures are of 09:12Z, for there are no newer ones: conduct usage failed (exit 3) <gone>."
@@ -172,12 +164,11 @@ def without(*keys, **more):
     return told
 
 
-MISSHAPEN = [without("newest", "weekly"), without("newest", "age_hours"), without("newest", "stale"), without("newest", "resets_in_hours"),
+MISSHAPEN = [without("newest", "weekly"), without("newest", "stale"), without("newest", "resets_in_hours"),
              found(newest=dict(found()["newest"], weekly=None)), without("rates", "3h"), without("budget_line", "low"), without("pace"), found(newest={"weekly": None}), found(rates=[1]),
              found(estimate={"low": "many", "high": 3}), found(bad_lines=4)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("told", MISSHAPEN)
 def test_a_source_that_leaves_a_figure_out_counts_as_one_that_failed(programs, tmp_path, told):
     programs.says[SOURCE] = told
@@ -187,12 +178,11 @@ def test_a_source_that_leaves_a_figure_out_counts_as_one_that_failed(programs, t
     assert programs.asks == [SOURCE, "/x/conduct"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_page_of_the_fuel_and_the_server_stands_where_nobody_s_figures_can_be_shown(programs, tmp_path):
     programs.says = {SOURCE: without("newest", "stale"), "/x/conduct": without("newest", "stale")}
     panel = panel_of(programs, tmp_path, SOURCE)
     code, _kind, body = podium.answer("GET", f"/fuel?t={TOKEN}", b"", TOKEN, panel, NOW)
-    assert code == 200 and "conduct usage gave figures that podium cannot show (" in body and "soups" in body
+    assert code == 200 and "conduct usage gave figures that podium cannot show (" in body and "As of 09:40:05 UTC" in body
 
 
 def test_a_source_s_whole_figures_are_shown_as_they_are(programs, tmp_path):

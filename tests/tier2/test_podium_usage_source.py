@@ -123,7 +123,6 @@ def test_figures_with_no_time_of_their_own_or_exactly_at_the_limit_are_the_sourc
     assert panel(world).usage() == (told, None) and conducted(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_when_the_source_and_conduct_usage_both_fail_it_is_not_known_and_both_reasons_are_said(world):
     world.fail("figures::3", "conduct:usage:4")
     p = panel(world)

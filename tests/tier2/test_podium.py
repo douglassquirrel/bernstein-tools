@@ -224,7 +224,7 @@ def test_over_a_real_loopback_socket_the_page_view_and_status_need_the_token(wor
                                                   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
     assert got["status"][1]["Content-Type"] == "application/json; charset=utf-8"
     assert got["no token"][1]["Content-Type"] == "text/plain; charset=utf-8"
-    assert conducted(world) == [["status", "--json"], ["usage", "--json"], ["status", "--json"], ["status", "--json"]]   # the page (and, once, the usage), the view, the status: nothing else
+    assert conducted(world) == [["status", "--json"], ["status", "--json"], ["usage", "--json"], ["status", "--json"]]   # the page (Projects shows no usage), the view (which does), the status: nothing else
     assert [c["prog"] for c in world.calls()] == ["conduct"] * 4
     assert tree(os.path.join(world.home, "projects")) == before
 

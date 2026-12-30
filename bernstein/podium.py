@@ -1534,6 +1534,9 @@ def ask_conduct(conduct, env, run=subprocess.run, server=False):
 
 
 USAGE_SECONDS = 120             # conduct usage reads the transcripts of a week
+USAGE_WAIT = 1                  # seconds that the page which begins an ask gives it; no other page waits at all
+USAGE_AGAIN = 60                # seconds from the end of an ask that failed to the next
+USAGE_LATE = "the usage figures have not come yet"
 
 
 def ask_usage(conduct, env, run=subprocess.run):
@@ -1581,13 +1584,32 @@ def ask_source(source, env, run=subprocess.run):
     return found, None
 
 
+def shown_or_why(named, found, why, now):
+    """(found, why) as they are, or (None, why not) for figures that are not of the shape the page draws: one left out, or null. Drawing them is the
+    check, so that it asks for what the page needs and nothing more."""
+    if why is not None:
+        return None, why
+    try:
+        newest = found.get("newest")
+        if isinstance(newest, dict) and fuel.num(newest["weekly"]) is None:
+            raise TypeError("weekly is no number")
+        usage_strip(found, now)
+        fuel.html(found, now)
+    except (KeyError, TypeError, ValueError, AttributeError) as wrong:
+        return None, f"{named} gave figures that podium cannot show ({type(wrong).__name__}: {wrong})"
+    return found, None
+
+
 def ask_figures(conduct, source, env, run, now, stale_hours):
-    """The usage figures podium shows: conduct usage's with no source set; else the source's, unless it could not say or its
-    figures (its as_of) are older than stale_hours, and then conduct usage's own with source_why and source_age (hours, or None)
+    """The usage figures podium shows: conduct usage's with no source set; else the source's, unless it could not say, they cannot be shown or
+    their time (as_of) is more than stale_hours ago, and then conduct usage's own with source_why and source_age (hours, or None)
     put in, so that the page says whose they are. (None, why) only when nothing could say."""
+    def own():
+        return shown_or_why("conduct usage", *ask_usage(conduct, env, run), now)
+
     if not source:
-        return ask_usage(conduct, env, run)
-    found, why = ask_source(source, env, run)
+        return own()
+    found, why = shown_or_why(f"the usage source {source}", *ask_source(source, env, run), now)
     age = None
     if why is None:
         made = fuel.when_of(found.get("as_of"))
@@ -1596,10 +1618,10 @@ def ask_figures(conduct, source, env, run, now, stale_hours):
             age, why = hours, f"the usage source's figures are {length_said(hours)} old"
     if why is None:
         return found, None
-    own, own_why = ask_usage(conduct, env, run)
+    ours, own_why = own()
     if own_why:
         return None, f"{why}; and {own_why}"
-    return dict(own, source_why=why, source_age=age), None
+    return dict(ours, source_why=why, source_age=age), None
 
 
 NO_TOKEN = (403, "text/plain",
@@ -1608,8 +1630,8 @@ BODY_LIMIT = 200000
 
 
 class Look:
-    """One run of conduct status, which whoever asks meanwhile waits for: `done` is set at its end, and then `answer` is what it gave or `fault` what
-    went wrong inside podium; `began` and `seconds`, when it was begun and how long it took."""
+    """One run of conduct status, which whoever asks meanwhile waits for, or one ask for the usage figures: `done` is set at its end, and then `answer`
+    is what it gave or `fault` what went wrong inside podium; `began` and `seconds`, when it was begun and how long it took."""
 
     def __init__(self, began):
         self.began, self.seconds, self.done, self.answer, self.fault = began, None, threading.Event(), None, None
@@ -1625,7 +1647,7 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     """(status, content type, body) for a request to look. Nothing is answered without the token; fetch,
     which asks conduct and gives (rows, raw, error) and, from Panel.shown, how old they are, is called only for an address that shows the listing. idle_warn is the minutes at
     which the page marks an idle session; check(rows, top, now) says what became of the Starts podium sent;
-    usage(), when given, says (what conduct usage said, why it could not), for the strip on the page and the view; says(), when given, gives
+    usage(), when given, says (what conduct usage said, why it could not), for the pages that show any of it; says(), when given, gives
     what the strip's own actions say, by project (Request 104), for the strip alone; awake(), when given, gives what is known of the standing
     check (Panel.awake), for Now and the strip; order(), when given, the order of Needs you (Panel.needs_order), for the same two and By result;
     load(), when given, the load word (Panel.load_word), for the strip and Fuel and server; results(), when given, what the order file says of the
@@ -1666,7 +1688,7 @@ def respond(method, target, token, fetch, now, entries=(), idle_warn=60, check=N
     checks = check(rows, top, now) if check and not error else ()
     if old:                     # a session that came since is not in an old picture: only what was seen to be right is said
         checks = [found for found in checks if found["state"] == "right"]
-    told, why = usage() if usage else (None, None)
+    told, why = usage() if usage and which not in ("projects", "activity") else (None, None)
     if which is None:           # /view with no page named: the whole view, as it was
         return 200, "text/html", view(rows, now, error, entries, top=top, idle_warn=idle_warn, checks=checks,
                                       server_idle_warn=server_idle_warn, usage=why or told, old=old)
@@ -2127,7 +2149,7 @@ class Panel:
         self.server_fallback = {"set_up": False} if server_every == 0 else None     # for the page alone, not /status
         self.server, self.server_seen, self.places = None, None, {}
         # the usage strip (Settled 214): None, not asked; else the minutes between asks of conduct usage (USAGE_CACHE)
-        self.usage_every, self.usage_told, self.usage_at = usage_every, None, None
+        self.usage_every, self.usage_look, self.usage_good, self.usage_wait = usage_every, None, None, USAGE_WAIT
         self.usage_source, self.usage_stale = usage_source, usage_stale      # Request 122: who is asked, and how old its figures may be
         self.usage_lock = threading.Lock()
         # the standing check (Request 137): the minutes between looks (0: podium makes none), where conduct keeps the last, and the order
@@ -2649,18 +2671,45 @@ class Panel:
 
     def usage(self):
         """(what conduct usage --json says, None), or (None, why it could not say), or (None, None) when podium is not to
-        ask (USAGE_CACHE not given). conduct is asked at most every usage_every minutes, and what it said is kept between
-        (reading every transcript of the week is not for every refresh of the page); a failure is not kept, so that the
-        next look asks again."""
+        ask (USAGE_CACHE not given). It is asked at most every usage_every minutes (reading every transcript of the week is not for every
+        refresh of the page), in a thread of its own, and no page waits for it: only the one that begins the ask gives it usage_wait seconds.
+        Meanwhile, and where it fails, the last good figures stand, with `kept` ({"as_of", "why"}) put in once there should be newer ones, until they are
+        usage_stale hours old."""
         if self.usage_every is None:
             return None, None
+        now = self.clock()
         with self.usage_lock:
-            now = self.clock()
-            if self.usage_told is not None and now - self.usage_at < datetime.timedelta(minutes=self.usage_every):
-                return self.usage_told, None
-            found, why = ask_figures(self.conduct, self.usage_source, self.env, self.run, now, self.usage_stale)
-            if why:
-                self.usage_told = None
-                return None, why
-            self.usage_told, self.usage_at = found, now
-            return found, None
+            begins = self.usage_due(now)
+            if begins:
+                self.usage_look = Look(now)
+                threading.Thread(target=self.look_usage, args=(self.usage_look,), daemon=True).start()
+            looking = self.usage_look
+        if begins:
+            looking.done.wait(self.usage_wait)
+        late = not looking.done.is_set()
+        found, why = (None, USAGE_LATE) if late else looking.answer
+        good = self.usage_good
+        if found is not None or good is None or now - good.began >= datetime.timedelta(hours=self.usage_stale):
+            return found, why
+        if late and now - looking.began <= datetime.timedelta(seconds=FRESH):
+            return good.answer
+        return dict(good.answer[0], kept={"as_of": f"{good.began:%Y-%m-%dT%H:%M:%SZ}", "why": why}), None
+
+    def usage_due(self, now):
+        """Whether the usage figures are to be asked for: never while an ask is under way; a failure is kept for USAGE_AGAIN seconds from its end."""
+        last = self.usage_look
+        if last is None or not last.done.is_set():
+            return last is None
+        if last.answer[1] is None:
+            return now - last.began >= datetime.timedelta(minutes=self.usage_every)
+        return now - last.began >= datetime.timedelta(seconds=last.seconds + USAGE_AGAIN)
+
+    def look_usage(self, looking):
+        try:
+            looking.answer = ask_figures(self.conduct, self.usage_source, self.env, self.run, looking.began, self.usage_stale)
+        except Exception as fault:  # noqa: BLE001 - said where the figures would stand
+            looking.answer = None, f"something went wrong inside podium ({type(fault).__name__}: {fault})"
+        looking.seconds = (self.clock() - looking.began).total_seconds()
+        if looking.answer[1] is None:
+            self.usage_good = looking
+        looking.done.set()

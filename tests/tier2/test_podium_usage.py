@@ -129,7 +129,6 @@ def test_with_the_cache_at_nought_every_look_asks_and_with_no_setting_podium_nev
     assert conducted(world) == [["usage", "--json"]] * 2
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_failure_is_said_and_kept_for_a_minute_so_that_not_every_look_asks_again(world):
     world.fail("conduct:usage:4")
     now = [NOW]

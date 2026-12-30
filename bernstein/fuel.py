@@ -114,15 +114,26 @@ def target_of(usage, now):
             "at_average": None}
 
 
+def kept_at(usage):
+    """The time of figures that podium kept because there are no newer ones ("09:12Z"), or None for new ones."""
+    kept = usage.get("kept") if isinstance(usage, dict) else None
+    return f"{when_of(kept['as_of']):%H:%M}Z" if kept else None
+
+
 def source_note(usage):
     """(the sentence, the block's short line) for figures that are conduct usage's own because the usage source could not say or its
-    figures were old (podium puts source_why and source_age into them); (None, None) when nothing is said of the source."""
+    figures were old (podium puts source_why and source_age into them), and for figures that podium kept (Panel.usage puts `kept` in); (None, None)
+    when there is nothing to say of where they come from."""
     why = usage.get("source_why") if isinstance(usage, dict) else None
-    if not isinstance(why, str) or not why.strip():
-        return None, None
-    age = num(usage.get("source_age"))
-    return (f"Not known from the usage source: {' '.join(why.split())}. These are conduct usage's own figures.",
-            "usage source not known" if age is None else f"usage source {ago(age)} old")
+    said, short = [], []
+    if isinstance(why, str) and why.strip():
+        age = num(usage.get("source_age"))
+        said.append(f"Not known from the usage source: {' '.join(why.split())}. These are conduct usage's own figures.")
+        short.append("usage source not known" if age is None else f"usage source {ago(age)} old")
+    if kept_at(usage):
+        said.append(f"These figures are of {kept_at(usage)}, for there are no newer ones: {' '.join(usage['kept']['why'].split())}.")
+        short.append(f"figures of {kept_at(usage)}")
+    return " ".join(said) or None, "; ".join(short) or None
 
 
 def unpriced_note(usage):
@@ -531,7 +542,8 @@ def used_words(usage):
     weekly, used = num(newest["weekly"]), 100.0 - gauge["left"]
     said = f"{g(weekly)}%" if abs(used - weekly) < 0.5 or weekly >= 100 else f"about {whole(used)}%"
     age = num(newest.get("age_hours")) if newest.get("stale") is True else None
-    return f"{said} of the week used" + (f" (reading {ago(age)} old)" if age is not None else "")
+    more = ([f"reading {ago(age)} old"] if age is not None else []) + ([f"as of {kept_at(usage)}"] if kept_at(usage) else [])
+    return f"{said} of the week used" + (f" ({', '.join(more)})" if more else "")
 
 
 def hover(got, usage, newest):
