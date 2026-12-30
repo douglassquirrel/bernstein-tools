@@ -8,6 +8,7 @@ import pytest
 from conftest import tree
 from test_conduct_check import SOUPS, STEWS, Factory, at, iso, unplaced
 from test_conduct_status import entry
+from test_stop_reaches_everybody import troubled
 
 from bernstein import bell
 from bernstein import rods as rods_kept
@@ -183,6 +184,76 @@ def test_out_leaves_one_whose_pace_was_changed_meanwhile_one_that_is_dormant_and
     assert out == ("jams-tools has no mailbox: passed over.\nsoups-tools is at the eager pace: left so.\n"
                    "stews-tools is dormant: its pace is left relaxed, and conduct wake sets it to normal.\n"
                    "The rods are out (they were in since 09:41Z).\n")
+
+
+# --- a mailbox of which it cannot be told who is on duty there (as conduct stop --all, test_stop_reaches_everybody.py) ---
+
+def in_doubt(factory, trouble, skipped, minutes, *argv):
+    """conduct rods with soups-tools' mailbox in this trouble."""
+    factory.lay()
+    boxes = [box for box in json.loads(read(factory.world.bin, "duty.json"))["mailboxes"] if box["mailbox"] != SOUPS]
+    factory.world.listing([*boxes, *trouble], skipped=skipped)
+    return factory.world.conduct("rods", *argv, now=at(minutes))
+
+
+def read(*path):
+    with open(os.path.join(*path), encoding="utf-8") as f:
+        return f.read()
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@troubled
+def test_in_sets_the_others_and_names_the_one_in_doubt_which_a_second_in_takes_up(three, trouble, skipped, why):
+    code, out, err = in_doubt(three, trouble, skipped, 1, "in")
+    assert (code, err) == (4, f"conduct: the pace of 1 project could not be set to relaxed: {SOUPS} ({why})\n")
+    assert three.did() == [("pace", STEWS, "relaxed")] and "The rods are in since 09:41Z." in out and SOUPS not in out
+    assert three.state("rods.json")["set"] == [STEWS]
+    damped(three, STEWS)
+    code, out, err = rods(three, "in", minutes=3)
+    assert (code, err) == (0, "") and f"Set the pace of {SOUPS} to relaxed.\nThe rods are in since 09:41Z." in out
+    assert three.state("rods.json")["set"] == [SOUPS, STEWS]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@troubled
+def test_out_sets_the_others_and_the_rods_stay_in_for_the_one_in_doubt(three, trouble, skipped, why):
+    rods(three, "in")
+    damped(three, SOUPS, STEWS)
+    three.did()
+    code, _out, err = in_doubt(three, trouble, skipped, 5, "out")
+    assert (code, err) == (4, (f"conduct: the pace of 1 project could not be set to normal: {SOUPS} ({why}); so the rods still count as in for conduct check: "
+                               "run conduct rods out again\n"))
+    assert ("pace", STEWS, "normal") in three.did() and ("pace", SOUPS, "normal") not in three.did()
+    kept = three.state("rods.json")
+    assert kept["in"] is True and kept["set"] == [SOUPS]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@troubled
+@pytest.mark.parametrize("way, level", [("in", "relaxed"), ("out", "normal")])
+def test_the_dry_run_names_it_too_and_sets_nothing(three, trouble, skipped, why, way, level):
+    if way == "out":
+        rods(three, "in")
+        damped(three, SOUPS, STEWS)
+    before, done = tree(three.world.home), len(three.did())
+    code, out, err = in_doubt(three, trouble, skipped, 5, way, "--dry-run")
+    assert (code, err) == (4, f"conduct: the pace of 1 project would not be set to {level}: {SOUPS} ({why})\n")
+    assert f"Would set the pace of {STEWS} to {level}.\n" in out and SOUPS not in out
+    assert len(three.did()) == done and tree(three.world.home) == before
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_in_doubt_that_the_rods_have_nothing_to_do_with_is_not_named(three):
+    three.lay()
+    boxes = json.loads(read(three.world.bin, "duty.json"))["mailboxes"]
+    three.world.listing([*boxes, entry("jams-tools", changing=True)])
+    code, _out, err = three.world.conduct("rods", "in", now=at(1))
+    assert (code, err) == (0, "") and three.did() == [("pace", SOUPS, "relaxed"), ("pace", STEWS, "relaxed")]
+    damped(three, SOUPS, STEWS).lay()
+    boxes = json.loads(read(three.world.bin, "duty.json"))["mailboxes"]
+    three.world.listing([*boxes, entry("jams-tools", changing=True)])
+    code, out, err = three.world.conduct("rods", "out", now=at(5))
+    assert (code, err) == (0, "") and "The rods are out" in out
 
 
 def test_the_dry_run_of_out_changes_nothing(three):
