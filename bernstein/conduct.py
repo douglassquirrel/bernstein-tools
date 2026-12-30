@@ -2202,7 +2202,9 @@ def start(a, s, env, today, out, err, sleep):
                       f"({why.strerror}): {UNSENT}")
     if a.pace:
         pace(s, env, a.project, a.pace)
+    a.start_sent = None                 # until lobster-mail has said so, whether it arrived is not known: conduct restart asks
     send(s, env, a.project, f"Start: {a.project}", body, err, urgent=False)       # a new session reads its mail first
+    a.start_sent = True
     out.write(f"Sent the Start message to {a.project}.\n")
     if why_form:
         out.write(f"--no-form: the form is opened all the same: {why_form}.\n")
@@ -3502,27 +3504,69 @@ def duty_now(name, s, env, sleep):
         return None
 
 
+def not_known_withdrawn(name, stopped):
+    """The end of a cancel that ended a process and can then not read what that one had sent."""
+    return Stop(stopped.code, f"{stopped.message}\nconduct: whether a Stop had reached {name} by then is not known, and no withdrawal was sent: run conduct "
+                              f"cancel {name} again")
+
+
+def end_running(name, found, entry, bells, s, env, out, sleep):
+    """End the conduct processes that conduct cancel found, and give the project's entry as it is after that. Stops where one does not end, and where the
+    session has handed over meanwhile."""
+    for pid, verb in found:
+        why_not = cancelling.end(pid, sleep)
+        if why_not:
+            raise Stop(5, f"conduct {verb} {name} (process {pid}) {why_not}: nothing was sent; look at it, and cancel again")
+        out.write(f"Ended conduct {verb} {name} (process {pid}).\n")
+    if not found:
+        return entry
+    sleep(1)                # a lobster-mail it had begun goes on without it, and is given time to deliver
+    try:
+        boxes = listing(s, env, sleep)
+    except Stop as stopped:
+        raise not_known_withdrawn(name, stopped)
+    entry = bells.counts(name, boxes.get(name) or entry)
+    if handed_over(entry):
+        raise Stop(3, f"{name}'s session has handed over meanwhile: a Stop cannot be taken back, and nothing was sent. Nobody is on duty for {name}: a Start "
+                      "is the way on")
+    return entry
+
+
 def cancel(a, s, env, today, out, err, sleep):
     """conduct cancel (PLAN.md, Settled 238; Request 116, part 1): end the `conduct stop` or `conduct restart` still running for a project,
     and send its session the notice that the Stop is withdrawn, and ring it as a Stop does. Refused where the session has handed over
-    (a Stop cannot be taken back then), and where nothing was sent in the last hour and nothing runs."""
+    (a Stop cannot be taken back then), and where nothing was sent in the last hour and nothing runs. The processes are ended first and the duties and
+    the mail read after that: until then a Stop may still go out."""
     name = a.project
     boxes = listing(s, env, sleep)
     if own(name, s):
         raise Stop(3, f"{NEVER}: there is nothing to cancel")
     if name not in boxes:
         raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}: nothing was ended or sent")
-    entry = boxes[name]
+    bells = Bells(s, env, "withdrawal", a.no_ring)
+    entry = bells.counts(name, boxes[name])
     if handed_over(entry):
         raise Stop(3, f"{name}'s session has handed over already: a Stop cannot be taken back, and nothing was ended or sent. "
                       "A Start is the way on")
     text, why = watches.read(s["PS"], env)
     found = cancelling.running(text, name) if text is not None else []
-    mail = listed_mail(s, env, name, closed=True)
-    stop = cancelling.newest_stop(mail, today, name)
+    for pid in cancelling.running_for_all(text or ""):
+        out.write(f"A conduct stop --all is running (process {pid}) and is not ended by this: it goes on, and may ring {name} again. End it yourself if "
+                  "nobody is to stop.\n")
+    if not a.dry_run:
+        entry = end_running(name, found, entry, bells, s, env, out, sleep)
+    try:
+        mail = listed_mail(s, env, name, closed=True)
+    except Stop as stopped:
+        raise stopped if a.dry_run or not found else not_known_withdrawn(name, stopped)
+    # what went while it was being ended has a time after `today`, by a second or two
+    stop = cancelling.newest_stop(mail, today + datetime.timedelta(minutes=1) if found and not a.dry_run else today, name)
     if stop is None and not found:
-        raise Stop(3, f"nothing was sent to {name} by a Stop or a Restart in the last hour: there is nothing to cancel")
-    bells = Bells(s, env, "withdrawal", a.no_ring)
+        lead = f"nothing was sent to {name} by a Stop or a Restart in the last hour"
+        if text is None:
+            raise Stop(4, f"{lead}, but the processes on this Mac could not be listed ({why}): whether a conduct stop or restart for {name} is running is not "
+                          "known: look, and end it yourself")
+        raise Stop(3, f"{lead}: there is nothing to cancel")
     body = cancelling.withdrawal(stop) if stop else None
     already = cancelling.withdrawn(mail, stop) if stop else None            # a second cancel does not withdraw the Stop twice
     said_already = f"The Stop of {stop.at:%H:%M}Z ({stop.id}) was withdrawn already ({already}): no second withdrawal " if already else ""
@@ -3539,11 +3583,6 @@ def cancel(a, s, env, today, out, err, sleep):
             bells.would(name, entry, out)
         out.write("Dry run: nothing was ended, sent or rung.\n")
         return
-    for pid, verb in found:
-        why_not = cancelling.end(pid, sleep)
-        if why_not:
-            raise Stop(5, f"conduct {verb} {name} (process {pid}) {why_not}: nothing was sent; look at it, and cancel again")
-        out.write(f"Ended conduct {verb} {name} (process {pid}).\n")
     if text is not None and not found:
         out.write(f"No conduct stop or restart for {name} is running.\n")
     if stop is None:
@@ -4643,6 +4682,15 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         now = listing(s, env, napping).get(a.project)
         there = live.there(read_live(s, env)[0] or {}, project.folder) if opened_since else ()
         return handed_over(as_it_counts(a.project, now, there, s, env))
+
+    def after_the_stop(code=None, said=""):
+        """has_handed_over, or the end where that cannot be read now; code and said: those of a Stop that failed."""
+        try:
+            return has_handed_over()
+        except Stop as unread:
+            sent = "the Stop was sent, and whether" if stopping.sent else "whether"
+            raise Stop(code or unread.code, f"{said}{unread.message}\nconduct: {sent} {a.project} has handed over is not known, so nothing was started. If it has, "
+                                            f"nobody is on duty for it: look with conduct status, then run {lines[0]}")
     if a.dry_run:
         if on_the_mac and not old_known:          # looked for again, as the run does after the handover
             found, _ = read_live(s, env)
@@ -4672,7 +4720,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         try:
             stop(stopping, s, env, today, out, err, napping)
         except Stop as stopped:
-            if not has_handed_over():
+            if not after_the_stop(stopped.code, f"{stopped.message}\nconduct: "):
                 raise Stop(stopped.code, f"{stopped.message}\nconduct: the Stop was sent and the handover has not come: nothing was started")
             found, unread = read_live(s, env) if on_the_mac else (None, IN_COWORK)
             left, known = old_session(None if found is None else live.there(found, project.folder), unread, old if old_known else None)
@@ -4680,7 +4728,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                 raise left_unopened(a.project, known, None if found is None else "once the old one has ended", lines, stopped.code, f"{stopped.message}\nconduct: ")
             err.write(f"conduct: {stopped.message}\n")
             say("It has handed over all the same: going on.")
-        if not has_handed_over():         # stop returns too where it sent nothing (Request 146)
+        if not after_the_stop():         # stop returns too where it sent nothing (Request 146)
             raise Stop(5, f"{a.project}: " + ("the Stop was sent, and no handover of its is waiting" if stopping.sent
                                               else "no Stop was sent and it has not handed over") + ": nothing was started")
     say("Step 2 of 3: start the next session.")
@@ -4712,6 +4760,12 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
         left_to_the_tool = start(starting, s, env, today, out, err, napping)
     except OnAnotherAccount as stopped:         # its words are of a start alone; here the project has handed over
         raise left_unopened(a.project, stopped.why, "once that is put right", lines)
+    except Stop as stopped:
+        sent = getattr(starting, "start_sent", False)
+        if sent is False:
+            raise left_unopened(a.project, stopped.message, "once that is put right", lines, stopped.code)
+        raise Stop(stopped.code, f"{stopped.message}\nconduct: {a.project} has handed over and nobody is on duty for it; its Start {'was' if sent else 'may have been'} "
+                                 f"sent: open its form with this link, or tell Squirrel:\n  {link}")
     if left_to_the_tool:
         say("Step 3 of 3 is start_session's: its session is not waited for here. Once it is called, conduct status shows whether it is alive.")
         out.write(noform.NOT_STARTED)

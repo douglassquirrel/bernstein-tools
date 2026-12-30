@@ -1640,8 +1640,9 @@ it, since its session cannot be seen from the Mac.
   project's session from being rung nor stands in for one that is gone.
 - **`GONE` with the old session still open** and something of its own running says so and names it: the next session may have to wait for it.
 - **The ring** is a fixed line that asks the session to read its mail and start its watch. Only one idle session, alone in its folder and not waiting
-  for Squirrel's answer, is rung, and it is looked at again just before (where that second look cannot be read, it is not rung, and that is said: exit 4). A watch left running by an earlier session does not count as its own.
-- **Limits:** one ring for each spell, and three rings, or three settings of the pace, in an hour. After that bernstein is told instead.
+  for Squirrel's answer, is rung, and it is looked at again just before, its duty too: one that has handed over is not rung (where that second look cannot be read, it is not rung, and that is said: exit 4). A watch left running by an earlier session does not count as its own.
+- **Limits:** one ring for each spell, and three rings, or three settings of the pace, in an hour. After that bernstein is told instead. A look over five minutes
+  old rings nobody more and leaves them to the next. Each ring and each pace is kept as it is made, so that a look ended by podium does not make them again.
 - **The message** comes from the mailbox `podium` (made once for `conduct ask-restart`), says each fault once for as long as it lasts, and puts all that is
   new at one look in one message. Of mail it says the sender and the subject, never the words. bernstein itself is on the list and is rung when it is
   asleep, but is never mailed about itself, save for its own window (next).
@@ -1961,7 +1962,9 @@ Terminal. It does three things, in this order, and each only if it applies:
    `conduct`, or Python running it, with `stop` or `restart` and the project as its argument. Never touched: another project's, a longer or shorter
    name, `conduct start`, `conduct status`, a watch, **the shell that runs the command, or one whose line names the project further on** (`conduct
    stop soups && conduct start stews` is a stop of soups alone; the shell goes on with what comes next). It sends SIGTERM and looks once a second for three seconds; one that is
-   still there, or that cannot be signalled, is said (exit 5) and **nothing is sent**.
+   still there, or that cannot be signalled, is said (exit 5) and **nothing is sent**. The duties and the mail are read a second after it has gone, so that a
+   Stop it had just sent is withdrawn too; a session that has handed over by then is told of, and sent nothing (exit 3). A `conduct stop --all` is every
+   project's: it is named, and not ended.
 2. **Sends** the project's mailbox, as `bernstein`, **"Stop withdrawn: carry on"**: "The Stop of 09:12Z (ID) is withdrawn at Squirrel's word: do
    not hand over because of it; carry on as before it came; close both with `done`; keep your timer and your mail watch." (the Stop is the
    newest message from `bernstein` in its mailbox, unread, claimed or closed, beginning "Stop: hand over", sent in the last hour; a Restart's Stop is
@@ -2922,6 +2925,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 30 December 2026 (Request 133, points 2 and 3): **`conduct restart` that fails once the project has handed over says so:** that nobody is on duty for it, and whether its Start was sent, may have been
+  or was not, with the line to run or the form's link; the exit code is that of what failed. **`conduct cancel` ends the process first** and reads the duties and the mail after that, one second later:
+  a Stop that went out in between is withdrawn. It names a `conduct stop --all` that still runs, which it does not end, and where the processes cannot be listed and no Stop is found it ends with 4,
+  no longer with "there is nothing to cancel" (3).
 - 30 December 2026 (Request 133, points 1 and 4): **`conduct check` reads the duty again just before each ring:** one that has handed over since the look began is not rung, nor is one of which that is
   not known (exit 4). It keeps each ring and each pace as it makes it, so that a look that podium ends does not make them again, and rings nobody once the look is five minutes old: "left for the
   next one".

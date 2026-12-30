@@ -278,7 +278,7 @@ def test_a_process_that_takes_two_seconds_to_go_is_waited_for_a_second_at_a_time
     monkeypatch.setattr(os, "kill", slow)
     naps = []
     code, out, err = world.conduct("cancel", BOX, sleep=naps.append)
-    assert (code, err) == (0, "") and naps == [1, 1] and "Sent the withdrawal" in out
+    assert (code, err) == (0, "") and naps == [1, 1, 1] and "Sent the withdrawal" in out            # the third for what it had begun
     stuck = Signals(stubborn=[4242])
     monkeypatch.setattr(os, "kill", stuck)
     naps.clear()

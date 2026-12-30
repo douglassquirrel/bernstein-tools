@@ -11,7 +11,6 @@ NAME = "soups-tools"
 AGAIN = (f". No Start was sent, and nobody is on duty for {NAME} until the next one is opened: once that is put right, run conduct restart {NAME}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_that_is_refused_after_the_handover_says_that_nobody_is_on_duty(world):
     folder = soups(world)
     code, _out, err = world.conduct("restart", NAME, sleep=handing_over(world, folder, after=0))         # somebody opens one in the folder meanwhile
@@ -27,7 +26,6 @@ def also(sleep, *failing, world):
     return slept
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_that_could_not_be_sent_may_have_been_and_the_link_is_given(world):
     folder = soups(world)
     code, _out, err = world.conduct("restart", NAME, sleep=also(handing_over(world, folder, then_new=False), "lobster-mail:send", world=world))
@@ -39,7 +37,6 @@ def test_a_start_that_could_not_be_sent_may_have_been_and_the_link_is_given(worl
     assert f"Session title: {NAME} · 18 October." in text_of(link)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_form_that_does_not_open_says_that_the_start_was_sent_and_gives_the_link(world):
     folder = soups(world)
     code, _out, err = world.conduct("restart", NAME, sleep=also(handing_over(world, folder, then_new=False), "open", world=world))
@@ -59,7 +56,6 @@ def then_unread(world, monkeypatch, ends=None):
     monkeypatch.setattr(conduct, "stop", stop)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_look_after_the_stop_fails_it_is_said_that_it_may_have_handed_over(world, monkeypatch):
     folder = soups(world)
     then_unread(world, monkeypatch)
@@ -70,7 +66,6 @@ def test_where_the_look_after_the_stop_fails_it_is_said_that_it_may_have_handed_
                    f"conduct restart {NAME}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_stop_failed_too_its_words_and_its_code_are_kept(world, monkeypatch):
     folder = soups(world)
     then_unread(world, monkeypatch, ends=conduct.Stop(6, "the Stop message was sent to soups-tools, but its session was not rung"))

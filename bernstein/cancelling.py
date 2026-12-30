@@ -52,6 +52,17 @@ def running(text, name):
     return found
 
 
+def running_for_all(text):
+    """The process numbers of each `conduct stop --all` in the same listing: it names no project, and is every project's."""
+    found = []
+    for line in text.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        is_conduct = CONDUCT.match(command.strip()) if pid.isdigit() else None
+        if is_conduct and is_conduct["verb"] == "stop" and "--all" in (is_conduct["rest"] or "").split():
+            found.append(int(pid))
+    return found
+
+
 # A Stop that was sent: its id, when, and whether its session has closed it already.
 SentStop = namedtuple("SentStop", "id at closed")
 
