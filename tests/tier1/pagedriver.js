@@ -7,7 +7,7 @@ ObjC.import("JavaScriptCore");
 
 function browser(html, views) {
   var VOID = {input: 1, meta: 1, br: 1, link: 1, img: 1, hr: 1};
-  var sent = [], timers = {}, counted = 0, everywhere = {};
+  var sent = [], timers = {}, counted = 0, everywhere = {}, clock = Date.parse("2026-10-18T09:40:05Z");
 
   function plain(text) {
     return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&");
@@ -122,10 +122,22 @@ function browser(html, views) {
   everywhere.screen = {availHeight: 800, availLeft: 0};
   everywhere.CSS = {escape: function (name) { return name; }};
   everywhere.URLSearchParams = function (search) { this.get = function (name) { return (new RegExp("[?&]" + name + "=([^&]*)").exec(search) || [])[1] || null; }; };
-  everywhere.setInterval = function (what) { counted += 1; timers[counted] = what; return counted; };
-  everywhere.clearInterval = function (id) { delete timers[id]; };
+  function timer(what, after, every) { counted += 1; timers[counted] = {what: what, at: clock + after, every: every}; return counted; }
+  Date.now = function () { return clock; };
+  everywhere.setInterval = function (what, every) { return timer(what, every, every); };
+  everywhere.setTimeout = function (what, after) { return timer(what, after, null); };
+  everywhere.clearInterval = everywhere.clearTimeout = function (id) { delete timers[id]; };
+  everywhere.AbortController = function () {
+    var signal = {aborted: false, heard: []};
+    this.signal = signal;
+    this.abort = function () { if (!signal.aborted) { signal.aborted = true; signal.heard.forEach(function (hear) { hear(); }); } };
+  };
   everywhere.fetch = function (path, asked) {
-    return new Promise(function (good, bad) { sent.push({path: path, body: asked.body ? JSON.parse(asked.body) : null, good: good, bad: bad, open: true}); });
+    return new Promise(function (good, bad) {
+      var request = {path: path, body: asked.body ? JSON.parse(asked.body) : null, good: good, bad: bad, open: true};
+      sent.push(request);
+      if (asked.signal) { asked.signal.heard.push(function () { request.open = false; bad(new Error("The operation was aborted")); }); }
+    });
   };
 
   // --- what the steps say ---
@@ -169,7 +181,20 @@ function browser(html, views) {
     var node = root.querySelectorAll(selector).filter(shown)[0];
     return node ? node.textContent.replace(/\s+/g, " ").trim() : null;
   };
-  everywhere.tick = function () { Object.keys(timers).forEach(function (id) { if (timers[id]) { timers[id](); } }); };
+  everywhere.asked = function (path) {            // [how many requests went there, how many of them still wait]
+    var there = sent.filter(function (each) { return each.path.indexOf(path) === 0; });
+    return [there.length, there.filter(function (each) { return each.open; }).length];
+  };
+  everywhere.tick = function () { Object.keys(timers).forEach(function (id) { if (timers[id] && timers[id].every) { timers[id].what(); } }); };
+  everywhere.pass = function (seconds) {          // so much time goes by, and each timer that is due by then fires once
+    clock += seconds * 1000;
+    Object.keys(timers).forEach(function (id) {
+      var due = timers[id];
+      if (!due || due.at > clock) { return; }
+      if (due.every) { while (due.at <= clock) { due.at += due.every; } } else { delete timers[id]; }
+      due.what();
+    });
+  };
   return everywhere;
 }
 

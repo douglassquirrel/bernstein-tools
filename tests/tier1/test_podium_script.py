@@ -153,3 +153,55 @@ def test_cancel_sends_its_own_project_at_once_and_a_refusal_is_said_at_the_top(t
     got = play(tmp_path, 'press("button.scancel")', 'press("button.scancel")', 'sent("/strip")', answer("/strip", 409, {"error": "it has handed over"}), STRIPNOTE,
                html=podium.page(strip(ROWS, says=says), current="now", token="secret", strip=True))
     assert got == ["pressed", "disabled", [{"verb": "cancel", "project": "soups"}], None, "soups: it has handed over"]
+
+
+# --- the page's own refresh (Request 134, point 6) ---
+
+LOST, ASKED = 'words("#lost")', 'asked("/view")'
+SINCE = "What is shown here is from {}. Is its Terminal command still running?"
+
+
+def refreshed(tmp_path, *steps):
+    return play(tmp_path, *steps, views={"new": '<p class="mark">new</p>', "newer": '<p class="mark">newer</p>'})
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_while_a_refresh_waits_for_its_answer_no_other_is_sent(tmp_path):
+    said = refreshed(tmp_path, "pass(15)", ASKED, "pass(15)", ASKED, 'view("new")', "pass(15)", ASKED)
+    assert [said[n] for n in (1, 3, 6)] == [[1, 1], [1, 1], [2, 1]]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_refresh_with_no_answer_in_thirty_seconds_is_given_up_and_the_page_says_since_when_it_is_old(tmp_path):
+    said = refreshed(tmp_path, "pass(15)", 'view("new")', "pass(15)", "pass(29)", LOST, "pass(1)", LOST, ASKED, "pass(15)", ASKED, 'view("newer")', LOST,
+                     'words(".mark")')
+    assert said[4] is None
+    assert said[6] == "podium is not answering (no answer in 30 seconds). " + SINCE.format("09:40Z")
+    assert said[7] == [2, 0] and said[9] == [3, 1]
+    assert (said[11], said[12]) == (None, "newer")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_refresh_that_fails_at_once_says_why_and_since_when_the_page_is_old(tmp_path):
+    said = refreshed(tmp_path, "pass(15)", 'view("new")', "pass(120)", 'unanswered("/view")', LOST)
+    assert said[4] == "podium is not answering (Load failed). " + SINCE.format("09:40Z")
+    said = refreshed(tmp_path, "pass(15)", 'answer("/view", 500, "a fault")', LOST)
+    assert said[2] == "podium is not answering (it answered 500). " + SINCE.format("09:40Z")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_what_he_presses_asks_afresh_in_place_of_the_refresh_under_way(tmp_path):
+    said = refreshed(tmp_path, "pass(15)", 'press("#refresh")', ASKED, LOST, "pass(29)", LOST, 'view("new")', 'words(".mark")')
+    assert said[2] == [2, 1] and said[3] is None and said[5] is None and said[7] == "new"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_pressing_refresh_again_and_again_does_not_keep_the_red_line_away(tmp_path):
+    said = refreshed(tmp_path, *(["pass(10)", 'press("#refresh")'] * 6), LOST, "pass(5)", LOST)
+    assert said[-1] == "podium is not answering (no answer yet). " + SINCE.format("09:40Z")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_dialog_open_for_long_does_not_make_the_page_look_lost(tmp_path):
+    said = refreshed(tmp_path, button("stop", "soups"), "pass(300)", ASKED, 'press("#act-cancel")', "pass(15)", LOST, ASKED)
+    assert said[2] == [0, 0] and said[5] is None and said[6] == [1, 1]
