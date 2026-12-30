@@ -285,6 +285,62 @@ def test_transcripts_that_cannot_be_read_are_exit_4(world):
     assert (code, out) == (4, "") and err.startswith(f"conduct: the transcripts in {folder} cannot be read (")
 
 
+def shut(request, path):
+    """Make a file or a folder one that may not be read, until the test ends."""
+    os.chmod(path, 0)
+    request.addfinalizer(lambda: os.chmod(path, 0o700))
+    return path
+
+
+def named_folder(world, folder):
+    return os.path.join(store(world), "".join(c if c.isascii() and c.isalnum() else "-" for c in folder))
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("what", ["session", "helper", "folder"])
+def test_transcripts_that_may_not_be_read_are_counted_and_named_and_the_figures_said_to_be_too_low(world, request, what):
+    folder = week(world)
+    here = named_folder(world, folder)
+    transcript(world, folder, "s2", reply("y", "2026-10-18T09:20:00Z", output=80_000))
+    path = os.path.join(here, "s2.jsonl")
+    if what == "helper":
+        path = os.path.join(here, "s2", "subagents", "agent-1.jsonl")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("{}\n")
+    if what == "folder":
+        path = here + "-part"
+        os.makedirs(path)
+    shut(request, path)
+    code, out, err = world.conduct("usage")
+    assert (code, err) == (0, "")
+    assert out.splitlines()[-1] == f"Not counted, 1 transcript that cannot be read, so every figure in dollars may be too low: {path}."
+    assert json.loads(world.conduct("usage", "--json")[1])["unread_transcripts"] == [path]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_several_are_counted_and_the_first_named_and_one_two_projects_might_own_is_counted_once(world, request):
+    folder = week(world)
+    world.project("soups", "code", sister="")
+    world.listing([entry("soups"), entry("soups-tools")])
+    for name in ("s2", "s3", "s4"):
+        transcript(world, folder, name, reply(name, "2026-10-18T09:20:00Z", output=80_000))
+        shut(request, os.path.join(named_folder(world, folder), name + ".jsonl"))
+    assert world.conduct("usage")[1].splitlines()[-1].endswith(f"3 transcripts that cannot be read, so every figure in dollars may be too low: "
+                                                               f"{named_folder(world, folder)}/s2.jsonl and 2 more.")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_was_last_changed_before_the_dollars_are_wanted_is_not_counted(world, request):
+    folder = week(world)
+    transcript(world, folder, "s2", reply("y", "2025-10-18T09:20:00Z", output=80_000))
+    path = os.path.join(named_folder(world, folder), "s2.jsonl")
+    os.utime(path, (1_000_000_000, 1_000_000_000))
+    shut(request, path)
+    assert "cannot be read" not in world.conduct("usage")[1]
+    assert json.loads(world.conduct("usage", "--json")[1])["unread_transcripts"] == []
+
+
 def test_a_listing_that_cannot_be_read_is_exit_4(world):
     week(world)
     world.fail("lobster-mail:duty")
