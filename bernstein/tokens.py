@@ -75,18 +75,36 @@ def inside(path, folder):
     return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
 
 
+def folders_kept(store, folder):
+    """The folders of the store that may hold transcripts of sessions started in folder or inside it: by their names alone, so that another project's
+    may be among them. OSError when the store cannot be read."""
+    prefixes = {folder_name(folder), folder_name(os.path.realpath(folder))}
+    return [os.path.join(store, name) for name in os.listdir(store) if any(name.startswith(prefix) for prefix in prefixes)]
+
+
+def shut_out(store, folder, since):
+    """The transcripts, and the folders of them, that may hold a reply of folder's sessions since a time and may not be read: whose they are cannot be told,
+    so that one may be given for two projects. OSError when the store cannot be read."""
+    found, cutoff = [], since.timestamp()
+    for kept in folders_kept(store, folder):
+        for here, _folders, names in os.walk(kept, onerror=lambda why: found.append(why.filename)):
+            for path in (os.path.join(here, name) for name in names if name.endswith(".jsonl")):
+                try:
+                    if os.path.getmtime(path) >= cutoff and not os.access(path, os.R_OK):
+                        found.append(path)
+                except OSError:                     # gone since it was listed
+                    continue
+    return found
+
+
 def transcripts_of(store, folder):
     """(sessions, helpers): the transcripts of the sessions started in folder or a folder inside it, and those of their
     helper agents, each sorted. OSError when the store cannot be read."""
-    names = os.listdir(store)
-    prefixes = {folder_name(folder), folder_name(os.path.realpath(folder))}
     # a workflow's helpers lie a folder deeper than the others, one folder a workflow (Settled 240)
     deeper = os.path.join("subagents", "workflows", "**", "*.jsonl")
     sessions, helpers = [], []
-    for name in names:
-        if not any(name.startswith(prefix) for prefix in prefixes):
-            continue
-        for path in sorted(glob.glob(os.path.join(glob.escape(os.path.join(store, name)), "*.jsonl"))):
+    for kept in folders_kept(store, folder):
+        for path in sorted(glob.glob(os.path.join(glob.escape(kept), "*.jsonl"))):
             cwd = first_cwd(path)
             if cwd is None or not inside(cwd, folder):
                 continue

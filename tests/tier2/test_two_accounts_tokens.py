@@ -122,7 +122,7 @@ def test_usage_goes_by_the_first_account_alone_whose_allowance_it_reads(world):
     world.conduct("usage", "record", "--weekly", "10", "--resets", "2026-10-24T02:00Z")
     from bernstein import conduct
     s = conduct.settings_of(world.env())
-    timeline, counted, _ = conduct.usage_timeline(s, world.env(), conduct.tokens.parse_time("2026-10-18"), conduct.load_prices(s), lambda _seconds: None)
+    timeline, counted, _, _shut = conduct.usage_timeline(s, world.env(), conduct.tokens.parse_time("2026-10-18"), conduct.load_prices(s), lambda _seconds: None)
     assert counted and [dollars for _when, _family, dollars in timeline] == [pytest.approx(0.025)]
 
 

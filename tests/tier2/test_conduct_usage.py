@@ -296,7 +296,6 @@ def named_folder(world, folder):
     return os.path.join(store(world), "".join(c if c.isascii() and c.isalnum() else "-" for c in folder))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("what", ["session", "helper", "folder"])
 def test_transcripts_that_may_not_be_read_are_counted_and_named_and_the_figures_said_to_be_too_low(world, request, what):
     folder = week(world)
@@ -318,7 +317,6 @@ def test_transcripts_that_may_not_be_read_are_counted_and_named_and_the_figures_
     assert json.loads(world.conduct("usage", "--json")[1])["unread_transcripts"] == [path]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_several_are_counted_and_the_first_named_and_one_two_projects_might_own_is_counted_once(world, request):
     folder = week(world)
     world.project("soups", "code", sister="")
@@ -330,7 +328,6 @@ def test_several_are_counted_and_the_first_named_and_one_two_projects_might_own_
                                                                f"{named_folder(world, folder)}/s2.jsonl and 2 more.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_was_last_changed_before_the_dollars_are_wanted_is_not_counted(world, request):
     folder = week(world)
     transcript(world, folder, "s2", reply("y", "2025-10-18T09:20:00Z", output=80_000))

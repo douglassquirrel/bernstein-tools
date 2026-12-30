@@ -32,7 +32,9 @@ conduct usage [--json]
   pace is "within the line", "over the line", "within the line, but the allowance runs out before the reset" or "over the line and
   the allowance runs out before the reset", when it would run out, and the credits needed to the reset (in pounds too for a GBP
   reading, at `USD_PER_GBP`). The pace of the whole is the worse of the two. A window with no figures (no prices file, no
-  transcripts) says "no figures", never zero. A line of the file that cannot be read is named and left alone. `--json` gives the
+  transcripts) says "no figures", never zero. A line of the file that cannot be read is named and left alone. **Transcripts that may not be read** (changed since the oldest
+  reading that counts) are named last: "Not counted, 2 transcripts that cannot be read, so every figure in dollars may be too low: PATH and 1 more."; in `--json`,
+  `unread_transcripts`, their paths. The exit code is as it was; podium does not say it yet. `--json` gives the
   same as fields, with `file` and `prices`; `newest.credits_on` is `true`, `false` or `null`, and a line from before that field reads as `null`.
 - **The strip on podium** is a line under the time, from `conduct usage --json`, asked at most every `USAGE_CACHE` minutes (5; 0 asks
   at every refresh; a new reading shows within that time) and kept between; the rest of the page goes on whatever becomes of it. **No page waits for it:** it

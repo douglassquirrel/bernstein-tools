@@ -5766,14 +5766,15 @@ def usage_record(a, s, now, out):
 
 def usage_timeline(s, env, since, prices, sleep):
     """(the dollars of every reply since a time as [(time, family, dollars)], whether any project had transcripts, the
-    models that have no price): every mailbox's project, a conductor too, as conduct tokens --all counts them."""
-    timeline, counted, unpriced = [], False, set()
+    models that have no price, the transcripts that may not be read): every mailbox's project, a conductor too, as conduct tokens --all counts them."""
+    timeline, counted, unpriced, shut = [], False, set(), set()
     for name in list(listing(s, env, sleep)):
         folder, runs_in = tokens_place(name, s, env, True)
         if folder is None or runs_in == "cowork":
             continue
         try:
             sessions, helpers = tokens.transcripts_of(s["APP_TRANSCRIPTS"], folder)
+            shut.update(tokens.shut_out(s["APP_TRANSCRIPTS"], folder, since))
         except OSError as why:
             raise Stop(4, f"the transcripts in {s['APP_TRANSCRIPTS']} cannot be read ({why.strerror or why})")
         counted = counted or bool(sessions)
@@ -5783,7 +5784,7 @@ def usage_timeline(s, env, since, prices, sleep):
                 unpriced.add(model)
             else:
                 timeline.append((when, usage.family(model), tokens.priced(figures, price)))
-    return timeline, counted, sorted(unpriced)
+    return timeline, counted, sorted(unpriced), sorted(shut)
 
 
 def usage_report(a, s, env, now, out, sleep):
@@ -5802,18 +5803,21 @@ def usage_report(a, s, env, now, out, sleep):
     if readings[-usage.NEWEST:]:
         since = min(since, tokens.parse_time(readings[-usage.NEWEST:][0]["time"]))
     prices = load_prices(s)
-    timeline, counted, unpriced = usage_timeline(s, env, since, prices, sleep)
+    timeline, counted, unpriced, shut = usage_timeline(s, env, since, prices, sleep)
     rep = usage.report(readings, bad, timeline, now, stale_hours=int(s["USAGE_STALE"]),
                        usd_per_gbp=float(s["USD_PER_GBP"]), figures=prices is not None and counted,
                        rate_changed=time_of(s["RATE_CHANGED"]))
     if a.json:
         rep.update(file=path, prices={"file": s["TOKEN_PRICES"], "date": prices.date if prices else None},
-                   unpriced=unpriced)
+                   unpriced=unpriced, unread_transcripts=shut)
         out.write(json.dumps(rep, indent=1, ensure_ascii=False) + "\n")
         return
     out.write("".join(line + "\n" for line in usage.lines(rep)))
     if unpriced:
         out.write(f"Not counted, no price in {s['TOKEN_PRICES']}: {', '.join(unpriced)}.\n")
+    if shut:
+        out.write(f"Not counted, {plural(len(shut), 'transcript', 'transcripts')} that cannot be read, so every figure in dollars may be too low: {shut[0]}"
+                  f"{f' and {len(shut) - 1} more' if len(shut) > 1 else ''}.\n")
 
 
 def usage_verb(a, s, env, now, out, err, sleep):
