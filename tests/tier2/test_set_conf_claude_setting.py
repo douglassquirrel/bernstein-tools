@@ -10,10 +10,13 @@ from test_conduct_status import entry
 from test_set_conf import pair, setconf
 from test_start_hook import FULL
 
+from bernstein import claudesettings
+
 REL, LOCAL = ".claude/settings.json", ".claude/settings.local.json"
 KEPT = "_to_delete/before-setting-2026-10-18-0940/.claude/settings.json"
 OWN = json.dumps(dict(FULL, hooks=dict(FULL["hooks"], Stop=[{"hooks": [{"type": "command", "command": "/own/é"}]}])), indent=2, ensure_ascii=False) + "\n"
 SET, OUT = "bashOutputMaxChars=10000", "bashOutputMaxChars="
+AT_ONCE = "Claude Code takes the change up at once, in a session that is running too.\n"            # seen 30 December 2026, Claude Code 2.1.352
 LINE = '"bashOutputMaxChars": 10000'
 
 
@@ -24,6 +27,7 @@ def project(world, text=OWN):
     return folder
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_is_one_line_more_and_everything_else_and_the_old_file_are_kept(world):
     folder = project(world)
     before, path = tree(folder), os.path.join(folder, REL)
@@ -31,11 +35,11 @@ def test_it_is_one_line_more_and_everything_else_and_the_old_file_are_kept(world
     assert (code, err) == (0, "") and tree(folder) == before
     assert out == (f"recipes: {path}\n  is:       (no bashOutputMaxChars line)\n  would be: {LINE} (added as the first line)\n"
                    f"  the file as it is would be kept in {folder}/{KEPT}\n"
-                   "Dry run: nothing was changed. After the real run recipes is owed a notice by mail of the change.\n")
+                   "Dry run: nothing was changed. After the real run recipes is owed a notice by mail of the change.\n" + AT_ONCE)
     code, out, err = setconf(world, "recipes", SET)
     assert (code, err) == (0, "") and out == (
         f"recipes: {path}\n  was: (no bashOutputMaxChars line)\n  now: {LINE} (added as the first line)\n  the file as it was is kept in {folder}/{KEPT}\n"
-        "Nothing was committed and nothing was sent: recipes is owed a notice by mail of this change.\n")
+        "Nothing was committed and nothing was sent: recipes is owed a notice by mail of this change.\n" + AT_ONCE)
     after = tree(folder)
     assert after.pop(REL).decode() == "{\n  " + LINE + "," + OWN[1:] and after.pop(KEPT) == before.pop(REL) and after == before
 
@@ -59,6 +63,7 @@ def test_the_same_value_changes_nothing_and_says_so(world):
     assert tree(folder) == before
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_of_several_the_one_on_duty_is_passed_over_and_named_and_the_facts_are_written(world, tmp_path):
     folder = project(world)
     tools = os.path.join(world.code, "recipes-tools")
@@ -72,7 +77,7 @@ def test_of_several_the_one_on_duty_is_passed_over_and_named_and_the_facts_are_w
     assert out == (f"recipes: {LINE} added (there was no bashOutputMaxChars line); the file as it was is kept in {folder}/{KEPT}\n"
                    f'recipes-tools: "bashOutputMaxChars": 30000 is now {LINE}; the file as it was is kept in {tools}/{KEPT}\n'
                    "Nothing was committed and nothing was sent: recipes and recipes-tools are owed a notice by mail of this change.\n"
-                   f"The facts for a notice are in {path}.\n")
+                   f"The facts for a notice are in {path}.\n" + AT_ONCE)
     facts = json.loads(path.read_text(encoding="utf-8"))
     assert facts["recipes"] == {"KEPT": f"{folder}/{KEPT}", "KEY": "bashOutputMaxChars", "WAS": "", "NOW": LINE, "WHEN": facts["recipes"]["WHEN"]}
     code, out, _err = setconf(world, "--facts-to", str(path), OUT, "recipes", "recipes-tools")
@@ -144,13 +149,41 @@ def test_a_mailbox_that_cannot_be_read_is_not_taken_for_nobody_on_duty(world):
     assert LINE not in tree(folder)[REL].decode()
 
 
-@pytest.mark.parametrize("local, said", [('{"bashOutputMaxChars": 50000}\n', True), ('{"env": {}}\n', False), ("not json\n", False)])
-def test_it_is_said_where_the_projects_local_settings_go_before(world, local, said):
-    folder = project(world)
+LOCALLY = [('{"bashOutputMaxChars": 50000}\n', "BEWARE: {} sets bashOutputMaxChars too, and Claude Code goes by that one.\n"), ('{"env": {}}\n', None),
+           ("not json\n", "BEWARE: {} cannot be read (it is not valid JSON), so whether it sets bashOutputMaxChars too, by which Claude Code would go, is not known.\n")]
+
+
+@pytest.mark.parametrize("local, said", LOCALLY)
+@pytest.mark.parametrize("before, given", [(OWN, SET), (OWN, OUT), ("{\n  " + LINE + "," + OWN[1:], SET)], ids=["set", "not set", "set already"])
+def test_it_is_said_where_the_projects_local_settings_go_before(world, local, said, before, given, request):
+    if said and not (before == OWN and given == SET and "50000" in local):
+        request.applymarker(pytest.mark.xfail(strict=True, reason="waiting for the code"))
+    folder = project(world, before)
     write_tree(folder, {LOCAL: local})
+    code, out, err = setconf(world, "recipes", given)
+    assert (code, err) == (0, "") and tree(folder)[LOCAL].decode() == local
+    assert out.startswith(said.format(f"{folder}/{LOCAL}")) if said else "BEWARE" not in out
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_local_settings_that_may_not_be_read_are_not_taken_for_none(world, request):
+    folder = project(world)
+    write_tree(folder, {LOCAL: "{}\n"})
+    os.chmod(os.path.join(folder, LOCAL), 0)
+    request.addfinalizer(lambda: os.chmod(os.path.join(folder, LOCAL), 0o600))
+    out = setconf(world, "recipes", SET)[1]
+    assert out.startswith(f"BEWARE: {folder}/{LOCAL} cannot be read (Permission denied), so whether it sets bashOutputMaxChars too")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_text_that_would_say_more_than_the_change_is_never_written(world, monkeypatch):
+    folder = project(world)
+    before = tree(folder)
+    monkeypatch.setattr(claudesettings, "with_first", lambda *_given: '{"bashOutputMaxChars": 10000}')
     code, out, err = setconf(world, "recipes", SET)
-    beware = f"BEWARE: {folder}/{LOCAL} sets bashOutputMaxChars too, and Claude Code goes by that one.\n"
-    assert (code, err) == (0, "") and out.startswith(beware) is said and tree(folder)[LOCAL].decode() == local
+    assert (code, out) == (4, "") and tree(folder) == before
+    assert err == (f"set-conf: the new text of {folder}/{REL} would have changed more than bashOutputMaxChars: a fault of set-conf's own, to be told to "
+                   "bernstein-tools; nothing was changed\n")
 
 
 def test_the_next_start_leaves_it_alone_and_brings_its_own_hooks_beside_it(world):
