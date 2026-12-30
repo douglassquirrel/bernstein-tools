@@ -128,6 +128,8 @@ sessions alive on the Mac, each once, in four groups with their counts (an empty
   `reported`); empty until a session reports one. A session that waits on you and on projects is shown once, under Needs you, with the
   projects it also waits for.
 - **Working:** the listing says busy (a wait it also reports is said small beneath).
+- **A session in a state podium does not know** is under Idle with that word, or "status not known", and "last reply 12 min ago"; it is never called idle.
+  Where it waits for you it is under Needs you like any other.
 - **Idle:** how long since its last real reply, and, when it runs a job of its own (a download, a build: not its mail watch), that
   and for how long.
 
@@ -365,7 +367,10 @@ It runs only while this command runs: stop it with Ctrl-C.
   took over 30 seconds says so. From 5 minutes on the line is red. "Needs you (3)" then says "as of 10:12Z" beside its count, and so does the tab's title.
   What became of a Start podium sent is said on an old picture only where it was seen to be right. The buttons work as ever: `conduct` looks again
   at every press. Only where no answer has been good since podium started does the page show the failure's message alone; it tries again at the next
-  refresh. If podium itself has stopped, the page says so.
+  refresh. **No page waits for the usage figures** (docs/USAGE.md, "The strip on podium").
+- **If podium itself does not answer, the page says so, and since when it is old:** "podium is not answering (no answer in 30 seconds). What is shown here is
+  from 10:12Z. Is its Terminal command still running?" The page asks for one refresh at a time and gives it up after 30 seconds; Refresh, and what you press,
+  ask afresh in place of the one under way.
 - Addresses: `/` the page, `/view` the part that is made again, `/status` what `conduct status --json`
   printed (the last good answer where a new one is late or failed, with `podium`: `as_of` and `why` put in; 502 with the reason when none has been good), each answering GET with `?t=<token>`. The buttons POST
   JSON to `/run` (`{"t": token, "action": {…}}`), which runs the action; there is no `/preview`.

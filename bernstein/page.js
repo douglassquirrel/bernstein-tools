@@ -61,13 +61,31 @@
     asking = null;
   }
 
+  var looking = null;            // what can give up the refresh under way; null when there is none
+  var fresh = Date.now();        // when what is shown came
+  var unanswered = null;         // since when podium has been asked with no answer; null when the last was answered
+
+  function old(why) {
+    lost.textContent = "podium is not answering (" + why + "). What is shown here is from " + new Date(fresh).toISOString().slice(11, 16) +
+                       "Z. Is its Terminal command still running?";
+    lost.hidden = false;
+  }
+
   function refresh() {
-    var named = document.body.dataset.page;
+    // one at a time: a refresh he asks for himself takes the place of the one under way, whose picture is from before what he did
+    var named = document.body.dataset.page, mine = new AbortController(), late = false;
+    var limit = setTimeout(function () { late = true; mine.abort(); }, 30000);
+    if (looking) { looking.abort(); }
+    looking = mine;
+    if (unanswered === null) { unanswered = Date.now(); }
     focusKey = focusOf();
-    return fetch("/view?t=" + encodeURIComponent(token) + (named ? "&page=" + encodeURIComponent(named) : "") + (document.body.dataset.strip ? "&strip=1" : ""), {cache: "no-store"}).then(function (answer) {
+    return fetch("/view?t=" + encodeURIComponent(token) + (named ? "&page=" + encodeURIComponent(named) : "") + (document.body.dataset.strip ? "&strip=1" : ""), {cache: "no-store", signal: mine.signal}).then(function (answer) {
       if (!answer.ok) { throw new Error("it answered " + answer.status); }
       return answer.text();
     }).then(function (made) {
+      if (looking !== mine) { return; }
+      fresh = Date.now();
+      unanswered = null;
       document.getElementById("view").innerHTML = made;
       var slot = document.getElementById("fuelslot");        // the strip's Fuel block is first on the page, above podium's own lines
       if (slot) {
@@ -83,8 +101,10 @@
       document.title = (needing > 0 ? "(" + needing + ") " : "") + "podium" + (asof ? ", as of " + asof : "");
       lost.hidden = true;
     }).catch(function (why) {
-      lost.textContent = "podium is not answering (" + why.message + "). Is its Terminal command still running?";
-      lost.hidden = false;
+      if (looking === mine) { old(late ? "no answer in 30 seconds" : why.message); }
+    }).then(function () {
+      clearTimeout(limit);
+      if (looking === mine) { looking = null; }
     });
   }
 
@@ -339,5 +359,8 @@
     event.preventDefault();      // a window of its own, narrow and at the left edge of the screen, the same one each time
     window.open(link.href, "podium-strip", "popup=yes,width=184,height=" + screen.availHeight + ",left=" + (screen.availLeft || 0) + ",top=0");
   });
-  setInterval(function () { if (!dialog.open) { refresh(); } }, 15000);
+  setInterval(function () {
+    if (looking && Date.now() - unanswered > 45000) { old("no answer yet"); }
+    if (!dialog.open && !looking) { refresh(); }
+  }, 15000);
 })();

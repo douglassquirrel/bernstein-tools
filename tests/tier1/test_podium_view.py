@@ -238,7 +238,7 @@ def test_the_page_wraps_the_view_with_its_own_styles_and_a_refresh_every_15_seco
     assert '<main id="view"><p>THE VIEW</p></main>' in html
     assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in html
     assert "prefers-color-scheme: dark" in html and '<button id="refresh" type="button">Refresh</button>' in html
-    assert "if (!dialog.open) { refresh(); } }, 15000);" in html and 'fetch("/view?t="' in html
+    assert "if (!dialog.open && !looking) { refresh(); }\n  }, 15000);" in html and 'fetch("/view?t="' in html
     assert "http://" not in html and "https://" not in html      # nothing is loaded from anywhere else
 
 
@@ -337,7 +337,7 @@ def test_the_page_has_one_dialog_that_sends_at_once_with_the_token_in_the_body_a
     assert 'if (action.verb === "start" && got.said.exit === 0) { dialog.close(); return; }' in html
     assert 'method: "POST"' in html and "body.t = token" in html
     assert "Dream first?" in html                           # asked before any Stop
-    assert "if (!dialog.open) { refresh(); }" in html       # the page does not change under an open dialog
+    assert "if (!dialog.open && !looking) { refresh(); }" in html       # the page does not change under an open dialog
     assert html.count("innerHTML") == 1                     # only the view, which podium itself made, is put in whole
     assert "http://" not in html and "https://" not in html
 

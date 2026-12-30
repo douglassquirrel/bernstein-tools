@@ -35,8 +35,13 @@ conduct usage [--json]
   transcripts) says "no figures", never zero. A line of the file that cannot be read is named and left alone. `--json` gives the
   same as fields, with `file` and `prices`; `newest.credits_on` is `true`, `false` or `null`, and a line from before that field reads as `null`.
 - **The strip on podium** is a line under the time, from `conduct usage --json`, asked at most every `USAGE_CACHE` minutes (5; 0 asks
-  at every refresh; a new reading shows within that time) and kept between; a failure of `conduct usage` is said on the strip and
-  is not kept; the rest of the page goes on. With no reading it says "no usage reading yet: bernstein records one when it reads
+  at every refresh; a new reading shows within that time) and kept between; the rest of the page goes on whatever becomes of it. **No page waits for it:** it
+  is asked in the background, once at a time, and only by the pages that show any of it (Now, By result, Fuel and server, the strip); the page that begins an
+  ask gives it a second. Until the first figures have come the page says "the usage figures have not come yet"; after that the last good ones stand, and
+  where newer ones are late or fail they say so: "These figures are of 09:12Z, for there are no newer ones: …" ("figures of 09:12Z" in the Fuel block, "(as of
+  09:12Z)" at the foot of Now), until they are `USAGE_STALE` hours old; then the failure alone is said. A failure is asked again after a minute. **At the foot
+  of Now and By result** the week used is the estimate of now ("about 71% of the week used"), with the reading's age once it is old. **Models with no price**
+  are named on Fuel and server and in the hover of the Fuel block, which has the line "1 model has no price". With no reading it says "no usage reading yet: bernstein records one when it reads
   the usage tool". It never records a reading and has no button that does.
 - **The Fuel block on podium's strip** (Requests 109 and 110, said in less and in a bigger font by 112 and 114): the first thing on the strip, above every
   group and above the page's own small link, always (no session open, `conduct status` failing, a question open on an entry), and it scrolls with the strip.
@@ -92,11 +97,11 @@ conduct usage [--json]
   `USAGE_SOURCE` to the full path of its command and podium runs `COMMAND --json` (no shell, 120 seconds at most) in place of
   `conduct usage --json`. It must print one JSON object in the shape `conduct usage --json` prints; it may add `as_of` (when
   the figures were worked out) and `target` (below). Empty, the default, is `conduct usage --json`, and that is the way back.
-  When the command fails, prints something else, takes too long, or its `as_of` is older than `USAGE_STALE` hours, podium
+  When the command fails, prints something else, leaves out a figure that the page needs, takes too long, or its `as_of` is older than `USAGE_STALE` hours, podium
   asks `conduct usage --json` and shows its figures instead, with no target, and says so: the Fuel block has the line "usage
   source not known" (or "usage source 7 h old"), and its hover and the Fuel page say `Not known from the usage source: the
   usage source /path/to/command failed (exit 3) …. These are conduct usage's own figures.` If `conduct usage` fails too, the
-  strip says "not known" and both reasons. Figures from an earlier answer are never shown as if new.
+  strip says "not known" and both reasons, or shows the last good figures with their time. Figures from an earlier answer are never shown as if new.
 - **A target reset.** When the figures carry `"target": {"reset": "2026-12-25T07:59:00Z", "percent": 97}` (a reset you mean
   to make before the week's own, and the per cent used you mean to be at by then), the Fuel block's burn-down chart draws the
   pace to it as the thin line, from the week's start to that time and per cent, with a dashed upright mark and a small flag
