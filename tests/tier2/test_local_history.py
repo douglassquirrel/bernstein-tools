@@ -8,6 +8,7 @@ from conftest import tree, write_tree
 from bernstein import localhistory
 
 MESSAGE = "Start of this folder's local history (no remote)"
+LOOK = ["--git-dir=.git", "rev-list", "--all", "--count"]
 
 
 def git_calls(world):
@@ -130,12 +131,87 @@ def test_refuses_a_file_given_as_a_folder(world):
     assert refused(world, 2, path) == f"local-history: {path} is a file, not a folder\n"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_refuses_a_folder_that_already_has_a_git_folder_and_leaves_it_alone(world):
-    folder = world.outer("solo", lobster=False, files={".git/HEAD": "mine\n"})
+    folder = world.outer("solo", lobster=False, files={".git/HEAD": "mine\n", ".git/stub-rev-list": "3\n"})
     before = tree(folder)
-    err = refused(world, 3, folder)
+    code, out, err = world.local_history(folder)
+    assert (code, out) == (3, "")
     assert err == f"local-history: {folder} already has a .git: it has a history, or is itself a checkout. Nothing was made.\n"
-    assert tree(folder) == before
+    assert tree(folder) == before and git_calls(world) == [(LOOK, folder)]
+
+
+# --- a history that was only begun: a .git with no commit (gardener's Request 130, point 2)
+
+LOOK_REMOTE = ["--git-dir=.git", "remote"]
+BEGUN = {".git/HEAD": "ref: refs/heads/main\n", ".git/stub-rev-list": "0\n"}
+
+
+def looks(folder):
+    return [(LOOK, folder), (LOOK_REMOTE, folder)]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_history_that_was_only_begun_is_gone_on_with(world):
+    folder = world.outer("solo", lobster=False, files=dict(BEGUN, **{".git/info/exclude": "# git's own\n/inbox/\n"}))
+    kept = outside_git(folder)
+    code, out, err = world.local_history("--dry-run", folder)
+    said = (f" the local history that was begun in {folder} (a .git with no commit): 2 files, 29 bytes, no remote.\n"
+            "  Largest: DIARY.md (23 bytes), CLAUDE.md (6 bytes)\n"
+            "  Left out: solo/ (a git repository), .venv/, _to_delete/, inbox/\n"
+            "  Duty: not checked (no lobster.conf here names a mailbox).\n")
+    assert (code, out, err) == (0, "Would go on with" + said + "Dry run: nothing was made.\n", "")
+    assert git_calls(world) == looks(folder)
+    code, out, err = world.local_history(folder)
+    assert (code, out, err) == (0, "Went on with" + said, "")
+    assert [args[0] for args, _cwd in git_calls(world)[4:]] == ["init", "read-tree", "config", "config", "add", "commit"]
+    with open(os.path.join(folder, ".git", "info", "exclude"), encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    assert lines[:2] == ["# git's own", "/inbox/"] and lines.count("/inbox/") == 1 and "/solo/" in lines
+    assert outside_git(folder) == kept
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_git_add_failing_once_then_the_same_line_again_makes_the_history(world):
+    folder = world.outer("solo", lobster=False)
+    world.fail("git:add")
+    assert world.local_history(folder)[0] == 5
+    write_tree(folder, BEGUN)                                # what the real git init has left by then
+    world.fail("nothing")
+    code, out, _err = world.local_history(folder)
+    assert code == 0 and out.startswith(f"Went on with the local history that was begun in {folder} ")
+    assert git_calls(world)[-1][0] == ["commit", "-q", "-m", MESSAGE]
+
+
+@pytest.mark.parametrize("files", [
+    dict(BEGUN, **{".git/stub-remote": "origin\n"}),                             # somebody's checkout, not fetched yet
+    dict(BEGUN, **{".git/stub-rev-list": "", ".git/stub-rev-list-exit": "128\n"}),       # git cannot say
+    {".git": "gitdir: /somewhere/else\n"}])
+def test_a_git_folder_that_may_be_somebody_elses_is_refused_as_ever(world, files):
+    folder = world.outer("solo", lobster=False, files=files)
+    before = tree(folder)
+    code, out, err = world.local_history(folder)
+    assert (code, out) == (3, "") and f"{folder} already has a .git: it has a history, or is itself a checkout. Nothing was made." in err
+    assert tree(folder) == before and all(args[1] in ("rev-list", "remote") for args, _cwd in git_calls(world))
+
+
+# --- whose folder it is
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_lobster_conf_with_spaces_round_its_equals_sign_is_read_and_the_duty_asked(world):
+    folder = world.outer("pat", files={"lobster.conf": "KIND = code\nSELF = pat\n"})
+    world.duty({"pat": "fresh"})
+    code, _out, err = world.local_history(folder)
+    assert code == 3 and "a session is on duty for pat (mac)" in err and git_calls(world) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_lobster_conf_that_is_no_text_is_refused_in_words(world):
+    folder = world.outer("pat")
+    with open(os.path.join(folder, "lobster.conf"), "wb") as f:
+        f.write(b"SELF=caf\xe9\n")
+    assert refused(world, 3, folder) == (f"local-history: {folder}/lobster.conf is not plain UTF-8 text: save it again as UTF-8, so that it is known whether "
+                                         "a session is at work there. Nothing was made.\n")
 
 
 def test_refuses_a_folder_inside_a_git_repository(world):
