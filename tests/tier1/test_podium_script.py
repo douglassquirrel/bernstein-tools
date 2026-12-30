@@ -45,7 +45,6 @@ def answer(path, status, said):
 SEND, TITLE, PROBLEM, NOTE = 'press("#act-go")', 'words("#act-title")', 'words("#act-problem")', 'words("#act-note")'
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_page_s_script_is_a_file_of_its_own_sent_as_it_is():
     with open(os.path.join(os.path.dirname(podium.__file__), "page.js"), encoding="utf-8") as f:
         script = f.read()
