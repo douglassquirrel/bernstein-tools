@@ -157,12 +157,9 @@ def plan(a, s, env, today):
         if os.path.lexists(stray):
             raise Stop(3, f"{stray} is there already (Claude Code's history for a folder of that name): move it "
                           f"away first; {NOTHING}")
-    try:
-        boxes = conduct.listing(s, env, lambda seconds: None)
-    except conduct.Stop as stopped:
-        raise Stop(5, f"{stopped.message}; {NOTHING}")
+    seen = rename.duties(s, env)
     rename.nobody_there(old, (folder,), s, env, today, would=would)
-    others = [] if in_place else rename.others_naming(old, new, folder, new_folder, s, boxes, home)
+    others = [] if in_place else rename.others_naming(old, new, folder, new_folder, s, seen, home)
     further = list(project.claw_names)
     claw_paths = {name: pair[0] for name, pair in zip(further, project.claws)}
     claw_paths[claw] = repo

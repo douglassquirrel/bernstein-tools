@@ -102,3 +102,9 @@ def test_where_no_duty_can_be_read_at_all_it_is_said_that_nobody_was_sent_a_stop
     assert code == 4 and sent(world) == []
     assert err == ("conduct: lobster-mail duty status --all failed (exit 1)\n  lobster-mail: stub failure\nconduct: no Stop was sent to anybody. Run this "
                    "again; if it fails again, stop each session in the app\n")
+
+
+def test_a_stop_for_one_says_nothing_of_the_others_where_no_duty_can_be_read(world):
+    three(world)
+    world.fail("lobster-mail:duty")
+    assert world.conduct("stop", PIES, "--no-ring") == (4, "", "conduct: lobster-mail duty status --all failed (exit 1)\n  lobster-mail: stub failure\n")

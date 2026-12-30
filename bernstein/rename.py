@@ -152,13 +152,21 @@ def start_lock(name, s, dry_run):
         raise Stop(stopped.code, stopped.message)
 
 
+def duties(s, env, undone=NOTHING):
+    """conduct.listing_of_each: who is on duty where, and why that cannot be told of the others."""
+    try:
+        return conduct.listing_of_each(s, env, lambda seconds: None)
+    except conduct.Stop as stopped:
+        raise Stop(5, f"{stopped.message}; {undone}")
+
+
 def nobody_there(name, folders, s, env, now, undone=NOTHING, would="", on_the_mac=True):
     """Stops where somebody is at work in a project that is to be moved, or may be about to be: on duty, with a Start that waits unread, or with a session
     alive in one of its folders (asked only of one whose sessions are Claude Code's). undone says what was not done."""
-    try:
-        duty = (conduct.listing(s, env, lambda seconds: None).get(name) or {}).get("duty")
-    except conduct.Stop as stopped:
-        raise Stop(5, f"{stopped.message}; {undone}")
+    boxes, hidden = duties(s, env, undone)
+    if name in hidden:
+        raise Stop(5, f"whether a session is on duty for {name} is not known: {hidden[name]}; {undone}")
+    duty = (boxes.get(name) or {}).get("duty")
     if duty is not None:
         raise Stop(3, f"{would}{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): stop it with conduct stop first; {undone}")
     try:
@@ -222,9 +230,10 @@ def names_old(url, old):
     return url is not None and (url.endswith((f"/{old}.git", f":{OWNER}/{old}.git", f"/{old}")))
 
 
-def others_naming(old, new, folder, new_folder, s, boxes, home):
-    """The other projects whose lobster.conf names old, with the lines that would change; exit 3 when one is on duty."""
-    others = []
+def others_naming(old, new, folder, new_folder, s, seen, home):
+    """The other projects whose lobster.conf names old, with the lines that would change; exit 3 when one is on duty, 5 where that cannot be told.
+    seen: what duties gave."""
+    others, (boxes, hidden) = [], seen
     for name, places in sorted(conduct.discovered(s).items()):
         for other_folder, _placed in places:
             if os.path.realpath(other_folder) == os.path.realpath(folder):
@@ -243,6 +252,8 @@ def others_naming(old, new, folder, new_folder, s, boxes, home):
             values = lines_naming(text, old, new, folder, new_folder, home)
             if not values:
                 continue
+            if name in hidden:
+                raise Stop(5, f"whether a session is on duty for {name}, whose lobster.conf would change, is not known: {hidden[name]}; {NOTHING}")
             held = (boxes.get(name) or {}).get("duty")
             if held is not None:
                 raise Stop(3, f"{held['holder']} is on duty for {name}, whose lobster.conf would change: stop it first; "
@@ -313,12 +324,9 @@ def plan(a, s, env, now):
     if os.path.isdir(old_history) and os.path.lexists(new_history):
         raise Stop(3, f"{new_history} is there already (Claude Code's history for a folder of that name): move it "
                       f"away first; {NOTHING}")
-    try:
-        boxes = conduct.listing(s, env, lambda seconds: None)
-    except conduct.Stop as stopped:
-        raise Stop(5, f"{stopped.message}; {NOTHING}")
+    seen = duties(s, env)
     nobody_there(old, (folder, checkout), s, env, now, on_the_mac=project.session == "code")
-    others = others_naming(old, new, folder, new_folder, s, boxes, home)
+    others = others_naming(old, new, folder, new_folder, s, seen, home)
     origin = git_origin(checkout, env)
     hub = None
     if a.github:
