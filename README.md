@@ -2922,6 +2922,9 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 30 December 2026 (Request 133, points 1 and 4): **`conduct check` reads the duty again just before each ring:** one that has handed over since the look began is not rung, nor is one of which that is
+  not known (exit 4). It keeps each ring and each pace as it makes it, so that a look that podium ends does not make them again, and rings nobody once the look is five minutes old: "left for the
+  next one".
 - 30 December 2026 (Request 131, point 1): **a handover that waits is no longer taken for that of whoever is alive now.** Where a session was opened since the handover was sent, by hand say, and has
   not run `lobster-mail start` yet, nobody is on duty and the old handover still waits; that session has handed nothing over. `conduct stop` (`--all` too) now sends it the Stop and rings it, and
   waits for a handover of its own; `restart` does the same and opens nothing before that; a background one is not ended without it; `ring`, `dormant`, `wake` and `dream` reach it; `status` and

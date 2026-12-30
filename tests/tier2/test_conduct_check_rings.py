@@ -3,6 +3,7 @@ five minutes old (PLAN.md, Request 133, points 1 and 4). Everything is invented.
 
 import datetime
 import io
+import os
 
 import pytest
 from test_conduct_check import Factory, at
@@ -40,7 +41,6 @@ def look(factory, seconds=lambda: 0):
     return code, out.getvalue(), err.getvalue()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_hands_over_while_others_are_rung_is_not_rung(asleep):
     def does(n):
         if n == 1:
@@ -53,7 +53,6 @@ def test_one_that_hands_over_while_others_are_rung_is_not_rung(asleep):
     assert asleep.log().endswith("stews-tools: idle, with no mail watch running: not rung, it has handed over\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_the_duties_cannot_be_read_then_nobody_else_is_rung_and_that_is_said(asleep):
     asleep.ring(lambda n: asleep.world.fail("lobster-mail:duty"))
     code, out, err = look(asleep)
@@ -63,7 +62,6 @@ def test_where_the_duties_cannot_be_read_then_nobody_else_is_rung_and_that_is_sa
         assert f"Did not ring {name}: {why}.\n" in out and f"conduct check: {name} was not rung: {why}\n" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_look_that_is_ended_in_the_middle_of_its_rings_has_kept_those_it_made(asleep):
     kept = []
     asleep.ring(lambda n: kept.append(asleep.state("check-state.json")))
@@ -72,10 +70,11 @@ def test_a_look_that_is_ended_in_the_middle_of_its_rings_has_kept_those_it_made(
     assert [spell["acted"] is not None for spell in (kept[2]["spells"][name]["asleep"] for name in NAMES)] == [True, True, False]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_pace_that_was_set_is_kept_before_the_first_ring(asleep):
     asleep.has("jams-tools", "idle", pace="relaxed", watch=False)
     asleep.mail("jams-tools", (30, "bernstein", "Request 9"))
+    os.remove(os.path.join(asleep.world.home, ".bernstein", "check-state.json"))            # begun afresh, so that all four are seen for as long
+    asleep.look(0)
     asleep.look(1)
     kept = []
     asleep.ring(lambda n: kept.append(asleep.state("check-state.json")))
@@ -83,7 +82,6 @@ def test_a_pace_that_was_set_is_kept_before_the_first_ring(asleep):
     assert list(kept[0]["paces"]) == ["jams-tools"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_nobody_is_rung_once_the_look_is_five_minutes_old_and_the_next_look_goes_on_with_them(asleep):
     asleep.ring(lambda n: None)
     code, out, err = look(asleep, seconds=lambda: 160 * len(asleep.rung))

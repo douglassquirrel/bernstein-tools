@@ -5749,6 +5749,9 @@ def to_be_set(name, entry, way, kept, out):
     return False
 
 
+RINGS_FOR = datetime.timedelta(minutes=5)        # how old a look may be and still ring
+
+
 class FactoryLook:
     """One look of conduct check: `see` reads everything, factorycheck says what is wrong and what is to be done, `act` does it, and `text` and
     `result` say it. A dry run does all of it but `act` and the writing."""
@@ -5932,7 +5935,7 @@ class FactoryLook:
             now_seen = {kind: spell for kind, spell in self.spells[name].items() if kind in faults.get(name, {})}
             self.steps += factorycheck.plan(name, now_seen, self.facts.get(name), self.rings.get(name, []), self.paces.get(name, []),
                                             self.now)
-        self.judged, self.growth, self.windows = state["starts"], state["growth"], state["windows"]
+        self.judged, self.growth, self.windows, self.counted = state["starts"], state["growth"], state["windows"], counted
         if self.dry:
             self.see_windows(state["windows"], gap)
             self.see_starts(state["starts"])
@@ -5947,11 +5950,16 @@ class FactoryLook:
             self.tell_starts()
             self.see_growth(state["growth"])
             self.tell_growth()
-        finally:            # a ring made is remembered whatever came after it
-            keeping.write_whole(self.s["CHECK_STATE"], json.dumps(
-                {"looked": atwork.stamp(self.clock()), "counted_from": atwork.stamp(counted), "spells": self.spells, "rings": self.rings,
-                 "paces": self.paces, "starts": self.judged, "growth": self.growth, "windows": self.windows, "look": self.result()},
-                indent=1, ensure_ascii=False) + "\n")
+        finally:
+            self.remember()
+
+    def remember(self):
+        """Keep what this look has seen and done so far. After each ring and pace, not at the end alone: podium ends a look that takes too long with a
+        signal that nothing outlives, and one that forgot its rings would make them again at the next look."""
+        keeping.write_whole(self.s["CHECK_STATE"], json.dumps(
+            {"looked": atwork.stamp(self.clock()), "counted_from": atwork.stamp(self.counted), "spells": self.spells, "rings": self.rings,
+             "paces": self.paces, "starts": self.judged, "growth": self.growth, "windows": self.windows, "look": self.result()},
+            indent=1, ensure_ascii=False) + "\n")
 
     def see_windows(self, kept, gap):
         """How full the context window of each session of a project expected is (Request 158). session-check is asked only of a transcript that has changed
@@ -6133,6 +6141,7 @@ class FactoryLook:
         self.mark(step, "acted")
         self.paces.setdefault(name, []).append(atwork.stamp(self.clock()))
         self.did(step, f"Set the pace of {name} to normal.", "set to normal")
+        self.remember()
 
     def line_for(self, name):
         """The line, and the prompt that asks for it, that a session asleep is rung with."""
@@ -6142,6 +6151,9 @@ class FactoryLook:
     def ring(self, step):
         """Ring a session asleep, if a fresh look says it still may be; [a step that tells bernstein] when the ring failed."""
         name = step["project"]
+        if self.clock() - self.now >= RINGS_FOR:            # a ring may take a minute and a half, and podium gives the whole look fifteen
+            self.did(step, f"Did not ring {name}: this look is over five minutes old already, so it is left for the next one.", "not rung, left for the next look")
+            return []
         s, env = self.on.of(name)
         found, timed, unread = everyone(s, env)
         records, unlisted = atwork.load(self.s["AT_WORK"])
@@ -6157,6 +6169,14 @@ class FactoryLook:
         if not records.get(name, {}).get("on"):
             self.did(step, f"Did not ring {name}: it is no longer expected at work.", "not rung, no longer expected")
             return []
+        handed = handed_over_now(name, s, env, self.sleep, there)            # the line would make it check in, and so take its duty back
+        if handed:
+            self.did(step, f"Did not ring {name}: it has handed over.", "not rung, it has handed over")
+            return []
+        if handed is None:
+            self.failed(4, f"{name} was not rung: {NOT_KNOWN_HANDED}")
+            self.did(step, f"Did not ring {name}: {NOT_KNOWN_HANDED}.", f"not rung, {NOT_KNOWN_HANDED}")
+            return []
         notes = io.StringIO()
         cannot = login_state(self.signed_out, s, env, notes)
         done, why = ("not", cannot) if cannot else bell.ring(
@@ -6165,6 +6185,8 @@ class FactoryLook:
         self.rings.setdefault(name, []).append(atwork.stamp(self.clock()))
         if done == "rung":
             self.did(step, f"Rang {name}'s session ({live.shown(there[0])}).", "rung")
+        self.remember()
+        if done == "rung":
             return []
         how = "rung wrongly" if done == "wrongly" else "not rung"
         self.failed(NOT_RUNG, f"{name}'s session was {how}: {why}")
