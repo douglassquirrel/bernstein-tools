@@ -40,7 +40,6 @@ def told(command, *argv):
 
 # --- 6: Ctrl-C and a full disk while a project is made ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("what, code, words", CUT)
 @pytest.mark.parametrize("argv, made", [(("recipes",), ("non-code/recipes", "code/recipes-tools")), (("--claw", "soups-tools"), ("code/soups-tools",))])
 def test_a_project_cut_short_while_it_is_made_says_what_stands(world, monkeypatch, what, code, words, argv, made):
@@ -50,13 +49,11 @@ def test_a_project_cut_short_while_it_is_made_says_what_stands(world, monkeypatc
     assert (got, err) == (code, f"new-lobster: {words}\nAlready made, and left as it is: {stands}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_cut_short_before_anything_is_made_it_says_that(world, monkeypatch):
     monkeypatch.setattr(newlobster, "in_the_way", raising(KeyboardInterrupt()))
     assert told(world.run, "recipes") == (130, "", "new-lobster: stopped by Ctrl-C; nothing was made\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("what, code, words", CUT)
 def test_a_promotion_cut_short_while_its_claw_is_made_says_that_the_claw_stands(world, monkeypatch, what, code, words):
     folder = a_feeler(world)
@@ -66,7 +63,6 @@ def test_a_promotion_cut_short_while_its_claw_is_made_says_that_the_claw_stands(
     assert "KIND=feeler" in conf(folder)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("what, words, code", [(KeyboardInterrupt(), "stopped by Ctrl-C", 130),
                                                (FULL, "a file could not be read or written (No space left on device)", 4)])
 def test_a_rename_and_a_promotion_cut_short_later_say_what_is_done_and_what_is_left(world, monkeypatch, what, words, code):
@@ -82,7 +78,6 @@ def test_a_rename_and_a_promotion_cut_short_later_say_what_is_done_and_what_is_l
     assert "Left: its lobster.conf, the lines in other projects, and what its own session does." in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_rename_cut_short_before_anything_moves_says_that_nothing_changed(world, monkeypatch):
     voice(world)
     monkeypatch.setattr(rename, "plan", raising(KeyboardInterrupt()))
@@ -96,7 +91,6 @@ def test_a_rename_cut_short_before_anything_moves_says_that_nothing_changed(worl
 
 # --- 7: notice, run again as its own advice says ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_facts_for_others_are_passed_over_and_said(world, tmp_path):
     _at, args = three(world, tmp_path)
     code, out, err = notice(world, *args, "menus")
@@ -104,7 +98,6 @@ def test_facts_for_others_are_passed_over_and_said(world, tmp_path):
     assert out.startswith(f"Passed over in {tmp_path}/facts.json: the blocks for recipes, recipes-tools, which are not among the projects named.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_facts_for_a_name_that_has_no_mailbox_still_stop_the_run(world, tmp_path):
     _at, args = three(world, tmp_path, facts={"menus": {"KEPT": "/x", "WHEN": "now"}, "menuss": {"KEPT": "/x", "WHEN": "now"}})
     code, out, err = notice(world, *args, "menus")
@@ -115,7 +108,6 @@ def test_facts_for_a_name_that_has_no_mailbox_still_stop_the_run(world, tmp_path
 
 # --- 8: what still holds the old name after a rename ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("dry", [(), ("--dry-run",)])
 def test_a_rename_says_that_opus_only_names_the_old_one(world, dry):
     voice(world)
@@ -132,7 +124,6 @@ def test_it_says_nothing_of_opus_only_where_the_old_name_is_not_in_it(world, nam
     assert "OPUS_ONLY" not in world.rename("voice-tools", "cast-tools")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_model_is_not_lowered_while_a_name_that_must_stay_on_opus_is_no_project(world):
     folder = pair(world, opus_only="recipes cookbook-old")
     world.project("other", "non-code")
@@ -158,7 +149,6 @@ def renamed_with(world, exclude):
     return out, path
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_rename_says_that_the_outer_history_leaves_out_the_checkout_by_its_old_name(world):
     out, path = renamed_with(world, "/soups-tools/\n/inbox/\n")
     assert f"  {path} leaves out /soups-tools/, the checkout's old name: add the line /stocks-tools/ before the next git add -A there\n" in out
@@ -170,7 +160,6 @@ def test_it_says_nothing_of_an_outer_history_that_does_not(world):
 
 # --- 9: a rename or a promotion that stops in the lines of other projects ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_file_left_beside_lobster_conf_by_an_earlier_kill_stops_no_rename(world):
     folder = voice(world)
     film, _speaker = others(world)
@@ -192,7 +181,6 @@ def stops_at(monkeypatch, name):
     monkeypatch.setattr(replacing, "replace_all", replace_all)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_projects_whose_lines_were_changed_before_a_failure_are_named_and_their_facts_kept(world, tmp_path, monkeypatch):
     voice(world)
     others(world)
@@ -203,7 +191,6 @@ def test_the_projects_whose_lines_were_changed_before_a_failure_are_named_and_th
     assert set(json.loads(facts.read_text())) == {"cast-tools", "film"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_promotion_that_stops_there_names_them_too(world, tmp_path, monkeypatch):
     a_feeler(world)
     for name in ("film", "speaker"):
@@ -218,7 +205,6 @@ def test_a_promotion_that_stops_there_names_them_too(world, tmp_path, monkeypatc
 
 # --- 9: drop-backlog, local-history, conform --sizes and manifest save ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_backlog_folder_that_cannot_be_opened_is_not_taken_for_an_empty_one(world):
     folder = unused(world, "menus", "non-code")
     world.duty({"menus": None})
@@ -233,7 +219,6 @@ def test_a_backlog_folder_that_cannot_be_opened_is_not_taken_for_an_empty_one(wo
     assert os.path.isdir(os.path.join(folder, "backlog"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_projects_not_reached_after_a_failure_are_named(world):
     for name in ("menus", "recipes", "soups"):
         unused(world, name, "non-code", extra={"_to_delete/old.md": "old\n"})
@@ -247,7 +232,6 @@ def test_the_projects_not_reached_after_a_failure_are_named(world):
     assert code == 4 and err.endswith("it is where it was. Moved before that: menus. Not attempted: soups\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_local_history_names_the_folders_it_did_not_reach(world, monkeypatch):
     one, two, three_ = (world.outer(name) for name in ("pat", "quinn", "robin"))
     world.duty({"pat": None, "quinn": None, "robin": None})
@@ -258,7 +242,6 @@ def test_local_history_names_the_folders_it_did_not_reach(world, monkeypatch):
     assert "Not attempted" not in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_memory_of_a_project_on_another_account_is_looked_for_there(world):
     _big, ok = two_claws(world)
     world.write_conf(SIGNED)
@@ -274,7 +257,6 @@ def test_the_memory_of_a_project_on_another_account_is_looked_for_there(world):
         "--all", "--sizes")[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_record_that_fills_the_disk_leaves_no_part_of_itself(world, monkeypatch):
     a_pair(world)
     path = os.path.join(world.home, "before.json")
@@ -282,3 +264,9 @@ def test_a_record_that_fills_the_disk_leaves_no_part_of_itself(world, monkeypatc
     monkeypatch.setattr(keeping.os, "replace", raising(FULL))
     assert manifest(world, "save", path, "recipes") == (2, "", f"manifest: {path} cannot be written (No space left on device); nothing was saved\n")
     assert not os.path.exists(path) and [n for n in os.listdir(world.home) if "before" in n] == []
+
+
+def test_a_name_that_must_stay_on_opus_and_is_in_two_places_is_a_project(world):
+    pair(world, opus_only="stonework")
+    world.project("stonework", "non-code", under="art")
+    assert setmodel(world, "--as", "provisioner", "recipes-tools", "MODEL=sonnet")[0] == 0

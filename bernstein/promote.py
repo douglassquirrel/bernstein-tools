@@ -208,7 +208,7 @@ def left_lines(r, a, s):
 def make_claw(a, s, r, env, today, out):
     """Make the claw as new-lobster makes a pair's claw half: its folders, files, git, mailbox, first commit and .venv."""
     o = r.o
-    made = []
+    made = o.made = []
     outer_files, repo_files = (newlobster.split_public(r.claw_files, newlobster.global_names(o)) if a.public
                                else ({}, r.claw_files))
     try:
@@ -269,6 +269,7 @@ def run(a, s, env, today, out):
     self_text, self_said = rename.line_changes(data.decode("utf-8"), {"SELF": new, "KIND": "non-code",
                                                                       "SISTER": r.claw})
     left = left_lines(r, a, s)
+    protected = "" if r.in_place else rename.protected_by_name(s, env, old, new)
     history = (f"{r.old_history} -> {r.new_history}" if r.has_history else None)
     nothing_to_move = f"No Claude Code history for {old} under {s['APP_TRANSCRIPTS']}: nothing to move.\n"
     if a.dry_run:
@@ -287,21 +288,21 @@ def run(a, s, env, today, out):
             out.write(f"Would keep the file as it is now in {rename.kept_place(other.folder, stamp)}\n")
         if r.in_place:
             out.write(SAME_NAME)
-        out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
+        out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left) + protected)
         out.write(f"Dry run: {NOTHING}.\n")
         return
     steps = (["the claw"] if r.in_place else ["the claw", "the folder", "the mailbox"] + (
         ["Claude Code's history"] if history else [])) + ["its lobster.conf"] + (
         [] if r.in_place else ["the lines in other projects"])
-    done = []
+    done, changed, blocks = [], [], {}
 
     def failed(code, what):
-        rest = steps[len(done):]
-        raise Stop(code, f"{what}. Done: {' '.join(done) or 'nothing.'} Left: "
-                         f"{rename.joined(rest + ['what its own session does'])}.")
+        rename.stopped_part_way(code, what, done, steps[len(done):], changed, a.facts_to, blocks)
+    a.failed = failed
 
     try:
-        make_claw(a, s, r, env, today, out)
+        with newlobster.cut_short(r.o):
+            make_claw(a, s, r, env, today, out)
     except newlobster.Stop as stopped:
         raise Stop(stopped.code, stopped.message)
     done.append(f"the claw {r.claw} made.")
@@ -313,18 +314,17 @@ def run(a, s, env, today, out):
         move_all(r, history, nothing_to_move, out, done, failed)
     kept = rename.kept_place(r.new_folder, stamp, "promote")
     try:
-        setconf.write(self_conf, self_conf + ".promote-new", kept, data, self_text.encode("utf-8"))
+        setconf.write(self_conf, None, kept, data, self_text.encode("utf-8"))
     except setconf.Stop as stopped:
         failed(4, stopped.message)
     for key, was, now in self_said:
         out.write(f"{new}: {was} -> {now} in {self_conf} (the file as it was is kept in {kept})\n")
     done.append("its lobster.conf made a ganglion's.")
-    block = {"OLD": old, "NEW": new, "CLAW": r.claw, "KEPT": kept, "WHEN": facts.when(today)}
-    blocks = {}
+    blocks[new] = {"OLD": old, "NEW": new, "CLAW": r.claw, "KEPT": kept, "WHEN": facts.when(today), "LEFT": "; ".join(left)}
     for other in r.others:
         other_kept = rename.kept_place(other.folder, stamp)
         try:
-            setconf.write(other.conf, other.conf + ".rename-new", other_kept, other.was, other.now)
+            setconf.write(other.conf, None, other_kept, other.was, other.now)
         except setconf.Stop as stopped:
             failed(4, stopped.message)
         for key, was, now in other.said:
@@ -333,17 +333,16 @@ def run(a, s, env, today, out):
                               "WAS": "; ".join(w for _k, w, _n in other.said),
                               "NOW": "; ".join(n for _k, _w, n in other.said), "KEPT": other_kept,
                               "WHEN": facts.when(today)}
+        changed.append(other.name)
     if r.in_place:
         out.write(SAME_NAME)
     else:
         done.append("the lines in other projects changed.")
-    out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
+    out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left) + protected)
     if a.facts_to:
-        block["LEFT"] = "; ".join(left)
-        for name, facts_block in [(new, block), *blocks.items()]:
-            why = facts.unwritten(a.facts_to, name, facts_block)
-            if why:
-                raise Stop(4, why)
+        why = rename.facts_unwritten(a.facts_to, blocks)
+        if why:
+            raise Stop(4, why)
         out.write(f"The facts for the notices are in {a.facts_to}.\n")
     owed = f"{new} and {r.claw} are" if r.in_place else f"{new}, {r.claw} and each project changed are"
     out.write(f"Nothing was committed or sent: {owed} owed a notice.\n")
@@ -364,7 +363,7 @@ def main(argv, env, today, out, err, sleep):
             a = parser().parse_args(argv)
         except SettingsRefused as why:
             raise Stop(2, f"{why} ({FORM})")
-        with rename.start_lock(a.feeler, s, a.dry_run):
+        with rename.start_lock(a.feeler, s, a.dry_run), rename.cut_short(a):
             run(a, s, env, today, out)
     except Stop as stopped:
         err.write(f"promote-lobster: {stopped.message}\n")

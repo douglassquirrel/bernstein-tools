@@ -134,7 +134,8 @@ def kept_place(folder, stamp):
 
 
 def write(conf, temp, kept, was, now):
-    """Put the new text in place of lobster.conf, the file as it was kept first (replacing.replace_all). If any step fails, what this run made
+    """Put the new text in place of lobster.conf, the file as it was kept first (replacing.replace_all). temp: the new file's name while it is beside its
+    place, for a caller that has looked that it is free; None: a free one is found. If any step fails, what this run made
     (and only that) is taken away again and lobster.conf is as it was; so too where it no longer holds `was`, what the change was worked out from."""
     try:
         replacing.replace_all([replacing.Change(conf, now, kept, was)], beside=temp)

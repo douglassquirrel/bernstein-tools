@@ -20,12 +20,13 @@ from bernstein import (
     facts,
     live,
     lobsterconf,
+    localhistory,
     newlobster,
     replacing,
     setconf,
 )
 from bernstein.names import NameRefused, check_name
-from bernstein.settings import Parser, SettingsRefused, settings_of
+from bernstein.settings import Parser, SettingsRefused, conf_path, settings_of
 
 NOTHING = "nothing was changed"
 OWNER = newlobster.OWNER
@@ -83,6 +84,39 @@ def kept_place(folder, stamp, what="rename"):
 
 def joined(items):
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + ", and " + items[-1]
+
+
+def facts_unwritten(path, blocks):
+    """Record these projects' facts, in their order; None, or why one could not be written."""
+    return next((why for why in (facts.unwritten(path, name, block) for name, block in blocks.items()) if why), None)
+
+
+def stopped_part_way(code, what, done, rest, changed, facts_to, blocks, half=()):
+    """Stop with what is done and what is left. changed: the other projects whose lines were changed, in a step that is still left where not all were;
+    half: what was begun of another such step, in words. The facts of what was changed are kept, since those projects are owed their notice."""
+    half = [*half, *([f"the lines in {', '.join(changed)} changed."] if changed and rest else [])]
+    unwritten = facts_unwritten(facts_to, blocks) if facts_to and blocks else None
+    kept = f" {unwritten}." if unwritten else f" The facts of what was changed are in {facts_to}." if facts_to and blocks else ""
+    raise Stop(code, f"{what}. Done: {' '.join([*done, *half]) or 'nothing.'} Left: {joined([*rest, 'what its own session does'])}.{kept}")
+
+
+@contextlib.contextmanager
+def cut_short(a):
+    """A Ctrl-C, or a file that cannot be read or written, ends the run in words: with what is done and what is left once there is something (a.failed)."""
+    try:
+        yield
+    except (KeyboardInterrupt, OSError) as why:
+        code, what = ((newlobster.CTRL_C, "stopped by Ctrl-C") if isinstance(why, KeyboardInterrupt) else
+                      (4, f"{why.filename or 'a file'} could not be read or written ({why.strerror})"))
+        if hasattr(a, "failed"):
+            a.failed(code, what)
+        raise Stop(code, f"{what}; {NOTHING}")
+
+
+def protected_by_name(s, env, old, new):
+    """The line that says that OPUS_ONLY still names the project by its old name, or ""."""
+    return (f"OPUS_ONLY in {conf_path(env)} still names {old}: put {new} in its place there, or set-model may lower its model\n"
+            if old in s["OPUS_ONLY"].split() else "")
 
 
 def line_changes(text, values):
@@ -316,6 +350,15 @@ def plan(a, s, env, now):
                            new_history=new_history)
 
 
+def read_lines(path):
+    """The lines of a file; none where it cannot be read."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().splitlines()
+    except OSError:
+        return []
+
+
 def left_lines(r, old, new, home):
     """What only the project's own session should change, as lines, read where the folder will be (or is)."""
     lines = []
@@ -342,6 +385,10 @@ def left_lines(r, old, new, home):
         lines.append(f"{os.path.join(r.new_checkout, package)}: the package, named after {old}")
     if os.path.isfile(os.path.join(inside, f"{old}.conf.example")):
         lines.append(os.path.join(r.new_checkout, f"{old}.conf.example"))
+    exclude = os.path.join(".git", "info", "exclude")
+    if r.new_checkout != r.new_folder and localhistory.pattern_for(old) in read_lines(os.path.join(r.folder, exclude)):
+        lines.append(f"{os.path.join(r.new_folder, exclude)} leaves out {localhistory.pattern_for(old)}, the checkout's old name: add the line "
+                     f"{localhistory.pattern_for(new)} before the next git add -A there")
     if os.path.isfile(os.path.join(home, f".{old}.conf")):
         lines.append(f"{os.path.join(home, f'.{old}.conf')}: the settings file of its users")
     if os.path.isdir(os.path.join(inside, ".venv")):
@@ -360,6 +407,7 @@ def run(a, s, env, today, out):
     self_text, self_said = line_changes(data.decode("utf-8"), {"SELF": new})
     new_url = f"git@github.com:{OWNER}/{new}.git"
     left = left_lines(r, old, new, home)
+    protected = protected_by_name(s, env, old, new)
     if a.dry_run:
         if a.github:
             out.write(f"Would rename on GitHub: {OWNER}/{old} -> {OWNER}/{new}\n")
@@ -374,20 +422,18 @@ def run(a, s, env, today, out):
                 out.write(f"Would change {other.name}: {was} -> {now} in {other.conf}\n")
         if a.github:
             out.write(f"Would set origin in {r.new_checkout} to {new_url}\n")
-        out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
+        out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left) + protected)
         out.write(f"Dry run: {NOTHING}.\n")
         return
     steps = (["the repository on GitHub"] if a.github else []) + [
         "the folder", "the mailbox"] + (["Claude Code's history"] if r.old_history else []) + [
         "SELF in its lobster.conf", "the lines in other projects"] + (
         ["the origin remote"] if a.github else [])
-    done = []
+    done, changed, blocks = [], [], {}
 
     def failed(code, what, half=()):
-        """Stop part way. half: what was begun of the next step and not finished, in words: that step is still left."""
-        rest = steps[len(done):]
-        raise Stop(code, f"{what}. Done: {' '.join([*done, *half]) or 'nothing.'} Left: "
-                         f"{joined(rest + ['what its own session does'])}.")
+        stopped_part_way(code, what, done, steps[len(done):], changed, a.facts_to, blocks, half)
+    a.failed = failed
 
     nobody_there(old, (r.folder, r.checkout), s, env, today, on_the_mac=r.project.session == "code")          # once more, just before anything moves
     if a.github:
@@ -433,18 +479,17 @@ def run(a, s, env, today, out):
         done.append("Claude Code's history moved.")
     kept = kept_place(r.new_folder, stamp)
     try:
-        setconf.write(self_conf, self_conf + ".rename-new", kept, data, self_text.encode("utf-8"))
+        setconf.write(self_conf, None, kept, data, self_text.encode("utf-8"))
     except setconf.Stop as stopped:
         failed(4, stopped.message)
     for key, was, now in self_said:
         out.write(f"{new}: {was} -> {now} in {self_conf} (the file as it was is kept in {kept})\n")
     done.append("SELF set.")
-    block = {"OLD": old, "NEW": new, "KEPT": kept, "WHEN": facts.when(today)}
-    blocks = {}
+    blocks[new] = {"OLD": old, "NEW": new, "KEPT": kept, "WHEN": facts.when(today), "LEFT": "; ".join(left)}
     for other in r.others:
         other_kept = kept_place(other.folder, stamp)
         try:
-            setconf.write(other.conf, other.conf + ".rename-new", other_kept, other.was, other.now)
+            setconf.write(other.conf, None, other_kept, other.was, other.now)
         except setconf.Stop as stopped:
             failed(4, stopped.message)
         for key, was, now in other.said:
@@ -453,26 +498,26 @@ def run(a, s, env, today, out):
                               "WAS": "; ".join(w for _k, w, _n in other.said),
                               "NOW": "; ".join(n for _k, _w, n in other.said), "KEPT": other_kept,
                               "WHEN": facts.when(today)}
+        changed.append(other.name)
     done.append("the lines in other projects changed.")
+    changed.clear()
     if a.github:
         try:
-            changed = subprocess.run(["git", "remote", "set-url", "origin", new_url], cwd=r.new_checkout, env=env,
-                                     capture_output=True, text=True, check=False)
+            remote = subprocess.run(["git", "remote", "set-url", "origin", new_url], cwd=r.new_checkout, env=env,
+                                    capture_output=True, text=True, check=False)
         except OSError as why:
             failed(5, f"git could not be run ({why.strerror})")
-        if changed.returncode != 0:
-            failed(5, f"git remote set-url failed (exit {changed.returncode})")
+        if remote.returncode != 0:
+            failed(5, f"git remote set-url failed (exit {remote.returncode})")
         out.write(f"Set origin in {r.new_checkout} to {new_url}\n")
     elif names_old(r.origin, old):
         out.write(f"GitHub's {OWNER}/{old} is left as it is: rename it there to {new}, then in {r.new_checkout}: "
                   f"git remote set-url origin {new_url}\n")
-    out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left))
+    out.write(f"Left for {new}'s own session:\n" + "".join(f"  {line}\n" for line in left) + protected)
     if a.facts_to:
-        block["LEFT"] = "; ".join(left)
-        for name, facts_block in [(new, block), *blocks.items()]:
-            why = facts.unwritten(a.facts_to, name, facts_block)
-            if why:
-                raise Stop(4, why)
+        why = facts_unwritten(a.facts_to, blocks)
+        if why:
+            raise Stop(4, why)
         out.write(f"The facts for the notices are in {a.facts_to}.\n")
     out.write(f"Nothing was committed or sent: {new} and each project changed are owed a notice.\n")
 
@@ -493,7 +538,7 @@ def main(argv, env, today, out, err, sleep):
         except SettingsRefused as why:
             raise Stop(2, f"{why} ({FORM})")
         a.token = token
-        with start_lock(a.old, s, a.dry_run):
+        with start_lock(a.old, s, a.dry_run), cut_short(a):
             run(a, s, env, today, out)
     except Stop as stopped:
         err.write(f"rename-lobster: {stopped.message}\n")

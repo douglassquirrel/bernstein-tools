@@ -11,6 +11,8 @@ from test_conduct_live import listed, transcript
 from test_conduct_status import entry
 from test_stop_background import ID, gone, one, ran, sent, stopped
 
+from bernstein import bell, cancelling
+
 NAME = "soups-tools"
 NINE = ((NAME, "2026-10-18T09:00:00Z", "Handover 2026-10-18 09:00Z"),)
 AGAIN = (*NINE, (NAME, "2026-10-18T09:38:00Z", "Handover 2026-10-18 09:38Z"))
@@ -255,3 +257,35 @@ def test_status_says_what_it_said_where_whose_the_handover_is_cannot_be_told(wor
     code, out, _err = world.conduct("status", "--json")
     (row,) = json.loads(out)["mailboxes"]
     assert code == 0 and row["handover_waiting"] is True and "unsure" not in row
+
+
+def test_a_cancel_that_ended_a_stop_and_cannot_tell_then_whose_the_handover_is_sends_nothing(world, monkeypatch):
+    opened_at(world, AFTER)
+    world.processes(f"  4242 /usr/bin/python3 /Users/x/bernstein-tools/conduct stop {NAME} --wait 600\n")
+
+    def end(_pid, _sleep):
+        world.fail("lobster-mail:check")
+    monkeypatch.setattr(cancelling, "end", end)
+    code, out, err = world.conduct("cancel", NAME)
+    assert code == 4 and out == f"Ended conduct stop {NAME} (process 4242).\n" and sent(world) == []
+    assert err.startswith(f"conduct: whose the handover is that waits for {NAME} is not known ({UNSURE['lobster-mail:check']})\n")
+    assert f"whether a Stop had reached {NAME} by then is not known, and no withdrawal was sent" in err
+
+
+def test_one_whose_mail_fails_after_the_others_were_rung_is_not_rung_and_that_is_said(world, monkeypatch):
+    soups = opened_at(world, AFTER)
+    jams = world.project("jams-tools", "code", sister="")
+    world.listing([entry("jams-tools", "stale"), entry(NAME, None, handover=True)])
+    world.live([listed(jams, sid="00000000-0000-4000-8000-00000000000a", name="jams"), listed(soups, started=AFTER)])
+    world.boxed("new", [("s1", "bernstein", "Stop: hand over")])
+    names = []
+
+    def ring(_claude, session, *_more):
+        names.append(session["name"])
+        world.fail("lobster-mail:check")
+        return "rung", None
+    monkeypatch.setattr(bell, "ring", ring)
+    code, _out, err = world.conduct("stop", "--all")
+    assert (code, names) == (6, ["jams"])
+    assert (f"the Stop message was sent to {NAME} and was not seen to be read: whether it has handed over is not known (the duty listing or its mail could "
+            "not be read)") in err

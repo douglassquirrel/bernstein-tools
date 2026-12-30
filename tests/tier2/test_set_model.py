@@ -26,6 +26,7 @@ def pair(world, opus_only="stonework"):
     """recipes and recipes-tools, nobody on duty, on opus at high; the settings name who must stay on opus."""
     folder = world.project("recipes", "non-code")
     world.project("recipes-tools", "code")
+    world.project("stonework", "non-code")
     write_tree(folder, {"CLAUDE.md": "Ours.\n", "notes/keep.md": "kept é\n"})
     world.duty({"recipes": None, "recipes-tools": None, "stonework": None})
     if opus_only is not None:

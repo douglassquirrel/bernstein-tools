@@ -129,9 +129,6 @@ def run(a, s, env, today, out, err, sleep):
         raise Stop(3, f"the subject is empty; {NOTHING}")
     if not body.strip():
         raise Stop(3, f"the body {a.body} is empty; {NOTHING}")
-    for name in given:
-        if name not in a.projects:
-            raise Stop(3, f"{a.facts} has a block for {name}, which is not among the projects named; {NOTHING}")
     try:
         boxes = conduct.listing(s, env, sleep)
     except conduct.Stop as stopped:
@@ -139,6 +136,13 @@ def run(a, s, env, today, out, err, sleep):
     for name in a.projects:
         if name not in boxes:
             raise Stop(3, f"there is no mailbox {name} in {s['MAIL_ROOT']}; {NOTHING}")
+    others = [name for name in given if name not in a.projects]          # as in a run again, which names only those not sent
+    for name in others:
+        if name not in boxes:
+            raise Stop(3, f"{a.facts} has a block for {name}, which is not among the projects named and has no mailbox in {s['MAIL_ROOT']}; {NOTHING}")
+    if others:
+        out.write(f"Passed over in {a.facts}: the block{'' if len(others) == 1 else 's'} for {', '.join(others)}, which "
+                  f"{'is' if len(others) == 1 else 'are'} not among the projects named.\n")
     wanted = places(body)
     notices = [(name, filled(body, values_for(name, wanted, given, a.facts, s))) for name in a.projects]
     try:

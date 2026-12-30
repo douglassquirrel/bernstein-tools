@@ -103,6 +103,11 @@ def run(a, s, env, today, out, err, sleep, path):
     stay = must_stay(s, path)
     if key == "MODEL" and value in LOWER and a.project in stay:
         raise Stop(3, f"{a.project} must stay on opus: set-model does not lower it; {NOTHING}")
+    if key == "MODEL" and value in LOWER:
+        lost = [name for name in stay if not conduct.is_project(name, s)]
+        if lost:
+            raise Stop(3, f"OPUS_ONLY in {path} names {', '.join(lost)}, which {'is no project' if len(lost) == 1 else 'are no projects'}: it may have been "
+                          f"renamed, and its new name be the one to protect. Put that right first; {NOTHING}")
     if a.project == a.mailbox:
         raise Stop(3, f"{a.project} cannot change its own settings: run set-model as another mailbox; {NOTHING}")
     a.facts_to = None

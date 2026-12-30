@@ -182,11 +182,15 @@ def save(a, env, now, out):
     projects = [{"name": name, "folder": folder, "files": record(folder)} for name, folder in found]
     data = {"manifest": 1, "saved": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "left_out": list(LEFT_OUT_FOLDERS) + [LEFT_OUT_FILES[0]], "projects": projects}
+    begun = False
     try:
         with open(target, "x", encoding="utf-8") as f:
+            begun = True
             json.dump(data, f, indent=1, ensure_ascii=False)
             f.write("\n")
     except OSError as why:
+        if begun:               # this run's own, and only a part: it would be in the way of the next save
+            os.remove(target)
         raise Stop(2, f"{a.file} cannot be written ({why.strerror})")
     for p in projects:
         out.write(f"{p['name']}: {counted(len(p['files']), 'file')} in {p['folder']}\n")

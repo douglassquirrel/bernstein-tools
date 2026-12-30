@@ -36,10 +36,12 @@ NONE_MOVED = "nothing was moved in any project"
 OWN = ("config.yml", ".DS_Store")      # what a Backlog nobody has used holds besides its empty folders
 
 
-def held(backlog):
-    """The files in a backlog/ folder that are not its settings, as paths inside it, in order."""
+def held(name, backlog):
+    """The files in a project's backlog/ folder that are not its settings, as paths inside it, in order. Stop where a folder in it cannot be opened."""
+    def shut(why):
+        raise Stop(4, f"{why.filename} cannot be read ({why.strerror}), so whether {name} keeps tickets is not known; {NONE_MOVED}")
     found = []
-    for here, _dirs, names in os.walk(backlog):
+    for here, _dirs, names in os.walk(backlog, onerror=shut):
         found += [os.path.relpath(os.path.join(here, n), backlog) for n in names
                   if not (here == backlog and n in OWN) and n != ".DS_Store"]
     return sorted(found)
@@ -75,7 +77,7 @@ def run(a, s, env, today, out, sleep):
         if not os.path.isdir(backlog):
             passed_over.append((name, folder))
             continue
-        files = held(backlog)
+        files = held(name, backlog)
         if files:
             count = "1 file" if len(files) == 1 else f"{len(files)} files"
             raise Stop(3, f"{name} keeps tickets: {backlog} holds {count} besides its settings ({listed(files)}). "
@@ -89,7 +91,8 @@ def run(a, s, env, today, out, sleep):
     for name, folder in passed_over:
         out.write(f"{name}: keeps no tickets already ({folder} has no backlog/): nothing to move\n")
     moved = []
-    for name, backlog, kept in moving:
+    for at, (name, backlog, kept) in enumerate(moving):
+        rest = f". Not attempted: {', '.join(each[0] for each in moving[at + 1:])}" if moving[at + 1:] else ""
         if a.dry_run:
             out.write(f"{name}: would move {backlog} to {kept}\n")
             continue
@@ -98,13 +101,13 @@ def run(a, s, env, today, out, sleep):
             os.rename(backlog, kept)
         except OSError as why:
             before = f" Moved before that: {', '.join(moved)}" if moved else " Nothing was moved before that"
-            raise Stop(4, f"{backlog} could not be moved to {kept} ({why.strerror}): it is where it was.{before}")
+            raise Stop(4, f"{backlog} could not be moved to {kept} ({why.strerror}): it is where it was.{before}{rest}")
         moved.append(name)
         out.write(f"{name}: moved {backlog} to {kept}\n")
         if a.facts_to:
             why = facts.unwritten(a.facts_to, name, {"KEPT": kept, "WHEN": facts.when(today)})
             if why:
-                raise Stop(4, f"{why}. Moved: {', '.join(moved)}")
+                raise Stop(4, f"{why}. Moved: {', '.join(moved)}{rest}")
     if not moving:
         out.write("Nothing to remove.\n")
     elif a.dry_run:

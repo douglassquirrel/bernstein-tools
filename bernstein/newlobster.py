@@ -5,6 +5,7 @@ PLAN.md ("The command", "How it works") is the specification. Exit codes: 0 done
 5 a program it ran failed.
 """
 
+import contextlib
 import datetime
 import io
 import json
@@ -54,6 +55,21 @@ def run_program(argv, cwd, env, what, made):
 
 def already(made):
     return "\nAlready made, and left as it is: {}".format(", ".join(made)) if made else ""
+
+
+CTRL_C = 130            # the exit code of a run that a Ctrl-C ended, as a shell gives it
+
+
+@contextlib.contextmanager
+def cut_short(o):
+    """A Ctrl-C, or a file of our own that cannot be written (a full disk), ends the run with what stands by then (o.made), as a program that fails does."""
+    try:
+        yield
+    except (KeyboardInterrupt, OSError) as why:
+        stands = already(getattr(o, "made", [])) or "; nothing was made"
+        if isinstance(why, KeyboardInterrupt):
+            raise Stop(CTRL_C, f"stopped by Ctrl-C{stands}")
+        raise Stop(5, f"{why.filename or 'a file'} could not be written ({why.strerror}){stands}")
 
 
 def in_the_way(o, env, folders, boxes):
@@ -289,7 +305,7 @@ def make_claw(o, env, today, out):
         out.write("Dry run: nothing was made.\n")
         return
     outer_files, repo_files = split_public(rendered, beside) if o.public else ({}, rendered)
-    made = []
+    made = o.made = []
     try:
         os.makedirs(outer)
     except FileExistsError:
@@ -343,7 +359,7 @@ def make_feeler(o, env, today, out):
         out.write(f"Then: git init -b main; lobster-mail init {o.name} in {o.mail_root}, pace relaxed; a first commit.\n")
         out.write("Dry run: nothing was made.\n")
         return
-    made = []
+    made = o.made = []
     try:
         os.makedirs(folder)
     except FileExistsError:
@@ -540,7 +556,7 @@ def github_only(o, env, out):
         github_plan(targets, out)
         out.write("Dry run: nothing was made.\n")
         return
-    made = []
+    made = o.made = []
     for name, folder, private in targets:
         make_on_github(hub, name, folder, private, env, made, out)
 
@@ -686,7 +702,7 @@ def make_for_claw(o, env, today, out):
         return
     claw_sister(o, env, o.now, True, [])
     github.free()
-    made = []
+    made = o.made = []
     try:
         os.makedirs(nc)
     except FileExistsError:
@@ -765,7 +781,7 @@ def make(o, env, today, out):
     else:
         outer_files, repo_files = {}, rendered["code"]
 
-    made = []
+    made = o.made = []
     for folder in (nc, tools_outer):
         try:
             os.makedirs(folder)
@@ -817,7 +833,8 @@ def main(argv, env, today, out, err, now=None, sleep=time.sleep):
             raise Stop(2, f"{why} (new-lobster --help shows the form)")
         o.argv, o.settings, o.home, o.sleep, o.token = list(argv), settings, env["HOME"], sleep, token
         o.now = now or datetime.datetime(today.year, today.month, today.day, tzinfo=datetime.timezone.utc)
-        make(o, env, today, out)
+        with cut_short(o):
+            make(o, env, today, out)
     except Stop as stop:
         err.write(f"new-lobster: {stop.message}\n")
         return stop.code

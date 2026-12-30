@@ -7,10 +7,9 @@ PLAN.md (Settled 55) is the specification. Exit codes: 0 nothing missing, 1 some
 import datetime
 import json
 import os
-import re
 import shlex
 
-from bernstein import budget, globalfiles, hook, papers
+from bernstein import budget, claude_accounts, globalfiles, hook, papers, tokens
 from bernstein.conduct import (
     ProjectRefused,
     conductor_folder,
@@ -414,10 +413,23 @@ def lone_or(non_code, tools, s):
 LOADED = ("LOBSTER-RULES.md", "START-HERE.txt")        # the shared files a session loads at its start (Request 83)
 
 
+def account_in(folder):
+    """The Claude account a project's lobster.conf names, or "" for the first."""
+    try:
+        return read_conf_file(os.path.join(folder, "lobster.conf")).get("ACCOUNT", "")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
 def memory_folder(folder, s):
-    """Where Claude Code keeps the auto-memory of the sessions opened in a folder: the folder's path with every
-    character that is not a letter or a digit written as a dash."""
-    return os.path.join(s["APP_TRANSCRIPTS"], re.sub(r"[^A-Za-z0-9]", "-", folder), "memory")
+    """Where Claude Code keeps the auto-memory of the sessions opened in a folder, on the account the project works on; None where that account is not
+    among ACCOUNTS."""
+    account, store = account_in(folder), s["APP_TRANSCRIPTS"]
+    if account:
+        if account not in claude_accounts.folders(s, s["HOME"]):
+            return None
+        store = claude_accounts.store(s, s["HOME"], account)
+    return os.path.join(store, tokens.folder_name(folder), "memory")
 
 
 def file_bytes(path):
@@ -448,9 +460,9 @@ def startup_of(folder, s):
     of its auto-memory, their total, and what is over its limit. Sizes only: nothing is read."""
     claude = file_bytes(os.path.join(folder, "CLAUDE.md"))
     rules = sum(file_bytes(os.path.join(folder, name)) for name in LOADED)
-    memory = sum(file_bytes(os.path.join(here, name))
-                 for here, _dirs, names in os.walk(memory_folder(folder, s)) for name in names)
-    large = []
+    where = memory_folder(folder, s)
+    memory = sum(file_bytes(os.path.join(here, name)) for here, _dirs, names in os.walk(where or "") for name in names)
+    large = [] if where else [f"the size of its memory is not known: it is on {claude_accounts.called(account_in(folder))}, which is not among ACCOUNTS"]
     if claude > int(s["CLAUDE_MD_WARN"]):
         large.append(f"CLAUDE.md is {claude:,} bytes, over the {int(s['CLAUDE_MD_WARN']):,} of CLAUDE_MD_WARN")
     if memory > int(s["MEMORY_WARN"]):

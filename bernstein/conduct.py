@@ -2334,6 +2334,14 @@ def perhaps_a_conductor(name, s):
     return False
 
 
+def is_project(name, s):
+    """Whether there is a project of this name; one in two places is there too."""
+    try:
+        return find_folder(name, s["NON_CODE_DIR"], s["CODE_DIR"]) is not None
+    except ProjectRefused:
+        return True
+
+
 def account_of(name, s):
     """(the Claude account a project's lobster.conf names, or "" for the first, None), or (None, why that is not known). A mailbox with no project is
     on the first; so is every project where the settings name no further account, whatever its file is like."""
@@ -2802,9 +2810,13 @@ class Bells:
         return self.looked[name]
 
     def counts(self, name, entry, alive=None):
-        """as_it_counts, of the sessions that `alive` (this run's own look, unless given) shows in the project's folder."""
+        """as_it_counts, of the sessions that `alive` (this run's own look, unless given) shows in the project's folder. An account that this run cannot
+        look at at all is no look that failed: what waits there counts as it is listed, as before."""
         alive = alive or self.alive
-        return as_it_counts(name, entry, alive.there(name), *alive.on.of(name), alive.unread) if handed_over(entry) else entry
+        if not handed_over(entry):
+            return entry
+        there, (s, env) = alive.there(name), alive.on.of(name)
+        return as_it_counts(name, entry, there, s, env, None if s.get("UNSEEN") else alive.unread)
 
     def _look(self, name, entry, alive=None):
         alive, mine = alive or self.alive, own(name, self.s) and not self.conductor

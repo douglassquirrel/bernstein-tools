@@ -293,7 +293,7 @@ def test_git_failing_later_says_which_git_folders_were_already_made(world):
     code, _, err = world.local_history(one, two)
     assert code == 5
     assert err == (f"local-history: git commit failed (exit 1) in {one}\n  git: stub failure\n"
-                   f"Already made, and left as it is: {one}/.git\n")
+                   f"Already made, and left as it is: {one}/.git\nNot attempted: {two}\n")
     assert [cwd for args, cwd in git_calls(world) if args[0] == "init"] == [one]
 
 

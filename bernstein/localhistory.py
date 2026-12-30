@@ -229,9 +229,13 @@ def run(a, env, out):
                               f"folder {folder} is not changed while it works. Ask it to hand over first "
                               f"(conduct stop {found['mailbox']}).{NOTHING}")
     made = []
-    for folder, found in looked:
+    for at, (folder, found) in enumerate(looked):
         if not a.dry_run:
-            start(folder, found, env, made)
+            try:
+                start(folder, found, env, made)
+            except Stop as stopped:
+                rest = ", ".join(each for each, _found in looked[at + 1:])
+                raise Stop(stopped.code, stopped.message + (f"\nNot attempted: {rest}" if rest else ""))
         describe(folder, found, a.dry_run, out)
     if a.dry_run:
         out.write("Dry run: nothing was made.\n")
