@@ -20,6 +20,7 @@ from bernstein import (
     conform,
     facts,
     globalfiles,
+    lobsterconf,
     newlobster,
     rename,
     setconf,
@@ -78,6 +79,29 @@ def claw_options(a, s, home):
     return o
 
 
+def stands(outer, repo, claw, new, box, env):
+    """Whether the claw is there from an earlier run of this very promotion, whole but perhaps for its .venv, which is made again. Stop where such a run
+    left it without its mailbox or its first commit. Anything else at its place is not this one's: False."""
+    try:
+        conf = lobsterconf.read_conf_file(os.path.join(outer, "lobster.conf"))
+    except (OSError, UnicodeDecodeError):
+        return False
+    if (conf.get("KIND"), conf.get("SELF"), conf.get("SISTER")) != ("code", claw, new):
+        return False
+    if not os.path.isdir(box) or not has_commit(repo, env):
+        raise Stop(3, f"{outer} is there already, made in part by an earlier run: move it, and the mailbox {box} if it is there, away first; {NOTHING}")
+    return True
+
+
+def has_commit(repo, env):
+    if not os.path.isdir(os.path.join(repo, ".git")):
+        return False
+    try:
+        return subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=repo, env=env, capture_output=True, check=False).returncode == 0
+    except OSError:
+        return False
+
+
 def plan(a, s, env, today):
     """Every check, in order; the promotion as it would be made. Stop when any fails, with nothing changed."""
     old, new, claw, home = a.feeler, a.new, a.new + "-tools", env["HOME"]
@@ -115,10 +139,11 @@ def plan(a, s, env, today):
     o = claw_options(a, s, home)
     outer = os.path.join(s["CODE_DIR"], claw + "-code") if a.public else os.path.join(s["CODE_DIR"], claw)
     repo = os.path.join(outer, claw) if a.public else outer
-    for there in ((outer,) if in_place else (new_folder, outer)):
+    standing = stands(outer, repo, claw, new, os.path.join(s["MAIL_ROOT"], claw), env)
+    for there in (() if in_place else (new_folder,)) + (() if standing else (outer,)):
         if os.path.lexists(there):
             raise Stop(3, f"{there} is there already; {NOTHING}")
-    for box in ((claw,) if in_place else (new, claw)):
+    for box in (() if in_place else (new,)) + (() if standing else (claw,)):
         if os.path.lexists(os.path.join(s["MAIL_ROOT"], box)):
             raise Stop(3, f"a mailbox {box} is there already ({os.path.join(s['MAIL_ROOT'], box)}); {NOTHING}")
         try:
@@ -164,7 +189,7 @@ def plan(a, s, env, today):
                            others=others, o=o, outer=outer, repo=repo, claw=claw, claw_files=claw_files,
                            states=states, ganglion=ganglion, headings=headings,
                            wording=wording, old_history=old_history, new_history=new_history,
-                           has_history=os.path.isdir(old_history), further=further, in_place=in_place)
+                           has_history=os.path.isdir(old_history), further=further, in_place=in_place, standing=standing)
 
 
 def left_lines(r, a, s):
@@ -208,6 +233,13 @@ def left_lines(r, a, s):
 def make_claw(a, s, r, env, today, out):
     """Make the claw as new-lobster makes a pair's claw half: its folders, files, git, mailbox, first commit and .venv."""
     o = r.o
+    if r.standing:                      # its .venv last, as when it is made: that long step is where a Ctrl-C comes
+        made = o.made = [r.outer]
+        newlobster.venv(o, r.repo, env, made)
+        if a.public and not has_commit(r.outer, env):
+            newlobster.outer_history(r.outer, r.repo, env, made, out)
+        out.write(f"Went on with the claw {r.claw}, which an earlier run made: {r.outer}\n")
+        return
     made = o.made = []
     outer_files, repo_files = (newlobster.split_public(r.claw_files, newlobster.global_names(o)) if a.public
                                else ({}, r.claw_files))
@@ -273,7 +305,8 @@ def run(a, s, env, today, out):
     history = (f"{r.old_history} -> {r.new_history}" if r.has_history else None)
     nothing_to_move = f"No Claude Code history for {old} under {s['APP_TRANSCRIPTS']}: nothing to move.\n"
     if a.dry_run:
-        for line in newlobster.claw_plan(r.o, r.outer, r.repo):
+        for line in ([f"Would go on with the claw {r.claw}, which an earlier run made: {r.outer}"] if r.standing else
+                     newlobster.claw_plan(r.o, r.outer, r.repo)):
             out.write(line + "\n")
         if not r.in_place:
             out.write(f"Would rename the folder: {r.folder} -> {r.new_folder}\n")

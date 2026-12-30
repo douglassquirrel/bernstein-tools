@@ -2884,6 +2884,9 @@ real ones.
 
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md), [30 December, the morning](docs/NOTES-FOR-USERS-to-2026-12-30.md).
 
+- 30 December 2026 (gardener's two points on the notes below): **`local-history`** refuses a `.git` that ever had a commit, also where git counts none because the
+  branch is lost (exit 3). **`promote-lobster`** refused or stopped once its claw is made goes on with that claw when the same line is run again, and makes its `.venv`
+  again; a claw left without its mailbox or first commit is named, with what to move away. Both moves ask three times who is alive before they refuse.
 - 30 December 2026 (Request 111, points 2 to 4): **`rename-lobster`** (and `promote-lobster` with a new name) names the handover that waits, which the next start will not
   take for one, under "Left", with the line that reads it. **`conduct reset`** says that it gave up the duty only where lobster-mail did; where somebody holds it by then it
   ends with 3 and the project is not reset. A note delivered without its own copy (lobster-mail's 7) counts as left, where a second one was asked for. **`local-history`**

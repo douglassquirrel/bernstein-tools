@@ -171,7 +171,10 @@ def nobody_there(name, folders, s, env, now, undone=NOTHING, would="", on_the_ma
     if not on_the_mac:
         return
     look_at_other_accounts(name, folders[0], s, env, undone)
-    alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
+    for _ in range(conduct.LISTING_TRIES):
+        alive, why = live.read(s["CLAUDE"], claude_accounts.environment(s, env))
+        if alive is not None:
+            break
     if alive is None:
         raise Stop(4, f"the listing of live sessions could not be read ({why}): whether a session is alive in its folder is not known; {undone}")
     there = [session for folder in dict.fromkeys(folders) for session in live.there(alive, folder)]

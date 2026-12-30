@@ -396,7 +396,6 @@ def test_a_mailbox_that_lobster_mail_cannot_read_is_not_taken_for_nobody(world):
 
 # --- a real history that has lost its branch (gardener's M1, 30 December: seen with the real git, which then counts no commit and ends with 0) ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("trace", [{".git/logs/HEAD": "0000 1111 Claude <c> 1 +0000\tcommit (initial): Start\n"}, {".git/packed-refs": "1111 refs/heads/main\n"},
                                    {".git/refs/heads/main": ""}, {".git/refs/heads/sub/main": "1111\n"}])
 def test_a_history_that_has_lost_its_branch_is_never_begun_again(world, trace):
@@ -413,7 +412,6 @@ def test_what_git_init_and_git_pack_refs_leave_in_an_empty_one_is_no_trace_of_a_
     assert world.local_history("--dry-run", folder)[0] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_begun_git_folder_is_not_said_to_have_been_made_by_this_run(world):
     folder = world.outer("solo", lobster=False, files=BEGUN)
     world.fail("git:commit")

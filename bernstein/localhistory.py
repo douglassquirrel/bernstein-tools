@@ -140,16 +140,30 @@ def duty_listing(s, env, names):
     return {name: entry.get("duty") for name, entry in boxes.items()}
 
 
+def had_commits(git):
+    """Whether anything in a .git folder says that there was a commit once: a record of what HEAD was, or a branch. Where the branch alone is lost, by a
+    power cut say, git counts no commit and calls that well, though every commit is still there."""
+    try:
+        with open(os.path.join(git, "packed-refs"), encoding="utf-8", errors="replace") as f:
+            packed = any(line.strip() and not line.startswith("#") for line in f)
+    except FileNotFoundError:
+        packed = False
+    except OSError:
+        packed = True
+    return packed or os.path.lexists(os.path.join(git, "logs", "HEAD")) or any(names for _here, _dirs, names in os.walk(os.path.join(git, "refs", "heads")))
+
+
 def only_begun(folder, env):
     """Whether the folder's .git is a history that was begun and has nothing in it: git finds no commit on any branch, and no remote (a checkout has
-    one). False wherever git cannot say so."""
+    one), and nothing says that there ever was one. False wherever git cannot say so."""
     def said(*asked):
         try:
             done = subprocess.run(["git", "--git-dir=.git", *asked], cwd=folder, env=env, capture_output=True, text=True, check=False)
         except OSError:
             return None
         return done.stdout.strip() if done.returncode == 0 else None
-    return os.path.isdir(os.path.join(folder, ".git")) and said("rev-list", "--all", "--count") == "0" and said("remote") == ""
+    git = os.path.join(folder, ".git")
+    return os.path.isdir(git) and said("rev-list", "--all", "--count") == "0" and said("remote") == "" and not had_commits(git)
 
 
 def look(folder, env):
@@ -198,8 +212,9 @@ def describe(folder, found, dry_run, out):
 
 def start(folder, found, env, made):
     run_program(["git", "init", "-b", "main"], folder, env, "git init", made)
-    made.append(os.path.join(folder, ".git"))
-    if found.get("begun"):                  # whatever was put in it then is put in again, by what is left out now
+    if not found.get("begun"):
+        made.append(os.path.join(folder, ".git"))
+    else:                                   # whatever was put in it then is put in again, by what is left out now
         run_program(["git", "read-tree", "--empty"], folder, env, "git read-tree", made)
     run_program(["git", "config", "user.name", "Claude"], folder, env, "git config", made)
     run_program(["git", "config", "user.email", "claude@douglassquirrel.com"], folder, env, "git config", made)

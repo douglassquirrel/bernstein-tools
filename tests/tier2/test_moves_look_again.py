@@ -154,7 +154,6 @@ def real_commit(world, monkeypatch):
     monkeypatch.setattr(newlobster, "commit", commit)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("public", [(), ("--public",)])
 def test_a_promotion_refused_while_its_claw_was_made_goes_on_with_that_claw(world, monkeypatch, public):
     folder, real = a_feeler(world), newlobster.venv
@@ -174,7 +173,6 @@ def test_a_promotion_refused_while_its_claw_was_made_goes_on_with_that_claw(worl
                                                                  c["prog"] == "lobster-mail"] == [["init", "--root", world.mail, f"{NEW}-tools"]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_so_does_one_stopped_by_ctrl_c_in_the_long_install_which_is_then_made_again(world, monkeypatch):
     a_feeler(world)
     real_commit(world, monkeypatch)
@@ -206,7 +204,6 @@ def not_gone_on_with(world, words):
     assert world.promote(*PROMOTE) == (3, "", f"promote-lobster: {words}; nothing was changed\n") and tree(world.home) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("lacks", ["mailbox", "commit"])
 def test_a_claw_made_in_part_is_not_gone_on_with_and_it_is_said_what_to_move_away(world, monkeypatch, lacks):
     claw, box = left_by_a_cut(world, monkeypatch, commit=lacks != "commit")
@@ -232,7 +229,6 @@ def listing_fails(monkeypatch, fails):
     monkeypatch.setattr(live, "read", read)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_listing_of_sessions_is_asked_three_times_before_a_move_is_refused(world, move, monkeypatch):
     listing_fails(monkeypatch, 2)
     assert move[2]("--dry-run")[0] == 0
