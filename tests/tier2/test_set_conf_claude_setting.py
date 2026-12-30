@@ -24,7 +24,6 @@ def project(world, text=OWN):
     return folder
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_is_one_line_more_and_everything_else_and_the_old_file_are_kept(world):
     folder = project(world)
     before, path = tree(folder), os.path.join(folder, REL)
@@ -41,7 +40,6 @@ def test_it_is_one_line_more_and_everything_else_and_the_old_file_are_kept(world
     assert after.pop(REL).decode() == "{\n  " + LINE + "," + OWN[1:] and after.pop(KEPT) == before.pop(REL) and after == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_taken_out_again_the_file_is_as_it_was(world):
     folder = project(world)
     setconf(world, "recipes", SET)
@@ -53,7 +51,6 @@ def test_taken_out_again_the_file_is_as_it_was(world):
     assert setconf(world, "recipes", OUT) == (0, f"recipes: bashOutputMaxChars is not set in {folder}/{REL}: nothing to change\n", "")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_same_value_changes_nothing_and_says_so(world):
     folder = project(world)
     setconf(world, "recipes", SET)
@@ -62,7 +59,6 @@ def test_the_same_value_changes_nothing_and_says_so(world):
     assert tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_of_several_the_one_on_duty_is_passed_over_and_named_and_the_facts_are_written(world, tmp_path):
     folder = project(world)
     tools = os.path.join(world.code, "recipes-tools")
@@ -86,7 +82,6 @@ def test_of_several_the_one_on_duty_is_passed_over_and_named_and_the_facts_are_w
     assert f"recipes: {LINE} would be added (there is no bashOutputMaxChars line); the file as it is would be kept in " in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("argument, words", [
     ("bashOutputMaxChars=lots", "bashOutputMaxChars is a whole number from 4000 to 128000, or empty to take it out, not lots; nothing was changed"),
     ("bashOutputMaxChars=1", "bashOutputMaxChars is a whole number from 4000 to 128000, or empty to take it out, not 1; nothing was changed"),
@@ -102,7 +97,6 @@ def test_another_setting_or_a_value_out_of_bounds_is_refused(world, argument, wo
     assert tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("text, why", [
     (None, "is not there: conduct start puts the template's in place"), ("not json\n", "is no settings file (it is not valid JSON): it is left alone"),
     ("[1]\n", "is no settings file (it is not a JSON object): it is left alone")])
@@ -113,7 +107,6 @@ def test_a_file_that_is_missing_or_no_settings_is_refused_and_left_alone(world, 
     assert (code, out) == (3, "") and err == f"set-conf: {folder}/{REL} {why}; nothing was changed\n" and tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("what", ["link", "folder", "linked folder"])
 def test_a_link_or_a_folder_in_its_place_is_left_alone(world, tmp_path, what):
     folder = project(world, None)
@@ -131,7 +124,7 @@ def test_a_link_or_a_folder_in_its_place_is_left_alone(world, tmp_path, what):
     assert (tmp_path / "settings.json").read_text(encoding="utf-8") == "{}\n"
 
 
-@pytest.mark.parametrize("trouble, code", [(entry("recipes", "fresh"), 3), (entry("recipes", "stale"), 3), pytest.param(entry("recipes", changing=True), 4, marks=pytest.mark.xfail(strict=True, reason="waiting for the code"))])
+@pytest.mark.parametrize("trouble, code", [(entry("recipes", "fresh"), 3), (entry("recipes", "stale"), 3), (entry("recipes", changing=True), 4)])
 def test_nothing_is_changed_while_somebody_is_or_may_be_on_duty(world, trouble, code):
     folder = project(world)
     before = tree(folder)
@@ -142,7 +135,6 @@ def test_nothing_is_changed_while_somebody_is_or_may_be_on_duty(world, trouble, 
     assert tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_mailbox_that_cannot_be_read_is_not_taken_for_nobody_on_duty(world):
     folder = project(world)
     world.listing([dict(entry("recipes"), cannot_read="/mail/recipes/new: Permission denied")])
@@ -152,7 +144,6 @@ def test_a_mailbox_that_cannot_be_read_is_not_taken_for_nobody_on_duty(world):
     assert LINE not in tree(folder)[REL].decode()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("local, said", [('{"bashOutputMaxChars": 50000}\n', True), ('{"env": {}}\n', False), ("not json\n", False)])
 def test_it_is_said_where_the_projects_local_settings_go_before(world, local, said):
     folder = project(world)
@@ -162,7 +153,6 @@ def test_it_is_said_where_the_projects_local_settings_go_before(world, local, sa
     assert (code, err) == (0, "") and out.startswith(beware) is said and tree(folder)[LOCAL].decode() == local
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_next_start_leaves_it_alone_and_brings_its_own_hooks_beside_it(world):
     folder = project(world, "{}\n")
     with open(os.path.join(folder, "lobster.conf"), "a", encoding="utf-8") as f:
@@ -174,7 +164,6 @@ def test_the_next_start_leaves_it_alone_and_brings_its_own_hooks_beside_it(world
     assert (code, err) == (0, "") and "Put the template's hooks in" in out and found["bashOutputMaxChars"] == 10000 and "SessionStart" in found["hooks"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_help_names_it_and_set_model_does_not_take_it(world):
     from test_set_model import setmodel
     assert "bashOutputMaxChars" in setconf(world, "--help")[1]

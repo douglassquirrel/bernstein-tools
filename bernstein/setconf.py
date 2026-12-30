@@ -1,4 +1,5 @@
-"""set-conf: set one setting in the lobster.conf of one lobster project or of several, guarded (PLAN.md, Settled 159, Request 159).
+"""set-conf: set one setting in the lobster.conf of one lobster project or of several, guarded (PLAN.md, Settled 159, Request 159), or one of a short
+list of Claude Code's own in its .claude/settings.json (claudesettings.py; Request 163).
 
 One line of the file changes, or one is added; every other byte stays. The file as it was is kept in the
 project's own _to_delete/, the new one arrives by a rename, and nothing is committed or sent.
@@ -9,7 +10,17 @@ import os
 import re
 from collections import namedtuple
 
-from bernstein import claude_accounts, conduct, facts, lobsterconf, otheraccounts, replacing, sight
+from bernstein import (
+    claude_accounts,
+    claudesettings,
+    conduct,
+    facts,
+    hook,
+    lobsterconf,
+    otheraccounts,
+    replacing,
+    sight,
+)
 from bernstein.settings import (
     Parser,
     SettingsRefused,
@@ -19,11 +30,11 @@ from bernstein.settings import (
     settings_of,
 )
 
-# was, now: the line before and after, without its ending (was is None for a line that is added).
-# on_lines: the numbers of the lines that set the key in the text as it was, from 1.
-Change = namedtuple("Change", "text was now on_lines")
+# was, now: the line before and after, without its ending (was is None for a line that is added, now for one that is taken out).
+# on_lines: the numbers of the lines that set the key in the text as it was, from 1. added: where a line that is added goes.
+Change = namedtuple("Change", "text was now on_lines added", defaults=("last",))
 # what a run that changed (or, as a dry run, would change) the file hands to a caller that goes on from there: the
-# project, the setting, the line as it was (None for a line that is added) and as it is, where the old file is (or
+# project, the setting, the line as it was (None for a line that is added) and as it is (None for one taken out), where the old file is (or
 # would be) kept, and the file
 Done = namedtuple("Done", "name key was now kept conf")
 
@@ -81,15 +92,20 @@ def setting(argument):
                       "FOLDERS=~/models/voices (set-conf --help shows the form)")
     if key in ("KIND", "SELF"):
         raise Stop(3, f"KIND and SELF say what a project is, and set-conf never changes them; {NOTHING}")
-    if key not in KEYS:
-        raise Stop(3, f"set-conf does not know the setting {key}: it sets {', '.join(KEYS[:-1])} or {KEYS[-1]}; "
-                      f"{NOTHING}")
+    if key not in KEYS and key not in claudesettings.LIMITS:
+        raise Stop(3, f"set-conf does not know the setting {key}: it sets {', '.join(KEYS[:-1])} or {KEYS[-1]}, and of Claude Code's own "
+                      f"{', '.join(claudesettings.LIMITS)}; {NOTHING}")
     if "\n" in value or "\r" in value:
         raise Stop(3, f"the value for {key} has a line break in it: a setting is one line; {NOTHING}")
     value = value.strip()
     if key == "KEEP_OUTPUT" and value not in ("yes", "no"):         # as job turn reads it: only yes keeps, and it takes any other word for no
         raise Stop(3, f"KEEP_OUTPUT is yes or no, written so, not {value or 'empty'}: lobster-tools' job turn keeps nothing for any other word; "
                       f"{NOTHING}")
+    if key in claudesettings.LIMITS:
+        try:
+            claudesettings.value_of(key, value)
+        except ValueError as why:
+            raise Stop(3, f"{why}; {NOTHING}")
     return key, value
 
 
@@ -99,7 +115,9 @@ USAGE = ("set-conf [-h] [--dry-run] [--facts-to FILE] PROJECT KEY=VALUE\n"
 
 def parser():
     p = Parser(prog="set-conf", usage=USAGE, description="Set one setting in one lobster project's lobster.conf, or in those of several: SISTER, "
-               "CLAWS, FOLDERS, MODEL, EFFORT, SESSION, ACCOUNT or KEEP_OUTPUT. One line changes or is added and every other byte stays. The file as "
+               "CLAWS, FOLDERS, MODEL, EFFORT, SESSION, ACCOUNT or KEEP_OUTPUT; or, of Claude Code's own settings in the project's "
+               f".claude/settings.json, {', '.join(claudesettings.LIMITS)}, which an empty value takes out. "
+               "One line changes or is added and every other byte stays. The file as "
                "it was is kept in the project's _to_delete/. Refused while anyone is on duty for the project, and "
                "when conduct start would refuse the project with the new value; of several, such a one is passed over and named, the others are done, "
                "and the exit code is 3. Nothing is committed or sent.")
@@ -186,8 +204,9 @@ def refuse_left_behind(name, folder, account, s, env):
 
 def in_full(done, changed, dry):
     """What is said of the change to a project, over several lines."""
-    was_line = f"(no {done.key} line)" if done.was is None else done.was
-    now_line = done.now + (" (added as the last line)" if done.was is None else "")
+    none = f"(no {done.key} line)"
+    was_line = none if done.was is None else done.was
+    now_line = none if done.now is None else done.now + (f" (added as the {changed.added} line)" if done.was is None else "")
     of_several = f"  {last_of(done.key, changed)}\n" if len(changed.on_lines) > 1 else ""
     if dry:
         return (f"{done.name}: {done.conf}\n{of_several}  is:       {was_line}\n  would be: {now_line}\n"
@@ -200,6 +219,8 @@ def in_a_line(done, changed, dry):
     if done.was is None:
         change_made = (f"{done.now} would be added (there is no {done.key} line)" if dry else
                        f"{done.now} added (there was no {done.key} line)")
+    elif done.now is None:
+        change_made = f"{done.was} {'would be ' if dry else ''}taken out"
     else:
         change_made = f"{done.was} {'would be' if dry else 'is now'} {done.now}"
     of_several = f" ({last_of(done.key, changed)})" if len(changed.on_lines) > 1 else ""
@@ -279,11 +300,13 @@ def text_of(path):
 
 
 def refuse_on_duty(name, s, env, sleep):
-    """Stop while anybody is on duty for the project."""
+    """Stop while anybody is on duty for the project, and where that cannot be told."""
     try:
-        boxes = conduct.listing(s, env, sleep)
+        boxes, hidden = conduct.listing_of_each(s, env, sleep)
     except conduct.Stop as stopped:
         raise Stop(stopped.code, f"{stopped.message}\n  {NOTHING}")
+    if name in hidden:
+        raise Stop(4, f"whether a session is on duty for {name} is not known: {hidden[name]}\n  {NOTHING}")
     duty = boxes.get(name, {}).get("duty")
     if duty is not None:
         raise Stop(3, f"{duty['holder']} is on duty for {name} (last beat {duty['last_beat']}): a project's files "
@@ -296,12 +319,38 @@ def finish(a, done, changed, today, out, owed, words, before=""):
     out.write(before + words(done, changed, a.dry_run) + (owed_words([done.name], a.dry_run) if owed else ""))
     if a.facts_to and not a.dry_run:
         why = facts.unwritten(a.facts_to, done.name, {"KEPT": done.kept, "KEY": done.key, "WAS": done.was or "",
-                                                      "NOW": done.now, "WHEN": facts.when(today)})
+                                                      "NOW": done.now or "", "WHEN": facts.when(today)})
         if why:
             raise Stop(4, why)
     if a.facts_to and owed:
         out.write(facts_words(a.facts_to, a.dry_run))
     return done
+
+
+def run_claude(a, key, value, folder, s, env, today, out, sleep, owed, words):
+    """run, for one of Claude Code's own settings, in the project's .claude/settings.json."""
+    name, conf = a.project, os.path.join(folder, hook.REL)
+    if os.path.islink(os.path.dirname(conf)):
+        raise Stop(3, f"{os.path.dirname(conf)} is a link, not a folder: it is left alone; {NOTHING}")
+    if not os.path.lexists(conf):
+        raise Stop(3, f"{conf} is not there: conduct start puts the template's in place; {NOTHING}")
+    was, text = text_of(conf)
+    wanted = claudesettings.value_of(key, value)
+    try:
+        found = claudesettings.change(text, key, wanted)
+    except hook.NotSettings as why:
+        raise Stop(3, f"{conf} is no settings file ({why}): it is left alone; {NOTHING}")
+    if found is None:
+        out.write(f"{name}: {key} is {f'already {wanted}' if wanted else 'not set'} in {conf}: nothing to change\n")
+        return None
+    refuse_on_duty(name, s, env, sleep)
+    changed = Change(*found, [], "first")
+    done = Done(name, key, changed.was, changed.now, hook.kept_place(folder, f"{today:%Y-%m-%d-%H%M}", "setting"), conf)
+    if not a.dry_run:
+        write(conf, None, done.kept, was, changed.text.encode("utf-8"))
+    beware = (f"BEWARE: {os.path.join(folder, claudesettings.LOCAL)} sets {key} too, and Claude Code goes by that one.\n"
+              if claudesettings.set_locally(folder, key) else "")
+    return finish(a, done, changed, today, out, owed, words, beware)
 
 
 def run(a, s, env, today, out, sleep, owed=True, words=in_full):
@@ -313,6 +362,8 @@ def run(a, s, env, today, out, sleep, owed=True, words=in_full):
     name = a.project
     found = place_of(name, s)
     folder = found[0]
+    if key in claudesettings.LIMITS:
+        return run_claude(a, key, value, folder, s, env, today, out, sleep, owed, words)
     conf = os.path.join(folder, "lobster.conf")
     was, text = text_of(conf)
     changed = change(text, key, value)
