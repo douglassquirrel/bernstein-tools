@@ -97,7 +97,7 @@ def test_without_the_flags_the_json_has_the_keys_it_had(world):
     film(world)
     (p,) = json.loads(world.conduct("tokens", "soups-tools", *FROM, "--json")[1])["projects"]
     assert list(p) == ["project", "folder", "counted", "note", "replies", "sessions", "helpers", "tokens", "dollars", "unpriced",
-                       "by_model", "earliest", "unread_lines", "odd_replies", "workflows"]
+                       "by_model", "earliest", "unread_lines", "odd_replies", "workflows", "unread_transcripts"]
 
 
 @pytest.mark.parametrize("given", [A, "aaaaaaaa", "AAAAAAAA-1111"])

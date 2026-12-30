@@ -967,6 +967,8 @@ def usage_strip(found, now):
                 else "no dollar figures (no prices file, or no transcripts to count).")
     if fuel.unpriced_note(found)[0]:
         said.append(fuel.unpriced_note(found)[0])
+    if fuel.unread_note(found)[0]:
+        said.append(fuel.unread_note(found)[0])
     if line and not ahead:
         said.append(f"Budget line ${line['low']:.2f} to ${line['high']:.2f} an hour.")
     if rate_note(found):

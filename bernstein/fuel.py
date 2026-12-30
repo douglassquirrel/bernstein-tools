@@ -16,6 +16,7 @@ import html as htmllib
 import math
 import urllib.parse
 
+from bernstein import tokens
 from bernstein.usage import rate_note
 
 MARK = "<span data-fuel-end hidden></span>"       # what the strip puts after the block, so that the page can lift it above its own lines
@@ -144,6 +145,16 @@ def unpriced_note(usage):
         return None, None
     return (f"Not in the dollars, having no price: {', '.join(names)}.",
             "1 model has no price" if len(names) == 1 else f"{len(names)} models have no price")
+
+
+def unread_note(usage):
+    """(the sentence, the block's short line) for the transcripts whose replies are not in the dollars because they may not be read; (None, None) where
+    there are none or it is not said."""
+    paths = usage.get("unread_transcripts") if isinstance(usage, dict) else None
+    if not isinstance(paths, list) or not paths or not all(isinstance(path, str) for path in paths):
+        return None, None
+    count = "1 transcript" if len(paths) == 1 else f"{len(paths)} transcripts"
+    return f"The dollars may be too low: {count} cannot be read ({tokens.and_more(paths)}).", f"{count} not read"
 
 
 def minute_of(text):
@@ -448,7 +459,7 @@ def model(usage, now):
         return None
     got = {"state": "none", "why": None, "why_short": None, "stale": None, "stale_short": None, "gauge": None, "burn": None, "burn_why": None,
            "burn_why_short": None, "road": None, "down": None, "credits": None, "credits_short": None, "title": "",
-           "rate_note": None, "rate_note_short": None, "source_note": None, "source_note_short": None, "unpriced": None, "unpriced_short": None,
+           "rate_note": None, "rate_note_short": None, "source_note": None, "source_note_short": None, "unpriced": None, "unpriced_short": None, "unread": None, "unread_short": None,
            "fable": None, "forecast": None}
     if isinstance(usage, str):
         got["why"] = got["why_short"] = "not known: " + " ".join(usage.split())
@@ -458,6 +469,7 @@ def model(usage, now):
         usage = {}
     got["source_note"], got["source_note_short"] = source_note(usage)
     got["unpriced"], got["unpriced_short"] = unpriced_note(usage)
+    got["unread"], got["unread_short"] = unread_note(usage)
     got["burn"], got["burn_why"] = burn_of(usage)
     if got["burn_why"]:
         got["burn_why_short"] = "no dollar figures" if got["burn_why"] == NO_FIGURES else "no hourly figures"
@@ -575,7 +587,7 @@ def hover(got, usage, newest):
     else:
         said.append(road["words"] + (" at the last 24 hours' rate" if road["ends"] else "") + (f"; {road['small']}" if road["small"] else "")
                     + ". Times are UTC.")
-    said.extend(got[key] for key in ("unpriced", "rate_note", "source_note") if got[key])
+    said.extend(got[key] for key in ("unpriced", "unread", "rate_note", "source_note") if got[key])
     if got["stale"]:
         said.append(got["stale"][0].upper() + got["stale"][1:] + ".")
     if got["credits"]:
@@ -669,6 +681,8 @@ def html(usage, now, token=""):
         inside += burn_html(got["burn"], got["burn_why_short"])
     if got["unpriced_short"]:
         inside += f'<span class="fnote">{e(got["unpriced_short"])}</span>'
+    if got["unread_short"]:
+        inside += f'<span class="fnote">{e(got["unread_short"])}</span>'
     if got["down"]:
         inside += down_html(got["down"])
     if got["rate_note_short"]:

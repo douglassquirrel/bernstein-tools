@@ -83,9 +83,9 @@ def folders_kept(store, folder):
 
 
 def shut_out(store, folder, since):
-    """The transcripts, and the folders of them, that may hold a reply of folder's sessions since a time and may not be read: whose they are cannot be told,
-    so that one may be given for two projects. OSError when the store cannot be read."""
-    found, cutoff = [], since.timestamp()
+    """The transcripts, and the folders of them, that may hold a reply of folder's sessions since a time (None: ever) and may not be read: whose they are
+    cannot be told, so that one may be given for two projects. OSError when the store cannot be read."""
+    found, cutoff = [], float("-inf") if since is None else since.timestamp()
     for kept in folders_kept(store, folder):
         for here, _folders, names in os.walk(kept, onerror=lambda why: found.append(why.filename)):
             for path in (os.path.join(here, name) for name in names if name.endswith(".jsonl")):
@@ -94,7 +94,12 @@ def shut_out(store, folder, since):
                         found.append(path)
                 except OSError:                     # gone since it was listed
                     continue
-    return found
+    return sorted(found)
+
+
+def and_more(paths):
+    """The first of these, and how many more there are."""
+    return paths[0] + (f" and {len(paths) - 1} more" if len(paths) > 1 else "")
 
 
 def transcripts_of(store, folder):

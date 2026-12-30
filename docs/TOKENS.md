@@ -72,6 +72,10 @@ so it has no dry run. Whoever asks works out the period (when a piece of work be
   `session`, the whole id, too. Without the flags neither key is there.
 - **Said, not hidden:** a project that runs in Claude Cowork (its files hold no token figures), one with no transcripts,
   a mailbox with no project (`--all`), and lines that could not be read or replies not the shape expected (not added in).
+- **Transcripts that may not be read** (since 30 December 2026), changed since `--from`, have a line of their own under the project's: "soups-tools: 2 transcripts that
+  cannot be read were not counted, so its figures may be too low: PATH and 1 more." In `--json` each project and `total` have `unread_transcripts`, their paths (an empty
+  list where there are none). Whose such a file is cannot be told, so one may be named for two projects whose names begin alike; the total has it once. All else is as it was,
+  the exit code too.
 
 Exit 0; 2 for a bad argument (`--session` with `--all`, with several projects or with fewer than 8 characters among them)
 or a prices file that cannot be read or is wrong (the line is named); 3 for an unknown project, or with `--session` an id

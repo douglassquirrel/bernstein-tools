@@ -24,7 +24,6 @@ def closed(world, request, folder, ident="s9", when="2026-10-18T09:40:00Z", **ho
     return shut(request, transcript(world, folder, ident, reply(ident, when, output=40_000), **how))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_session_that_may_not_be_read_is_named_and_the_rest_is_as_it_was(world, request):
     prices(world)
     folder = soups(world)
@@ -37,7 +36,6 @@ def test_a_session_that_may_not_be_read_is_named_and_the_rest_is_as_it_was(world
     assert (now_total, now_rows) == (total, rows)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_project_of_which_none_can_be_read_is_not_said_to_have_none(world, request):
     folder = world.project("stews-tools", "code", sister="")
     path, _second = closed(world, request, folder), closed(world, request, folder, "s99")
@@ -46,7 +44,6 @@ def test_a_project_of_which_none_can_be_read_is_not_said_to_have_none(world, req
     assert total_and_rows(world, "stews-tools")[1]["stews-tools"]["counted"] is False
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_last_changed_before_the_period_is_not_named(world, request):
     folder = soups(world)
     path = transcript(world, folder, "s9", reply("s9", "2025-10-18T09:40:00Z", output=40_000))
@@ -56,7 +53,7 @@ def test_one_last_changed_before_the_period_is_not_named(world, request):
     assert "1 transcript that cannot be read" in tokens(world, "soups-tools")
 
 
-@pytest.mark.parametrize("whose, said", [pytest.param("s1", 1, marks=pytest.mark.xfail(strict=True, reason="waiting for the code")), ("s2", 0)])
+@pytest.mark.parametrize("whose, said", [("s1", 1), ("s2", 0)])
 def test_with_one_session_asked_for_only_its_own_are_named(world, request, whose, said):
     folder = world.project("soups-tools", "code", sister="")
     ids = {name: f"{name * 4}-0000-4000-8000-000000000000" for name in ("s1", "s2")}
@@ -70,7 +67,6 @@ def test_with_one_session_asked_for_only_its_own_are_named(world, request, whose
     assert tokens(world, "soups-tools", "--session", ids[whose]).count("transcript that cannot be read") == said
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_all_names_one_once_in_the_total_though_two_projects_might_own_it(world, request):
     folder = world.project("soups-tools", "code", sister="")
     other = world.project("soups", "code", sister="")

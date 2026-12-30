@@ -2905,7 +2905,8 @@ Older notes are in files of their own, moved there whole; this section keeps the
   repository may be renamed. `local-history` stopped by Ctrl-C (130) or a full disk (5) says what was made and which folders it did not reach. A start that puts the
   template's hooks in brings all of them, not only the three it knows. **`conduct restart`:** a note of this day said that it opens no form where its last look at the live
   sessions fails. That is so where an earlier look had answered; where none did, it says so and opens the form, as before.
-  `conduct usage` names the transcripts that it may not read (`unread_transcripts` in `--json`): its dollars may be too low by them.
+  `conduct usage` and `conduct tokens` name the transcripts that they may not read (`unread_transcripts` in `--json`): their figures may be too low by them. podium says so in
+  the block Fuel, once it is restarted.
 - 30 December 2026 (gardener's reading): **a project that has turned its hooks off is named.** Where `.claude/settings.local.json`, or else `.claude/settings.json`, has
   `"disableAllHooks": true`, no mail hook and no guard runs, and `conduct start` said that all was well. Now it says `BEWARE: "disableAllHooks" is true in …`, in the dry
   run too, the Start message tells the session, and `conform` lists `hooks that run`. The line is never changed and the start goes on (exit 0). A start that puts the

@@ -56,7 +56,6 @@ def test_nothing_is_said_of_prices_where_every_model_has_one_or_it_is_not_known(
 
 # --- transcripts that may not be read ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("paths, said, short", [
     (["/t/<a>.jsonl"], "The dollars may be too low: 1 transcript cannot be read (/t/<a>.jsonl).", "1 transcript not read"),
     (["/t/a.jsonl", "/t/b.jsonl", "/t/c.jsonl"], "The dollars may be too low: 3 transcripts cannot be read (/t/a.jsonl and 2 more).", "3 transcripts not read")])

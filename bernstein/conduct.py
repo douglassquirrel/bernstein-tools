@@ -5417,7 +5417,7 @@ def tokens_blank(name, folder, note=None):
     """A project's row before anything is counted, or with the note that says why nothing is."""
     return {"project": name, "folder": folder, "counted": False, "note": note, "replies": 0, "sessions": 0, "helpers": 0,
             "tokens": tokens.nothing(), "dollars": None, "unpriced": [], "by_model": {}, "earliest": None,
-            "unread_lines": 0, "odd_replies": 0, "workflows": dict(no_workflows(), by_model={})}
+            "unread_lines": 0, "odd_replies": 0, "workflows": dict(no_workflows(), by_model={}), "unread_transcripts": []}
 
 
 def tokens_row(name, folder, runs_in, store, start, end, prices, by_session=False, only=None):
@@ -5432,10 +5432,11 @@ def tokens_row(name, folder, runs_in, store, start, end, prices, by_session=Fals
         return row
     try:
         sessions, helpers = tokens.transcripts_of(store, folder)
+        row["unread_transcripts"] = tokens.shut_out(store, folder, start)
     except OSError as why:
         raise Stop(4, f"the transcripts in {store} cannot be read ({why.strerror or why})")
     if not sessions:
-        row["note"] = f"no transcripts for its folder in {store}."
+        row["note"] = not_read(row) if row["unread_transcripts"] else f"no transcripts for its folder in {store}."
         return row
     found = tokens.gather(sessions, helpers)
     if only is not None:
@@ -5446,6 +5447,7 @@ def tokens_row(name, folder, runs_in, store, start, end, prices, by_session=Fals
         if len(named) > 1:
             raise Stop(3, f"{len(named)} sessions of {name} have an id that begins {only}: give more of it; nothing was counted")
         row["session"] = named[0]
+        row["unread_transcripts"] = [path for path in row["unread_transcripts"] if named[0] in path]
         found = tokens.only(found, named[0])
     if by_session:
         row["by_session"] = [dict({"session": one.ident}, **tokens_apart(one, prices), helpers=len(one.helpers), by_helper=[
@@ -5545,7 +5547,16 @@ def tokens_lines(row, moved=False):
         [f"{plural(row['odd_replies'], 'reply was', 'replies were')} not the shape expected"] if row["odd_replies"] else [])
     if apart:
         lines.append(f"{name}: {' and '.join(apart)}: not counted.")
+    if row["unread_transcripts"]:
+        lines.append(f"{name}: {not_read(row)}")
     return lines + tokens_by_session(row)
+
+
+def not_read(row):
+    """What is said of the transcripts that may be a project's and may not be read."""
+    paths = row["unread_transcripts"]
+    return (f"{plural(len(paths), 'transcript', 'transcripts')} that cannot be read {'was' if len(paths) == 1 else 'were'} not counted, so its figures may be "
+            f"too low: {tokens.and_more(paths)}.")
 
 
 def load_prices(s):
@@ -5638,7 +5649,8 @@ def tokens_total(counted, prices):
     total = {"replies": sum(r["replies"] for r in counted), "sessions": sum(r["sessions"] for r in counted),
              "helpers": sum(r["helpers"] for r in counted), "tokens": tokens.nothing(),
              "dollars": None if prices is None else sum(r["dollars"] for r in counted),
-             "unpriced": sorted({m for r in counted for m in r["unpriced"]}), "workflows": no_workflows()}
+             "unpriced": sorted({m for r in counted for m in r["unpriced"]}), "workflows": no_workflows(),
+             "unread_transcripts": sorted({path for r in counted for path in r["unread_transcripts"]})}
     apart = total["workflows"]
     apart.update(dollars=None if prices is None else sum(r["workflows"]["dollars"] for r in counted),
                  unpriced=sorted({m for r in counted for m in r["workflows"]["unpriced"]}))
@@ -5841,8 +5853,8 @@ def usage_report(a, s, env, now, out, sleep):
     if unpriced:
         out.write(f"Not counted, no price in {s['TOKEN_PRICES']}: {', '.join(unpriced)}.\n")
     if shut:
-        out.write(f"Not counted, {plural(len(shut), 'transcript', 'transcripts')} that cannot be read, so every figure in dollars may be too low: {shut[0]}"
-                  f"{f' and {len(shut) - 1} more' if len(shut) > 1 else ''}.\n")
+        out.write(f"Not counted, {plural(len(shut), 'transcript', 'transcripts')} that cannot be read, so every figure in dollars may be too low: "
+                  f"{tokens.and_more(shut)}.\n")
 
 
 def usage_verb(a, s, env, now, out, err, sleep):
