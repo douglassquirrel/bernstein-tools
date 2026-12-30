@@ -16,6 +16,18 @@ PLACEHOLDER = re.compile(r"\{\{([A-Z_]+)\}\}")
 INCLUDE = re.compile(r"^\{\{> (sections/[^\n]+)\}\}$", re.MULTILINE)
 
 
+LEFT_OUT = (".DS_Store",)       # Finder leaves one in every folder that somebody looks at
+
+
+def template_file(path, where):
+    """The text of one file of the template; where names it for a person."""
+    with open(path, encoding="utf-8") as f:
+        try:
+            return f.read()
+        except UnicodeDecodeError:
+            raise TemplateRefused(f"{where} is not plain UTF-8 text")
+
+
 def fill(text, values, where):
     """Fill every all-capitals placeholder; leave any other {{...}} exactly as written."""
     def one(match):
@@ -33,8 +45,7 @@ def resolve_includes(text, template_dir, values, where):
         path = os.path.join(template_dir, "common", name)
         if not os.path.isfile(path):
             raise TemplateRefused(f"{where}: the include {name} is not in common/")
-        with open(path, encoding="utf-8") as f:
-            return f.read().rstrip("\n")
+        return template_file(path, "common/" + name).rstrip("\n")
     return INCLUDE.sub(one, text)
 
 
@@ -43,8 +54,7 @@ def files_under(folder):
     found = []
     for root, dirs, names in os.walk(folder):
         dirs.sort()
-        for n in sorted(names):
-            found.append(os.path.relpath(os.path.join(root, n), folder))
+        found += [os.path.relpath(os.path.join(root, n), folder) for n in sorted(names) if n not in LEFT_OUT]
     return found
 
 
@@ -53,8 +63,7 @@ def version(template_dir):
     path = os.path.join(template_dir, "common", "version")
     if not os.path.isfile(path):
         return ""
-    with open(path, encoding="utf-8") as f:
-        return f.read().strip()
+    return template_file(path, "common/version").strip()
 
 
 def render_half(template_dir, half, values, public):
@@ -74,9 +83,7 @@ def render_half(template_dir, half, values, public):
             rel = values["TOOLS"] + ".conf.example"
         if not os.path.isfile(path):
             raise TemplateRefused(f"the template has no {where}")
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-        rendered[rel] = fill(resolve_includes(text, template_dir, values, where), values, where)
+        rendered[rel] = fill(resolve_includes(template_file(path, where), template_dir, values, where), values, where)
         if rel.endswith(".json"):
             try:
                 json.loads(rendered[rel])

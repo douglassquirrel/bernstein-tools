@@ -2051,11 +2051,11 @@ def start(a, s, env, today, out, err, sleep):
     name = session_name(a.project, today, a.name)
     try:
         rendered = global_files_of(project, s, env["HOME"], today)
+        states = globalfiles.state(rendered, project.folder)
     except globalfiles.ProjectUnreadable as why:
         raise Stop(3, str(why))
     except (TemplateRefused, OSError) as why:
         raise Stop(4, f"the template cannot be read: {why}")
-    states = globalfiles.state(rendered, project.folder)
     add = [rel for rel, how in states if how == "missing"]
     behind = [rel for rel, how in states if how == "behind"]
     left = [(rel, LEFT_WHY[how]) for rel, how in states if how in LEFT_WHY]

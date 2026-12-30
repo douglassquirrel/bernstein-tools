@@ -166,11 +166,16 @@ def plan(a, s, env, today):
         ganglion = render_half(s["TEMPLATE"], "non-code", values, a.public)
         headings, wording = conform.required_sections(s, "non-code", new, claw, a.public, home, further,
                                                       backlog=globalfiles.keeps_tickets(folder), session="code")
-    except (TemplateRefused, globalfiles.ProjectUnreadable, OSError) as why:
+        states = globalfiles.state(rendered, folder)
+    except globalfiles.ProjectUnreadable as why:
+        raise Stop(4, f"{why}; {NOTHING}")
+    except newlobster.Stop as stopped:
+        raise Stop(stopped.code, f"{stopped.message}; {NOTHING}")
+    except (TemplateRefused, OSError) as why:
         raise Stop(4, f"the template cannot be used: {why}; {NOTHING}")
     return SimpleNamespace(project=project, folder=folder, new_folder=new_folder, old_box=old_box, new_box=new_box,
                            others=others, o=o, outer=outer, repo=repo, claw=claw, claw_files=claw_files,
-                           states=globalfiles.state(rendered, folder), ganglion=ganglion, headings=headings,
+                           states=states, ganglion=ganglion, headings=headings,
                            wording=wording, old_history=old_history, new_history=new_history,
                            has_history=os.path.isdir(old_history), further=further, in_place=in_place)
 

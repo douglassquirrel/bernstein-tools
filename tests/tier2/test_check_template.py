@@ -273,7 +273,7 @@ def test_a_template_file_that_is_not_utf8_is_a_fault_not_a_traceback(world):
         f.write(b"caf\xe9\n")
     code, out, err = world.run("--check-template")
     assert (code, err) == (4, "")
-    assert "feeler: cannot be rendered\n  fault: a file in feeler/ or common/ is not plain UTF-8 text\n" in out
+    assert "feeler: cannot be rendered\n  fault: feeler/RULES.md is not plain UTF-8 text\n" in out
     assert out.endswith("\n34 ways: 6 faults in 6 ways.\n")
 
 

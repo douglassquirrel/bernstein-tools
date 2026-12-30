@@ -10,14 +10,14 @@ import os
 import re
 
 from bernstein import replacing
-from bernstein.render import TemplateRefused, render_half, values_for
+from bernstein.render import TemplateRefused, render_half, template_file, values_for
 
 LIST = os.path.join("common", "global-files")
 TASK_PREFIX = re.compile(r"""^task_prefix:[ \t]*["']?([A-Za-z][A-Za-z0-9]*)["']?[ \t]*(?:#.*)?\r?$""", re.MULTILINE)
 
 
 class ProjectUnreadable(Exception):
-    """A file of the project's own that a global file's render depends on cannot be read."""
+    """A file in a project's folder cannot be read; the message says which, and why. It is that project's fault, never the template's."""
 
 
 def declared(template_dir):
@@ -26,20 +26,27 @@ def declared(template_dir):
     if not os.path.isfile(path):
         return []
     names = []
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if os.path.isabs(line) or line.startswith("~") or ".." in line.split("/"):
-                raise TemplateRefused(f"common/global-files: {line} is not a path inside a project")
-            names.append(line)
+    for line in template_file(path, "common/global-files").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if os.path.isabs(line) or line.startswith("~") or ".." in line.split("/"):
+            raise TemplateRefused(f"common/global-files: {line} is not a path inside a project")
+        names.append(line)
     return names
 
 
 def _read(path):
     with open(path, encoding="utf-8", errors="replace", newline="") as f:
         return f.read()
+
+
+def project_text(path):
+    """The text of a file in a project's folder, whatever its bytes; ProjectUnreadable where it cannot be read."""
+    try:
+        return _read(path)
+    except OSError as why:
+        raise ProjectUnreadable(f"{path} cannot be read ({why.strerror}): check its permissions")
 
 
 def keeps_tickets(folder):
@@ -83,8 +90,8 @@ def blocked(rel, folder):
 
 def state(rendered, folder):
     """[(path, how)] for each global file the folder lacks or holds in other words: "missing" (nothing is there),
-    "behind" (a file is there and differs), "foreign" (a file the project made itself: the render names the template
-    and the file does not) or "blocked" (something else is in the way)."""
+    "behind" (a file is there and differs, or is empty), "foreign" (a file the project made itself: the render names the template
+    and the file, which has words in it, does not) or "blocked" (something else is in the way)."""
     found = []
     for rel, text in rendered.items():
         path = os.path.join(folder, rel)
@@ -93,9 +100,9 @@ def state(rendered, folder):
         elif not os.path.isfile(path):
             found.append((rel, "missing"))
         else:
-            held = _read(path)
+            held = project_text(path)
             if held != text:
-                foreign = names_template(text) and not names_template(held)
+                foreign = held.strip() and names_template(text) and not names_template(held)
                 found.append((rel, "foreign" if foreign else "behind"))
     return found
 

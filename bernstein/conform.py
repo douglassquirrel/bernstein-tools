@@ -23,7 +23,7 @@ from bernstein.conduct import (
     tools_folders_in,
 )
 from bernstein.newlobster import OUTER_FILES, OUTER_FOLDERS
-from bernstein.render import INCLUDE, PLACEHOLDER, TemplateRefused, fill, values_for
+from bernstein.render import INCLUDE, PLACEHOLDER, TemplateRefused, fill, template_file, values_for
 from bernstein.settings import Parser, SettingsRefused, settings_of
 
 # A template heading with one of these names the pair, so every pair's CLAUDE.md must have it.
@@ -130,16 +130,14 @@ def required_sections(s, kind, non_code, tools, public, home, claws=(), backlog=
                         public=public, today=datetime.date.today(), home=home, tools=tools, claws=claws,
                         backlog=backlog, non_code_path=conductor, conductor=bool(conductor), session=session)
     where = f"{kind}/CLAUDE.md"
-    with open(os.path.join(s["TEMPLATE"], kind, "CLAUDE.md"), encoding="utf-8") as f:
-        raw = f.read()
+    raw = template_file(os.path.join(s["TEMPLATE"], kind, "CLAUDE.md"), where)
     headings, wording = [], {}
     for line in raw.splitlines():
         include = INCLUDE.fullmatch(line)
         if include:
             name = fill(include.group(1), values, where)
             section = os.path.join(s["TEMPLATE"], "common", name)
-            with open(section, encoding="utf-8") as f:
-                text = f.read()
+            text = template_file(section, "common/" + name)
             headings += [fill(h, values, section) for h in text.splitlines() if h.startswith("## ")]
             if name in FIXED_WORDING:
                 wording.update(sections_of(fill(text, values, section)))
@@ -152,9 +150,7 @@ def claude_gaps(folder, headings, wording):
     claude = os.path.join(folder, "CLAUDE.md")
     if not os.path.isfile(claude):
         return ["CLAUDE.md"]
-    with open(claude, encoding="utf-8", errors="replace") as f:
-        text = f.read()
-    have = sections_of(text)
+    have = sections_of(globalfiles.project_text(claude))
     return ([f'the section "{h}" in CLAUDE.md' for h in headings if h not in have]
             + [f'the template\'s wording of the section "{h}" in CLAUDE.md'
                for h, lines in wording.items() if h in have and have[h] != lines])
@@ -187,8 +183,7 @@ def hook_gaps(folder, s):
     settings_file = os.path.join(folder, hook.REL)
     if not os.path.isfile(settings_file):
         return [".claude/settings.json (the lobster-mail start hook)"]
-    with open(settings_file, encoding="utf-8", errors="replace") as f:
-        text = f.read()
+    text = globalfiles.project_text(settings_file)
     if not hook.has_start(text):
         return ["the lobster-mail start hook in .claude/settings.json"]
     if not hook_has_root(text, s["MAIL_ROOT"]):
@@ -222,8 +217,7 @@ def entry_gaps(folder, template_text, of, state_of, name, what):
             return []
     except hook.NotSettings:
         return []
-    with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read()
+    text = globalfiles.project_text(path)
     try:
         state = state_of(text, template_text)
     except hook.NotSettings as why:
@@ -513,6 +507,20 @@ def half(name, kind, folder=None, state="checked", why=None, gaps=()):
     return {"name": name, "kind": kind, "folder": folder, "state": state, "why": why, "gaps": list(gaps)}
 
 
+def checked(name, kind, folder, gaps, *of):
+    """One half with its gaps, which gaps(*of) finds. Where they cannot be found the half is given all the same, unfinished, for its first line; then what
+    stands in the way is raised."""
+    try:
+        found = gaps(*of)
+    except globalfiles.ProjectUnreadable:
+        yield half(name, kind, folder, state="unfinished")
+        raise
+    except (TemplateRefused, OSError) as why:
+        yield half(name, kind, folder, state="unfinished")
+        raise Stop(4, f"the template cannot be read: {why}")
+    yield half(name, kind, folder, gaps=found)
+
+
 def halves_of(project, tools, s, seen=(), later=()):
     """The halves of one check, each as it is made: a pair's two, a conductor and its claw, a lone claw or a
     feeler. A half whose name is in seen was checked before, and is only said to be; one in later is
@@ -523,11 +531,7 @@ def halves_of(project, tools, s, seen=(), later=()):
     if feeler and tools:
         raise Stop(2, f"{project} is a feeler, which has no tools project: give its name alone")
     if feeler:
-        try:
-            gaps = feeler_gaps(project, feeler, s)
-        except (TemplateRefused, OSError) as why:
-            raise Stop(4, f"the template cannot be read: {why}")
-        yield half(project, "feeler", feeler, gaps=gaps)
+        yield from checked(project, "feeler", feeler, feeler_gaps, project, feeler, s)
         return
     conductor = conductor_folder(project, s["CODE_DIR"])
     if conductor and not tools:
@@ -555,15 +559,7 @@ def halves_of(project, tools, s, seen=(), later=()):
         if found is None:
             yield half(name, kind, state="not found", why=why)
             continue
-        try:
-            gaps = gaps_of(name, kind, sister, found, s, conductor if kind == "code" else None)
-        except globalfiles.ProjectUnreadable:
-            yield half(name, kind, found[0], state="unfinished")      # its first line is printed, as ever
-            raise
-        except (TemplateRefused, OSError) as why:
-            yield half(name, kind, found[0], state="unfinished")
-            raise Stop(4, f"the template cannot be read: {why}")
-        yield half(name, kind, found[0], gaps=gaps)
+        yield from checked(name, kind, found[0], gaps_of, name, kind, sister, found, s, conductor if kind == "code" else None)
 
 
 def text_of(h):

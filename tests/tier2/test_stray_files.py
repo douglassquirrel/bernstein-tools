@@ -33,7 +33,6 @@ def every_run(world):
     return [world.conform("--all"), world.conduct("start", "--dry-run", "soups-tools"), world.run("--dry-run", "salads")]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_finders_file_in_the_template_is_as_if_it_were_not_there(world, claws):
     before = every_run(world)
     assert [code for code, _out, _err in before] == [0, 0, 0]
@@ -42,7 +41,6 @@ def test_finders_file_in_the_template_is_as_if_it_were_not_there(world, claws):
     assert every_run(world) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("rel, where", [("code/RULES.md", "code/RULES.md"), ("common/version", "common/version"), ("common/global-files", "common/global-files")])
 def test_a_template_file_that_is_no_text_is_named_and_nothing_is_sent_or_made(world, claws, rel, where):
     put(world.template, rel, NOT_TEXT)
@@ -55,7 +53,6 @@ def test_a_template_file_that_is_no_text_is_named_and_nothing_is_sent_or_made(wo
     assert not os.path.exists(os.path.join(world.code, "salads-tools")) and not [c for c in world.calls() if "send" in c["args"]]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_promote_lobster_names_a_template_file_that_is_no_text_and_changes_nothing(world):
     folder = a_feeler(world)
     put(world.template, "code/PLAN.md", NOT_TEXT)
@@ -64,7 +61,6 @@ def test_promote_lobster_names_a_template_file_that_is_no_text_and_changes_nothi
     assert code == 4 and "code/PLAN.md is not plain UTF-8 text" in err and "nothing was" in err and tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @SHUT
 @pytest.mark.parametrize("rel", ["CLAUDE.md", ".claude/settings.json", "RULES.md"])
 def test_one_projects_unreadable_file_is_its_own_fault_and_the_rest_are_checked(world, claws, rel):
@@ -81,7 +77,6 @@ def test_one_projects_unreadable_file_is_its_own_fault_and_the_rest_are_checked(
     assert alone[0] == 4 and alone[2] == f"conform: {why}\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @SHUT
 def test_a_feelers_unreadable_file_is_its_own_fault_too(world, claws):
     folder = lay(world, "agents", "feeler")
@@ -94,7 +89,6 @@ def test_a_feelers_unreadable_file_is_its_own_fault_too(world, claws):
     assert (code, err) == (1, "") and f"agents: cannot be checked\n  {path} cannot be read (Permission denied): check its permissions\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @SHUT
 def test_a_start_says_which_of_the_projects_files_cannot_be_read_and_sends_nothing(world, claws):
     path = os.path.join(claws["soups-tools"], "RULES.md")
@@ -118,7 +112,6 @@ def named(world, claws):
     return claws["soups-tools"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("emptied", [b"", b" \n\t\n\n"])
 def test_an_emptied_global_file_is_behind_and_a_start_puts_it_back_keeping_what_was_there(world, named, emptied):
     folder, right = named, tree(named)["RULES.md"]

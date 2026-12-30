@@ -140,10 +140,7 @@ def render(way, template, s, home, day):
     else:
         values = values_for(NAME, way.half, public=way.public, claws=way.claws, backlog=way.backlog,
                             session=way.session, **usual)
-    try:
-        return render_half(template, way.half, values, way.public)
-    except UnicodeDecodeError:
-        raise TemplateRefused(f"a file in {way.half}/ or common/ is not plain UTF-8 text")
+    return render_half(template, way.half, values, way.public)
 
 
 def check(template, s, home, today):
