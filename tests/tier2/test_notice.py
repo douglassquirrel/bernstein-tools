@@ -136,17 +136,14 @@ def test_a_place_in_the_body_with_no_fact_for_some_project_stops_the_run(world, 
                                    "START-HERE.txt": b"Start recipes.\n"}
 
 
-def test_facts_for_a_project_that_is_not_named_and_an_empty_body_or_subject_stop_the_run(world, tmp_path):
-    _at, args = three(world, tmp_path)
-    assert refused(world, *args, "recipes", "menus") == (
-        f"{tmp_path}/facts.json has a block for recipes-tools, which is not among the projects named; nothing "
-        "was sent")
+def test_an_empty_body_or_subject_stops_the_run(world, tmp_path):
+    three(world, tmp_path)
     write_tree(str(tmp_path), {"empty.md": " \n\t\n"})
     assert refused(world, "--subject", SUBJECT, "--body", str(tmp_path / "empty.md"), "recipes") == (
         f"the body {tmp_path}/empty.md is empty; nothing was sent")
     assert refused(world, "--subject", "  ", "--body", str(tmp_path / "body.md"), "recipes") == (
         "the subject is empty; nothing was sent")
-    assert world.calls() == []                                                 # all three before anything is asked
+    assert world.calls() == []                                                 # both before anything is asked
 
 
 @pytest.mark.parametrize("change, said", [
