@@ -1815,13 +1815,32 @@ def card_of(session, s):
     return stuck.asked_of(stuck.reply_end(s["APP_TRANSCRIPTS"], session["id"]))["tool"] if session["status"] == "waiting" else None
 
 
+class LeftUnopened(Stop):
+    """The end of a restart that says itself how the project is left."""
+
+
 def left_unopened(name, why, once, lines, code=5, after=""):
     """The end of a restart that opens nothing though the project has handed over. why: what is known of its old session; once: what is to be
     waited for first, or None where that session cannot be seen; lines: the restart to run then, and the plain start for where it cannot tell
     either; after: what a stop that failed said."""
     otherwise = "" if once else f"; where that cannot tell either, look in the app, and start it with {lines[1]}, which does not tell its session to carry on"
-    return Stop(code, f"{after}it has handed over and nothing was opened: {why}. No Start was sent, and nobody is on duty for {name} until the next "
-                      f"one is opened: {f'{once}, ' if once else ''}run {lines[0]}{otherwise}")
+    return LeftUnopened(code, f"{after}it has handed over and nothing was opened: {why}. No Start was sent, and nobody is on duty for {name} until the next "
+                              f"one is opened: {f'{once}, ' if once else ''}run {lines[0]}{otherwise}")
+
+
+def refused_after_handover(stopped, project, old, lines, s, env, sleep):
+    """The end of a restart whose start was refused once the project had handed over. Another session may have been opened there meanwhile, which may be why:
+    then nobody is said to be missing, and no line is given that would stop that one. old: the ids of the sessions that have handed over."""
+    name = project.name
+    found, unread = read_live(s, env) if project.session == "code" else ({}, None)
+    entry = duty_now(name, s, env, sleep)
+    if entry is not None and fresh(entry) or [x for x in live.there(found or {}, project.folder) if x["id"] not in old]:
+        return Stop(stopped.code, f"{stopped.message}\nconduct: {name} has handed over, and another session has been opened there meanwhile: nothing was started, "
+                                  "and that one goes on")
+    if unread or entry is None:
+        return Stop(stopped.code, f"{stopped.message}\nconduct: {name} has handed over and nothing was started; whether another session has been opened there "
+                                  "meanwhile is not known: look with conduct status first")
+    return left_unopened(name, stopped.message, "once that is put right", lines, stopped.code)
 
 
 def left_to_tool(s, name, sent, now):
@@ -1866,14 +1885,28 @@ def judged_by_mail(name, s, env, judge):
 def as_it_counts(name, entry, there, s, env):
     """The entry of a project in the duty listing, as it counts for the sessions alive in its folder (`there`; None where they are not known). The listing
     says only that nobody is on duty and that a handover waits, not whose it is: where a session there is known to have been opened since, that one has
-    handed nothing over, and the entry is given as that of a project whose handover does not wait. Where the mail cannot be read, the entry stands."""
+    handed nothing over, and the entry is given as that of a project whose handover does not wait, with the id of that one as `earlier`. Where the mail
+    cannot be read, the entry stands."""
     if not there or not handed_over(entry):
         return entry
+
+    def earlier(mail):
+        since = any(beside.opened_since(as_it_began(session, s), mail, name) for session in there)
+        return succession.handover(mail, name, None)[0]["id"] if since else None
     try:
-        since = judged_by_mail(name, s, env, lambda mail: any(beside.opened_since(as_it_began(session, s), mail, name) for session in there))
+        found = judged_by_mail(name, s, env, earlier)
     except Stop:
         return entry
-    return {**entry, "handover_waiting": False} if since else entry
+    return {**entry, "handover_waiting": False, "earlier": found} if found else entry
+
+
+def handed_over_since(name, entry, earlier, s, env):
+    """Whether a project has handed over by a newer handover than the one with the id `earlier`, which is no answer; Stop where its mail cannot be read.
+    Who is alive is not asked: a session that is gone may have left none."""
+    if not handed_over(entry):
+        return False
+    newest = judged_by_mail(name, s, env, lambda mail: succession.handover(mail, name, None)[0])
+    return newest is not None and newest["id"] != earlier
 
 
 def quiet_beside(project, there, waited, lines, s, env, now):
@@ -3365,7 +3398,13 @@ def stop(a, s, env, today, out, err, sleep):
 
     def passed_over(name, entry):
         """What is said of a mailbox no Stop is sent to: with what is alive there, where that is known."""
+        if name in since and a.no_ring:
+            return (f"{name}: {sessions_alive(bells.alive.there(name))}, opened since the handover that waits, which is an earlier session's. It has handed "
+                    "nothing over; with --no-ring it was sent no Stop.\n")
         said = bells.refused(name, entry, "stop it")
+        if said and name in since:                  # one that is known to be at work is left: the run does not end well
+            bells.failed.append(said.rstrip("\n"))
+            return ""
         if said or not stale(entry):
             return said
         there, unread, on = bells.alive.there(name), bells.alive.unread, bells.alive.on
@@ -3384,7 +3423,8 @@ def stop(a, s, env, today, out, err, sleep):
 
     listed = boxes
     boxes = {n: bells.counts(n, m) if (a.all or n == a.project) and not own(n, s) else m for n, m in listed.items()}
-    since = [n for n in boxes if boxes[n] is not listed[n]]         # a session there was opened since the handover that waits: that one is no answer
+    earlier = {n: m["earlier"] for n, m in boxes.items() if m.get("earlier")}
+    since = list(earlier)           # a session there was opened since the handover that waits: that one is no answer
     over = []
     a.boxes, a.alive = boxes, bells.alive
     if a.all:
@@ -3395,7 +3435,7 @@ def stop(a, s, env, today, out, err, sleep):
             for name in over:
                 ends.choose(name, out)
         if not targets and not ends.open:
-            out.write(passed + ("" if bells.unseen or a.untold else "Nobody is on duty anywhere but bernstein: nothing to stop.\n"))
+            out.write(passed + ("" if bells.unseen or a.untold or since else "Nobody is on duty anywhere but bernstein: nothing to stop.\n"))
             finish()
             return
     else:
@@ -3468,10 +3508,18 @@ def stop(a, s, env, today, out, err, sleep):
     watched = a.told if a.wait is not None else []
     while True:
         try:
-            boxes, unread, now = listing(s, env, sleep), None, Alive(s, env)
-            boxes.update({n: bells.counts(n, boxes[n], now) for n in since if n in boxes})
+            boxes, unread = listing(s, env, sleep), None
         except Stop as stopped:             # a look that failed ends no wait: the next one may not
             unread = stopped.message
+        not_known = []                      # of those opened since: whose mail did not say whether the handover that waits is a new one
+        for n in since if unread is None else ():
+            try:
+                answered = handed_over_since(n, boxes.get(n), earlier[n], *bells.alive.on.of(n))
+            except Stop as stopped:
+                answered = False
+                not_known.append(f"whether {n} has handed over by now is not known ({first_line(stopped)})")
+            if n in boxes and not answered:
+                boxes[n] = {**boxes[n], "handover_waiting": False}
         left = [n for n in watched if not handed_over(boxes.get(n))]
         if bells.later:
             bells.look_again(sleep, out)
@@ -3485,7 +3533,7 @@ def stop(a, s, env, today, out, err, sleep):
         if waited >= waiting:
             late = [f"after {waiting} seconds, still on duty: {', '.join(left)}"
                     + (f", when the duties were last read: they cannot be read now ({unread})" if unread else "")] if left else []
-            finish([*late, *ends.still_open(waiting)])
+            finish([*late, *not_known, *ends.still_open(waiting)])
         sleep(WAIT_STEP)
         waited += WAIT_STEP
 
@@ -4675,13 +4723,12 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
                           f"this link:\n  {link}\nWhere you know that there is neither, run {lines[1]} --again, which does not tell its session to "
                           "carry on")
     counted = as_it_counts(a.project, entry, live.there(found or {}, project.folder), s, env)
-    opened_since, entry = counted is not entry, counted
+    earlier, entry = counted.get("earlier"), counted
 
     def has_handed_over():
         """Whether the project has handed over by now. Where its session was opened since an earlier handover, that one does not count."""
         now = listing(s, env, napping).get(a.project)
-        there = live.there(read_live(s, env)[0] or {}, project.folder) if opened_since else ()
-        return handed_over(as_it_counts(a.project, now, there, s, env))
+        return handed_over_since(a.project, now, earlier, s, env) if earlier else handed_over(now)
 
     def after_the_stop(code=None, said=""):
         """has_handed_over, or the end where that cannot be read now; code and said: those of a Stop that failed."""
@@ -4749,7 +4796,12 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
             say(f"Its old session has left its folder, after {said} seconds.")
         elif how == "alive":
             old = starting.restarting = old | {x["id"] for x in there}
-            starting.old_said = quiet_beside(project, there, said, lines, s, env, now_of())
+            try:
+                starting.old_said = quiet_beside(project, there, said, lines, s, env, now_of())
+            except LeftUnopened:
+                raise
+            except Stop as stopped:
+                raise left_unopened(a.project, stopped.message, "once that is put right", lines, stopped.code)
             say(f"Its old session is still alive after {said} seconds, and does nothing any more: {the_opening} beside it.")
     found, unread = read_live(s, env) if on_the_mac else (None, None)
     before = old | {x["id"] for there in (found or {}).values() for x in there}
@@ -4763,7 +4815,7 @@ def restart(a, s, env, today, out, err, sleep, clock=None):
     except Stop as stopped:
         sent = getattr(starting, "start_sent", False)
         if sent is False:
-            raise left_unopened(a.project, stopped.message, "once that is put right", lines, stopped.code)
+            raise refused_after_handover(stopped, project, old, lines, s, env, napping)
         raise Stop(stopped.code, f"{stopped.message}\nconduct: {a.project} has handed over and nobody is on duty for it; its Start {'was' if sent else 'may have been'} "
                                  f"sent: open its form with this link, or tell Squirrel:\n  {link}")
     if left_to_the_tool:
@@ -4824,10 +4876,13 @@ def new_session(s, env, project, before, link, opening, reopen, say, napping, ag
                 say(f"A new session, {named}, is alive in {there_folder}, not in {project.name}'s folder "
                     f"({project.folder}): if it is the restarted one, it was opened in the wrong folder.")
         if reopen <= waited < opening and not reopened and not told and not untold and not beginning and found is not None:
-            run(["open", link], env, "open")       # the same link once more; never a second Start (Settled 208)
             reopened = True
-            say(f"No new session is alive {reopen} seconds after the link was opened: opened the same link once more"
-                f"{again}.")
+            try:
+                run(["open", link], env, "open")       # the same link once more; never a second Start (Settled 208)
+                say(f"No new session is alive {reopen} seconds after the link was opened: opened the same link once more"
+                    f"{again}.")
+            except Stop as stopped:
+                say(f"The form could not be opened a second time ({first_line(stopped)}): still waiting for the first.")
         if waited >= opening:
             break
         napping(WAIT_STEP)

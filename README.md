@@ -2925,6 +2925,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 30 December 2026 (gardener's four points on the notes below): `conduct stop` now **ends with 6 where it passes over a session known not to have handed over** (an old one and one opened since in the
+  same folder), no longer with 0, and with `--no-ring` names one opened since. In a wait, a look that fails does not make an old handover an answer, and a session closed without a handover is not said
+  to have handed over (exit 5). `conduct restart` refused because another session was opened meanwhile says so, and gives no line that would stop that one; a form that cannot be opened a second time
+  ends no wait.
 - 30 December 2026 (Request 133, points 2 and 3): **`conduct restart` that fails once the project has handed over says so:** that nobody is on duty for it, and whether its Start was sent, may have been
   or was not, with the line to run or the form's link; the exit code is that of what failed. **`conduct cancel` ends the process first** and reads the duties and the mail after that, one second later:
   a Stop that went out in between is withdrawn. It names a `conduct stop --all` that still runs, which it does not end, and where the processes cannot be listed and no Stop is found it ends with 4,

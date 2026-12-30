@@ -1,7 +1,6 @@
 """conduct restart says that nobody is on duty whatever goes wrong once the project has handed over, and what became of the Start (PLAN.md, Request
 133, point 2). Everything is invented."""
 
-import pytest
 from test_conduct import opened
 from test_conduct_restart import handing_over, soups, subjects
 from test_conduct_restart_model import text_of
@@ -14,7 +13,6 @@ AGAIN = (f". No Start was sent, and nobody is on duty for {NAME} until the next 
 MEANWHILE = f"conduct: {NAME} has handed over, and another session has been opened there meanwhile: nothing was started, and that one goes on\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_start_refused_because_another_was_opened_meanwhile_says_that_and_gives_no_line_that_would_stop_it(world):
     folder = soups(world)
     code, _out, err = world.conduct("restart", NAME, sleep=handing_over(world, folder, after=0))
@@ -22,7 +20,6 @@ def test_a_start_refused_because_another_was_opened_meanwhile_says_that_and_give
     assert err.endswith(MEANWHILE) and "nobody is on duty" not in err and "run conduct restart" not in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_same_where_it_is_on_duty_already(world, monkeypatch):
     folder = soups(world)
     refusing(world, monkeypatch, lambda: world.listing([entry(NAME, "fresh")]))
@@ -45,7 +42,6 @@ def test_a_start_that_is_refused_for_something_else_says_that_nobody_is_on_duty_
     assert code == 3 and err == "conduct: it has handed over and nothing was opened: the hook is a folder, not a file" + AGAIN
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_it_cannot_be_seen_whether_another_is_there_no_line_is_given(world, monkeypatch):
     folder = soups(world)
     refusing(world, monkeypatch, lambda: world.fail("claude:agents"))
@@ -55,7 +51,6 @@ def test_where_it_cannot_be_seen_whether_another_is_there_no_line_is_given(world
                    "there meanwhile is not known: look with conduct status first\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_mail_that_cannot_be_read_before_the_next_is_opened_beside_the_old_one(world):
     folder = soups(world)
     sleep = handing_over(world, folder, then_new=False, old_for=None)
@@ -64,7 +59,6 @@ def test_mail_that_cannot_be_read_before_the_next_is_opened_beside_the_old_one(w
     assert err.startswith(f"conduct: it has handed over and nothing was opened: lobster-mail check for {NAME} failed (exit 1)") and err.endswith(AGAIN)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_form_that_does_not_open_the_second_time_ends_no_wait(world):
     folder = soups(world)
     sleep = handing_over(world, folder, then_new=False)
