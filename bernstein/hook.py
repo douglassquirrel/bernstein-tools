@@ -2,7 +2,8 @@
 its mail when it starts (PLAN.md, "A ganglion on the Mac: SESSION=code", step 5).
 
 conform asks every pair for it. conduct start puts the template's file in a non-code project or a feeler whose
-session is a Claude Code one and whose file lacks the hook, keeping the file it replaces in the project's _to_delete/.
+session is a Claude Code one and whose file lacks the hook, or puts the template's hooks in beside what the file holds
+(with_mail), keeping the file as it was in the project's _to_delete/.
 
 The same file holds lobster-tools' script guard, a PreToolUse hook for Bash (PLAN.md, "The script guard in every
 project on the Mac"): guard_of, guard_state and with_guard find it, judge it against the template's and put it in.
@@ -84,11 +85,21 @@ class NotSettings(Exception):
     """A settings file a hook cannot be put in: not JSON, not an object, or hooks not in Claude Code's form."""
 
 
+def parted(entry, word):
+    """(the hooks of one entry whose command the pattern word finds, its others); two empty lists where it is no entry."""
+    hooks = entry.get("hooks") if isinstance(entry, dict) else None
+    found = [isinstance(h, dict) and isinstance(h.get("command"), str) and bool(word.search(h["command"])) for h in hooks] if isinstance(hooks, list) else []
+    return [h for h, ours in zip(hooks or [], found) if ours], [h for h, ours in zip(hooks or [], found) if not ours]
+
+
 def runs(entry, word):
     """Whether one hook entry runs a command that the pattern word finds."""
-    hooks = entry.get("hooks") if isinstance(entry, dict) else None
-    return isinstance(hooks, list) and any(
-        isinstance(h, dict) and isinstance(h.get("command"), str) and word.search(h["command"]) for h in hooks)
+    return bool(parted(entry, word)[0])
+
+
+def holds(entry, wanted, word):
+    """Whether an entry runs the wanted one's command just as that does, whatever the project runs beside it in the same entry."""
+    return runs(entry, word) and parted(entry, word)[0] == parted(wanted, word)[0] and dict(entry, hooks=None) == dict(wanted, hooks=None)
 
 
 def entries_of(text, event):
@@ -116,20 +127,21 @@ def first_of(text, event, word):
 
 
 def state_of(text, template_text, event, word):
-    """"right" (the project's file has the template's entry), "older" (another such entry), "absent", or "none"
+    """"right" (the project's file runs the template's command as the template does), "older" (another such command), "absent", or "none"
     (the template has none, so there is nothing to put in). NotSettings for a file it cannot be put in."""
     wanted = first_of(template_text, event, word)
     _data, entries = entries_of(text, event)
     if wanted is None:
         return "none"
-    if wanted in (entries or []):
+    if any(holds(entry, wanted, word) for entry in entries or []):
         return "right"
     return "older" if any(runs(entry, word) for entry in entries or []) else "absent"
 
 
 def with_entry(text, template_text, event, word):
     """The settings file's text with the template's entry put in: an older one replaced where it was, or the
-    template's appended to the event's list (made if there is none). Every other key and value is kept; the text
+    template's appended to the event's list (made if there is none). What the project runs in the older one's entry
+    beside it keeps an entry of its own there, with its matcher. Every other key and value is kept; the text
     is written as JSON with a two-space indent and a newline at the end."""
     wanted = first_of(template_text, event, word)
     data, entries = entries_of(text, event)
@@ -138,7 +150,8 @@ def with_entry(text, template_text, event, word):
     if at is None:
         entries.append(wanted)
     else:
-        entries[at] = wanted
+        own = parted(entries[at], word)[1]
+        entries[at:at + 1] = [wanted] + ([dict(entries[at], hooks=own)] if own else [])
     data.setdefault("hooks", {})[event] = entries
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
@@ -156,6 +169,39 @@ def guard_state(text, template_text):
 def with_guard(text, template_text):
     """with_entry for the script guard."""
     return with_entry(text, template_text, "PreToolUse", GUARD_WORD)
+
+
+# The lobster-mail start hook itself, where a settings file without it holds settings of the project's own.
+
+MAIL_WORD = re.compile(r'(?:^|[/\s"\'])lobster-mail["\']?\s+start(?=\s)')
+
+
+def with_allowed(text, template_text):
+    """The settings file's text with the template's permissions.allow lines that it lacks, by which a session may run lobster-mail unasked; as it is where
+    its permissions are not in Claude Code's form."""
+    data, permissions = json.loads(text), json.loads(template_text).get("permissions")
+    wanted = permissions.get("allow") if isinstance(permissions, dict) else None
+    own = data.get("permissions", {})
+    allowed = own.get("allow", []) if isinstance(own, dict) else None
+    if not wanted or not isinstance(wanted, list) or not isinstance(allowed, list):
+        return text
+    data["permissions"] = dict(own, allow=allowed + [line for line in wanted if line not in allowed])
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def with_mail(text, template_text):
+    """The settings file's text with every hook of the template's that it lacks or has in older words, the lobster-mail start hook first, beside what it
+    holds; None where they cannot be put in: nothing in a text that is NotSettings is in force, and a template may name the mail hook in no entry."""
+    try:
+        if first_of(template_text, "SessionStart", MAIL_WORD) is None:
+            return None
+        text = with_entry(text, template_text, "SessionStart", MAIL_WORD)
+        for state_in, put_in in ((guard_state, with_guard), (compact_state, with_compact)):
+            if state_in(text, template_text) in ("absent", "older"):
+                text = put_in(text, template_text)
+        return with_allowed(text, template_text)
+    except NotSettings:
+        return None
 
 
 def compact_of(text):

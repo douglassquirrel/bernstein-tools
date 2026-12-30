@@ -150,11 +150,12 @@ LEFT_WHY = {"foreign": "a file of the project's own is there, not a copy of the 
 
 
 def start_message(brief, today, name, updated=(), kept=None, can_rename=True, hook_kept=False, guard=None,
-                  compact=None, added=(), left=(), old=""):
+                  compact=None, added=(), left=(), old="", hooks_in=False):
     """The body of the Start message: follow START-HERE.txt, name the session (a Claude Code session can
     give itself its name; a Claude Cowork session cannot), say which global files bernstein has just
     replaced, and whether it has just put the mail hook in .claude/settings.json (hook_kept: None when
-    there was no such file, or where in the project the file it replaced is kept), and what it has just done
+    there was no such file, or where in the project the file as it was is kept; hooks_in: the template's hooks went in beside
+    what it held), and what it has just done
     about the script guard and the compaction hook (guard, compact: None, or ("added" or "updated", where the file
     as it was is kept) or ("put", None)), then the brief or wait. old: beside.message, where an old session is still there."""
     text = (f"Start (from bernstein, {day(today)}).\n\n"
@@ -188,6 +189,10 @@ def start_message(brief, today, name, updated=(), kept=None, can_rename=True, ho
     if hook_kept is None:
         text += ("bernstein put the lobster-mail start hook in .claude/settings.json just before this session "
                  "started:\nthere was no such file. Say so in the diary, and commit it with your next commit.\n\n")
+    elif hooks_in:
+        text += ("bernstein put the template's hooks in .claude/settings.json just before this session started, keeping every\n"
+                 f"other setting in it: it had no lobster-mail start hook for this mail root. The file as it was is\n{hook_kept}. "
+                 "Say so in the diary, and commit it with your next commit.\n\n")
     elif hook_kept:
         text += ("bernstein replaced .claude/settings.json with the template's just before this session started: "
                  f"it had\nno lobster-mail start hook for this mail root. The file as it was is\n{hook_kept}: "
@@ -1465,9 +1470,10 @@ UNSENT = "nothing was sent or opened"
 
 def mail_hook(project, s, env, today):
     """What conduct start is to do about the lobster-mail start hook of a non-code project or a feeler whose
-    session is a Claude Code one: (what it found, the template's file to write or None, where the file there now would
-    be kept or None). Found: "right" (left alone), "missing" (the template's is written) or "wrong" (the
-    file is kept and replaced). Stops when the file is not a plain file, or the template cannot give the hook."""
+    session is a Claude Code one: (what it found, the text to write or None, where the file there now would
+    be kept or None). Found: "right" (left alone), "missing" (the template's is written), "without" (the template's hooks go in
+    beside what the file holds) or "wrong" (no hook can be put in it: it is kept and the template's file written). Stops when the file is not a plain
+    file, or the template cannot give the hook."""
     path = os.path.join(project.folder, hook.REL)
     unread = f"a Claude Code session there would not read its mail when it starts: {UNSENT}"
     try:
@@ -1492,8 +1498,15 @@ def mail_hook(project, s, env, today):
     if lacks:
         raise Stop(4, f"{lacks}, so a Claude Code session in {project.folder} would not read its mail when it "
                       f"starts: {UNSENT}")
-    kept = hook.kept_place(project.folder, f"{today:%Y-%m-%d-%H%M}") if found == "wrong" else None
-    return found, text, kept
+    if found == "missing":
+        return found, text, None
+    kept = hook.kept_place(project.folder, f"{today:%Y-%m-%d-%H%M}")
+    try:
+        with open(path, encoding="utf-8") as f:
+            put_in = hook.with_mail(f.read(), text)
+    except UnicodeDecodeError:
+        put_in = None
+    return (found, text, kept) if put_in is None else ("without", put_in, kept)
 
 
 def template_settings(project, s, env, today):
@@ -1512,7 +1525,7 @@ def script_guard(project, s, env, today, hook_found):
     project or a ganglion on the Mac (PLAN.md, "The script guard in every project on the Mac", Settled 178, 179):
     (what it found,
     the text to write or None, where the file there now would be kept or None). Found: "right" (left alone),
-    "by-hook" (the mail hook's step writes the template's whole file, which brings the guard), "none" (the
+    "by-hook" (the mail hook's step brings the guard: the template's whole file, or all its hooks), "none" (the
     template has no guard), "absent" or "older" (the guard is put in, the old file kept), or "missing" (there is no
     file: the template's is written). Stops when the file is a folder, a link, or not one the guard can be put in."""
     if hook_found != "right":
@@ -2122,6 +2135,9 @@ def start(a, s, env, today, out, err, sleep):
             out.write(f"Would leave as it is in {project.folder}: {rel} ({why})\n")
         if hook_found == "missing":
             out.write(f"Would put the lobster-mail start hook in {hook_path}, which is not there.\n")
+        elif hook_found == "without":
+            out.write(f"Would put the template's hooks in {hook_path}, which has no lobster-mail start hook for {s['MAIL_ROOT']}, beside what it holds, "
+                      f"keeping the file as it is in {hook_kept}\n")
         elif hook_found == "wrong":
             out.write(f"Would replace {hook_path}, which has no lobster-mail start hook for {s['MAIL_ROOT']}, with "
                       f"the template's, keeping the file as it is in {hook_kept}\n")
@@ -2199,7 +2215,10 @@ def start(a, s, env, today, out, err, sleep):
         except replacing.NotReplaced as why:
             raise Stop(4, f"the lobster-mail start hook could not be put in {hook_path} {why}: "
                           f"{UNSENT}")
-        if hook_kept:
+        if hook_found == "without":
+            out.write(f"Put the template's hooks in {hook_path}, which had no lobster-mail start hook for {s['MAIL_ROOT']}, beside what it held (the file as "
+                      f"it was is in {hook_kept}).\n")
+        elif hook_kept:
             out.write(f"Replaced {hook_path}, which had no lobster-mail start hook for {s['MAIL_ROOT']}, with the "
                       f"template's (the file as it was is in {hook_kept}).\n")
         else:
@@ -2243,7 +2262,7 @@ def start(a, s, env, today, out, err, sleep):
         return ("added" if found == "absent" else "updated"), os.path.relpath(kept_at, project.folder)
 
     said = False if hook_found == "right" else hook_kept and os.path.relpath(hook_kept, project.folder)
-    body = start_message(brief, today, name, updated, kept, can_rename=project.session == "code", hook_kept=said,
+    body = start_message(brief, today, name, updated, kept, can_rename=project.session == "code", hook_kept=said, hooks_in=hook_found == "without",
                          added=added, left=left, old=old_said,
                          guard=said_of(guard_found, guard_text, guard_kept),
                          compact=said_of(compact_found, compact_text, compact_kept))

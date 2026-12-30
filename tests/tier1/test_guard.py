@@ -59,11 +59,14 @@ def test_the_guard_is_added_beside_every_other_hook_and_setting_and_nothing_else
     assert hook.guard_state(added, TEMPLATE) == "right"
 
 
+def test_a_template_that_names_the_mail_hook_outside_its_hooks_has_none_to_put_in_beside_a_projects_settings():
+    assert hook.with_mail("{}", '{"command": "lobster-mail start --project x --root /m"}') is None
+
+
 OLD = {"type": "command", "command": "/old/script-guard"}
 CHECK = {"type": "command", "command": "/own/check", "timeout": 5}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("entry, after", [
     ({"matcher": "Bash", "hooks": [OLD, CHECK]}, [GUARD, {"matcher": "Bash", "hooks": [CHECK]}]),
     ({"matcher": "Bash|Edit", "hooks": [CHECK, OLD]}, [GUARD, {"matcher": "Bash|Edit", "hooks": [CHECK]}])])
@@ -74,7 +77,6 @@ def test_a_projects_own_command_in_the_same_entry_as_an_older_guard_is_kept_as_i
     assert json.loads(changed) == {"hooks": {"PreToolUse": after}} and hook.guard_state(changed, TEMPLATE) == "right"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_templates_guard_with_a_projects_own_command_beside_it_is_right_and_with_another_matcher_is_not():
     both = GUARD["hooks"] + [CHECK]
     assert hook.guard_state(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": both}]}}), TEMPLATE) == "right"

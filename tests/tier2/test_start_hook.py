@@ -57,7 +57,6 @@ FULL = {"hooks": {"SessionStart": [json.loads(HOOK)["hooks"]["SessionStart"][0],
 CHECK = {"type": "command", "command": "/own/check"}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("own, after", [
     ({}, FULL),
     ({"env": {"WHISPER": "/opt/é"}, "permissions": {"deny": ["Bash(rm:*)"], "allow": ["Bash(ls:*)"]}},
@@ -229,7 +228,7 @@ def test_a_settings_file_that_is_a_folder_or_a_link_is_left_alone_and_the_start_
 
 
 def test_the_hook_and_the_global_files_are_both_brought_and_both_said(world):
-    folder, hook = on_the_mac(world, "{}\n")
+    folder, hook = on_the_mac(world, "no json\n")
     write_tree(world.template, {"common/global-files": "RULES.md\nSTART-HERE.txt\n",
                                 "non-code/RULES.md": "Rules v2 for {{NAME}}.\n",
                                 "non-code/START-HERE.txt": "Start {{NAME}}.\n"})
@@ -240,7 +239,7 @@ def test_the_hook_and_the_global_files_are_both_brought_and_both_said(world):
     code, out, err = world.conduct("start", "recipes")
     assert (code, err) == (0, "")
     files = tree(folder)
-    assert (files["RULES.md"], files[REL], files[KEPT]) == (b"Rules v2 for recipes.\n", hook.encode(), b"{}\n")
+    assert (files["RULES.md"], files[REL], files[KEPT]) == (b"Rules v2 for recipes.\n", hook.encode(), b"no json\n")
     assert files["_to_delete/before-global-update-2026-10-18-0940/RULES.md"] == b"Rules v1.\n"
     assert out.startswith(f"Brought up to date in {folder}: RULES.md (the old copies are in ")
     assert f"\nReplaced {folder}/{REL}, which had no lobster-mail start hook" in out

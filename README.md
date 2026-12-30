@@ -506,9 +506,11 @@ such a project:
 - **The mail hook.** A Claude Code session reads its mail by the `lobster-mail start` hook in
   `.claude/settings.json`, so `start` looks at that file first. One that has the hook for this mail root
   is left alone, whatever else it holds. With no file, the template's is written. A file without the hook
-  is copied whole to the project's `_to_delete/before-hook-<stamp>/.claude/settings.json` and the template's
-  written, and the Start message tells the session where the old file is, so that it can carry its own
-  settings across. The dry run says which of the three it found and writes nothing. `start` stops (exit 3)
+  is copied whole to the project's `_to_delete/before-hook-<stamp>/.claude/settings.json`, and **the template's hooks go in
+  beside what it holds** (since 30 December 2026; the whole file was replaced before): every hook of the template's that it lacks or
+  has in older words, and the template's `permissions.allow` lines; the project's own settings, hooks and `deny` lines stay. Only a file that no hook can be
+  put in (not JSON, say, so that nothing in it is in force) is replaced whole. The Start message tells the session where the old file is.
+  The dry run says what it found and writes nothing. `start` stops (exit 3)
   if the file is a folder, a link or unreadable, and (exit 4) if the template has no
   `non-code/.claude/settings.json` or its hook does not name this mail root; nothing is then sent or
   opened. `--facts-to` records the global files only, not the hook.
@@ -535,7 +537,7 @@ Nothing was committed and nothing was sent: demo is owed a notice by mail of thi
 $ ./conduct start --dry-run demo
 ...
 Would bring up to date in /Users/me/projects/non-code/demo: LOBSTER-RULES.md, START-HERE.txt
-Would replace /Users/me/projects/non-code/demo/.claude/settings.json, which has no lobster-mail start hook for /Users/me/projects/mail, with the template's, keeping the file as it is in /Users/me/projects/non-code/demo/_to_delete/before-hook-2026-11-15-1305/.claude/settings.json
+Would put the template's hooks in /Users/me/projects/non-code/demo/.claude/settings.json, which has no lobster-mail start hook for /Users/me/projects/mail, beside what it holds, keeping the file as it is in /Users/me/projects/non-code/demo/_to_delete/before-hook-2026-11-15-1305/.claude/settings.json
 Would open:
   claude://code/new?folder=%2FUsers%2Fme%2Fprojects%2Fnon-code%2Fdemo&q=Before%20you%20press%20send%3A%20set%20the%20model...
 The form will say: Before you press send: set the model to Opus and the effort to High.
@@ -762,13 +764,14 @@ entry in that half's `.claude/settings.json` (`code/`, `non-code/` or `feeler/`)
 `session-check` with the word `compacted` after it. Entries are told apart by that command, never by their
 matcher, so the lobster-mail start hook's entry and any hook of the project's own are never touched.
 
+- **A command of the project's own in the same entry** as an older guard or compaction hook is kept, in an entry of its own (since 30 December 2026).
 - **Right, absent, older, refused:** as for the script guard, above. An absent hook is added at the end of
   `hooks.SessionStart`, after the lobster-mail start hook; an older one is replaced where it was. The file as it
   was is kept whole in `_to_delete/before-compact-<stamp>/.claude/settings.json`, and the Start message tells the
   session. A file whose `SessionStart` hooks are not a list is refused (exit 3) with nothing written, sent or opened.
 - **The order:** the mail hook, then the guard, then this, on the file as the steps before leave it. Where an
-  earlier step writes the template's whole file (no file at all, or a ganglion or feeler on the Mac without the
-  mail hook), that file brings the compaction hook and nothing more is said. A start that adds both the guard and
+  earlier step writes the template's whole file or all its hooks (no file at all, or a ganglion or feeler on the Mac without the
+  mail hook), that brings the compaction hook and nothing more is said. A start that adds both the guard and
   this hook keeps two copies of the file: as it was, in `before-guard-…`, and with the guard, in `before-compact-…`.
 - **The template has none:** nothing is added, and the start says "The template's code/.claude/settings.json has
   no compaction hook: none was added." (`none would be added` in the dry run).
@@ -2879,6 +2882,11 @@ real ones.
 
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md).
 
+- 30 December 2026 (Request 130, first piece): **what one stray file, one shut file or one passer-by could spoil.** A `.DS_Store` in the template is passed over, and a
+  template file that is no text is named. **`conform --all`** goes on past a project with a file that cannot be read ("cannot be checked"), where it blamed the template and
+  stopped. **`local-history`** run again on a history that was only begun goes on with it. **`rename-lobster` and `promote-lobster`** hold the project's start lock, refuse while a
+  Start of the last ten minutes waits unread, and look once more who is there just before they move. **`conduct start`** puts the template's hooks in beside a project's own
+  settings, and puts back a global file that was emptied.
 - 30 December 2026 (Request 134, first piece): **podium says what became of each press where it was pressed.** Escape no longer closes the dialog of the
   Projects page while it is sending, and an answer for one project never stands in another's dialog. **Where no answer comes** it says "No answer came (…).
   It may be under way: look in Activity before you send it again." and has no Send, where it said that podium was not answering. On the strip the button
