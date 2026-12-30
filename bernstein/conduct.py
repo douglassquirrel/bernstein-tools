@@ -5978,24 +5978,25 @@ def rods_in(a, kept, s, env, now, out, err, sleep):
     records, why = atwork.load(s["AT_WORK"])
     if why:
         raise Stop(4, f"{why}: nothing was set")
-    boxes = listing(s, env, sleep)
+    boxes, hidden = listing_of_each(s, env, sleep)
     names = [name for name, record in sorted(records.items()) if record["on"] and not own(name, s)]
+    doubted = {name: hidden[name] for name in names if name in hidden}
     unread = {name: unplaced(name, entry, s, env) for name, entry in sorted(boxes.items())
               if name not in names and not own(name, s) and entry.get("pace") != "relaxed"}
     unread = {name: why for name, why in unread.items() if why}
     if not names:
         out.write("Nobody is on the list of who is expected at work: nobody's pace was set.\n")
-    names = [name for name in names if to_be_set(name, boxes.get(name), a.way, kept, out)]
+    names = [name for name in names if name not in doubted and to_be_set(name, boxes.get(name), a.way, kept, out)]
     if a.dry_run:
         out.write("".join(f"Would not set the pace of {name}, which is on duty, since it cannot be read ({why}).\n" for name, why in unread.items()))
-        would_set(names, "relaxed", "in, so that conduct check leaves the relaxed pace alone", out)
+        would_set(names, "relaxed", "in, so that conduct check leaves the relaxed pace alone", out, doubted)
         return
     prints.last_look(err)
     try:                                # kept before the first pace is set, or a check that looks meanwhile would set it back
         after = rods.keep(s["RODS"], lambda held: rods.went_in(held, names, now))
     except rods.NotKept as refused:
         raise Stop(4, f"{refused}: nothing was set")
-    failed = set_paces(names, "relaxed", s, env, out)
+    failed = {**set_paces(names, "relaxed", s, env, out), **doubted}
     out.write(f"The rods are in since {succession.said(after['since'], now)}. conduct check leaves the relaxed pace alone until: conduct rods out\n")
     wrong = [not_set(failed, "relaxed")] if failed else []
     if unread:
@@ -6007,13 +6008,14 @@ def rods_in(a, kept, s, env, now, out, err, sleep):
 
 
 def rods_out(a, kept, s, env, now, out, err, sleep):
-    boxes = listing(s, env, sleep)
-    names = [name for name in kept["set"] if to_be_set(name, boxes.get(name), a.way, kept, out)]
+    boxes, hidden = listing_of_each(s, env, sleep)
+    doubted = {name: hidden[name] for name in kept["set"] if name in hidden}
+    names = [name for name in kept["set"] if name not in doubted and to_be_set(name, boxes.get(name), a.way, kept, out)]
     if a.dry_run:
-        would_set(names, "normal", "out", out)
+        would_set(names, "normal", "in still, for the one in doubt" if len(doubted) == 1 else "in still, for those in doubt" if doubted else "out", out, doubted)
         return
     prints.last_look(err)
-    failed = set_paces(names, "normal", s, env, out)
+    failed = {**set_paces(names, "normal", s, env, out), **doubted}
     wrong = [not_set(failed, "normal")] if failed else []
     try:                                # those that failed stay set, so that a second run takes them up and the check leaves them alone till then
         rods.keep(s["RODS"], lambda held: {**held, "set": sorted(failed)} if failed else rods.went_out(now))
@@ -6024,10 +6026,12 @@ def rods_out(a, kept, s, env, now, out, err, sleep):
     out.write(f"The rods are out (they were in since {succession.said(kept['since'], now)}).\n")
 
 
-def would_set(names, level, kept_as, out):
-    """The dry run's words for the paces and for what would be kept."""
+def would_set(names, level, kept_as, out, doubted):
+    """The dry run's words for the paces and for what would be kept. Stops with those of whom it cannot be told who is on duty there: {name: why}."""
     out.write("".join(f"Would set the pace of {name} to {level}.\n" for name in names)
               + f"Would keep that the rods are {kept_as}.\nDry run: nothing was set or kept.\n")
+    if doubted:
+        raise Stop(4, not_set(doubted, level, "would not"))
 
 
 def set_paces(names, level, s, env, out):
@@ -6043,8 +6047,8 @@ def set_paces(names, level, s, env, out):
     return failed
 
 
-def not_set(failed, level):
-    return (f"the pace of {factorycheck.plural(len(failed), 'project')} could not be set to {level}: "
+def not_set(failed, level, how="could not"):
+    return (f"the pace of {factorycheck.plural(len(failed), 'project')} {how} be set to {level}: "
             + "; ".join(f"{name} ({why})" for name, why in failed.items()))
 
 

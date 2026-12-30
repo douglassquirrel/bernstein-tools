@@ -1737,6 +1737,9 @@ said (`NOT SEEN: …`, exit 4), a relaxed project is left alone, and `conduct ro
 **After `rods out`** the check goes back to its usual rules at its next looks: a relaxed project is set to normal, one that was relaxed before the rods went in
 too, and an idle session with no mail watch is rung, which is what wakes the factory.
 
+**A mailbox of which it cannot be told who is on duty there** (since 30 December 2026; as for `stop --all`): the others are set, that one is named with why, exit 4, in the dry
+run too. After `in` it is taken up by a second `in`; after `out` the rods stay in for it until a second `out`.
+
 Exit 0; 2 for bad usage; 4 when the list, `RODS` or the duty listing cannot be read or its first words cannot be printed (nothing is set), or a pace could not be set (the others are),
 that of a project on duty that cannot be read among them.
 
@@ -2897,7 +2900,7 @@ Older notes are in files of their own, moved there whole; this section keeps the
 - 30 December 2026 (after gardener's reading): **`conduct dormant`, `wake` and `dream` with `--all` are held back by no single mailbox either.** As with `stop --all`: everybody
   else is told, the one in doubt is named (`NAME was sent no Dormant: …`), exit 4, in the dry run too. Before, one duty that kept changing ended them before anybody was told.
   **`conduct cancel`, `set-conf` and `drop-backlog`** refuse (exit 4) while it cannot be told who is on duty for the project they are about, where a mailbox that cannot be
-  read passed for nobody; **`conduct ring`** rings the others and names it (6). The changing duty of another project holds none of them back.
+  read passed for nobody; **`conduct rods`** in and out set the others and name it (4), where the rods counted as out though it stayed relaxed; **`conduct ring`** rings the others and names it (6). The changing duty of another project holds none of them back.
 - 30 December 2026 (gardener's reading): **what is not known, or was not done, is said.** `conduct reset` reads the duty again where lobster-mail's words are none it knows,
   and where no answer came to its note it says to look for it before a second reset. `conduct stop --all` ends with `HANDED OVER, on a Claude account that …: NAME` for one
   that handed over where a session opened since would not be seen (the exit code is as it was). `conduct check` has a line for a mailbox in which something cannot be read, and

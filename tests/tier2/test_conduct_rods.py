@@ -201,7 +201,6 @@ def read(*path):
         return f.read()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_in_sets_the_others_and_names_the_one_in_doubt_which_a_second_in_takes_up(three, trouble, skipped, why):
     code, out, err = in_doubt(three, trouble, skipped, 1, "in")
@@ -214,7 +213,6 @@ def test_in_sets_the_others_and_names_the_one_in_doubt_which_a_second_in_takes_u
     assert three.state("rods.json")["set"] == [SOUPS, STEWS]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 def test_out_sets_the_others_and_the_rods_stay_in_for_the_one_in_doubt(three, trouble, skipped, why):
     rods(three, "in")
@@ -228,7 +226,6 @@ def test_out_sets_the_others_and_the_rods_stay_in_for_the_one_in_doubt(three, tr
     assert kept["in"] is True and kept["set"] == [SOUPS]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @troubled
 @pytest.mark.parametrize("way, level", [("in", "relaxed"), ("out", "normal")])
 def test_the_dry_run_names_it_too_and_sets_nothing(three, trouble, skipped, why, way, level):
@@ -242,7 +239,6 @@ def test_the_dry_run_names_it_too_and_sets_nothing(three, trouble, skipped, why,
     assert len(three.did()) == done and tree(three.world.home) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_in_doubt_that_the_rods_have_nothing_to_do_with_is_not_named(three):
     three.lay()
     boxes = json.loads(read(three.world.bin, "duty.json"))["mailboxes"]
