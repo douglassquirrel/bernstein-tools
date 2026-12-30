@@ -2001,7 +2001,9 @@ Sent the withdrawal of the Stop of 20:45Z (2026-12-21-2045-bernstein-stop-hand-o
 entry has a **Cancel** button (no question: it takes back what was just pressed). It runs `conduct cancel NAME` (with the ring) in a thread of
 its own, the entry says "cancelling, telling its session", and when `conduct stop` or `conduct restart` ends by the signal the entry says
 **"cancelled"** and so does the log: `(cancelled)` where it said `(exit -15)`, **whoever sent the signal** (a `conduct cancel` from Terminal
-too). A refusal by `conduct cancel` is said on the entry as a failure in its own words ("cancel failed (exit 3): ... handed over already ...").
+too). Where only its ring failed (exit 6) it says "cancelled, and its session could not be rung". Where `conduct cancel` failed and the action goes on, the
+action's own words come back with the reason behind them ("...; the cancel failed (exit 5): ...") and Cancel can be pressed again; where the action has
+ended meanwhile the entry says "cancel failed (exit 3): ...".
 Once a restart's words are "handed over, starting the next" there is no Cancel.
 
 ### conduct tokens: a project's token use and estimated cost over a period

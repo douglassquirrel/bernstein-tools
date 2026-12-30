@@ -164,7 +164,6 @@ def stopping(panel, popens):
     return proc
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("code, words", [
     (3, "conduct: soups's session has handed over already: a Stop cannot be taken back"),
     (4, "conduct: the processes on this Mac could not be listed (it was refused), so nothing was ended"),
@@ -200,7 +199,6 @@ def test_a_cancel_that_failed_after_its_stop_had_ended_is_said_as_a_failure(pane
                                      "failed": True, "done": True}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_a_restart_said_while_it_was_being_cancelled_stays_and_after_the_handover_there_is_no_cancel(panel, popens, conduct):
     popens.script = RESTART
     panel.send_later({"verb": "restart", "project": "soups"})
@@ -222,7 +220,6 @@ def test_what_a_restart_said_while_it_was_being_cancelled_stays_and_after_the_ha
     finish(panel)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("last", ["the cancel", "the stop"])
 def test_a_cancel_whose_ring_failed_is_said_to_have_worked_whichever_of_the_two_ends_last(panel, popens, conduct, last):
     proc = stopping(panel, popens)
@@ -239,7 +236,6 @@ def test_a_cancel_whose_ring_failed_is_said_to_have_worked_whichever_of_the_two_
     assert panel.says()["soups"] == {"verb": "stop", "text": "cancelled, and its session could not be rung", "failed": False, "done": True}
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_cancel_that_worked_and_could_not_print_all_it_said_is_no_failure(panel, popens, conduct):
     proc = stopping(panel, popens)
 
@@ -252,7 +248,6 @@ def test_a_cancel_that_worked_and_could_not_print_all_it_said_is_no_failure(pane
     assert panel.says()["soups"]["text"] == "cancelled"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_cancel_of_a_stop_that_was_not_sent_from_the_strip_is_not_refused_with_nothing_is_under_way(panel, conduct):
     assert panel.take("soups", "stop") is None                   # as the Projects page's own Stop holds it
     assert panel.send_later({"verb": "cancel", "project": "soups"}) == (409, {"error": "the stop under way for soups is not the strip's to cancel: "

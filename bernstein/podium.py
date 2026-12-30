@@ -1966,6 +1966,7 @@ def command_for(action, names):
 CANCEL = "cancel"                   # the strip's third verb (Request 116): it ends a Shut down or a Restart under way, and is no Panel action of its own
 CANCELLED = "cancelled"             # what an entry and the log say of a conduct that was ended by SIGTERM, whoever sent it
 CANCELLING = "cancelling, telling its session"
+UNRUNG = "cancelled, and its session could not be rung"          # conduct cancel's exit 6: it ended the action and sent the withdrawal
 ASK_WAIT = 900                      # seconds the conductor's Restart waits for the handover, and conduct as long again for the next session
 LATER = ("stop", "restart")        # the verbs the strip sends (Request 104), each in a thread of its own
 STOP_WAIT = 600                     # seconds the strip's Shut down waits for the handover (conduct stop --wait), as conduct restart's own wait: a session in the
@@ -1997,7 +1998,7 @@ def cancellable(said):
     """Whether an entry that says this (what Panel.says gave for it) is to have Cancel: a Shut down or a Restart under way, not yet handed
     over and not being cancelled."""
     return (isinstance(said, dict) and not said.get("done") and said.get("verb") in LATER
-            and said.get("text") not in AFTER_HANDOVER + (CANCELLING,))
+            and not (said.get("text") or "").startswith(AFTER_HANDOVER + (CANCELLING,)))        # why a cancel failed may stand behind its words
 
 
 def later_command(action, names, kinds):
@@ -2359,7 +2360,7 @@ class Panel:
             for project in [p for p, s in self.said.items()
                             if s["done"] and now - s["at"] >= datetime.timedelta(minutes=SAYS_MINUTES[s["failed"]])]:
                 del self.said[project]
-            return {p: dict({k: s[k] for k in ("verb", "text", "failed", "done")},
+            return {p: dict({k: s[k] for k in ("verb", "failed", "done")}, text=s["text"] + s.get("but", ""),
                             **({} if s["done"] else {"since": f"{s['since']:%Y-%m-%dT%H:%M:%SZ}"}))      # Request 106: for the minutes on its card
                     for p, s in self.said.items()}
 
@@ -2390,7 +2391,7 @@ class Panel:
     def start_cancel(self, project, argv):
         """(status, the answer) for a Cancel (Request 116): conduct cancel for a project whose Shut down or Restart podium is running and that has
         not handed over, in a thread of its own. It holds nothing: the action it ends holds the project. The entry says it is cancelling; the
-        action's own thread says "cancelled" when its conduct ends, and a refusal by conduct cancel is said here as a failure."""
+        action's own thread says "cancelled" when its conduct ends, and what else became of the cancel is said by run_cancel."""
         with self.guard:
             doing = self.said.get(project)
             if project in self.cancelling:
@@ -2398,25 +2399,39 @@ class Panel:
             if doing is not None and not doing["done"] and doing["text"] in AFTER_HANDOVER:
                 return 409, {"error": f"{project}'s session has handed over already: a Stop cannot be taken back, and there is nothing to "
                                       "cancel; a Start is the way on"}
-            if doing is None or doing["done"] or doing["verb"] not in LATER or project not in self.active:
+            verb = self.active.get(project)
+            if verb not in LATER:
                 return 409, {"error": f"nothing of podium's is under way for {project}: there is nothing to cancel here (conduct cancel "
                                       f"{project} from Terminal ends one sent from there)"}
+            if doing is None or doing["done"]:              # the Projects page sent it: no entry says how it ends
+                return 409, {"error": f"the {verb} under way for {project} is not the strip's to cancel: conduct cancel {project} from Terminal ends it"}
             self.cancelling.add(project)
-            verb = doing["verb"]
-        self.say(project, verb, CANCELLING)
+            self.said[project] = dict(doing, text=CANCELLING, was=doing["text"], but="")
         thread = threading.Thread(target=self.run_cancel, args=(project, argv), daemon=True)
         self.threads = [t for t in self.threads if t.is_alive()] + [thread]
         thread.start()
         return 202, {"started": CANCEL, "project": project, "command": shown(argv, None)}
 
     def run_cancel(self, project, argv):
-        """The thread of a Cancel: conduct cancel is run to its end and recorded; if it refused or failed, that is said on the entry."""
+        """The thread of a Cancel: conduct cancel is run to its end and recorded. Where it failed and the action goes on, the action's own words come
+        back with the reason behind them, and Cancel with them; where the action has ended, the failure is what the entry says."""
         try:
             run, code, lines, error = self.carry_out(argv, CANCEL_LIMIT, self.clock())
             self.finished(run, argv, code, lines, error)
-            if code != 0:
-                self.say(project, CANCEL, "cancel failed" + (f" (exit {code})" if code is not None else "") + f": {last_said(lines, error)}",
-                         failed=True, done=True)
+            if code in WELL:
+                return
+            why = "cancel failed" + (f" (exit {code})" if code is not None else "") + f": {last_said(lines, error)}"
+            with self.guard:
+                said = self.said.get(project)
+                if code == 6:
+                    if said and said["text"] in (CANCELLING, CANCELLED):            # else he has sent something new since
+                        said.update(text=UNRUNG, done=True, at=self.clock())
+                    return
+                goes_on = said and not said["done"] and project in self.active
+                if goes_on:
+                    said.update(text=said.pop("was", said["text"]), but=f"; the {why}")
+            if not goes_on:
+                self.say(project, CANCEL, why, failed=True, done=True)
         finally:
             with self.guard:
                 self.cancelling.discard(project)
@@ -2473,8 +2488,9 @@ class Panel:
             if verb == ASK:
                 words, failed = asked_ended(code, saw, reason)
                 self.say(project, verb, words, failed=failed, done=True)
-            elif code == -signal.SIGTERM:
-                self.say(project, verb, CANCELLED, done=True)       # ended by SIGTERM, which conduct cancel sends (Request 116)
+            elif code == -signal.SIGTERM:                           # which conduct cancel sends (Request 116)
+                if self.says().get(project, {}).get("text") != UNRUNG:          # said already by the Cancel, which knows more
+                    self.say(project, verb, CANCELLED, done=True)
             elif verb == "stop" and code == NOT_ALL_PRINTED and not (saw["handed"] or saw["ended"]):
                 self.say(project, verb, "ended, and not all it said could be printed: whether it was sent and has handed over is not known", failed=True,
                          done=True)
