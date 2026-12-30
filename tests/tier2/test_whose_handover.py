@@ -7,7 +7,7 @@ import json
 import pytest
 from conftest import CLAUDE
 from test_conduct import opened
-from test_conduct_live import listed
+from test_conduct_live import listed, transcript
 from test_conduct_status import entry
 from test_stop_background import ID, gone, one, ran, sent, stopped
 
@@ -33,7 +33,6 @@ def rung(world):
 
 # --- stop ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("whom", ["--all", NAME])
 def test_a_session_opened_since_the_handover_is_sent_the_stop_and_rung(world, whom):
     opened_at(world, AFTER)
@@ -51,7 +50,6 @@ def test_one_that_left_the_handover_itself_is_sent_none_as_before(world, whom):
     assert (code, err) == (0, "") and sent(world) == rung(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_wait_is_for_its_own_handover_and_not_ended_by_the_old_one(world):
     opened_at(world, AFTER)
     waits = []
@@ -64,14 +62,12 @@ def test_the_wait_is_for_its_own_handover_and_not_ended_by_the_old_one(world):
     assert (code, err) == (0, "") and waits == [10, 10, 10] and out.endswith(f"{NAME} has handed over.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_wait_in_which_only_the_old_handover_waits_runs_out(world):
     opened_at(world, AFTER)
     code, out, err = world.conduct("stop", NAME, "--wait", "30")
     assert code == 5 and f"after 30 seconds, still on duty: {NAME}" in err and "has handed over" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_background_session_opened_since_is_ended_only_after_its_own_handover(world):
     opened_at(world, AFTER, kind="background")
     code, _out, err = world.conduct("stop", NAME)
@@ -84,7 +80,6 @@ def test_a_background_session_opened_since_is_ended_only_after_its_own_handover(
     assert f"{NAME} has handed over already: no Stop was sent.\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("mail", ["not json {", []])
 def test_a_background_session_is_not_ended_where_its_mail_does_not_show_whose_the_handover_is(world, mail):
     opened_at(world, BEFORE, kind="background")
@@ -93,7 +88,6 @@ def test_a_background_session_is_not_ended_where_its_mail_does_not_show_whose_th
     assert code == 5 and stopped(world) == [] and "is still open: " in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_with_an_old_session_and_one_opened_since_which_to_ring_is_not_clear_and_that_is_said(world):
     folder = opened_at(world, AFTER)
     world.live([listed(folder, started=BEFORE, name="the old"), listed(folder, started=AFTER, name="the new", sid="n" * 8)])
@@ -102,9 +96,25 @@ def test_with_an_old_session_and_one_opened_since_which_to_ring_is_not_clear_and
     assert f"Nobody is on duty for {NAME} and 2 sessions are alive in its folder" in out and "which to ring is not clear" in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("kind", ["interactive", "background"])
+def test_an_old_session_that_the_app_has_started_again_since_is_still_the_one_that_left_the_handover(world, kind):
+    opened_at(world, AFTER, kind=kind)                              # its process is new, and its transcript began before the handover
+    transcript(world, when="2026-10-18T08:12:00.000Z")
+    gone(world)
+    code, _out, err = world.conduct("stop", NAME)
+    assert (code, err) == (0, "") and sent(world) == rung(world) == []
+    assert stopped(world) == ([["stop", ID]] if kind == "background" else [])
+
+
+def test_one_whose_transcript_began_since_too_is_the_new_one(world):
+    opened_at(world, AFTER)
+    transcript(world, when="2026-10-18T09:31:00.000Z")
+    assert world.conduct("stop", NAME)[0] == 0 and sent(world) == [NAME]
+
+
 # --- the other verbs that ring ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ring_reaches_a_session_opened_since_and_passes_over_the_one_that_left_the_handover(world):
     opened_at(world, AFTER)
     world.boxed("new", [("m9", "bernstein", "Notice: soup")])
@@ -118,7 +128,6 @@ def test_a_ring_reaches_a_session_opened_since_and_passes_over_the_one_that_left
 
 # --- restart ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_stops_a_session_opened_since_and_opens_nothing_until_it_has_handed_over_itself(world):
     opened_at(world, AFTER)
     code, _out, err = world.conduct("restart", NAME, "--wait", "30")
@@ -126,7 +135,6 @@ def test_a_restart_stops_a_session_opened_since_and_opens_nothing_until_it_has_h
     assert f"after 30 seconds, still on duty: {NAME}" in err and "the handover has not come: nothing was started" in err
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_never_says_of_a_session_opened_since_that_it_handed_over(world):
     folder = opened_at(world, BEFORE)
     waits = []
@@ -140,7 +148,6 @@ def test_a_restart_never_says_of_a_session_opened_since_that_it_handed_over(worl
 
 # --- status ---
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("when, note, stop", [
     (AFTER, "alive, not on duty", {"ok": True, "why": None}),
     (BEFORE, "alive after its handover: not archived", {"ok": False, "why": "its session has handed over already: there is nothing to stop"})])
