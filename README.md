@@ -2908,21 +2908,6 @@ Older notes are in files of their own, moved there whole; this section keeps the
   named; a session in a state podium does not know is no longer called idle. Restart podium to have it. **`conduct cancel`** ends with 4, not 6, where the
   processes could not be listed and the ring failed too, and says both. **`conduct stop`** without podium running says NOT YET KNOWN, not nothing, of a job begun
   since a look long ago.
-- 30 December 2026 (Request 111, point 1): **a file or a folder put in a mailbox by hand no longer hides the rest of its mail.** lobster-mail lists it with no
-  sender, and `conduct cancel`, `ring`, `waiting`, `check`, `watch`, `ask-restart` and the restart of a feeler then ended with "did not print the expected JSON"
-  or saw nothing of that project. They go on now, and call it "no sender". In `conduct waiting` what lies so in bernstein's own mailbox has a block of its own,
-  `no sender (put in the mailbox by hand, or not to be read)`, and in `--json` a project named `no sender`. `conduct check` wakes nobody for what cannot be read.
-- 30 December 2026 (Request 130, first piece): **what one stray file, one shut file or one passer-by could spoil.** A `.DS_Store` in the template is passed over, and a
-  template file that is no text is named. **`conform --all`** goes on past a project with a file that cannot be read ("cannot be checked"), where it blamed the template and
-  stopped. **`local-history`** run again on a history that was only begun goes on with it. **`rename-lobster` and `promote-lobster`** hold the project's start lock, refuse while a
-  Start of the last ten minutes waits unread, and look once more who is there just before they move. **`conduct start`** puts the template's hooks in beside a project's own
-  settings, and puts back a global file that was emptied.
-- 30 December 2026 (Request 134, first piece): **podium says what became of each press where it was pressed.** Escape no longer closes the dialog of the
-  Projects page while it is sending, and an answer for one project never stands in another's dialog. **Where no answer comes** it says "No answer came (…).
-  It may be under way: look in Activity before you send it again." and has no Send, where it said that podium was not answering. On the strip the button
-  that is pressed is what is sent, whatever became of an earlier press. **Cancel:** one whose ring alone failed says "cancelled, and its session could not be
-  rung"; one that failed leaves the Stop its own words, the reason and its Cancel. **Credits:** the Fuel block gives the estimate of now ("Credits: £3 left"),
-  or says of when the figure is ("Credits: £43 left 5 h ago"), and "About used up" where only the estimate says 100%. Restart podium to have this.
 
 ## Contributing
 
