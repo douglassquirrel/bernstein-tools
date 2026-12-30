@@ -537,7 +537,8 @@ $ ./conduct start --dry-run demo
 Would bring up to date in /Users/me/projects/non-code/demo: LOBSTER-RULES.md, START-HERE.txt
 Would replace /Users/me/projects/non-code/demo/.claude/settings.json, which has no lobster-mail start hook for /Users/me/projects/mail, with the template's, keeping the file as it is in /Users/me/projects/non-code/demo/_to_delete/before-hook-2026-11-15-1305/.claude/settings.json
 Would open:
-  claude://code/new?folder=%2FUsers%2Fme%2Fprojects%2Fnon-code%2Fdemo&q=Session%20title%3A%20demo...
+  claude://code/new?folder=%2FUsers%2Fme%2Fprojects%2Fnon-code%2Fdemo&q=Before%20you%20press%20send%3A%20set%20the%20model...
+The form will say: Before you press send: set the model to Opus and the effort to High.
 A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.
 Would name the session: demo · 15 November
 Dry run: nothing was sent or opened.
@@ -586,7 +587,8 @@ $ ./conduct start --dry-run agents
 Would bring up to date in /Users/sq/projects/non-code/agents: LOBSTER-RULES.md, START-HERE.txt
 /Users/sq/projects/non-code/agents/.claude/settings.json has the lobster-mail start hook: it would be left as it is.
 Would open:
-  claude://code/new?folder=%2FUsers%2Fsq%2Fprojects%2Fnon-code%2Fagents&q=Session%20title%3A%20agents...
+  claude://code/new?folder=%2FUsers%2Fsq%2Fprojects%2Fnon-code%2Fagents&q=Before%20you%20press%20send%3A%20set%20the%20model...
+The form will say: Before you press send: set the model to Sonnet and the effort to High.
 A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.
 Would name the session: agents · 27 November
 Dry run: nothing was sent or opened.
@@ -865,11 +867,17 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   home claw, each further claw in `CLAWS`, each claw's `<claw>-secrets` folder when there is one
   beside it, and `lobster-tools` connected; a Claude Code session for a tools project, and for a
   non-code project that says `SESSION=code` ("A ganglion on the Mac" above). You
-  confirm the folders and send the prefilled first line. For a Claude Code session it reminds you
-  to have a bernstein session set its model and effort, which a program cannot do.
+  confirm the folders and send the prefilled first line. For a Claude Code session that line begins with
+  the MODEL and EFFORT of the project's `lobster.conf`: `Before you press send: set the model to Sonnet and
+  the effort to High.` The app's form keeps the ones picked last, and its link can set neither, so set them in the form
+  before you press. A word there that the form does not offer (`MODEL=gpt`) is named as it stands. `--dry-run`
+  prints the sentence on a line of its own, `The form will say: …`, with a line on each such word. `restart`, `--beside`,
+  `--again` and podium's Start open the same form. A Claude Cowork form has no such sentence, nor has `--background`, whose
+  command gives the model and effort. It also reminds you to have a bernstein session set them where the form was sent without.
   **`--no-form`** (Request 149; `restart` too) is for a run by a Claude session in the app, which can start another with the app's own tool
   `start_session`, so that nobody need press Send. All is done as ever, the Start message sent, but no form is opened. After `No form was opened
-  (--no-form).` come the form's link, for the case that the tool refuses, then `cwd`, `use_worktree`, `title`, `prompt`, `background`, `model`, `effort`
+  (--no-form).` come the form's link, for the case that the tool refuses (that form's text has the sentence on the model and effort; `prompt`
+  has not, since the tool is given both), then `cwd`, `use_worktree`, `title`, `prompt`, `background`, `model`, `effort`
   and `permission_mode`, one to a line, each to be passed as it stands (the model is the id that `MODEL_IDS` has for the word of the `lobster.conf`; with none
   there it is the word, and a line says to pass the full id), and as
   the last line `NOT STARTED YET: call start_session now with the values above.` The tool also asks for `initiation`, which only its caller can say.
@@ -907,8 +915,8 @@ at a start (below). Only `reset` acts in a project's mailbox as the project itse
   (empty when nothing was replaced), FILES, WHEN and, when a file was added, ADDED.
   **The session's name** is the project and the day ("recipes-tools · 18 October"), or `--name TEXT`
   (one line, at most 60 characters; an empty, two-line or longer name is exit 2). A program cannot
-  rename a session in the app, so the name travels two ways. The prefilled first line begins
-  "Session title: <name>.", since the app titles a new session from its first message (it writes its
+  rename a session in the app, so the name travels two ways. The prefilled first line has
+  "Session title: <name>." at its start (in Claude Code after the model and effort to set), since the app titles a new session from its first message (it writes its
   own summary, so this steers the title rather than setting it). And the Start message asks a Claude
   Code session to give itself exactly that title with the app's tool for naming a session; a Claude
   Cowork session (a non-code project or a feeler) has no such tool, so it is only told its name.
@@ -2914,6 +2922,10 @@ Notes of 25 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-25.md`](docs/
 
 Notes of 26 December 2026 are in [`docs/NOTES-FOR-USERS-to-2026-12-26.md`](docs/NOTES-FOR-USERS-to-2026-12-26.md) (moved there whole; this section keeps the newer ones).
 
+- 30 December 2026 (Request 162): **the form that `conduct start` and `conduct restart` open for a Claude Code session begins with the model and effort to set in it,**
+  from the project's `lobster.conf`: `Before you press send: set the model to Sonnet and the effort to High. Session title: …`. The app's form keeps those picked last.
+  The dry run has a new line under the link, `The form will say: …`. With `--no-form` the link has the sentence and `prompt` has not. podium needs no restart. Nothing else
+  changed: a project with no MODEL or EFFORT line is refused (exit 3), as before.
 - 27 December 2026: `conduct check` looks at the window of an older session beside a newer one too, where the older one's own mail watch runs, and at both of two that began in the same second.
 - 27 December 2026 (Request 160): **the Stop message asks for a shorter CLAUDE.md before the handover,** as does a Dream with `--then stop`; not of a feeler or a conductor. A restart's Stop is the
   same message. The handover may take a few minutes longer for it, so give `--wait` some room. The dry run of `stop --all` shows both wordings, each with the projects it goes to.

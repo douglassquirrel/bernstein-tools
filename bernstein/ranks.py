@@ -40,5 +40,7 @@ def difference(used, asked):
 
 
 def shown(word):
-    """A model or an effort as the app's message box shows it."""
+    """A model or an effort as the app's message box shows it; a word that it does not offer, as it stands."""
+    if word not in (*MODELS, *EFFORTS):
+        return word
     return "Extra High" if word == "xhigh" else word.capitalize()

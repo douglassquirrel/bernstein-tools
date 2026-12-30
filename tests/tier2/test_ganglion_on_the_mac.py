@@ -48,7 +48,6 @@ def test_a_ganglion_that_says_cowork_or_nothing_starts_exactly_as_one_with_no_su
     assert "A Claude Cowork session has no tool for naming a session" in calls(world, "send")[0]["stdin"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_of_a_ganglion_on_the_mac_shows_a_claude_code_session_in_its_folder(world):
     folder = ganglion(world, "SESSION=code")
     before = tree(folder)
@@ -64,7 +63,6 @@ def test_the_dry_run_of_a_ganglion_on_the_mac_shows_a_claude_code_session_in_its
     assert calls(world, "send") == [] and calls(world, "open") == [] and tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_start_opens_a_claude_code_session_for_a_ganglion_on_the_mac_and_says_who_sets_its_model(world):
     folder = ganglion(world, "SESSION=code")
     code, out, err = world.conduct("start", "recipes")
@@ -84,7 +82,6 @@ def test_start_opens_a_claude_code_session_for_a_ganglion_on_the_mac_and_says_wh
                    "Ask a bernstein session in the desktop app to set its model and effort to opus, high.\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_ganglion_on_the_mac_keeps_its_name_brief_and_pace(world, tmp_path):
     folder = ganglion(world, "SESSION=code")
     brief = tmp_path / "brief.md"

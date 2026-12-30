@@ -779,14 +779,25 @@ def link_for(project, mail_root, lobster_tools, name):
              f"what it says, starting with its step 0 before anything else. If ~/mnt/{project.name} is not "
              f"there, say \"the app opened me without the {project.name} folder\" and stop.")
         return "claude://cowork/new?" + encode([("folder", f) for f in folders] + [("q", q)])
-    return "claude://code/new?" + encode([("folder", project.folder), ("q", code_line(project, name))])
+    return "claude://code/new?" + encode([("folder", project.folder),
+                                          ("q", f"{succession.set_first(project.model, project.effort)} {code_line(project, name)}")])
 
 
 def code_line(project, name):
-    """The first line of a Claude Code session: what the link carries, or what `claude --bg` is given."""
+    """The first line of a Claude Code session: what the link carries after the model and effort to set, and what `claude --bg` and start_session, which
+    are given both, take as it is."""
     return (f"Session title: {name}. This session must work in {project.folder}. If your working folder is anything else, say "
             "\"the app opened me in the wrong folder\" and stop. Otherwise read START-HERE.txt there and do what it says, "
             "starting with its step 0 before anything else.")
+
+
+def form_says(project):
+    """The dry run's lines on how the form's text begins, and on a word of lobster.conf that the form does not offer."""
+    lines = [f"The form will say: {succession.set_first(project.model, project.effort)}"]
+    for key, word, known in (("MODEL", project.model, MODELS), ("EFFORT", project.effort, EFFORTS)):
+        if word not in known:
+            lines.append(f"{key}={word} in its lobster.conf is none of {one_of(known)}, the names the form offers: the form will name it as it stands.")
+    return "".join(line + "\n" for line in lines)
 
 
 NO_FORM_HELP = ("open no form: print what the session that runs this is to pass to the app's own start_session. Where the project's model, effort or "
@@ -2057,7 +2068,7 @@ def start(a, s, env, today, out, err, sleep):
         else:
             if why_form:
                 out.write(f"--no-form: the form would be opened all the same: {why_form}.\n")
-            out.write(f"Would open:\n  {link}\n")
+            out.write(f"Would open:\n  {link}\n" + (form_says(project) if project.session == "code" else ""))
         if on_the_mac and not a.background and not passed:
             out.write("A Claude Code session on the Mac would open, as SESSION=code in its lobster.conf says.\n")
         if project.folders:

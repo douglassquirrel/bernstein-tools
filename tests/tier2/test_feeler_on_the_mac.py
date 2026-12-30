@@ -201,7 +201,6 @@ def mac_feeler(world, settings=None, line="SESSION=code"):
     return folder, HOOK.replace("ROOT", "'" + world.mail + "'")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_dry_run_of_a_feeler_on_the_mac_shows_a_claude_code_session_and_the_hook_it_would_put(world):
     folder, _hook = mac_feeler(world)
     before = tree(folder)
@@ -217,7 +216,6 @@ def test_the_dry_run_of_a_feeler_on_the_mac_shows_a_claude_code_session_and_the_
     assert calls(world, "send") == [] and calls(world, "open") == [] and tree(folder) == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_start_puts_the_hook_in_a_feeler_on_the_mac_and_opens_a_claude_code_session_in_its_folder(world):
     folder, hook = mac_feeler(world)
     before = tree(folder)

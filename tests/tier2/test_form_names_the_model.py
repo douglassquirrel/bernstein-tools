@@ -36,7 +36,6 @@ def opened_text(world):
     return text_of(link)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("model, effort, sentence", [
     ("sonnet", "high", f"{BEFORE}set the model to Sonnet and the effort to High."),
     ("opus", "medium", f"{BEFORE}set the model to Opus and the effort to Medium."),
@@ -56,7 +55,6 @@ def test_the_form_begins_with_the_model_and_effort_of_lobster_conf_and_the_dry_r
         "before anything else.")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("model, effort, named, notes", [
     ("gpt", "high", "the model to gpt and the effort to High", [NONE_OF.format("MODEL=gpt", MODELS)]),
     ("claude-opus-5-6", "high", "the model to claude-opus-5-6 and the effort to High", [NONE_OF.format("MODEL=claude-opus-5-6", MODELS)]),
@@ -72,7 +70,6 @@ def test_a_word_the_form_does_not_offer_is_named_as_it_stands_which_the_dry_run_
     assert opened_text(world).startswith(f"{BEFORE}set {named}. Session title: ")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("make, argv", [
     (lambda world: left(world), ("soups-tools", "--beside")),
     (lambda world: claw(world), ("soups-tools", "--again")),
@@ -86,7 +83,6 @@ def test_whatever_is_started_in_claude_code_its_form_has_the_sentence_once_and_f
     assert opened_text(world).startswith(f"{OPUS} Session title: ") and opened_text(world).count(BEFORE) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_restart_opens_a_form_that_begins_with_it_and_its_dry_run_says_it(world):
     folder = asking(soups(world), "sonnet", "xhigh")
     sentence = f"{BEFORE}set the model to Sonnet and the effort to Extra High."
@@ -96,7 +92,6 @@ def test_a_restart_opens_a_form_that_begins_with_it_and_its_dry_run_says_it(worl
     assert opened_text(world).startswith(f"{sentence} Session title: ")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("flags", [(), ("--dry-run",)])
 def test_without_a_form_it_is_in_the_link_for_a_refusal_and_not_in_the_prompt(world, flags):
     claw(world)
@@ -107,7 +102,6 @@ def test_without_a_form_it_is_in_the_link_for_a_refusal_and_not_in_the_prompt(wo
     assert "The form will say" not in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_link_of_a_start_that_still_waits_has_it_too(world):
     assert text_of(rows(world)["start_waiting"]["link"]).startswith(f"{OPUS} Session title: ")
 

@@ -578,7 +578,6 @@ def test_no_verb_names_all_nine_verbs(world):
                                "(conduct --help shows the form)\n"))
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_start_names_the_session_for_the_project_and_the_day_in_the_message_the_link_and_its_report(world):
     world.project("recipes-tools", "code")
     world.duty({"recipes-tools": None})
@@ -589,7 +588,6 @@ def test_start_names_the_session_for_the_project_and_the_day_in_the_message_the_
     assert "The session is to be named: recipes-tools · 18 October\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_start_takes_a_name_as_data_with_quotes_dollars_and_accents(world):
     world.project("recipes-tools", "code")
     world.duty({"recipes-tools": None})

@@ -14,11 +14,16 @@ from bernstein.render import MONTHS
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
 
+def set_first(model, effort):
+    """How every form's text begins, for a project and for a conductor: the model and effort for Squirrel to choose in the form, which keeps those picked
+    last and whose link cannot carry them (Requests 135 and 162)."""
+    return f"Before you press send: set the model to {shown(model)} and the effort to {shown(effort)}."
+
+
 def first_line(folder, title, name, model, effort):
     """The first line of a conductor's next session, which the app's form carries: a conductor has no START-HERE.txt, so
-    the line itself says that it follows a restart and what to do. It begins with the model and effort for Squirrel to
-    choose in the form, which the app's link cannot carry (Request 135)."""
-    return (f"Before you press send: set the model to {shown(model)} and the effort to {shown(effort)}. Session title: {title}. This session must work in {folder}. If your working folder is anything else, say "
+    the line itself says that it follows a restart and what to do."""
+    return (f"{set_first(model, effort)} Session title: {title}. This session must work in {folder}. If your working folder is anything else, say "
             "\"the app opened me in the wrong folder\" and stop. Otherwise: this session follows a restart of "
             f"{name}'s own session, which handed over and then ran conduct restart {name} to open this one. Start as "
             "CLAUDE.md there says, then carry on from the handover: do its next step without waiting to be told, unless it "
