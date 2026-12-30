@@ -72,7 +72,7 @@ lobster-mail)
     if [ "${1-}" = send ] && [ -n "$json" ]; then
         printf '{"id": "2026-10-18-0940-bernstein-to-%s", "to": "%s"}\n' "$to" "$to"
     fi
-    if [ "${1-}" = handover ]; then show handover.txt "Duty released"; fi
+    if [ "${1-}" = handover ]; then show handover.txt "Duty for it released by mac at 2026-10-18T09:40:00Z; its folder is now duty-log"; fi
     if [ "${1-}" = read ] && [ -f "$here/read-$last.txt" ]; then put "$here/read-$last.txt"; fi ;;
 conduct)
     if [ "${1-}" = status ]; then

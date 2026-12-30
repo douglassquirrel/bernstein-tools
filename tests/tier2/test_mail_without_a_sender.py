@@ -108,6 +108,19 @@ def test_check_wakes_nobody_for_what_nobody_can_claim(world):
     assert factory.did() == []
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("count, words", [(1, "1 thing in its mailbox cannot be read"), (2, "2 things in its mailbox cannot be read")])
+def test_check_says_that_something_there_cannot_be_read_and_wakes_nobody_for_it(world, count, words):
+    factory = Factory(world).has(SOUPS, "idle")
+    factory.look(0)
+    left(factory, *[stray_folder(date=iso(-30))] * count)
+    code, out, err = factory.look(28)
+    assert (code, err) == (0, "") and f"soups-tools: {words}, so nobody is told of it: look in {world.mail}/soups-tools/new\n" in out
+    assert factory.did() == [] and "soups-tools: awake (idle, its mail watch running)" in out
+    left(factory)
+    assert "cannot be read" not in factory.look(32)[1]
+
+
 def test_watch_says_what_waits_unread_in_a_project_s_mailbox(world):
     soups(world)
     world.new_mail(BOX, json.dumps([stray_file(date=minutes_ago(11)), stray_folder(date=minutes_ago(12))]))
