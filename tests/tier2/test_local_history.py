@@ -131,7 +131,6 @@ def test_refuses_a_file_given_as_a_folder(world):
     assert refused(world, 2, path) == f"local-history: {path} is a file, not a folder\n"
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_refuses_a_folder_that_already_has_a_git_folder_and_leaves_it_alone(world):
     folder = world.outer("solo", lobster=False, files={".git/HEAD": "mine\n", ".git/stub-rev-list": "3\n"})
     before = tree(folder)
@@ -151,7 +150,6 @@ def looks(folder):
     return [(LOOK, folder), (LOOK_REMOTE, folder)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_history_that_was_only_begun_is_gone_on_with(world):
     folder = world.outer("solo", lobster=False, files=dict(BEGUN, **{".git/info/exclude": "# git's own\n/inbox/\n"}))
     kept = outside_git(folder)
@@ -171,7 +169,6 @@ def test_a_history_that_was_only_begun_is_gone_on_with(world):
     assert outside_git(folder) == kept
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_git_add_failing_once_then_the_same_line_again_makes_the_history(world):
     folder = world.outer("solo", lobster=False)
     world.fail("git:add")
@@ -197,7 +194,6 @@ def test_a_git_folder_that_may_be_somebody_elses_is_refused_as_ever(world, files
 
 # --- whose folder it is
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_lobster_conf_with_spaces_round_its_equals_sign_is_read_and_the_duty_asked(world):
     folder = world.outer("pat", files={"lobster.conf": "KIND = code\nSELF = pat\n"})
     world.duty({"pat": "fresh"})
@@ -205,7 +201,6 @@ def test_a_lobster_conf_with_spaces_round_its_equals_sign_is_read_and_the_duty_a
     assert code == 3 and "a session is on duty for pat (mac)" in err and git_calls(world) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_lobster_conf_that_is_no_text_is_refused_in_words(world):
     folder = world.outer("pat")
     with open(os.path.join(folder, "lobster.conf"), "wb") as f:
@@ -346,3 +341,23 @@ def test_lobster_mail_that_cannot_be_run_is_a_plain_error(world):
     os.remove(os.path.join(world.bin, "lobster-mail"))
     err = refused(world, 5, folder)
     assert err.startswith("local-history: lobster-mail duty status --all could not be run (") and "Traceback" not in err
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+def test_a_lobster_conf_that_cannot_be_read_is_refused_in_words(world):
+    folder = world.outer("pat")
+    path = os.path.join(folder, "lobster.conf")
+    os.chmod(path, 0)
+    try:
+        err = refused(world, 3, folder)
+    finally:
+        os.chmod(path, 0o644)
+    assert err == (f"local-history: {path} cannot be read (Permission denied): check its permissions, so that it is known whether a session is at work "
+                   "there. Nothing was made.\n")
+
+
+def test_with_no_git_to_ask_a_git_folder_is_refused_as_ever(world):
+    folder = world.outer("solo", lobster=False, files=BEGUN)
+    os.remove(os.path.join(world.bin, "git"))
+    code, out, err = world.local_history(folder, path=world.bin)
+    assert (code, out) == (3, "") and "already has a .git" in err

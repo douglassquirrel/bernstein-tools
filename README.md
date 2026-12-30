@@ -2696,8 +2696,11 @@ left out goes in the new `.git/info/exclude`). It never adds a remote and never 
 the history: every git repository inside the folder, by its path (the checkout); `.venv/`,
 `_to_delete/`, `__pycache__/` and `.DS_Store` wherever they are; and the top-level `inbox/`.
 
+**A `.git` with no commit** (and no remote) is a history that was only begun: a `git add` that failed, a full disk, Ctrl-C. Since 30
+December 2026 it is gone on with, by the same line again: "Went on with the local history that was begun in …".
+
 Run it with `--dry-run` first. It checks every folder and says what would be committed and left out,
-running no git:
+asking git nothing but whether a `.git` that is there has a commit or a remote:
 
 ```
 $ ./local-history --dry-run ~/projects/code/demo-tool-code
@@ -2713,7 +2716,8 @@ Without `--dry-run` the same lines begin "Started a local history in", and after
 --short` in the folder prints nothing and `git remote` prints nothing.
 
 It refuses, making nothing in any of the folders named, when one of them: is not there or is a file
-(exit 2); is named twice (2); already has a `.git` (3); is inside a git repository (3); has no git
+(exit 2); is named twice (2); already has a `.git` with a history or a remote (3); has a `lobster.conf` that cannot be read (3); is inside a git
+repository (3); has no git
 repository inside it, so is not the folder around a checkout (3); holds nothing of its own to keep
 (3); has a folder inside whose name contains a line break (3); or belongs to a project whose session
 is on duty, fresh or stale (3): the project is the one its `lobster.conf` names in `SELF`, and a

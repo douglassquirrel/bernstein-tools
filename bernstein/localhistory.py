@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 
+from bernstein.lobsterconf import read_conf_file
 from bernstein.newlobster import Stop, run_program
 from bernstein.settings import Parser, SettingsRefused, settings_of
 
@@ -41,14 +42,16 @@ def exclude_lines(nested):
 
 def scan(folder):
     """What is in the folder: the git repositories inside, the folders left out by name, the files kept
-    (each with its size). Nothing inside a repository or a left-out folder is looked at. The folder itself
-    has no .git: look() refuses one that has before this is called."""
+    (each with its size). Nothing inside a repository or a left-out folder is looked at, nor the folder's own .git,
+    which look() lets pass only where it is a history that was begun."""
     nested, left_out, files = [], [], []
     for here, folders, names in os.walk(folder):
         rel_here = os.path.relpath(here, folder)
         inside = "" if rel_here == "." else rel_here + "/"
         kept = []
         for name in sorted(folders):
+            if name == ".git":
+                continue
             if os.path.lexists(os.path.join(here, name, ".git")):
                 nested.append(inside + name)
             elif name in LEFT_OUT_FOLDERS or (name == "inbox" and not inside):
@@ -64,7 +67,7 @@ def scan(folder):
 
 
 def write_exclude(repo, lines):
-    """Put the lines in the new repository's .git/info/exclude, after anything git init wrote there."""
+    """Put the lines that are not there yet in the repository's .git/info/exclude, after anything that is there."""
     info = os.path.join(repo, ".git", "info")
     os.makedirs(info, exist_ok=True)
     path = os.path.join(info, "exclude")
@@ -72,8 +75,9 @@ def write_exclude(repo, lines):
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             before = f.read()
+    held = before.splitlines()
     with open(path, "a", encoding="utf-8") as f:
-        f.write(("" if before.endswith("\n") or not before else "\n") + "\n".join(lines) + "\n")
+        f.write(("" if before.endswith("\n") or not before else "\n") + "".join(line + "\n" for line in lines if line not in held))
 
 
 class Refusing(Parser):
@@ -111,12 +115,12 @@ def mailbox_of(folder):
     path = os.path.join(folder, "lobster.conf")
     if not os.path.isfile(path):
         return None
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            key, _, value = line.strip().partition("=")
-            if key == "SELF" and value.strip():
-                return value.strip()
-    return None
+    try:
+        return read_conf_file(path).get("SELF") or None
+    except (UnicodeDecodeError, OSError) as why:
+        wrong = (f"cannot be read ({why.strerror}): check its permissions" if isinstance(why, OSError) else
+                 "is not plain UTF-8 text: save it again as UTF-8")
+        raise Stop(3, f"{path} {wrong}, so that it is known whether a session is at work there.{NOTHING}")
 
 
 def duty_listing(s, env):
@@ -136,13 +140,26 @@ def duty_listing(s, env):
         raise Stop(5, f"{what} --json did not print the expected JSON")
 
 
-def look(folder):
+def only_begun(folder, env):
+    """Whether the folder's .git is a history that was begun and has nothing in it: git finds no commit on any branch, and no remote (a checkout has
+    one). False wherever git cannot say so."""
+    def said(*asked):
+        try:
+            done = subprocess.run(["git", "--git-dir=.git", *asked], cwd=folder, env=env, capture_output=True, text=True, check=False)
+        except OSError:
+            return None
+        return done.stdout.strip() if done.returncode == 0 else None
+    return os.path.isdir(os.path.join(folder, ".git")) and said("rev-list", "--all", "--count") == "0" and said("remote") == ""
+
+
+def look(folder, env):
     """Check one folder and say what its history would hold; stop if it must be refused."""
     if not os.path.lexists(folder):
         raise Stop(2, f"there is no folder {folder}")
     if not os.path.isdir(folder):
         raise Stop(2, f"{folder} is a file, not a folder")
-    if os.path.lexists(os.path.join(folder, ".git")):
+    there = os.path.lexists(os.path.join(folder, ".git"))
+    if there and not only_begun(folder, env):
         raise Stop(3, f"{folder} already has a .git: it has a history, or is itself a checkout.{NOTHING}")
     above = repository_above(folder)
     if above:
@@ -160,13 +177,15 @@ def look(folder):
         raise Stop(3, f"{folder} cannot be given a history: a folder inside it has a line break in its name, "
                       f"which cannot be written as a line of what to leave out.{NOTHING}")
     found["mailbox"] = mailbox_of(folder)
+    found["begun"] = there
     return found
 
 
-def describe(folder, found, verb, out):
+def describe(folder, found, dry_run, out):
     files = found["files"]
-    out.write(f"{verb} a local history in {folder}: {len(files)} files, {sum(n for _, n in files):,} bytes, "
-              "no remote.\n")
+    what = (f"{'Would go' if dry_run else 'Went'} on with the local history that was begun in {folder} (a .git with no commit)" if found["begun"] else
+            f"{'Would start' if dry_run else 'Started'} a local history in {folder}")
+    out.write(f"{what}: {len(files)} files, {sum(n for _, n in files):,} bytes, no remote.\n")
     largest = sorted(files, key=lambda f: (-f[1], f[0]))[:3]
     out.write("  Largest: " + ", ".join(f"{rel} ({size:,} bytes)" for rel, size in largest) + "\n")
     left = [rel + "/ (a git repository)" for rel in found["nested"]] + [rel + "/" for rel in found["left_out"]]
@@ -180,6 +199,8 @@ def describe(folder, found, verb, out):
 def start(folder, found, env, made):
     run_program(["git", "init", "-b", "main"], folder, env, "git init", made)
     made.append(os.path.join(folder, ".git"))
+    if found.get("begun"):                  # whatever was put in it then is put in again, by what is left out now
+        run_program(["git", "read-tree", "--empty"], folder, env, "git read-tree", made)
     run_program(["git", "config", "user.name", "Claude"], folder, env, "git config", made)
     run_program(["git", "config", "user.email", "claude@douglassquirrel.com"], folder, env, "git config", made)
     write_exclude(folder, found["exclude"])
@@ -198,7 +219,7 @@ def run(a, env, out):
         if folder in folders:
             raise Stop(2, f"{folder} is named twice")
         folders.append(folder)
-    looked = [(folder, look(folder)) for folder in folders]
+    looked = [(folder, look(folder, env)) for folder in folders]
     if any(found["mailbox"] for _, found in looked):
         duty = duty_listing(s, env)
         for folder, found in looked:
@@ -211,7 +232,7 @@ def run(a, env, out):
     for folder, found in looked:
         if not a.dry_run:
             start(folder, found, env, made)
-        describe(folder, found, "Would start" if a.dry_run else "Started", out)
+        describe(folder, found, a.dry_run, out)
     if a.dry_run:
         out.write("Dry run: nothing was made.\n")
 
