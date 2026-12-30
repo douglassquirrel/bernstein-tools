@@ -133,3 +133,14 @@ def test_of_bernsteins_own_fault_it_says_that_nobody_was_told():
 
 def test_of_bernstein_rung_it_says_that_it_was_rung():
     assert said(look(row("bernstein", ASLEEP)))[1].endswith("bernstein asleep · 4 min idle, with no mail watch running; it was rung")
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize("strip", [False, True])
+def test_a_look_of_a_time_still_to_come_is_no_look_of_just_now(strip):
+    trouble, html = said(look(row("soups"), ago=-30), strip=strip)              # the Mac's clock was set back
+    assert trouble is True and html.startswith("The check of who is awake has stopped: its last look is of a time still to come, 10:10Z.")
+
+
+def test_a_look_made_while_the_page_waited_is_just_now():
+    assert said(look(row("soups"), ago=-1)) == (False, "1 expected at work, all awake · looked just now")

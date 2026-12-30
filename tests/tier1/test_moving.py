@@ -225,3 +225,23 @@ def test_a_job_with_no_kept_verdict_among_those_kept_is_compared_as_it_is():
     before = dict(look({201: 5.0}, {201: 0}), verdicts={"999": {"moving": False, "cpu": 0, "bytes": 0}})
     report, _ = step({201: 5.5}, {201: 0}, before, seconds=4)
     assert report[0]["moving"] is True
+
+
+# --- a job begun since a look that is long ago (Request 134, 9 d) ---
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_job_begun_since_a_look_long_ago_is_not_yet_known_where_it_does_not_show_that_it_moves():
+    before = look({200: 0.0, 201: 5.0}, {200: 0, 201: 0})
+    new = {"pid": 300, "tree": [300], "command": "render", "commands": {300: "render"}}
+    report, state = step({200: 0.0, 201: 5.0, 300: 6.0}, {200: 0, 201: 0, 300: 0}, before, jobs=[job(), new], seconds=3600)
+    assert [one["moving"] for one in report] == [False, None]
+    assert "300" not in state["moved"]
+
+
+def test_a_job_begun_since_a_look_just_now_is_judged_as_before():
+    before = look({200: 0.0, 201: 5.0}, {200: 0, 201: 0})
+    new = {"pid": 300, "tree": [300], "command": "render", "commands": {300: "render"}}
+    report, _ = step({300: 0.01}, {300: 0}, before, jobs=[new], seconds=15)
+    assert report[0]["moving"] is False
+    report, _ = step({300: 600.0}, {300: 0}, before, jobs=[new], seconds=3600)
+    assert report[0]["moving"] is True

@@ -424,3 +424,14 @@ def test_the_dry_run_says_that_the_processes_could_not_be_listed(world, signals)
     assert (code, err) == (0, "") and out.startswith("The processes on this Mac could not be listed (")
     assert "): whether a conduct stop or restart for soups-tools is running is not known, and none would be ended.\n" in out
     nothing_done(world, signals)
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_ring_that_fails_does_not_hide_that_nothing_could_be_ended(world, signals):
+    claw(world, "fresh", pace="relaxed")
+    mail(world, ("m1", 28))
+    world.fail("ps", "claude:-p")
+    code, out, err = world.conduct("cancel", BOX)
+    assert code == 4 and "Sent the withdrawal of the Stop of 09:12Z (m1) to soups-tools.\n" in out
+    assert err.startswith("conduct: the processes on this Mac could not be listed (") and "so nothing was ended" in err
+    assert "\nconduct: the withdrawal message was sent to soups-tools, but " in err
