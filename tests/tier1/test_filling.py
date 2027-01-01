@@ -148,3 +148,19 @@ def test_what_it_is_doing_and_since_when_in_words(doing, since, words):
 def test_what_a_project_s_line_ends_with(percents, words):
     from bernstein import filling
     assert filling.line_words([{"session": "x", "percent": percent} for percent in percents]) == words
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+@pytest.mark.parametrize(("percent", "warn", "due"), [(60, 60, None), (69, 60, None), (70, 60, 70), (82, 60, 80), (75, 75, None), (79, 75, None), (80, 75, 75),
+                                                      (85, 85, 85), (72, 70, None)])
+def test_a_busy_session_is_said_from_the_second_level_on_and_always_from_80(percent, warn, due):
+    from bernstein import filling
+    entry = filling.seen(None, percent, at(0), gap=False)
+    assert filling.due(entry, percent, warn, at(0), busy=True) == due
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_busy_session_whose_figure_is_not_known_is_said_as_before():
+    from bernstein import filling
+    entry = filling.seen(None, None, at(0), gap=False)
+    assert filling.due(entry, None, 60, at(10), busy=True) == "lost"

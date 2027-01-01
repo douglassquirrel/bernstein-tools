@@ -7,12 +7,13 @@ import os
 import pytest
 from test_conduct_check import SOUPS, STEWS, Factory, at, iso
 from test_conduct_check_growth import goes, path_of
+from test_second_look import talk
 from test_two_accounts import factory as two_accounts  # noqa: F401 (a fixture)
 
 from tests.talk import Talk
 
 BEFORE = "2026-10-01T09:00:00Z"         # a mail duty from before any session here began
-LAST = ("Each is said once at 60% and at each 10 above it; from 80% it is urgent, and said again every 30 minutes until the session has handed over or "
+LAST = ("Each is said once at 60% (not while it is busy) and at each 10 above it; from 80% it is urgent, and said again every 30 minutes until the session has handed over or "
         "ended.\n")
 HEAD = "Nothing was done to any session.\n\n"
 
@@ -37,6 +38,7 @@ def asked(factory):
     return [c["args"][c["args"].index("--transcript") + 1] for c in factory.world.calls() if c["prog"] == "session-check"]
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_window_at_60_is_told_once_with_all_that_bernstein_needs_to_act(factory):
     factory.has(SOUPS, "idle")
     goes(factory, SOUPS, (50, 6_100))
@@ -53,7 +55,7 @@ def test_a_window_at_60_is_told_once_with_all_that_bernstein_needs_to_act(factor
 
 
 def test_59_is_not_said_and_a_level_already_said_is_not_said_again(factory):
-    factory.has(SOUPS, "busy")
+    factory.has(SOUPS, "idle")
     said = []
     for n, percent in enumerate([59, 60, 69, 70, 81]):
         full(factory, SOUPS, percent).look(n)
@@ -120,7 +122,7 @@ def test_so_it_is_where_the_app_has_started_both_anew(factory):
 
 
 def test_a_project_out_of_sight_has_its_windows_looked_at_all_the_same(factory):
-    full(factory.has(SOUPS, "busy").mail(SOUPS, (1, "stews", "Pies")), SOUPS, 60).look(0)
+    full(factory.has(SOUPS, "idle").mail(SOUPS, (1, "stews", "Pies")), SOUPS, 60).look(0)
     factory.world.fail("lobster-mail:check")
     out = full(factory, SOUPS, 92).look(1)[1]
     assert "its new mail cannot be read" in out and "), 92%\n" in out
@@ -140,7 +142,7 @@ def test_why_a_window_is_not_known_is_that_session_s_own(factory):
 def test_a_new_session_of_the_same_project_starts_afresh(factory):
     full(factory.has(SOUPS, "busy"), SOUPS, 72).look(0)
     factory.pids[SOUPS] = (7000, factory.pids[SOUPS][1])
-    full(factory.has(SOUPS, "busy"), SOUPS, 61).look(1)
+    full(factory.has(SOUPS, "idle"), SOUPS, 61).look(1)
     assert [subject for subject, _body, _urgent in sent(factory)] == ["Window at 72%: soups-tools", "Window at 61%: soups-tools"]
 
 
@@ -152,7 +154,7 @@ def test_a_busy_session_is_said_with_when_its_turn_began(factory):
         f.write(json.dumps({"type": "user", "timestamp": "2026-10-18T09:01:00.000Z", "message": {"role": "user", "content": "go"}}) + "\n")
         f.write(json.dumps({"type": "assistant", "timestamp": "2026-10-18T09:30:00.000Z",
                             "message": {"id": "m1", "content": [{"type": "tool_use", "id": "c", "name": "Bash", "input": {}}]}}) + "\n")
-    full(factory, SOUPS, 65).look(0)
+    full(factory, SOUPS, 75).look(0)
     ((_subject, body, _urgent),) = sent(factory)
     assert "; busy since 09:01Z; it has not handed over.\n" in body and "how fast it grows is not known (" in body
 
@@ -165,7 +167,7 @@ def test_what_cannot_be_read_of_it_is_said_and_the_level_is_told_all_the_same(fa
 
 
 def test_several_are_told_in_one_mail_the_fullest_first_urgent_when_one_of_them_is(factory):
-    full(full(factory.has(SOUPS, "busy", "idle", since=BEFORE).has(STEWS, "busy"), SOUPS, 61), SOUPS, 12, n=1)
+    full(full(factory.has(SOUPS, "idle", "busy", since=BEFORE).has(STEWS, "busy"), SOUPS, 61), SOUPS, 12, n=1)
     out = full(factory, STEWS, 88).look(0)[1]
     ((subject, body, urgent),) = sent(factory)
     assert (subject, urgent) == ("2 windows are filling", True)
@@ -175,12 +177,13 @@ def test_several_are_told_in_one_mail_the_fullest_first_urgent_when_one_of_them_
     assert "soups-tools: awake (busy), 61% and 12%\n" in out and "stews-tools: awake (busy), 88%\n" in out
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_levels_go_by_the_setting(factory):
     factory.world.write_conf("CONTEXT_WARN=75\n")
-    full(factory.has(SOUPS, "busy"), SOUPS, 74).look(0)
+    full(factory.has(SOUPS, "idle"), SOUPS, 74).look(0)
     assert sent(factory) == []
     full(factory, SOUPS, 75).look(1)
-    assert "Each is said once at 75% and at each 10 above it; " in sent(factory)[0][1]
+    assert "Each is said once at 75% (not while it is busy) and at each 10 above it; " in sent(factory)[0][1]
 
 
 def test_bernstein_s_own_session_is_told_to_bernstein_like_the_others(factory):
@@ -207,8 +210,8 @@ def test_a_figure_that_cannot_be_read_is_never_taken_for_not_full_and_is_told_on
         + '- soups-tools, session "soups-tools 0": how full its context window is has not been known since 09:40Z: session-check context cannot tell.\n\n'
         "It may be full. Each is said once for as long as it lasts.\n"), False)]
     assert "2026-10-18T09:52Z soups-tools: of a context window that is not known: told bernstein\n" in factory.log()
-    full(factory, SOUPS, 66)
-    assert factory.look(40)[1].splitlines()[1] == "soups-tools: awake (busy), 66%" and len(sent(factory)) == 2
+    full(factory, SOUPS, 76)
+    assert factory.look(40)[1].splitlines()[1] == "soups-tools: awake (busy), 76%" and len(sent(factory)) == 2
 
 
 def test_why_session_check_gave_nothing_is_in_that_mail(factory):
@@ -242,7 +245,7 @@ def test_json_and_what_podium_reads_have_the_percentages(factory):
 
 
 def test_a_mail_that_could_not_be_sent_is_tried_at_the_next_look(factory):
-    full(factory.has(SOUPS, "busy"), SOUPS, 60)
+    full(factory.has(SOUPS, "idle"), SOUPS, 60)
     factory.world.fail("lobster-mail:send")
     assert factory.look(0)[0] == 4
     factory.world.fail()
@@ -271,7 +274,7 @@ def test_a_project_not_expected_is_not_asked_about(factory):
 
 
 def test_what_an_earlier_version_kept_is_read(factory):
-    full(factory.has(SOUPS, "busy"), SOUPS, 60)
+    full(factory.has(SOUPS, "idle"), SOUPS, 60)
     factory.look(0)
     path = os.path.join(factory.world.home, ".bernstein", "check-state.json")
     kept = factory.state("check-state.json")
@@ -321,3 +324,77 @@ def test_figures_that_cannot_be_kept_are_said_and_the_mail_goes_all_the_same(fac
     code, _out, err = full(factory, SOUPS, 65).look(0)
     assert code == 4 and err.startswith(f"conduct check: the context figures could not be kept in {kept} (")
     assert len(sent(factory)) == 1 and factory.look(1)[0] == 4 and len(sent(factory)) == 1
+
+
+# --- a busy session at the first level (Request 164) ---
+
+def looks(factory, *states):
+    """A look a minute, each at (status, percent) of one session; [(subject, whether urgent)] of the mails."""
+    for minutes, (status, percent) in enumerate(states):
+        full(factory.has(SOUPS, status), SOUPS, percent).look(minutes)
+    return [(subject, urgent) for subject, _body, urgent in sent(factory)]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_busy_session_at_60_is_not_mailed_and_its_percentage_is_shown(factory):
+    assert looks(factory, ("busy", 60), ("busy", 63), ("busy", 69)) == []
+    assert "soups-tools: awake (busy), 69%\n" in factory.look(3)[1]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_it_is_mailed_once_when_it_is_no_longer_busy_and_still_there(factory):
+    assert looks(factory, ("busy", 63), ("idle", 64), ("busy", 65), ("idle", 66)) == [("Window at 64%: soups-tools", False)]
+
+
+def test_one_that_waits_for_an_answer_is_no_longer_busy(factory):
+    assert looks(factory, ("busy", 63), ("waiting", 63)) == [("Window at 63%: soups-tools", False)]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_busy_from_63_to_70_is_one_mail_at_70(factory):
+    assert looks(factory, ("busy", 63), ("busy", 69), ("busy", 70), ("busy", 71), ("idle", 72)) == [("Window at 70%: soups-tools", False)]
+
+
+def test_a_jump_from_58_to_82_while_busy_is_the_urgent_mail_as_before(factory):
+    assert looks(factory, ("busy", 58), ("busy", 82)) == [("Window at 82%: soups-tools", True)]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_one_that_was_compacted_before_it_was_idle_is_never_mailed(factory):
+    assert looks(factory, ("busy", 66), ("busy", 12), ("idle", 14)) == []
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_bernstein_s_own_window_goes_by_the_same_rule(factory):
+    folder = factory.world.conductor("bernstein", claw=SOUPS)
+    factory.has(SOUPS, "idle").has("bernstein", "busy", folder=folder)
+    full(factory, "bernstein", 63).look(0)
+    assert sent(factory) == []
+    factory.has("bernstein", "idle", folder=folder)
+    full(factory, "bernstein", 64).look(1)
+    assert [subject for subject, _body, _urgent in sent(factory)] == ["Window at 64%: bernstein"]
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_busy_one_at_60_is_not_in_the_mail_of_another_and_a_dry_run_does_not_say_it_would_be(factory):
+    full(full(factory.has(SOUPS, "busy").has(STEWS, "busy"), SOUPS, 61), STEWS, 75)
+    out = factory.look(0, "--dry-run")[1]
+    assert "of stews-tools: 75%" in out and "of soups-tools" not in out
+    factory.look(0)
+    ((subject, body, _urgent),) = sent(factory)
+    assert subject == "Window at 75%: stews-tools" and "soups-tools" not in body
+
+
+def test_one_of_which_it_cannot_be_told_whether_it_is_busy_is_mailed_as_before(factory):
+    factory.has(SOUPS, "busy")
+    factory.sessions[SOUPS][0].update(kind="background", id="4000aaaa")
+    talk(factory.world, [], sid=factory.ident(SOUPS))
+    full(factory, SOUPS, 63)
+    assert "cannot tell whether its turn is over, 63%\n" in factory.look(0)[1] and len(sent(factory)) == 1
+
+
+def test_where_the_warning_is_at_80_or_over_a_busy_session_is_mailed_and_the_mail_does_not_say_otherwise(factory):
+    factory.world.write_conf("CONTEXT_WARN=85\n")
+    full(factory.has(SOUPS, "busy"), SOUPS, 86).look(0)
+    ((_subject, body, urgent),) = sent(factory)
+    assert urgent and "Each is said once at 85% and at each 10 above it; " in body

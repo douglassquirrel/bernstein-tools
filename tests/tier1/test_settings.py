@@ -5,6 +5,7 @@ from bernstein.settings import SettingsRefused, options_for_new_lobster, read_se
 HOME = "/home/sq"
 
 
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_empty_file_gives_the_defaults_with_home_filled_in():
     assert read_settings("", HOME) == {
         "TEMPLATE": "/home/sq/projects/code/bernstein-code/templates/lobster",
@@ -75,6 +76,7 @@ def test_an_empty_file_gives_the_defaults_with_home_filled_in():
         "CHECK_STATE": "/home/sq/.bernstein/check-state.json",
         "CHECK_LOG": "/home/sq/.bernstein/check.log",
         "CHECK_EVERY": "0",
+        "CHECK_LETTER": "",
         "PROJECT_ORDER": "",
         "NEEDS_ORDER": "",
         "LOAD_WORD": "",
@@ -343,6 +345,12 @@ def test_the_login_warning_days_are_a_whole_number_from_1_to_60(value):
     with pytest.raises(SettingsRefused) as refused:
         read_settings(f"LOGIN_WARN={value}\n", HOME)
     assert str(refused.value) == "line 1: LOGIN_WARN must be a whole number from 1 to 60"
+
+
+@pytest.mark.xfail(strict=True, reason="waiting for the code")
+def test_a_time_for_the_day_s_letter_that_is_none_is_left_to_conduct_check_to_say():
+    """Refused here it would stop every command, and the letters that wait for it (Request 164)."""
+    assert read_settings("CHECK_LETTER=25:00\n", HOME)["CHECK_LETTER"] == "25:00"
 
 
 def test_the_login_warning_is_three_days_unless_set():
