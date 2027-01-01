@@ -38,7 +38,6 @@ def asked(factory):
     return [c["args"][c["args"].index("--transcript") + 1] for c in factory.world.calls() if c["prog"] == "session-check"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_window_at_60_is_told_once_with_all_that_bernstein_needs_to_act(factory):
     factory.has(SOUPS, "idle")
     goes(factory, SOUPS, (50, 6_100))
@@ -177,7 +176,6 @@ def test_several_are_told_in_one_mail_the_fullest_first_urgent_when_one_of_them_
     assert "soups-tools: awake (busy), 61% and 12%\n" in out and "stews-tools: awake (busy), 88%\n" in out
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_levels_go_by_the_setting(factory):
     factory.world.write_conf("CONTEXT_WARN=75\n")
     full(factory.has(SOUPS, "idle"), SOUPS, 74).look(0)
@@ -335,13 +333,11 @@ def looks(factory, *states):
     return [(subject, urgent) for subject, _body, urgent in sent(factory)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_busy_session_at_60_is_not_mailed_and_its_percentage_is_shown(factory):
     assert looks(factory, ("busy", 60), ("busy", 63), ("busy", 69)) == []
     assert "soups-tools: awake (busy), 69%\n" in factory.look(3)[1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_is_mailed_once_when_it_is_no_longer_busy_and_still_there(factory):
     assert looks(factory, ("busy", 63), ("idle", 64), ("busy", 65), ("idle", 66)) == [("Window at 64%: soups-tools", False)]
 
@@ -350,7 +346,6 @@ def test_one_that_waits_for_an_answer_is_no_longer_busy(factory):
     assert looks(factory, ("busy", 63), ("waiting", 63)) == [("Window at 63%: soups-tools", False)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_busy_from_63_to_70_is_one_mail_at_70(factory):
     assert looks(factory, ("busy", 63), ("busy", 69), ("busy", 70), ("busy", 71), ("idle", 72)) == [("Window at 70%: soups-tools", False)]
 
@@ -359,12 +354,10 @@ def test_a_jump_from_58_to_82_while_busy_is_the_urgent_mail_as_before(factory):
     assert looks(factory, ("busy", 58), ("busy", 82)) == [("Window at 82%: soups-tools", True)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_one_that_was_compacted_before_it_was_idle_is_never_mailed(factory):
     assert looks(factory, ("busy", 66), ("busy", 12), ("idle", 14)) == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_bernstein_s_own_window_goes_by_the_same_rule(factory):
     folder = factory.world.conductor("bernstein", claw=SOUPS)
     factory.has(SOUPS, "idle").has("bernstein", "busy", folder=folder)
@@ -375,7 +368,6 @@ def test_bernstein_s_own_window_goes_by_the_same_rule(factory):
     assert [subject for subject, _body, _urgent in sent(factory)] == ["Window at 64%: bernstein"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_busy_one_at_60_is_not_in_the_mail_of_another_and_a_dry_run_does_not_say_it_would_be(factory):
     full(full(factory.has(SOUPS, "busy").has(STEWS, "busy"), SOUPS, 61), STEWS, 75)
     out = factory.look(0, "--dry-run")[1]

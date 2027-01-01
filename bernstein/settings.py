@@ -87,6 +87,7 @@ DEFAULTS = {
     "CHECK_STATE": "~/.bernstein/check-state.json",
     "CHECK_LOG": "~/.bernstein/check.log",
     "CHECK_EVERY": "0",
+    "CHECK_LETTER": "",
     "PROJECT_ORDER": "",
     "NEEDS_ORDER": "",
     "LOAD_WORD": "",

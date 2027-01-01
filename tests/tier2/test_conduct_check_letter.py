@@ -42,7 +42,6 @@ def three_kept(factory):
     return [*outs, factory.look(2)]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_is_seen_before_the_set_time_goes_in_one_letter_at_the_first_look_after_it(factory):
     outs = three_kept(factory)
     assert [(code, err) for code, _out, err in outs] == [(0, "")] * 3
@@ -63,7 +62,6 @@ def test_what_is_seen_before_the_set_time_goes_in_one_letter_at_the_first_look_a
     assert factory.look(21)[1].count("letter") == 0 and len(sent(factory)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_the_log_has_what_was_kept_and_what_was_sent(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -81,7 +79,6 @@ def test_a_day_with_nothing_kept_has_no_letter(factory):
     assert "letter" not in "".join(subjects(factory)) and "letter" not in factory.log()
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_is_seen_after_the_set_time_waits_for_the_next_day(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -92,7 +89,6 @@ def test_what_is_seen_after_the_set_time_waits_for_the_next_day(factory):
     assert subjects(factory) == ["The day's letter: 1 started over budget"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_where_nobody_looked_at_the_set_time_it_goes_once_at_the_first_look_after_it(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -102,7 +98,6 @@ def test_where_nobody_looked_at_the_set_time_it_goes_once_at_the_first_look_afte
     assert subjects(factory) == ["The day's letter: 1 started over budget"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_letter_that_could_not_be_sent_is_kept_and_goes_at_the_next_look_with_what_was_seen_since(factory):
     factory.has(SOUPS, "busy").has(STEWS, "busy")
     begins(factory, SOUPS)
@@ -119,7 +114,6 @@ def test_a_letter_that_could_not_be_sent_is_kept_and_goes_at_the_next_look_with_
     assert len(sent(factory)) == tried + 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_it_is_kept_as_sent_before_anything_else_is_read(factory, monkeypatch):
     """A look that podium ends, or that a fault nobody foresaw ends, after the letter went must not send it again."""
     factory.has(SOUPS, "busy")
@@ -137,7 +131,6 @@ def test_it_is_kept_as_sent_before_anything_else_is_read(factory, monkeypatch):
     assert seen == [[], []] and subjects(factory) == ["The day's letter: 1 started over budget"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_growing_fast_is_marked_in_status_at_once_and_said_once_for_each_spell(factory):
     factory.has(SOUPS, "busy")
     goes(factory, SOUPS, (50, 6_100))
@@ -152,7 +145,6 @@ def test_growing_fast_is_marked_in_status_at_once_and_said_once_for_each_spell(f
     assert [subject for subject in subjects(factory) if "letter" in subject] == ["The day's letter: 1 started over budget, 2 growing fast"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_all_else_is_mailed_at_once_as_before(factory):
     factory.has(SOUPS, "idle").has(STEWS, "busy")
     factory.look(0)
@@ -165,14 +157,12 @@ def test_all_else_is_mailed_at_once_as_before(factory):
     assert [one["project"] for one in factory.state("check-state.json")["letter"]] == [SOUPS]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_window_is_mailed_at_once_as_before(factory):
     factory.has(SOUPS, "busy", window=72)
     factory.look(0)
     assert subjects(factory) == ["Window at 72%: soups-tools"]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_bernstein_s_own_is_said_here_and_neither_kept_nor_mailed(factory):
     folder = factory.world.conductor("bernstein", claw=SOUPS)
     factory.has(SOUPS, "idle").has("bernstein", "busy", folder=folder)
@@ -182,7 +172,6 @@ def test_bernstein_s_own_is_said_here_and_neither_kept_nor_mailed(factory):
     assert sent(factory) == [] and factory.state("check-state.json")["letter"] == []
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_dry_run_says_what_is_kept_and_when_it_goes_and_writes_and_sends_nothing(factory):
     factory.has(SOUPS, "busy").has(STEWS, "busy")
     begins(factory, SOUPS)
@@ -197,7 +186,6 @@ def test_a_dry_run_says_what_is_kept_and_when_it_goes_and_writes_and_sends_nothi
     assert sent(factory) == [] and factory.state("check-state.json") == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_dry_run_from_the_set_time_on_gives_the_letter_itself(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -209,7 +197,6 @@ def test_a_dry_run_from_the_set_time_on_gives_the_letter_itself(factory):
     assert "Kept for" not in out and sent(factory) == [] and factory.state("check-state.json") == before
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_json_has_what_was_kept_and_sent_among_what_was_done(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)
@@ -227,7 +214,6 @@ def test_with_the_setting_left_out_each_is_mailed_at_once_as_before(factory):
     assert subjects(factory) == ["Started over budget: soups-tools"] and "CHECK_LETTER" not in sent(factory)[0][1]
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_time_that_is_none_is_said_and_the_letters_go_at_once(factory):
     factory.world.write_conf(BUDGETS + "CHECK_LETTER=25:00\n")
     factory.has(SOUPS, "busy").has(STEWS, "busy")
@@ -240,7 +226,6 @@ def test_a_time_that_is_none_is_said_and_the_letters_go_at_once(factory):
     assert factory.look(1, "--dry-run")[::2] == (4, f"conduct check: {NO_TIME}\n")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_a_time_that_is_none_stops_no_other_command(factory):
     factory.world.write_conf(BUDGETS + "CHECK_LETTER=25:00\n")
     factory.has(SOUPS, "busy").look(0)
@@ -248,7 +233,6 @@ def test_a_time_that_is_none_stops_no_other_command(factory):
     assert (code, err) == (0, "")
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 @pytest.mark.parametrize("setting", ["", "CHECK_LETTER=25:00\n"])
 def test_what_was_kept_goes_at_once_when_the_time_is_taken_out_or_spoilt(factory, setting):
     factory.has(SOUPS, "busy")
@@ -268,7 +252,6 @@ def rewritten(factory, **changes):
         json.dump({key: value for key, value in kept.items() if value != "taken out"}, f)
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_what_an_earlier_version_kept_is_read(factory):
     factory.has(SOUPS, "busy").look(0)
     rewritten(factory, letter="taken out")
@@ -277,7 +260,6 @@ def test_what_an_earlier_version_kept_is_read(factory):
     assert (code, err) == (0, "") and len(factory.state("check-state.json")["letter"]) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="waiting for the code")
 def test_an_odd_letter_is_a_file_that_cannot_be_read_and_what_it_held_is_judged_again(factory):
     factory.has(SOUPS, "busy")
     begins(factory, SOUPS)

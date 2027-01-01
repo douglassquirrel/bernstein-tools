@@ -46,10 +46,13 @@ def seen(before, percent, now, gap):
     return {"seen": stamp(now), "told": said, "lost": None}
 
 
-def due(entry, percent, warn, now):
-    """What bernstein is to be told of a session now: the level its window has reached, "lost" where the figure has not been known for LOST, or None."""
+def due(entry, percent, warn, now, busy=False):
+    """What bernstein is to be told of a session now: the level its window has reached, "lost" where the figure has not been known for LOST, or None. busy:
+    whether it is at work for certain: the warning level alone is then not said (Request 164), and is due once it no longer is."""
     if percent is None:
         return "lost" if not entry["lost"]["told"] and now - when_of(entry["lost"]["since"]) >= LOST else None
+    if busy and percent < min(warn + STEP, URGENT):
+        return None
     reached, said = level(percent, warn), entry["told"]
     if reached is None or said is None:
         return reached
@@ -104,7 +107,8 @@ def lost_words(since, why, now):
 
 def mail_words(ones, warn):
     """The subject for one, for several, and the last line, of the mail that says these windows are filling (overstarts.message)."""
-    last = (f"Each is said once at {warn}% and at each {STEP} above it; from {URGENT}% it is urgent, and said again every {AGAIN.seconds // 60} minutes until "
+    unless = " (not while it is busy)" if warn < URGENT else ""
+    last = (f"Each is said once at {warn}%{unless} and at each {STEP} above it; from {URGENT}% it is urgent, and said again every {AGAIN.seconds // 60} minutes until "
             "the session has handed over or ended.")
     return f"Window at {ones[0]['percent']}%: {{}}", "{} windows are filling", last
 

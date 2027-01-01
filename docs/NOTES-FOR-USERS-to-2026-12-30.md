@@ -2,6 +2,14 @@
 
 The dated notes of bernstein's `README.md`, "Notes for users", from the morning of 30 December 2026, moved here whole and unchanged (newest first, as they were). Newer notes are in the README.
 
+- 30 December 2026 (gardener's reading): **a project that has turned its hooks off is named.** Where `.claude/settings.local.json`, or else `.claude/settings.json`, has
+  `"disableAllHooks": true`, no mail hook and no guard runs, and `conduct start` said that all was well. Now it says `BEWARE: "disableAllHooks" is true in …`, in the dry
+  run too, the Start message tells the session, and `conform` lists `hooks that run`. The line is never changed and the start goes on (exit 0). A start that puts the
+  template's hooks in also names the `permissions.allow` lines it adds. Not seen: the same key in your own `~/.claude/settings.json`.
+- 30 December 2026 (gardener's reading): **`conduct stop --all` is held back by no single mailbox, and misses none unsaid.** A duty that kept changing in one mailbox
+  ended the run (exit 4) before anybody was sent a Stop; a mailbox that lobster-mail cannot read, or passes over, was taken for one with nobody on duty (exit 0). Now
+  everybody else is sent the Stop, that one is named with why, and the exit code is 4: run it again, or look in the app. `conduct stop NAME` minds only the duty of NAME.
+  **`rename-lobster` and `promote-lobster`** refuse (exit 5) where that cannot be told of the project, or of one whose settings they would change; they moved it before.
 - 30 December 2026 (gardener's two points on the notes below): **`local-history`** refuses a `.git` that ever had a commit, also where git counts none because the
   branch is lost (exit 3). **`promote-lobster`** refused or stopped once its claw is made goes on with that claw when the same line is run again, and makes its `.venv`
   again; a claw left without its mailbox or first commit is named, with what to move away. Both moves ask three times who is alive before they refuse.

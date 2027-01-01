@@ -11,7 +11,7 @@ or set right, "told": when bernstein was told, "what"}.
 import datetime
 import json
 
-from bernstein import filling
+from bernstein import dayletter, filling
 from bernstein.atwork import stamp, when_of
 
 
@@ -301,16 +301,18 @@ def message(tells, now):
 def state_of(text):
     """What a look kept, from the text of its file: {"looked", "counted_from", "spells", "rings", "paces", "starts": when each session's start was
     judged, by its id, "growth": {its id: {"size": of its transcript when it was read, or None, "seen", "fast": None or {"since", "rate"}}}, "windows": {its
-    id: what filling.seen gives} (none of the three in a file from before Requests 148, 150 and 158)}; of no look yet when text is None.
+    id: what filling.seen gives}, "letter": [what dayletter.entry gives] (none of the four in a file from before Requests 148, 150, 158 and 164)}; of no
+    look yet when text is None.
     ValueError when it is not that."""
     if text is None:
-        return {"looked": None, "counted_from": None, "spells": {}, "rings": {}, "paces": {}, "starts": {}, "growth": {}, "windows": {}}
+        return {"looked": None, "counted_from": None, "spells": {}, "rings": {}, "paces": {}, "starts": {}, "growth": {}, "windows": {}, "letter": []}
     kept = json.loads(text)
     try:
         kept.setdefault("starts", {})
         kept.setdefault("growth", {})
         kept.setdefault("windows", {})
         filling.check(kept["windows"])
+        dayletter.check(kept.setdefault("letter", []))
         times = [kept["looked"], kept["counted_from"]] + [when for key in ("rings", "paces") for each in kept[key].values() for when in each]
         times += [*kept["starts"].values(), *(one["seen"] for one in kept["growth"].values()),
                   *(one["fast"]["since"] for one in kept["growth"].values() if one["fast"])]

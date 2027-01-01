@@ -275,6 +275,7 @@ optional quotes, `~` for your home folder. All optional; `bernstein.conf.example
 | `CHECK_STATE` | `~/.bernstein/check-state.json` (what `conduct check` remembers from one look to the next, and its last look) | |
 | `CHECK_LOG` | `~/.bernstein/check.log` (a line for each thing `conduct check` did) | |
 | `CHECK_EVERY` | `0` (minutes between podium's runs of `conduct check`; 0 to 3; 0: podium does not run it) | |
+| `CHECK_LETTER` | empty: at once (or a time of day in UTC, `06:00Z`: what `conduct check` would mail of a session that started over budget or grows fast then goes in one letter a day) | |
 | `PROJECT_ORDER` | empty (a file with a project's name a line, the most important first: the order in which podium names those not awake) | |
 | `NEEDS_ORDER` | empty (a file with a mailbox's name a line, highest first: the order of podium's "Needs you"; its lines `== NAME` are the results of podium's page By result: see docs/PODIUM.md) | |
 | `LOAD_WORD` | empty (a file that says whether to send more work, in one of four words, for podium's strip: see docs/PODIUM.md) | |
@@ -1663,6 +1664,8 @@ it, since its session cannot be seen from the Mac.
   mail (`Window at 63%: PROJECT`, or `2 windows are filling`, the fullest first) has the percentage and the tokens, how many tokens a reply it grew by over its last
   `GROWTH_STRETCH` replies, whether it is busy, idle or at a question and since when, and that it has not handed over; nothing is done to the session. Sessions on a further
   Claude account count like the others, and so does bernstein's own, which is mailed about itself here.
+  - **A busy session is not mailed at the first level** (60%; Request 164): its percentage is shown, and it is mailed at the first look at which it is no longer busy and still there. From
+    70%, and always from 80%, it is mailed busy or not; so is one of which it cannot be told whether it is busy.
   - **One that has handed over is not looked at, though it may still be open.** Once its handover has been read, an older session is told from its successor by when each one's transcript
     begins: beside a newer one it is looked at only while the mail duty is from before the newer one began, or while a mail watch of its own runs, which says that it is still
     at work (so too where the process list cannot be read). Two that began in the same second, as a conversation and its copy, are both looked at.
@@ -1686,6 +1689,11 @@ it, since its session cannot be seen from the Mac.
   it lasts, and the session is alive, `conduct status` says `GROWING FAST since 09:40Z: 6,100 tokens a reply` in the project's line (`growing` in `context` with `--json`, `{"since", "rate"}` or
   null), and podium `GROWING FAST`. It costs about 50 milliseconds a look for each session that has replied since the last one, and nothing for the
   others: a transcript as large as when it was last read is not read again.
+- **The day's letter** (Request 164). With `CHECK_LETTER=06:00Z` these two are not mailed at once. Each is kept, in `CHECK_STATE`, with what its mail would say and when it was seen, and all
+  go in one letter (`The day's letter: 2 started over budget, 1 growing fast`) at the first look from 06:00Z on, however late that is. With nothing kept there is no letter; one that
+  could not be sent is tried at the next look. `GROWING FAST` is shown at once all the same, and every other mail goes at once. Without the setting, the default, all go at once. A
+  value that is no time of day is said on standard error (exit 4, also in a dry run) and in the mails, which then go at once, with whatever was kept. `--dry-run` says what
+  is kept and when it goes; `done` of `--json` has `"do": "keep"` for each one kept. podium needs no restart for the setting.
 - **What it cannot read** (the duty listing, the live sessions, the processes, the list itself) it says (`NOT SEEN: …`), and tells bernstein. A project is
   never called gone, or awake, on a listing that could not be read.
 - **After more than 5 minutes without a look** (the Mac slept, or nobody ran it) every wait begins again and old mail counts from that look on. So a
@@ -2896,6 +2904,8 @@ real ones.
 
 Older notes are in files of their own, moved there whole; this section keeps the newer ones: [to 13 December 2026](docs/NOTES-FOR-USERS-to-2026-12-13.md), [to 18 December](docs/NOTES-FOR-USERS-to-2026-12-18.md), [to 21 December](docs/NOTES-FOR-USERS-to-2026-12-21.md), [to 23 December](docs/NOTES-FOR-USERS-to-2026-12-23.md), [24 December](docs/NOTES-FOR-USERS-to-2026-12-24.md), [25 December](docs/NOTES-FOR-USERS-to-2026-12-25.md), [26 December](docs/NOTES-FOR-USERS-to-2026-12-26.md), [27 December](docs/NOTES-FOR-USERS-to-2026-12-27.md), [30 December, the morning](docs/NOTES-FOR-USERS-to-2026-12-30.md).
 
+- 1 January 2027 (Request 164): **`conduct check` can keep "Started over budget" and "Growing fast" for one letter a day:** set `CHECK_LETTER=06:00Z` in `~/.bernstein.conf`. Without it
+  each is mailed at once, as before. **A busy session is no longer mailed at 60% of its window,** but at 70%, or once it is no longer busy. podium needs no restart.
 - 30 December 2026 (Request 163): **`set-conf` sets `bashOutputMaxChars` in `.claude/settings.json`,** or takes it out with an empty value. `conduct start` and `conform` leave it.
 - 30 December 2026 (after gardener's reading): **`conduct dormant`, `wake` and `dream` with `--all` are held back by no single mailbox either.** As with `stop --all`: everybody
   else is told, the one in doubt is named (`NAME was sent no Dormant: …`), exit 4, in the dry run too. Before, one duty that kept changing ended them before anybody was told.
@@ -2910,14 +2920,6 @@ Older notes are in files of their own, moved there whole; this section keeps the
   sessions fails. That is so where an earlier look had answered; where none did, it says so and opens the form, as before.
   `conduct usage` and `conduct tokens` name the transcripts that they may not read (`unread_transcripts` in `--json`): their figures may be too low by them. podium says so in
   the block Fuel, once it is restarted.
-- 30 December 2026 (gardener's reading): **a project that has turned its hooks off is named.** Where `.claude/settings.local.json`, or else `.claude/settings.json`, has
-  `"disableAllHooks": true`, no mail hook and no guard runs, and `conduct start` said that all was well. Now it says `BEWARE: "disableAllHooks" is true in …`, in the dry
-  run too, the Start message tells the session, and `conform` lists `hooks that run`. The line is never changed and the start goes on (exit 0). A start that puts the
-  template's hooks in also names the `permissions.allow` lines it adds. Not seen: the same key in your own `~/.claude/settings.json`.
-- 30 December 2026 (gardener's reading): **`conduct stop --all` is held back by no single mailbox, and misses none unsaid.** A duty that kept changing in one mailbox
-  ended the run (exit 4) before anybody was sent a Stop; a mailbox that lobster-mail cannot read, or passes over, was taken for one with nobody on duty (exit 0). Now
-  everybody else is sent the Stop, that one is named with why, and the exit code is 4: run it again, or look in the app. `conduct stop NAME` minds only the duty of NAME.
-  **`rename-lobster` and `promote-lobster`** refuse (exit 5) where that cannot be told of the project, or of one whose settings they would change; they moved it before.
 
 ## Contributing
 

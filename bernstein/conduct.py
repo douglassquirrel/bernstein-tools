@@ -34,6 +34,7 @@ from bernstein import (
     beside,
     cancelling,
     claude_accounts,
+    dayletter,
     doing,
     factorycheck,
     facts,
@@ -5926,6 +5927,8 @@ def check(a, s, env, today, out, err, sleep, clock=None):
                 look.go()
     except OSError as why:
         raise Stop(4, f"{s['CHECK_STATE']} cannot be written ({why.strerror})")
+    if look.letter_why:
+        look.failed(4, look.letter_why)
     out.write(json.dumps(look.result(), indent=1, ensure_ascii=False) + "\n" if a.json else look.text())
     return look.code
 
@@ -6099,6 +6102,8 @@ class FactoryLook:
         self.boxes = {}                           # the duty listing
         self.processes = None                     # the process list as printed, or None where it cannot be read
         self.full, self.filling, self.windows = {}, [], {}       # by project: how full each session's window is; those to be told of; what is kept
+        self.letter = []                          # what is kept for the day's letter
+        self.letter_at, self.letter_why = dayletter.time_of(s["CHECK_LETTER"])       # when that goes, or None: at once; and what is wrong with the setting
 
     # --- reading ---
 
@@ -6264,6 +6269,7 @@ class FactoryLook:
             self.steps += factorycheck.plan(name, now_seen, self.facts.get(name), self.rings.get(name, []), self.paces.get(name, []),
                                             self.now)
         self.judged, self.growth, self.windows, self.counted = state["starts"], state["growth"], state["windows"], counted
+        self.letter = state["letter"]
         if self.dry:
             self.see_windows(state["windows"], gap)
             self.see_starts(state["starts"])
@@ -6271,7 +6277,8 @@ class FactoryLook:
             self.would()
             return
         try:
-            self.act()              # before any transcript is read: what goes wrong there must keep nobody from being rung
+            self.act()              # before any transcript is read: what goes wrong there must keep nobody from being rung, and no letter back
+            self.tell_letter()
             self.see_windows(state["windows"], gap)
             self.tell_windows()
             self.see_starts(state["starts"])
@@ -6286,7 +6293,7 @@ class FactoryLook:
         signal that nothing outlives, and one that forgot its rings would make them again at the next look."""
         keeping.write_whole(self.s["CHECK_STATE"], json.dumps(
             {"looked": atwork.stamp(self.clock()), "counted_from": atwork.stamp(self.counted), "spells": self.spells, "rings": self.rings,
-             "paces": self.paces, "starts": self.judged, "growth": self.growth, "windows": self.windows, "look": self.result()},
+             "paces": self.paces, "starts": self.judged, "growth": self.growth, "windows": self.windows, "letter": self.letter, "look": self.result()},
             indent=1, ensure_ascii=False) + "\n")
 
     def see_windows(self, kept, gap):
@@ -6305,7 +6312,7 @@ class FactoryLook:
                 percent, key = figure and figure["percent"], session["id"] or f"process {session['pid']}"
                 self.full[name].append({"session": session["id"], "percent": percent})
                 entry = self.windows[key] = filling.seen(kept.get(key), percent, self.now, gap)
-                if filling.due(entry, percent, warn, self.now):
+                if filling.due(entry, percent, warn, self.now, busy=self.does(session) == "busy"):
                     self.filling.append({"project": name, "session": live.label(session), "key": key, "percent": percent, **self.window_words(
                         name, session, figure, entry, figures.why or "session-check context cannot tell")})
         if asked and not self.dry:
@@ -6325,6 +6332,11 @@ class FactoryLook:
             began.append((session, succession.when(seen and startups.began(seen["path"])) or succession.started_at(session), watching))
         return filling.counted(began, succession.when((entry.get("duty") or {}).get("since")))
 
+    @staticmethod
+    def does(session):
+        """What one session is doing, as factorycheck has it."""
+        return factorycheck.doing({"sessions": [session], "handover": None})
+
     def window_words(self, name, session, figure, entry, why):
         """{"what", "words"}: what bernstein is told of a session's window, short and in full."""
         if figure is None:
@@ -6333,7 +6345,7 @@ class FactoryLook:
         there, grown, since = stat_of(store, session["id"]), None, None
         with contextlib.suppress(OSError):
             grown = there and growth.read(there["path"], name, self.folders[name], self.env["HOME"], int(self.s["GROWTH_STRETCH"]))
-        does = factorycheck.doing({"sessions": [session], "handover": None})
+        does = self.does(session)
         if does == "busy":
             since = there and doing.turn_began(there["path"])
         elif does not in (factorycheck.UNKNOWN, factorycheck.CANNOT_TELL):
@@ -6547,14 +6559,33 @@ class FactoryLook:
         return True
 
     def tell_starts(self):
-        """Tell bernstein of the sessions that started over budget, in one mail; one it could not be told of is judged again at the next look."""
-        for one in self.told_of(self.over, "started over budget", overstarts.STARTED):
+        """Tell bernstein of the sessions that started over budget; one it could not be told of is judged again at the next look."""
+        for one in self.kept_or_told(self.over, "started over budget", overstarts.STARTED):
             self.judged[one["id"]] = atwork.stamp(self.now)
 
     def tell_growth(self):
-        """Tell bernstein of the sessions that have begun to grow fast, in one mail; one it could not be told of is looked at again at the next look."""
-        for one in self.told_of(self.fast, "is growing fast", growth.TOLD):
+        """Tell bernstein of the sessions that have begun to grow fast; one it could not be told of is looked at again at the next look."""
+        for one in self.kept_or_told(self.fast, "is growing fast", growth.TOLD):
             self.growth[one["id"]] = one["keep"]
+
+    def kept_or_told(self, ones, what, words):
+        """Keep these sessions for the day's letter, or tell bernstein of them in one mail now where no time is set for it. [those kept, told or said]."""
+        if self.letter_at is None:
+            one, several, last = words
+            return self.told_of(ones, what, (one, several, dayletter.with_why(last, self.letter_why)))
+        others = [one for one in ones if one["project"] != "bernstein"]
+        for one in others:
+            self.letter.append(dayletter.entry(one, what, self.now))
+            self.did({"project": one["project"], "do": "keep", "words": what.replace("is ", "", 1)},
+                     f"Kept for the day's letter that {one['project']} {what}.", "kept for the day's letter")
+        return others + self.told_of([one for one in ones if one["project"] == "bernstein"], what, words)
+
+    def tell_letter(self):
+        """Send the day's letter once its time has come, and keep at once that it went; one that did not go is tried at the next look."""
+        if dayletter.due(self.letter, self.letter_at, self.now) and self.mailed(*dayletter.message(self.letter, self.now, self.letter_why)):
+            said, self.letter = dayletter.counted(self.letter), []
+            self.did({"project": "", "do": "tell", "words": f"the day's letter, {said}"}, f"Sent bernstein the day's letter: {said}.", "told bernstein")
+            self.remember()
 
     def told_of(self, ones, what, words, to_itself=False, urgent=False):
         """Tell bernstein in one mail what is so of these sessions (each its own "what", else that given); of its own it is only said here, unless
@@ -6585,17 +6616,25 @@ class FactoryLook:
             if words:
                 self.done.append({"project": name, "do": step["do"], "words": words})
         if tells:
-            subject, body = factorycheck.message(tells, self.now)
-            self.done.append({"project": "bernstein", "do": "tell",
-                              "words": f"Would send to bernstein, as {askrestart.SENDER}, subject \"{subject}\":\n\n{body}"})
+            self.would_send(*factorycheck.message(tells, self.now))
+        if dayletter.due(self.letter, self.letter_at, self.now):
+            self.would_send(*dayletter.message(self.letter, self.now, self.letter_why))
+        else:
+            for one in self.letter:
+                self.done.append({"project": one["project"], "do": "keep", "words": "Kept for the day's letter, which goes at the first look from "
+                                  f"{dayletter.goes(self.letter, self.letter_at):%Y-%m-%dT%H:%MZ} on: {dayletter.line(one)}"})
         for ones, _words, urgent in self.window_mails():
             for one in ones:
                 self.done.append({"project": one["project"], "do": "tell",
                                   "words": f"Would tell bernstein{', marked urgent,' if urgent else ''} of {one['project']}: {one['words']}"})
         for ones, what in ((self.over, "started over budget"), (self.fast, "is growing fast")):
             for one in ones:
-                lead = "Would say here only that" if one["project"] == "bernstein" else "Would tell bernstein that"
-                self.done.append({"project": one["project"], "do": "tell", "words": f"{lead} {one['project']} {what}: {one['words']}"})
+                do, lead = ("tell", "Would say here only that") if one["project"] == "bernstein" else (
+                    ("keep", "Would keep for the day's letter that") if self.letter_at is not None else ("tell", "Would tell bernstein that"))
+                self.done.append({"project": one["project"], "do": do, "words": f"{lead} {one['project']} {what}: {one['words']}"})
+
+    def would_send(self, subject, body):
+        self.done.append({"project": "bernstein", "do": "tell", "words": f"Would send to bernstein, as {askrestart.SENDER}, subject \"{subject}\":\n\n{body}"})
 
     def would_later(self, step):
         name, when = step["project"], f"{step['when']:%H:%M}Z"
